@@ -155,10 +155,6 @@ export class VisitingLecturerService {
             ...whereConditions,
             code: search ? ILike(`%${search}%`) : undefined,
           },
-          {
-            ...whereConditions,
-            username: search ? ILike(`%${search}%`) : undefined,
-          },
         ].filter((condition) => {
           if (!search) {
             const { fullName, code, username, ...rest } = condition;
