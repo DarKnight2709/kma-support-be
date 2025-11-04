@@ -1,17 +1,17 @@
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, Index } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 
 @Entity('tbl_educational_systems')
+@Index(['educationLevels', 'tuitions'], { unique: true })
 export class EducationalSystemEntity extends AuditableEntity {
   @Column({
     name: 'code',
-    type: 'varchar',
-    unique: true,
+    type: 'simple-array',
     nullable: false,
   })
-  code!: string;
+  code!: string[];
 
   @Column({
     name: 'name_class',
@@ -29,7 +29,7 @@ export class EducationalSystemEntity extends AuditableEntity {
   educationLevels!: EducationLevels;
 
   @Column({
-    name: 'tuitions ',
+    name: 'tuitions',
     type: 'enum',
     enum: Tuitions,
     nullable: false,

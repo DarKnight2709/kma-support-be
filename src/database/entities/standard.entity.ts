@@ -120,6 +120,50 @@ export class StandardEntity extends AuditableEntity {
   })
   lecturerName?: string;
 
+  @Column({
+    name: 'is_official_standard',
+    type: 'boolean',
+    default: false,
+    comment: 'Đã được thêm vào bảng quy chuẩn chính thức',
+  })
+  isOfficialStandard!: boolean;
+
+  // khoa duyệt
+  @Column({
+    name: 'faculty_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Khoa duyệt',
+  })
+  facultyApproved!: boolean;
+
+  // đào tạo duyệt
+  @Column({
+    name: 'training_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Đào tạo duyệt',
+  })
+  trainingApproved!: boolean;
+
+  // văn phòng duyệt
+  @Column({
+    name: 'office_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Văn phòng duyệt',
+  })
+  officeApproved!: boolean;
+
+  // ghi chú
+  @Column({
+    name: 'notes',
+    type: 'text',
+    nullable: true,
+    comment: 'Ghi chú',
+  })
+  notes?: string | null;
+
   // Relations
   @Exclude()
   @ApiHideProperty()

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import {
@@ -26,13 +27,25 @@ export class LectureInvitationMoneyService {
     private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
+    @InjectRepository(EducationalSystemEntity)
+    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
   ) {}
 
   async create(
     createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto,
   ) {
     try {
-      // Kiểm tra academicCredentialId có tồn tại không
+      const educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: createLectureInvitationMoneyDto.educationalSystemId },
+      });
+
+      if (!educationalSystem) {
+        throw new NotFoundException({
+          statusCode: HttpStatus.NOT_FOUND,
+          message: 'Không tìm thấy hệ đào tạo',
+        });
+      }
+
       const academicCredential =
         await this.academicCredentialRepository.findOne({
           where: { id: createLectureInvitationMoneyDto.academicCredentialId },
@@ -49,6 +62,7 @@ export class LectureInvitationMoneyService {
         this.lectureInvitationMoneyRepository.create({
           ...createLectureInvitationMoneyDto,
           academicCredential,
+          educationalSystem,
         });
 
       const newLectureInvitationMoney =
@@ -109,7 +123,7 @@ export class LectureInvitationMoneyService {
             createdAt: 'DESC',
           },
           withDeleted: includeDeleted,
-          relations: { academicCredential: true },
+          relations: { academicCredential: true, educationalSystem: true },
         });
 
       return {
@@ -138,7 +152,7 @@ export class LectureInvitationMoneyService {
             id,
           },
           withDeleted: includeDeleted,
-          relations: { academicCredential: true },
+          relations: { academicCredential: true, educationalSystem: true },
         });
 
       if (!lectureInvitationMoney) {
@@ -315,7 +329,7 @@ export class LectureInvitationMoneyService {
             deletedAt: 'DESC',
           },
           withDeleted: true,
-          relations: { academicCredential: true },
+          relations: { academicCredential: true, educationalSystem: true },
         });
 
       return {

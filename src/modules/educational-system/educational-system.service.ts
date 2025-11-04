@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   CreateEducationalSystemDto,
   QueryEducationalSystemDeletedDto,
@@ -26,11 +26,12 @@ export class EducationalSystemService {
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
   ) {}
 
-  async create(createEducationalSystemDto: CreateEducationalSystemDto) {
+  async create({ code, ...rest }: CreateEducationalSystemDto) {
     try {
-      const educationalSystem = this.educationalSystemRepository.create(
-        createEducationalSystemDto,
-      );
+      const educationalSystem = this.educationalSystemRepository.create({
+        ...rest,
+        code: code.split(',').map((item) => item.trim()),
+      });
 
       const newEducationalSystem =
         await this.educationalSystemRepository.save(educationalSystem);
@@ -63,32 +64,44 @@ export class EducationalSystemService {
       } = queryDto;
       const skip = (page - 1) * limit;
 
-      const whereCondition: any = {
-        educationLevels: educationLevels || undefined,
-        tuitions: tuitions || undefined,
-      };
+      const queryBuilder = this.educationalSystemRepository
+        .createQueryBuilder('educationalSystem')
+        .orderBy('educationalSystem.createdAt', 'DESC')
+        .skip(skip)
+        .take(limit);
 
-      if (search) {
-        whereCondition.code = ILike(`%${search}%`);
+      if (includeDeleted) {
+        queryBuilder.withDeleted();
       }
 
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
+      // Filter by educationLevels if provided
+      if (educationLevels) {
+        queryBuilder.andWhere(
+          'educationalSystem.educationLevels = :educationLevels',
+          { educationLevels },
+        );
+      }
 
-      const [data, total] = await this.educationalSystemRepository.findAndCount(
-        {
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            createdAt: 'DESC',
-          },
-          withDeleted: includeDeleted,
-        },
-      );
+      // Filter by tuitions if provided
+      if (tuitions) {
+        queryBuilder.andWhere('educationalSystem.tuitions = :tuitions', {
+          tuitions,
+        });
+      }
+
+      // Search across multiple fields
+      if (search) {
+        queryBuilder.andWhere(
+          '(educationalSystem.code LIKE :search OR ' +
+            'educationalSystem.nameClass LIKE :search OR ' +
+            'educationalSystem.studentCategory LIKE :search OR ' +
+            'LOWER(educationalSystem.educationLevels) LIKE LOWER(:search) OR ' +
+            'LOWER(educationalSystem.tuitions) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
+      }
+
+      const [data, total] = await queryBuilder.getManyAndCount();
 
       return {
         data,
@@ -139,12 +152,17 @@ export class EducationalSystemService {
 
   async update(
     id: string,
-    updateEducationalSystemDto: UpdateEducationalSystemDto,
+    { code, ...updateEducationalSystemDto }: UpdateEducationalSystemDto,
   ) {
     try {
       const educationalSystem = await this.findOne(id);
 
       Object.assign(educationalSystem, updateEducationalSystemDto);
+
+      // Convert code string to array if provided
+      if (code) {
+        educationalSystem.code = code.split(',').map((item) => item.trim());
+      }
 
       const updatedEducationalSystem =
         await this.educationalSystemRepository.save(educationalSystem);
@@ -158,7 +176,7 @@ export class EducationalSystemService {
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
           statusCode: HttpStatus.CONFLICT,
-          message: 'Mã hệ đào tạo đã tồn tại',
+          message: 'Hệ đào tạo với cùng trình độ đào tạo và học phí đã tồn tại',
         });
       }
       throw new BadRequestException({
@@ -237,33 +255,42 @@ export class EducationalSystemService {
       } = queryDto;
       const skip = (page - 1) * limit;
 
-      const whereCondition: any = {
-        educationLevels: educationLevels || undefined,
-        tuitions: tuitions || undefined,
-        deletedAt: Not(IsNull()),
-      };
+      const queryBuilder = this.educationalSystemRepository
+        .createQueryBuilder('educationalSystem')
+        .where('educationalSystem.deletedAt IS NOT NULL')
+        .orderBy('educationalSystem.deletedAt', 'DESC')
+        .skip(skip)
+        .take(limit)
+        .withDeleted();
 
-      if (search) {
-        whereCondition.code = ILike(`%${search}%`);
+      // Filter by educationLevels if provided
+      if (educationLevels) {
+        queryBuilder.andWhere(
+          'educationalSystem.educationLevels = :educationLevels',
+          { educationLevels },
+        );
       }
 
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
+      // Filter by tuitions if provided
+      if (tuitions) {
+        queryBuilder.andWhere('educationalSystem.tuitions = :tuitions', {
+          tuitions,
+        });
+      }
 
-      const [data, total] = await this.educationalSystemRepository.findAndCount(
-        {
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            deletedAt: 'DESC',
-          },
-          withDeleted: true,
-        },
-      );
+      // Search across multiple fields
+      if (search) {
+        queryBuilder.andWhere(
+          '(educationalSystem.code LIKE :search OR ' +
+            'educationalSystem.nameClass LIKE :search OR ' +
+            'educationalSystem.studentCategory LIKE :search OR ' +
+            'LOWER(educationalSystem.educationLevels) LIKE LOWER(:search) OR ' +
+            'LOWER(educationalSystem.tuitions) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
+      }
+
+      const [data, total] = await queryBuilder.getManyAndCount();
 
       return {
         data,
@@ -288,18 +315,6 @@ export class EducationalSystemService {
       const { page = 1, limit = 10, search } = queryDto;
       const skip = (page - 1) * limit;
 
-      const whereCondition: any = {};
-
-      if (search) {
-        whereCondition.code = ILike(`%${search}%`);
-      }
-
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
       // Build query for distinct combinations
       const queryBuilder = this.educationalSystemRepository
         .createQueryBuilder('educationalSystem')
@@ -310,9 +325,16 @@ export class EducationalSystemService {
         .orderBy('educationalSystem.educationLevels', 'ASC')
         .addOrderBy('educationalSystem.tuitions', 'ASC');
 
-      // Add where condition if search is provided
-      if (Object.keys(whereCondition).length > 0) {
-        queryBuilder.where(whereCondition);
+      // Add search condition across multiple fields if search is provided
+      if (search) {
+        queryBuilder.where(
+          '(educationalSystem.code LIKE :search OR ' +
+            'educationalSystem.nameClass LIKE :search OR ' +
+            'educationalSystem.studentCategory LIKE :search OR ' +
+            'LOWER(educationalSystem.educationLevels) LIKE LOWER(:search) OR ' +
+            'LOWER(educationalSystem.tuitions) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
       }
 
       // Get total count for pagination
@@ -323,8 +345,15 @@ export class EducationalSystemService {
           'count',
         );
 
-      if (Object.keys(whereCondition).length > 0) {
-        countQuery.where(whereCondition);
+      if (search) {
+        countQuery.where(
+          '(educationalSystem.code LIKE :search OR ' +
+            'educationalSystem.nameClass LIKE :search OR ' +
+            'educationalSystem.studentCategory LIKE :search OR ' +
+            'LOWER(educationalSystem.educationLevels) LIKE LOWER(:search) OR ' +
+            'LOWER(educationalSystem.tuitions) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
       }
 
       const totalResult = await countQuery.getRawOne();

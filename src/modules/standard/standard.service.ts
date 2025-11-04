@@ -123,6 +123,10 @@ export class StandardService {
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
+        isOfficialStandard:
+          filters.isOfficialStandard !== undefined
+            ? filters.isOfficialStandard
+            : undefined,
         startDate: filters.startDate
           ? MoreThanOrEqual(new Date(filters.startDate))
           : undefined,

@@ -22,12 +22,12 @@ export class CreateLectureInvitationMoneyDto {
   money: number;
 
   @ApiProperty({
-    description: 'Hệ đào tạo',
-    example: 'CQ',
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsString()
+  @IsUUID()
   @IsNotEmpty()
-  educationalSystem: string;
+  educationalSystemId: string;
 
   @ApiProperty({
     description: 'ID học hàm/học vị',
