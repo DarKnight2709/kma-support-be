@@ -163,15 +163,35 @@ export class UserService {
       } = queryDto;
       const skip = (page - 1) * limit;
 
+      const whereConditions: any = {
+        facultyDepartmentId: facultyDepartmentId || undefined,
+        subjectId: subjectId || undefined,
+        academicCredentialId: academicCredentialId || undefined,
+        gender: gender || undefined,
+        areTeaching: areTeaching !== undefined ? areTeaching : undefined,
+      };
+
       const [data, total] = await this.userRepository.findAndCount({
-        where: {
-          facultyDepartmentId: facultyDepartmentId || undefined,
-          subjectId: subjectId || undefined,
-          academicCredentialId: academicCredentialId || undefined,
-          gender: gender || undefined,
-          areTeaching: areTeaching !== undefined ? areTeaching : undefined,
-          fullName: search ? ILike(`%${search}%`) : undefined,
-        },
+        where: [
+          {
+            ...whereConditions,
+            fullName: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            ...whereConditions,
+            code: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            ...whereConditions,
+            username: search ? ILike(`%${search}%`) : undefined,
+          },
+        ].filter((condition) => {
+          if (!search) {
+            const { fullName, code, username, ...rest } = condition;
+            return Object.keys(rest).length > 0 ? rest : {};
+          }
+          return condition;
+        }),
         skip,
         take: limit,
         order: {
