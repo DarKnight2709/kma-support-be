@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  forwardRef,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { Client } from 'minio';
 import * as sharp from 'sharp';
+import { UserEntity } from 'src/database/entities/user.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { UserService } from '../user/user.service';
@@ -35,6 +42,7 @@ export class FilesService {
   constructor(
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
+    @Inject(forwardRef(() => UserService))
     private readonly userService: UserService,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
@@ -132,7 +140,7 @@ export class FilesService {
       if (!user) {
         throw new BadRequestException('Không tìm thấy thông tin người dùng');
       }
-      return `${user.facultyDepartment.name}/${user.fullName}`;
+      return `${user.facultyDepartment.name}/${user.code} - ${user.fullName}`;
     } catch (error) {
       this.logger.error('❌ Lỗi khi tạo đường dẫn folder:', error);
       throw new BadRequestException('Không thể tạo đường dẫn folder');
@@ -222,5 +230,106 @@ export class FilesService {
       totalFiles: uploadedFiles.length,
       totalSize,
     };
+  }
+
+  /**
+   * Đổi tên folder của user trên MinIO
+   * @param oldFolderPath Đường dẫn folder cũ
+   * @param newFolderPath Đường dẫn folder mới
+   */
+  async renameFolderOnMinio(
+    oldFolderPath: string,
+    newFolderPath: string,
+  ): Promise<void> {
+    try {
+      this.logger.log(
+        `🔄 Bắt đầu đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`,
+      );
+
+      // Lấy danh sách tất cả objects trong folder cũ
+      const objectsList: string[] = [];
+      const stream = this.minioClient.listObjectsV2(
+        this.bucketName,
+        oldFolderPath,
+        true,
+      );
+
+      for await (const obj of stream) {
+        if (obj.name) {
+          objectsList.push(obj.name);
+        }
+      }
+
+      if (objectsList.length === 0) {
+        this.logger.log(
+          `ℹ️ Không có file nào trong folder ${oldFolderPath}, bỏ qua việc đổi tên`,
+        );
+        return;
+      }
+
+      this.logger.log(
+        `📦 Tìm thấy ${objectsList.length} file(s) cần di chuyển`,
+      );
+
+      // Copy từng file sang folder mới và xóa file cũ
+      for (const oldObjectName of objectsList) {
+        const fileName = oldObjectName.replace(oldFolderPath + '/', '');
+        const newObjectName = `${newFolderPath}/${fileName}`;
+
+        // Copy object sang vị trí mới
+        await this.minioClient.copyObject(
+          this.bucketName,
+          newObjectName,
+          `/${this.bucketName}/${oldObjectName}`,
+        );
+
+        // Xóa object cũ
+        await this.minioClient.removeObject(this.bucketName, oldObjectName);
+
+        this.logger.log(`✅ Di chuyển: ${oldObjectName} -> ${newObjectName}`);
+      }
+
+      this.logger.log(
+        `✅ Hoàn thành đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`,
+      );
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi đổi tên folder trên MinIO:', error);
+      throw new Error('Không thể đổi tên folder trên MinIO');
+    }
+  }
+
+  /**
+   * Xử lý đổi tên folder khi user thay đổi code hoặc fullName
+   * @param userId ID của user
+   * @param oldCode Mã nhân viên cũ
+   * @param oldFullName Tên nhân viên cũ
+   */
+  async handleUserInfoChange(
+    user: UserEntity,
+    oldCode: string,
+    oldFullName: string,
+  ): Promise<void> {
+    try {
+      const facultyDepartmentName = user.facultyDepartment.name;
+      const oldFolderPath = `${facultyDepartmentName}/${oldCode} - ${oldFullName}`;
+      console.log(
+        '🚀 ~ FilesService ~ handleUserInfoChange ~ oldFolderPath:',
+        oldFolderPath,
+      );
+      const newFolderPath = `${facultyDepartmentName}/${user.code} - ${user.fullName}`;
+      console.log(
+        '🚀 ~ FilesService ~ handleUserInfoChange ~ newFolderPath:',
+        newFolderPath,
+      );
+
+      // Chỉ rename nếu folder path thực sự thay đổi
+      if (oldFolderPath !== newFolderPath) {
+        await this.renameFolderOnMinio(oldFolderPath, newFolderPath);
+      }
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi xử lý thay đổi thông tin user:', error);
+      // Không throw error để không ảnh hưởng đến việc update user
+      // Chỉ log lỗi
+    }
   }
 }

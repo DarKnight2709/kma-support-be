@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -14,6 +16,7 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { FilesService } from '../files/files.service';
 import {
   CreateUserDto,
   QueryUserDeletedDto,
@@ -39,6 +42,8 @@ export class UserService {
     @InjectRepository(RoleEntity)
     private readonly roleRepository: Repository<RoleEntity>,
     private readonly hashingService: HashingService,
+    @Inject(forwardRef(() => FilesService))
+    private readonly filesService: FilesService,
   ) {}
 
   async create(createUserDto: CreateUserDto) {
@@ -237,6 +242,9 @@ export class UserService {
         throw new NotFoundException('Không tìm thấy nhân viên');
       }
 
+      const oldCode = user.code;
+      const oldFullName = user.fullName;
+
       const {
         facultyDepartmentId,
         subjectId,
@@ -248,89 +256,116 @@ export class UserService {
       } = updateUserDto;
 
       /** =========================
-       *  Kiểm tra facultyDepartmentId
+       *  BATCH CHECK - Thực hiện tất cả các query cùng lúc
        * ========================= */
+      const [
+        facultyDepartment,
+        subject,
+        academicCredential,
+        exemptionPercentage,
+        roles,
+      ] = await Promise.all([
+        // 1. Kiểm tra facultyDepartmentId
+        facultyDepartmentId
+          ? this.facultyDepartmentRepository.findOne({
+              where: { id: facultyDepartmentId },
+              select: { id: true, isFaculty: true, name: true },
+            })
+          : Promise.resolve(null),
+
+        // 2. Kiểm tra subjectId (chỉ khi có facultyDepartmentId và subjectId)
+        facultyDepartmentId && subjectId
+          ? this.subjectRepository.findOne({
+              where: { id: subjectId, facultyDepartmentId },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+
+        // 3. Kiểm tra academicCredentialId
+        academicCredentialId
+          ? this.academicCredentialRepository.findOne({
+              where: { id: academicCredentialId },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+
+        // 4. Kiểm tra exemptionPercentageId
+        exemptionPercentageId
+          ? this.exemptionPercentageRepository.findOne({
+              where: { id: exemptionPercentageId },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+
+        // 5. Kiểm tra roleIds
+        roleIds?.length
+          ? this.roleRepository.find({
+              where: { id: In([...new Set(roleIds)]) },
+              select: { id: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      /** =========================
+       *  Validate kết quả batch check
+       * ========================= */
+      // Validate facultyDepartment
       if (facultyDepartmentId) {
-        const facultyDepartment =
-          await this.facultyDepartmentRepository.findOne({
-            where: { id: facultyDepartmentId },
-            select: { id: true, isFaculty: true },
-          });
-        if (!facultyDepartment)
+        if (!facultyDepartment) {
           throw new NotFoundException('Không tìm thấy phòng ban/khoa');
+        }
 
         user.facultyDepartmentId = facultyDepartment.id;
+        user.facultyDepartment = facultyDepartment;
 
         if (facultyDepartment.isFaculty) {
-          if (!subjectId)
+          if (!subjectId) {
             throw new BadRequestException(
               'Nhân viên thuộc khoa phải chọn bộ môn',
             );
-
-          const subject = await this.subjectRepository.findOne({
-            where: { id: subjectId, facultyDepartmentId },
-            select: { id: true },
-          });
-          if (!subject)
+          }
+          if (!subject) {
             throw new BadRequestException(
               'Bộ môn không tồn tại hoặc không thuộc khoa được chọn',
             );
-
+          }
           user.subjectId = subject.id;
         } else {
-          if (subjectId)
+          if (subjectId) {
             throw new BadRequestException(
               'Nhân viên thuộc phòng ban không được chọn bộ môn',
             );
+          }
           user.subjectId = null;
         }
       }
 
-      /** =========================
-       *  Kiểm tra academicCredentialId
-       * ========================= */
+      // Validate academicCredential
       if (academicCredentialId) {
-        const academicCredential =
-          await this.academicCredentialRepository.findOne({
-            where: { id: academicCredentialId },
-            select: { id: true },
-          });
-        if (!academicCredential)
+        if (!academicCredential) {
           throw new NotFoundException('Không tìm thấy học hàm/học vị');
-
+        }
         user.academicCredentialId = academicCredential.id;
       }
 
-      /** =========================
-       *  Kiểm tra exemptionPercentageId
-       * ========================= */
+      // Validate exemptionPercentage
       if (exemptionPercentageId) {
-        const exemptionPercentage =
-          await this.exemptionPercentageRepository.findOne({
-            where: { id: exemptionPercentageId },
-            select: { id: true },
-          });
-        if (!exemptionPercentage)
+        if (!exemptionPercentage) {
           throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-
+        }
         user.exemptionPercentageId = exemptionPercentage.id;
-      } else {
+      } else if (exemptionPercentageId === null) {
         user.exemptionPercentageId = null;
       }
 
-      /** =========================
-       *  Kiểm tra roleIds
-       * ========================= */
+      // Validate roles
       if (roleIds?.length) {
         const roleIdsSet = new Set(roleIds);
-        const roles = await this.roleRepository.find({
-          where: { id: In([...roleIdsSet]) },
-          select: { id: true },
-        });
-        if (roles.length !== roleIdsSet.size)
+        if (roles.length !== roleIdsSet.size) {
           throw new NotFoundException('Một số vai trò không tồn tại');
+        }
         user.roles = roles;
-      } else {
+      } else if (roleIds !== undefined) {
         user.roles = [];
       }
 
@@ -352,7 +387,22 @@ export class UserService {
         }
       }
 
-      return await this.userRepository.save(user);
+      const updatedUser = await this.userRepository.save(user);
+
+      /** =========================
+       *  Xử lý đổi tên folder trên MinIO nếu code hoặc fullName thay đổi
+       * ========================= */
+      const codeChanged = oldCode !== user.code;
+      const fullNameChanged = oldFullName !== user.fullName;
+      if (codeChanged || fullNameChanged) {
+        await this.filesService.handleUserInfoChange(
+          updatedUser,
+          oldCode,
+          oldFullName,
+        );
+      }
+
+      return updatedUser;
     } catch (error) {
       if (
         error instanceof NotFoundException ||

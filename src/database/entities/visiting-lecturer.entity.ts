@@ -67,7 +67,8 @@ export class VisitingLecturerEntity extends AuditableEntity {
   @Column({
     name: 'citizen_id',
     length: 50,
-    comment: 'Căn cước công dân (bắt buộc)',
+    comment: 'Căn cước công dân',
+    nullable: true,
   })
   citizenId?: string;
 
