@@ -57,51 +57,26 @@ export class EducationalSystemService {
       const {
         page = 1,
         limit = 10,
-        search,
         educationLevels,
         tuitions,
         includeDeleted = false,
       } = queryDto;
       const skip = (page - 1) * limit;
 
-      const queryBuilder = this.educationalSystemRepository
-        .createQueryBuilder('educationalSystem')
-        .orderBy('educationalSystem.createdAt', 'DESC')
-        .skip(skip)
-        .take(limit);
-
-      if (includeDeleted) {
-        queryBuilder.withDeleted();
-      }
-
-      // Filter by educationLevels if provided
-      if (educationLevels) {
-        queryBuilder.andWhere(
-          'educationalSystem.educationLevels = :educationLevels',
-          { educationLevels },
-        );
-      }
-
-      // Filter by tuitions if provided
-      if (tuitions) {
-        queryBuilder.andWhere('educationalSystem.tuitions = :tuitions', {
-          tuitions,
-        });
-      }
-
-      // Search across multiple fields
-      if (search) {
-        queryBuilder.andWhere(
-          '(educationalSystem.code LIKE :search OR ' +
-            'educationalSystem.nameClass LIKE :search OR ' +
-            'educationalSystem.studentCategory LIKE :search OR ' +
-            'LOWER(educationalSystem.educationLevels) LIKE LOWER(:search) OR ' +
-            'LOWER(educationalSystem.tuitions) LIKE LOWER(:search))',
-          { search: `%${search}%` },
-        );
-      }
-
-      const [data, total] = await queryBuilder.getManyAndCount();
+      const [data, total] = await this.educationalSystemRepository.findAndCount(
+        {
+          where: {
+            educationLevels: educationLevels,
+            tuitions: tuitions,
+          },
+          skip,
+          take: limit,
+          order: {
+            createdAt: 'DESC',
+          },
+          withDeleted: includeDeleted,
+        },
+      );
 
       return {
         data,

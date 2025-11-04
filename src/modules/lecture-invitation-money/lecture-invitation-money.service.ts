@@ -94,8 +94,8 @@ export class LectureInvitationMoneyService {
       const {
         page = 1,
         limit = 10,
-        search,
         academicCredentialId,
+        educationalSystemId,
         includeDeleted = false,
       } = queryDto;
       const skip = (page - 1) * limit;
@@ -104,8 +104,8 @@ export class LectureInvitationMoneyService {
         academicCredentialId: academicCredentialId || undefined,
       };
 
-      if (search) {
-        whereCondition.educationalSystem = ILike(`%${search}%`);
+      if (educationalSystemId) {
+        whereCondition.educationalSystemId = educationalSystemId;
       }
 
       Object.keys(whereCondition).forEach((key) => {

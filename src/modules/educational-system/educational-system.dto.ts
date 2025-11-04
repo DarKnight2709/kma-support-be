@@ -88,14 +88,6 @@ export class QueryEducationalSystemDto {
   limit?: number = 10;
 
   @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong mã, tên lớp và loại sinh viên)',
-    required: false,
-  })
-  @IsOptional()
-  @IsString()
-  search?: string;
-
-  @ApiProperty({
     description: 'Trình độ đào tạo để lọc',
     enum: EducationLevels,
     required: false,

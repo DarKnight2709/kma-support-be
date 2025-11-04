@@ -70,12 +70,12 @@ export class QueryLectureInvitationMoneyDto {
   limit?: number = 10;
 
   @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong hệ đào tạo)',
+    description: 'ID hệ đào tạo để lọc',
     required: false,
   })
   @IsOptional()
   @IsString()
-  search?: string;
+  educationalSystemId?: string;
 
   @ApiProperty({
     description: 'ID học hàm/học vị để lọc',
