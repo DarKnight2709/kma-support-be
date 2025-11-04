@@ -5,6 +5,7 @@ import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { CourseEntity } from './course.entity';
+import { FacultyDepartmentEntity } from './faculty-department.entity';
 
 @Entity('tbl_standards')
 @Unique(['className', 'semester', 'academicYearId'])
@@ -147,4 +148,14 @@ export class StandardEntity extends AuditableEntity {
   @ManyToOne(() => AcademicYearEntity, { eager: true, nullable: true })
   @JoinColumn({ name: 'academic_year_id' })
   academicYear?: AcademicYearEntity | null;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'faculty_department_id', nullable: true })
+  facultyDepartmentId?: string | null;
+
+  @Type(() => FacultyDepartmentEntity)
+  @ManyToOne(() => FacultyDepartmentEntity, { nullable: true, eager: true })
+  @JoinColumn({ name: 'faculty_department_id' })
+  facultyDepartment?: FacultyDepartmentEntity | null;
 }

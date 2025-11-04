@@ -5,6 +5,7 @@ export interface IRequest extends Request {
     id: string;
     username: string;
     fullName: string;
+    facultyDepartmentId: string;
     roles: {
       id: string;
       name: string;
@@ -14,6 +15,13 @@ export interface IRequest extends Request {
         id: string;
         name: string;
       };
+      permissions: {
+        id: string;
+        name: string;
+        path: string;
+        method: string;
+        module: string;
+      }[];
     }[];
   };
 }

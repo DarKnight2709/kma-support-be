@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -14,7 +13,6 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateUserDto,
-  QueryUserDeletedDto,
   QueryUserDto,
   UpdateUserDto,
   UserParamDto,
@@ -39,11 +37,11 @@ export class UserController {
     return this.userService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách nhân viên đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryUserDeletedDto) {
-    return this.userService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách nhân viên đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryUserDeletedDto) {
+  //   return this.userService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết nhân viên' })
@@ -57,12 +55,12 @@ export class UserController {
     return this.userService.update(params.id, updateUserDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm nhân viên' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: UserParamDto) {
-    return this.userService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm nhân viên' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: UserParamDto) {
+  //   return this.userService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn nhân viên' })
@@ -71,10 +69,10 @@ export class UserController {
     return this.userService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục nhân viên đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: UserParamDto) {
-    return this.userService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục nhân viên đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: UserParamDto) {
+  //   return this.userService.restore(params.id);
+  // }
 }

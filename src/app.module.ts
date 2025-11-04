@@ -13,6 +13,7 @@ import { AccountModule } from './modules/account/account.module';
 import { AuditContextInterceptor } from './modules/audit-log/audit-context.interceptor';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BackupModule } from './modules/backup/backup.module';
 import { BuildingModule } from './modules/building/building.module';
 import { ClassroomModule } from './modules/classroom/classroom.module';
 import { CourseModule } from './modules/course/course.module';
@@ -24,19 +25,19 @@ import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money
 import { PermissionModule } from './modules/permission/permission.module';
 import { RoleModule } from './modules/role/role.module';
 import { StandardLectureHoursModule } from './modules/standard-lecture-hours/standard-lecture-hours.module';
+import { StandardModule } from './modules/standard/standard.module';
 import { SubjectModule } from './modules/subject/subject.module';
+import { TimeslotsModule } from './modules/timeslots/timeslots.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
 import { UserModule } from './modules/user/user.module';
 import { VisitingLecturerModule } from './modules/visiting-lecturer/visiting-lecturer.module';
+import { WebsocketModule } from './modules/websocket/websocket.module';
 import { JwtGuard } from './shared/guards/jwt.guard';
+import { PermissionGuard } from './shared/guards/permission.guard';
 import { CompressionMiddleware } from './shared/middlewares/compression.middleware';
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { TimeslotsModule } from './modules/timeslots/timeslots.module';
-import { BackupModule } from './modules/backup/backup.module';
-import { WebsocketModule } from './modules/websocket/websocket.module';
-import { StandardModule } from './modules/standard/standard.module';
 
 @Module({
   imports: [
@@ -84,6 +85,10 @@ import { StandardModule } from './modules/standard/standard.module';
     {
       provide: APP_GUARD,
       useClass: JwtGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: PermissionGuard,
     },
     {
       provide: APP_INTERCEPTOR,

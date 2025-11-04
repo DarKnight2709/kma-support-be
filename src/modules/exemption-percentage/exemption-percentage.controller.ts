@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateExemptionPercentageDto,
   ExemptionPercentageParamDto,
-  QueryExemptionPercentageDeletedDto,
   QueryExemptionPercentageDto,
   UpdateExemptionPercentageDto,
 } from './exemption-percentage.dto';
@@ -41,11 +39,11 @@ export class ExemptionPercentageController {
     return this.exemptionPercentageService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách phần trăm miễn giảm đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryExemptionPercentageDeletedDto) {
-    return this.exemptionPercentageService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách phần trăm miễn giảm đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryExemptionPercentageDeletedDto) {
+  //   return this.exemptionPercentageService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết phần trăm miễn giảm' })
@@ -65,12 +63,12 @@ export class ExemptionPercentageController {
     );
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm phần trăm miễn giảm' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: ExemptionPercentageParamDto) {
-    return this.exemptionPercentageService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm phần trăm miễn giảm' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: ExemptionPercentageParamDto) {
+  //   return this.exemptionPercentageService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phần trăm miễn giảm' })
@@ -79,10 +77,10 @@ export class ExemptionPercentageController {
     return this.exemptionPercentageService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục phần trăm miễn giảm đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: ExemptionPercentageParamDto) {
-    return this.exemptionPercentageService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục phần trăm miễn giảm đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: ExemptionPercentageParamDto) {
+  //   return this.exemptionPercentageService.restore(params.id);
+  // }
 }

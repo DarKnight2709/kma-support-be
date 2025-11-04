@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -14,7 +13,6 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateSubjectDto,
-  QuerySubjectDeletedDto,
   QuerySubjectDto,
   SubjectParamDto,
   UpdateSubjectDto,
@@ -39,11 +37,11 @@ export class SubjectController {
     return this.subjectService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách bộ môn đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QuerySubjectDeletedDto) {
-    return this.subjectService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách bộ môn đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QuerySubjectDeletedDto) {
+  //   return this.subjectService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết bộ môn' })
@@ -60,12 +58,12 @@ export class SubjectController {
     return this.subjectService.update(params.id, updateSubjectDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm bộ môn' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: SubjectParamDto) {
-    return this.subjectService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm bộ môn' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: SubjectParamDto) {
+  //   return this.subjectService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn bộ môn' })
@@ -74,10 +72,10 @@ export class SubjectController {
     return this.subjectService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục bộ môn đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: SubjectParamDto) {
-    return this.subjectService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục bộ môn đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: SubjectParamDto) {
+  //   return this.subjectService.restore(params.id);
+  // }
 }

@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -17,7 +16,6 @@ import {
   ClassroomParamDto,
   CreateClassroomDto,
   QueryClassroomAvailabilityDto,
-  QueryClassroomDeletedDto,
   QueryClassroomDto,
   UpdateClassroomDto,
 } from './classroom.dto';
@@ -41,11 +39,11 @@ export class ClassroomController {
     return this.classroomService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách phòng học đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryClassroomDeletedDto) {
-    return this.classroomService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách phòng học đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryClassroomDeletedDto) {
+  //   return this.classroomService.getDeletedRecords(queryDto);
+  // }
 
   @Get('availability')
   @ApiOperation({
@@ -79,12 +77,12 @@ export class ClassroomController {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm phòng học' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: ClassroomParamDto) {
-    return this.classroomService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm phòng học' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: ClassroomParamDto) {
+  //   return this.classroomService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phòng học' })
@@ -93,10 +91,10 @@ export class ClassroomController {
     return this.classroomService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục phòng học đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: ClassroomParamDto) {
-    return this.classroomService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục phòng học đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: ClassroomParamDto) {
+  //   return this.classroomService.restore(params.id);
+  // }
 }

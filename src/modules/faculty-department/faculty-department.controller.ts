@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateFacultyDepartmentDto,
   FacultyDepartmentParamDto,
-  QueryFacultyDepartmentDeletedDto,
   QueryFacultyDepartmentDto,
   UpdateFacultyDepartmentDto,
 } from './faculty-department.dto';
@@ -41,11 +39,11 @@ export class FacultyDepartmentController {
     return this.facultyDepartmentService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách khoa/phòng ban đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryFacultyDepartmentDeletedDto) {
-    return this.facultyDepartmentService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách khoa/phòng ban đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryFacultyDepartmentDeletedDto) {
+  //   return this.facultyDepartmentService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết khoa/phòng ban' })
@@ -65,12 +63,12 @@ export class FacultyDepartmentController {
     );
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm khoa/phòng ban' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: FacultyDepartmentParamDto) {
-    return this.facultyDepartmentService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm khoa/phòng ban' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: FacultyDepartmentParamDto) {
+  //   return this.facultyDepartmentService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn khoa/phòng ban' })
@@ -79,12 +77,12 @@ export class FacultyDepartmentController {
     return this.facultyDepartmentService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục khoa/phòng ban đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: FacultyDepartmentParamDto) {
-    return this.facultyDepartmentService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục khoa/phòng ban đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: FacultyDepartmentParamDto) {
+  //   return this.facultyDepartmentService.restore(params.id);
+  // }
 
   // @Post('merge-faculties')
   // @ApiOperation({

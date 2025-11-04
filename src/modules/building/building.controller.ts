@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   BuildingParamDto,
   CreateBuildingDto,
-  QueryBuildingDeletedDto,
   QueryBuildingDto,
   UpdateBuildingDto,
 } from './building.dto';
@@ -39,11 +37,11 @@ export class BuildingController {
     return this.buildingService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách tòa nhà đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryBuildingDeletedDto) {
-    return this.buildingService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách tòa nhà đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryBuildingDeletedDto) {
+  //   return this.buildingService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết tòa nhà' })
@@ -60,12 +58,12 @@ export class BuildingController {
     return this.buildingService.update(params.id, updateBuildingDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm tòa nhà' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: BuildingParamDto) {
-    return this.buildingService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm tòa nhà' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: BuildingParamDto) {
+  //   return this.buildingService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn tòa nhà' })
@@ -74,10 +72,10 @@ export class BuildingController {
     return this.buildingService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục tòa nhà đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: BuildingParamDto) {
-    return this.buildingService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục tòa nhà đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: BuildingParamDto) {
+  //   return this.buildingService.restore(params.id);
+  // }
 }

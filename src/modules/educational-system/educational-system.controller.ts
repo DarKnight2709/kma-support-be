@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateEducationalSystemDto,
   EducationalSystemParamDto,
-  QueryEducationalSystemDeletedDto,
   QueryEducationalSystemDto,
   QueryEducationalSystemOptionsDto,
   UpdateEducationalSystemDto,
@@ -42,11 +40,11 @@ export class EducationalSystemController {
     return this.educationalSystemService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách hệ đào tạo đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryEducationalSystemDeletedDto) {
-    return this.educationalSystemService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách hệ đào tạo đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryEducationalSystemDeletedDto) {
+  //   return this.educationalSystemService.getDeletedRecords(queryDto);
+  // }
 
   @Get('options')
   @ApiOperation({
@@ -74,12 +72,12 @@ export class EducationalSystemController {
     );
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm hệ đào tạo' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: EducationalSystemParamDto) {
-    return this.educationalSystemService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm hệ đào tạo' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: EducationalSystemParamDto) {
+  //   return this.educationalSystemService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn hệ đào tạo' })
@@ -88,10 +86,10 @@ export class EducationalSystemController {
     return this.educationalSystemService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục hệ đào tạo đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: EducationalSystemParamDto) {
-    return this.educationalSystemService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục hệ đào tạo đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: EducationalSystemParamDto) {
+  //   return this.educationalSystemService.restore(params.id);
+  // }
 }

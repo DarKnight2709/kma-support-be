@@ -12,6 +12,7 @@ import {
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { CourseEntity } from './course.entity';
+import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TimeSlotEntity } from './timeslot.entity';
 
 @Entity('tbl_timetables')
@@ -155,4 +156,14 @@ export class TimetableEntity extends AuditableEntity {
   @ManyToOne(() => AcademicYearEntity, { eager: true })
   @JoinColumn({ name: 'academic_year_id' })
   academicYear!: AcademicYearEntity;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'faculty_department_id', nullable: true })
+  facultyDepartmentId?: string | null;
+
+  @Type(() => FacultyDepartmentEntity)
+  @ManyToOne(() => FacultyDepartmentEntity, { nullable: true, eager: true })
+  @JoinColumn({ name: 'faculty_department_id' })
+  facultyDepartment?: FacultyDepartmentEntity | null;
 }

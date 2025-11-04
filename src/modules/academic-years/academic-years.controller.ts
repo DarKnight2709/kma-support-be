@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   AcademicYearParamDto,
   CreateAcademicYearDto,
-  QueryAcademicYearDeletedDto,
   QueryAcademicYearDto,
   UpdateAcademicYearDto,
 } from './academic-years.dto';
@@ -39,11 +37,11 @@ export class AcademicYearsController {
     return this.academicYearsService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách năm học đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryAcademicYearDeletedDto) {
-    return this.academicYearsService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách năm học đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryAcademicYearDeletedDto) {
+  //   return this.academicYearsService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết năm học' })
@@ -60,12 +58,12 @@ export class AcademicYearsController {
     return this.academicYearsService.update(params.id, updateAcademicYearDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm năm học' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: AcademicYearParamDto) {
-    return this.academicYearsService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm năm học' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: AcademicYearParamDto) {
+  //   return this.academicYearsService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn năm học' })
@@ -74,10 +72,10 @@ export class AcademicYearsController {
     return this.academicYearsService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục năm học đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: AcademicYearParamDto) {
-    return this.academicYearsService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục năm học đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: AcademicYearParamDto) {
+  //   return this.academicYearsService.restore(params.id);
+  // }
 }

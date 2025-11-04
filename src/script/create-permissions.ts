@@ -2,6 +2,8 @@ import { INestApplication, Logger, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { NestFactory } from '@nestjs/core';
 import { PermissionService } from 'src/modules/permission/permission.service';
+import { IS_PROTECTED_KEY } from 'src/shared/decorators/protected.decorator';
+import { IS_PUBLIC_KEY } from 'src/shared/decorators/public.decorator';
 import { IRouteInfo } from 'src/shared/types';
 import { AppModule } from '../app.module';
 
@@ -85,6 +87,31 @@ function getRoutesInfo(app: INestApplication): IRouteInfo[] {
           const httpMethodCode = Reflect.getMetadata(METHOD_METADATA, method);
 
           if (methodPath !== undefined && httpMethodCode !== undefined) {
+            // Kiểm tra xem controller hoặc method có được đánh dấu IsPublic hoặc IsProtected không
+            const isPublicOnController = Reflect.getMetadata(
+              IS_PUBLIC_KEY,
+              controllerRef,
+            );
+            const isPublicOnMethod = Reflect.getMetadata(IS_PUBLIC_KEY, method);
+            const isProtectedOnController = Reflect.getMetadata(
+              IS_PROTECTED_KEY,
+              controllerRef,
+            );
+            const isProtectedOnMethod = Reflect.getMetadata(
+              IS_PROTECTED_KEY,
+              method,
+            );
+
+            // Bỏ qua nếu có decorator IsPublic hoặc IsProtected
+            if (
+              isPublicOnController ||
+              isPublicOnMethod ||
+              isProtectedOnController ||
+              isProtectedOnMethod
+            ) {
+              return;
+            }
+
             const fullPath = buildFullPath(controllerPath, methodPath);
 
             // Convert method code to string

@@ -103,6 +103,11 @@ export class CreateStandardDto {
   @IsOptional()
   @IsUUID()
   academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
 }
 
 export class UpdateStandardDto extends PartialType(
@@ -152,11 +157,11 @@ export class StandardQueryDto {
   // ========== THÊM FILTER THEO DEPARTMENT ==========
   @ApiPropertyOptional({
     description: 'Tìm kiếm theo khoa/bộ môn',
-    example: 'Khoa CB',
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @IsString()
-  department?: string;
+  @IsUUID()
+  facultyDepartmentId?: string;
   // =================================================
 
   @ApiPropertyOptional({ description: 'Số trang', default: 1 })

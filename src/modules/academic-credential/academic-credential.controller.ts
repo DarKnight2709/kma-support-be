@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   AcademicCredentialParamDto,
   CreateAcademicCredentialDto,
-  QueryAcademicCredentialDeletedDto,
   QueryAcademicCredentialDto,
   UpdateAcademicCredentialDto,
 } from './academic-credential.dto';
@@ -41,11 +39,11 @@ export class AcademicCredentialController {
     return this.academicCredentialService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách học hàm/học vị đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryAcademicCredentialDeletedDto) {
-    return this.academicCredentialService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách học hàm/học vị đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryAcademicCredentialDeletedDto) {
+  //   return this.academicCredentialService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết học hàm/học vị' })
@@ -65,12 +63,12 @@ export class AcademicCredentialController {
     );
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm học hàm/học vị' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: AcademicCredentialParamDto) {
-    return this.academicCredentialService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm học hàm/học vị' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: AcademicCredentialParamDto) {
+  //   return this.academicCredentialService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học hàm/học vị' })
@@ -79,10 +77,10 @@ export class AcademicCredentialController {
     return this.academicCredentialService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục học hàm/học vị đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: AcademicCredentialParamDto) {
-    return this.academicCredentialService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục học hàm/học vị đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: AcademicCredentialParamDto) {
+  //   return this.academicCredentialService.restore(params.id);
+  // }
 }

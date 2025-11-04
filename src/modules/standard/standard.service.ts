@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
@@ -35,6 +36,8 @@ export class StandardService {
     private readonly courseRepository: Repository<CourseEntity>,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(FacultyDepartmentEntity)
+    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -119,6 +122,7 @@ export class StandardService {
         courseId: filters.courseId || undefined,
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
+        facultyDepartmentId: filters.facultyDepartmentId || undefined,
         startDate: filters.startDate
           ? MoreThanOrEqual(new Date(filters.startDate))
           : undefined,
@@ -176,6 +180,7 @@ export class StandardService {
     const {
       courseId,
       academicYearId,
+      facultyDepartmentId,
       actualHours,
       studentCount,
       className,
@@ -245,6 +250,7 @@ export class StandardService {
           .then((year) => {
             if (!year) throw new NotFoundException('Năm học không tồn tại');
             standard.academicYearId = year.id;
+            standard.academicYear = year;
           }),
       );
     }
@@ -256,6 +262,23 @@ export class StandardService {
           .then((course) => {
             if (!course) throw new NotFoundException('Học phần không tồn tại');
             standard.courseId = course.id;
+            standard.course = course;
+          }),
+      );
+    }
+
+    if (
+      facultyDepartmentId &&
+      facultyDepartmentId !== standard.facultyDepartmentId
+    ) {
+      entitiesToCheck.push(
+        this.facultyDepartmentRepository
+          .findOne({ where: { id: facultyDepartmentId } })
+          .then((facultyDepartment) => {
+            if (!facultyDepartment)
+              throw new NotFoundException('Khoa/phòng ban không tồn tại');
+            standard.facultyDepartmentId = facultyDepartment.id;
+            standard.facultyDepartment = facultyDepartment;
           }),
       );
     }
@@ -460,6 +483,7 @@ export class StandardService {
             endDate: item.endDate,
             courseId,
             academicYearId,
+            facultyDepartmentId: course?.facultyDepartmentId || undefined,
           };
 
           standardsToProcess.push({ index, data: item, dto: createDto });

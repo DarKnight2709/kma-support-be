@@ -126,6 +126,11 @@ export class CreateTimetableDto {
   @ApiProperty({ description: 'ID năm học' })
   @IsUUID()
   academicYearId!: string;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
 }
 
 export class UpdateTimetableDto extends PartialType(
@@ -166,6 +171,16 @@ export class TimetableQueryDto {
   @IsOptional()
   @IsString()
   className?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
+  @IsOptional()
+  @IsString()
+  lecturerName?: string;
 
   @ApiPropertyOptional({ description: 'Số trang', default: 1 })
   @IsOptional()

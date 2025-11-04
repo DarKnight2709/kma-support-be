@@ -8,6 +8,7 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { TimetableEntity } from 'src/database/entities/timetable.entity';
@@ -41,8 +42,8 @@ export class TimetableService {
     private readonly courseRepository: Repository<CourseEntity>,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepository: Repository<StandardEntity>,
+    @InjectRepository(FacultyDepartmentEntity)
+    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
   ) {}
@@ -298,6 +299,10 @@ export class TimetableService {
         courseId: filters.courseId || undefined,
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
+        facultyDepartmentId: filters.facultyDepartmentId || undefined,
+        lecturerName: filters.lecturerName
+          ? ILike(`%${filters.lecturerName}%`)
+          : undefined,
         startDate: filters.startDate
           ? MoreThanOrEqual(new Date(filters.startDate))
           : undefined,
@@ -354,6 +359,7 @@ export class TimetableService {
     const {
       courseId,
       academicYearId,
+      facultyDepartmentId,
       actualHours,
       studentCount,
       className,
@@ -423,6 +429,7 @@ export class TimetableService {
           .then((year) => {
             if (!year) throw new NotFoundException('Năm học không tồn tại');
             timetable.academicYearId = year.id;
+            timetable.academicYear = year;
           }),
       );
     }
@@ -434,6 +441,23 @@ export class TimetableService {
           .then((course) => {
             if (!course) throw new NotFoundException('Học phần không tồn tại');
             timetable.courseId = course.id;
+            timetable.course = course;
+          }),
+      );
+    }
+
+    if (
+      facultyDepartmentId &&
+      facultyDepartmentId !== timetable.facultyDepartmentId
+    ) {
+      entitiesToCheck.push(
+        this.facultyDepartmentRepository
+          .findOne({ where: { id: facultyDepartmentId } })
+          .then((facultyDepartment) => {
+            if (!facultyDepartment)
+              throw new NotFoundException('Khoa/phòng ban không tồn tại');
+            timetable.facultyDepartmentId = facultyDepartment.id;
+            timetable.facultyDepartment = facultyDepartment;
           }),
       );
     }
@@ -561,6 +585,7 @@ export class TimetableService {
             detailTimeSlots: item.detailTimeSlots,
             courseId: course.id,
             academicYearId: year.id,
+            facultyDepartmentId: course.facultyDepartmentId || undefined,
           };
 
           timetablesToProcess.push({ index, data: item, dto: createDto });
@@ -676,6 +701,12 @@ export class TimetableService {
         where: {
           isStandard: false,
         },
+        relations: {
+          facultyDepartment: true,
+          course: {
+            facultyDepartment: true,
+          },
+        },
       });
 
       for (const timetable of timetables) {
@@ -713,6 +744,10 @@ export class TimetableService {
             lecturerName: timetable.lecturerName,
             courseId: timetable.courseId || undefined,
             academicYearId: timetable.academicYearId || undefined,
+            facultyDepartmentId:
+              timetable.facultyDepartmentId ||
+              timetable.course.facultyDepartmentId ||
+              undefined,
           };
 
           // Tạo standard entity

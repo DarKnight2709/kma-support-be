@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CourseParamDto,
   CreateCourseDto,
-  QueryCourseDeletedDto,
   QueryCourseDto,
   UpdateCourseDto,
 } from './course.dto';
@@ -39,11 +37,11 @@ export class CourseController {
     return this.courseService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách học phần đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryCourseDeletedDto) {
-    return this.courseService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách học phần đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryCourseDeletedDto) {
+  //   return this.courseService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết học phần' })
@@ -60,12 +58,12 @@ export class CourseController {
     return this.courseService.update(params.id, updateCourseDto);
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm học phần' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: CourseParamDto) {
-    return this.courseService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm học phần' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: CourseParamDto) {
+  //   return this.courseService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học phần' })
@@ -74,10 +72,10 @@ export class CourseController {
     return this.courseService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục học phần đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: CourseParamDto) {
-    return this.courseService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục học phần đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: CourseParamDto) {
+  //   return this.courseService.restore(params.id);
+  // }
 }

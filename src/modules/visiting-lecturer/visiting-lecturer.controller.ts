@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -15,7 +14,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
-  QueryVisitingLecturerDeletedDto,
   QueryVisitingLecturerDto,
   RejectionActionDto,
   UpdateVisitingLecturerDto,
@@ -43,11 +41,11 @@ export class VisitingLecturerController {
     return this.visitingLecturerService.findAll(queryDto);
   }
 
-  @Get('deleted')
-  @ApiOperation({ summary: 'Lấy danh sách giảng viên mời đã xóa mềm' })
-  getDeletedRecords(@Query() queryDto: QueryVisitingLecturerDeletedDto) {
-    return this.visitingLecturerService.getDeletedRecords(queryDto);
-  }
+  // @Get('deleted')
+  // @ApiOperation({ summary: 'Lấy danh sách giảng viên mời đã xóa mềm' })
+  // getDeletedRecords(@Query() queryDto: QueryVisitingLecturerDeletedDto) {
+  //   return this.visitingLecturerService.getDeletedRecords(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết giảng viên mời' })
@@ -67,12 +65,12 @@ export class VisitingLecturerController {
     );
   }
 
-  @Delete(':id/soft')
-  @ApiOperation({ summary: 'Xóa mềm giảng viên mời' })
-  @HttpCode(HttpStatus.OK)
-  softDelete(@Param() params: VisitingLecturerParamDto) {
-    return this.visitingLecturerService.softRemove(params.id);
-  }
+  // @Delete(':id/soft')
+  // @ApiOperation({ summary: 'Xóa mềm giảng viên mời' })
+  // @HttpCode(HttpStatus.OK)
+  // softDelete(@Param() params: VisitingLecturerParamDto) {
+  //   return this.visitingLecturerService.softRemove(params.id);
+  // }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn giảng viên mời' })
@@ -81,12 +79,12 @@ export class VisitingLecturerController {
     return this.visitingLecturerService.hardRemove(params.id);
   }
 
-  @Patch(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục giảng viên mời đã xóa mềm' })
-  @HttpCode(HttpStatus.OK)
-  restore(@Param() params: VisitingLecturerParamDto) {
-    return this.visitingLecturerService.restore(params.id);
-  }
+  // @Patch(':id/restore')
+  // @ApiOperation({ summary: 'Khôi phục giảng viên mời đã xóa mềm' })
+  // @HttpCode(HttpStatus.OK)
+  // restore(@Param() params: VisitingLecturerParamDto) {
+  //   return this.visitingLecturerService.restore(params.id);
+  // }
 
   // === APPROVAL ENDPOINTS ===
 

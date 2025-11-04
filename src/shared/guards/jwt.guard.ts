@@ -6,21 +6,17 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { VERSION_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { ClsService } from 'nestjs-cls';
-import { PermissionEntity } from 'src/database/entities/permission.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { AuditContext } from 'src/modules/audit-log/subscribers/audit-log.subscriber';
 import { DataSource } from 'typeorm';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { MyClsStore } from '../interfaces/my-cls-store.interface';
-import { ConfigService } from '../services/config.service';
 import { IRequest } from '../types';
 import { RsaKeyManager } from '../utils/RsaKeyManager';
-import buildFullPath from '../utils/buildFullPath';
 
 export interface JwtPayload {
   sub: string;
@@ -39,7 +35,6 @@ export class JwtGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly cls: ClsService<MyClsStore>,
     private readonly dataSource: DataSource,
-    private readonly configService: ConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -47,12 +42,6 @@ export class JwtGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    const apiPrefix = this.configService.get('API_PREFIX');
-    const defaultApiVersion = this.configService.get('API_DEFAULT_VERSION');
-    const apiVersion = this.reflector.getAllAndOverride<string>(
-      VERSION_METADATA,
-      [context.getHandler(), context.getClass()],
-    );
 
     if (isPublic) {
       return true;
@@ -76,6 +65,7 @@ export class JwtGuard implements CanActivate {
           id: true,
           fullName: true,
           username: true,
+          facultyDepartmentId: true,
           roles: {
             id: true,
             name: true,
@@ -85,12 +75,24 @@ export class JwtGuard implements CanActivate {
               id: true,
               name: true,
             },
+            permissions: {
+              id: true,
+              name: true,
+              path: true,
+              method: true,
+              module: true,
+            },
           },
         },
         relations: {
           roles: {
             scopeFacultyDepartment: true,
+            permissions: true,
           },
+        },
+        cache: {
+          id: `user:${payload.sub}`,
+          milliseconds: 3600000,
         },
       });
 
@@ -98,43 +100,12 @@ export class JwtGuard implements CanActivate {
         throw new UnauthorizedException('Vui lòng đăng nhập để tiếp tục');
       }
 
-      // Kiểm tra user có quyền truy cập endpoint này không
-      const permissionsSet = new Set<string>();
-      const activeRoles = user.roles.filter((role) => role.isActive);
-      for (const role of activeRoles) {
-        const permissions = await this.dataSource
-          .getRepository(PermissionEntity)
-          .find({
-            where: { roles: { id: role.id } },
-            cache: {
-              id: `role:${role.id}:permissions`,
-              milliseconds: 3600000,
-            },
-          });
-        permissions.forEach((permission) => {
-          permissionsSet.add(`${permission.method}:${permission.path}`);
-        });
-      }
-
-      const version = apiVersion || defaultApiVersion;
-      const defaultPath = buildFullPath(apiPrefix, `v${String(version)}`);
-      const pathSerialized = request.route.path.replace(defaultPath, '');
-
-      const hasPermission = permissionsSet.has(
-        `${request.method}:${pathSerialized}`,
-      );
-
-      if (!hasPermission) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện hành động này',
-        );
-      }
-
       // Gán thông tin user vào request
       request.user = {
         id: payload.sub,
         username: payload.username,
         fullName: user.fullName,
+        facultyDepartmentId: user.facultyDepartmentId,
         roles: user.roles,
       };
 
@@ -143,6 +114,7 @@ export class JwtGuard implements CanActivate {
           id: payload.sub,
           username: payload.username,
           fullName: user.fullName,
+          facultyDepartmentId: user.facultyDepartmentId,
           roles: user.roles,
         },
         ipAddress: request.ip,
