@@ -15,7 +15,6 @@ import {
   CreateEducationalSystemDto,
   EducationalSystemParamDto,
   QueryEducationalSystemDto,
-  QueryEducationalSystemOptionsDto,
   UpdateEducationalSystemDto,
 } from './educational-system.dto';
 import { EducationalSystemService } from './educational-system.service';
@@ -46,13 +45,13 @@ export class EducationalSystemController {
   //   return this.educationalSystemService.getDeletedRecords(queryDto);
   // }
 
-  @Get('options')
-  @ApiOperation({
-    summary: 'Lấy danh sách options hệ đào tạo (educationLevels và tuitions)',
-  })
-  getOptions(@Query() queryDto: QueryEducationalSystemOptionsDto) {
-    return this.educationalSystemService.getOptions(queryDto);
-  }
+  // @Get('options')
+  // @ApiOperation({
+  //   summary: 'Lấy danh sách options hệ đào tạo (educationLevels và tuitions)',
+  // })
+  // getOptions(@Query() queryDto: QueryEducationalSystemOptionsDto) {
+  //   return this.educationalSystemService.getOptions(queryDto);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết hệ đào tạo' })
