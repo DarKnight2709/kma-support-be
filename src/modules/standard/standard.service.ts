@@ -11,6 +11,7 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   DataSource,
@@ -150,6 +151,85 @@ export class StandardService {
           facultyDepartment: true,
         },
         academicYear: true,
+        facultyDepartment: true,
+        firstLecturer: true,
+        secondLecturer: true,
+        firstVisitingLecturer: {
+          academicCredential: true,
+        },
+        secondVisitingLecturer: {
+          academicCredential: true,
+        },
+        educationalSystem: true,
+      },
+      select: {
+        id: true,
+        className: true,
+        semester: true,
+        studentCount: true,
+        theoryHours: true,
+        classType: true,
+        crowdClassCoefficient: true,
+        actualHours: true,
+        standardHours: true,
+        overtimeCoefficient: true,
+        startDate: true,
+        endDate: true,
+        lecturerName: true,
+        isOfficialStandard: true,
+        facultyApproved: true,
+        trainingApproved: true,
+        officeApproved: true,
+        notes: true,
+        firstLecturerId: true,
+        secondLecturerId: true,
+        firstVisitingLecturerId: true,
+        secondVisitingLecturerId: true,
+        isFirstVisitingLecturer: true,
+        isSecondVisitingLecturer: true,
+        educationalSystem: {
+          id: true,
+          educationLevels: true,
+          tuitions: true,
+        },
+        firstLecturer: {
+          id: true,
+          fullName: true,
+        },
+        secondLecturer: {
+          id: true,
+          fullName: true,
+        },
+        firstVisitingLecturer: {
+          id: true,
+          fullName: true,
+          academicCredential: {
+            id: true,
+            name: true,
+          },
+        },
+        secondVisitingLecturer: {
+          id: true,
+          fullName: true,
+          academicCredential: {
+            id: true,
+            name: true,
+          },
+        },
+        academicYear: {
+          id: true,
+          yearCode: true,
+        },
+        course: {
+          id: true,
+          courseCode: true,
+          courseName: true,
+          facultyDepartment: {
+            id: true,
+            name: true,
+            code: true,
+          },
+        },
       },
       skip,
       take: limit,
@@ -349,6 +429,8 @@ export class StandardService {
   /**
    * Cập nhật quy chuẩn chính thức
    * Chỉ cho phép cập nhật: giảng viên, khoa, hệ đào tạo, ngày bắt đầu, ngày kết thúc
+   * Giảng viên chỉ có thể là người có trong lecturerName (TKB)
+   * Số lượng giảng viên: Cao học/NCS = 2, còn lại = 1
    */
   async updateOfficialStandard(
     id: string,
@@ -373,6 +455,61 @@ export class StandardService {
     if (!standard.isOfficialStandard) {
       throw new ConflictException(
         'Chỉ có thể cập nhật quy chuẩn đã được ban hành chính thức',
+      );
+    }
+
+    // Parse danh sách giảng viên được phép từ TKB
+    const allowedLecturers = this.parseAllowedLecturers(standard.lecturerName);
+
+    // Lấy educational system để kiểm tra số lượng giảng viên
+    let educationalSystem = standard.educationalSystem;
+    if (updateDto.educationalSystemId !== undefined) {
+      if (updateDto.educationalSystemId) {
+        const newSystem = await this.educationalSystemRepository.findOne({
+          where: { id: updateDto.educationalSystemId },
+        });
+        if (newSystem) {
+          educationalSystem = newSystem;
+        }
+      } else {
+        educationalSystem = null;
+      }
+    }
+
+    // Kiểm tra số lượng giảng viên theo hệ đào tạo
+    const allowTwoLecturers =
+      educationalSystem &&
+      (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
+        educationalSystem.educationLevels === EducationLevels.PhdStudent);
+
+    // Đếm số giảng viên đang cập nhật
+    let lecturerCount = 0;
+    if (updateDto.firstLecturerId !== undefined) {
+      lecturerCount = updateDto.firstLecturerId ? 1 : 0;
+    } else if (standard.firstLecturerId || standard.firstVisitingLecturerId) {
+      lecturerCount = 1;
+    }
+
+    if (updateDto.secondLecturerId !== undefined) {
+      if (updateDto.secondLecturerId) lecturerCount++;
+    } else if (standard.secondLecturerId || standard.secondVisitingLecturerId) {
+      if (lecturerCount > 0) lecturerCount++;
+    }
+
+    // Validate số lượng giảng viên
+    if (!allowTwoLecturers && lecturerCount > 1) {
+      throw new ConflictException(
+        `Hệ đào tạo "${educationalSystem?.nameClass || 'Đại học'}" chỉ cho phép tối đa 1 giảng viên`,
+      );
+    }
+
+    if (
+      !allowTwoLecturers &&
+      updateDto.secondLecturerId !== undefined &&
+      updateDto.secondLecturerId !== null
+    ) {
+      throw new ConflictException(
+        `Hệ đào tạo "${educationalSystem?.nameClass || 'Đại học'}" không cho phép có giảng viên phụ`,
       );
     }
 
@@ -401,6 +538,18 @@ export class StandardService {
                     'Giảng viên mời chính không tồn tại',
                   );
                 }
+                // Kiểm tra giảng viên có trong danh sách TKB không
+                if (
+                  !this.isLecturerAllowed(
+                    lecturer.fullName,
+                    allowedLecturers,
+                    true,
+                  )
+                ) {
+                  throw new ConflictException(
+                    `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                  );
+                }
                 standard.firstVisitingLecturerId = lecturer.id;
                 standard.firstLecturerId = null;
                 standard.isFirstVisitingLecturer = true;
@@ -415,6 +564,18 @@ export class StandardService {
                 if (!user) {
                   throw new NotFoundException(
                     'Giảng viên cơ hữu chính không tồn tại',
+                  );
+                }
+                // Kiểm tra giảng viên có trong danh sách TKB không
+                if (
+                  !this.isLecturerAllowed(
+                    user.fullName,
+                    allowedLecturers,
+                    false,
+                  )
+                ) {
+                  throw new ConflictException(
+                    `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
                   );
                 }
                 standard.firstLecturerId = user.id;
@@ -448,6 +609,18 @@ export class StandardService {
                     'Giảng viên mời phụ không tồn tại',
                   );
                 }
+                // Kiểm tra giảng viên có trong danh sách TKB không
+                if (
+                  !this.isLecturerAllowed(
+                    lecturer.fullName,
+                    allowedLecturers,
+                    true,
+                  )
+                ) {
+                  throw new ConflictException(
+                    `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                  );
+                }
                 standard.secondVisitingLecturerId = lecturer.id;
                 standard.secondLecturerId = null;
                 standard.isSecondVisitingLecturer = true;
@@ -462,6 +635,18 @@ export class StandardService {
                 if (!user) {
                   throw new NotFoundException(
                     'Giảng viên cơ hữu phụ không tồn tại',
+                  );
+                }
+                // Kiểm tra giảng viên có trong danh sách TKB không
+                if (
+                  !this.isLecturerAllowed(
+                    user.fullName,
+                    allowedLecturers,
+                    false,
+                  )
+                ) {
+                  throw new ConflictException(
+                    `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
                   );
                 }
                 standard.secondLecturerId = user.id;
@@ -946,14 +1131,28 @@ export class StandardService {
 
       for (const standard of standards) {
         try {
-          // 1. Xử lý giảng viên
+          // 1. Parse educational system từ className trước
+          const educationalSystemId = this.extractEducationalSystemId(
+            standard.className,
+            educationalSystemMap,
+          );
+
+          let educationalSystem: EducationalSystemEntity | undefined;
+          if (educationalSystemId) {
+            educationalSystem = allEducationalSystems.find(
+              (sys) => sys.id === educationalSystemId,
+            );
+          }
+
+          // 2. Xử lý giảng viên với educational system
           const lecturerInfo = this.assignLecturers(
             standard.lecturerName,
             userMap,
             visitingLecturerMap,
+            educationalSystem,
           );
 
-          // 2. Lấy khoa từ course
+          // 3. Lấy khoa từ course
           if (
             standard.course?.facultyDepartmentId &&
             !standard.facultyDepartmentId
@@ -961,14 +1160,7 @@ export class StandardService {
             standard.facultyDepartmentId = standard.course.facultyDepartmentId;
           }
 
-          // 3. Parse educational system từ className
-          const educationalSystemId =
-            this.extractEducationalSystemId(
-              standard.className,
-              educationalSystemMap,
-            ) || null;
-
-          // Assign values
+          // 4. Assign values
           standard.firstLecturerId = lecturerInfo.firstLecturerId;
           standard.firstVisitingLecturerId =
             lecturerInfo.firstVisitingLecturerId;
@@ -981,7 +1173,7 @@ export class StandardService {
           standard.isSecondVisitingLecturer =
             lecturerInfo.isSecondVisitingLecturer;
 
-          standard.educationalSystemId = educationalSystemId;
+          standard.educationalSystemId = educationalSystemId || null;
           standard.isOfficialStandard = true;
 
           standardsToUpdate.push(standard);
@@ -1190,12 +1382,16 @@ export class StandardService {
 
   /**
    * Gán giảng viên vào first và second
-   * Logic mới: isFirstVisitingLecturer/isSecondVisitingLecturer = true nếu là GVM, false nếu là GV cơ hữu
+   * Logic:
+   * - Nếu lecturerName = "Giảng viên mời" → isFirstVisitingLecturer = true
+   * - Nếu hệ đào tạo là Cao học hoặc Nghiên cứu sinh → Cho phép 2 giảng viên
+   * - Nếu hệ khác → Chỉ lấy giảng viên đầu tiên
    */
   private assignLecturers(
     lecturerName: string | undefined,
     userMap: Map<string, UserEntity>,
     visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+    educationalSystem?: EducationalSystemEntity,
   ): {
     firstLecturerId: string | null;
     firstVisitingLecturerId: string | null;
@@ -1213,15 +1409,26 @@ export class StandardService {
       isSecondVisitingLecturer: false,
     };
 
+    // Trường hợp đặc biệt: "Giảng viên mời"
     if (
-      !lecturerName ||
-      lecturerName.trim() === '' ||
+      lecturerName &&
       lecturerName.trim().toLowerCase() === 'giảng viên mời'
     ) {
+      result.isFirstVisitingLecturer = true;
+      return result;
+    }
+
+    if (!lecturerName || lecturerName.trim() === '') {
       return result;
     }
 
     const lecturers = this.parseLecturerNames(lecturerName);
+
+    // Kiểm tra xem có cho phép 2 giảng viên không
+    const allowTwoLecturers =
+      educationalSystem &&
+      (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
+        educationalSystem.educationLevels === EducationLevels.PhdStudent);
 
     // Assign first lecturer
     if (lecturers.length > 0) {
@@ -1242,8 +1449,8 @@ export class StandardService {
       }
     }
 
-    // Assign second lecturer
-    if (lecturers.length > 1) {
+    // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
+    if (allowTwoLecturers && lecturers.length > 1) {
       const second = lecturers[1];
       const found = this.findLecturerByName(
         second.name,
@@ -1269,23 +1476,30 @@ export class StandardService {
    * VD: "An toàn cho IoT-2-24 (CHAT1101)" => tìm hệ đào tạo có code "CHAT1101", "CHAT", "CH", hoặc "C"
    *     "Khóa học (A20C8D701)_103" => tìm "A20C8D701"
    *     "Môn học (Bồi dưỡng cho ATB01)" => tìm "ATB01"
+   *     "Giáo dục thể chất 5-1-25 (C8D701)-bóng đá" => tìm "C8D701"
    * Ưu tiên khớp chính xác nhất (CHAT1101 > CHAT > CH > C)
    */
   private extractEducationalSystemId(
     className: string,
     educationalSystemMap: Map<string, EducationalSystemEntity>,
   ): string | undefined {
-    // Extract phần trong ngoặc cuối cùng
-    const matches = className.match(/\(([^)]+)\)$/);
-    if (!matches) {
+    // Extract TẤT CẢ các phần trong ngoặc, lấy phần cuối cùng
+    const allMatches = className.match(/\(([^)]+)\)/g);
+    if (!allMatches || allMatches.length === 0) {
       return undefined;
     }
 
-    const contentInBracket = matches[1].trim();
+    // Lấy ngoặc cuối cùng và loại bỏ dấu ngoặc
+    const lastMatch = allMatches[allMatches.length - 1];
+    const contentInBracket = lastMatch
+      .replace(/[()]/g, '')
+      .trim()
+      .toUpperCase();
 
     // Extract tất cả các mã code có thể có trong chuỗi
-    // Pattern: chữ in hoa theo sau bởi chữ/số (VD: CHAT1101, ATB01, CH5L, C)
-    const codePatterns = contentInBracket.match(/[A-Z]+[A-Z0-9]*/g);
+    // Pattern: bắt đầu bằng CHỮ, theo sau bởi chữ/số (VD: CHAT1101, C8D701, ATB01, CH5L, C)
+    // Sử dụng word boundary hoặc tách theo các ký tự đặc biệt
+    const codePatterns = contentInBracket.match(/[A-Z][A-Z0-9]*/g);
 
     if (!codePatterns || codePatterns.length === 0) {
       return undefined;
@@ -1314,5 +1528,58 @@ export class StandardService {
     }
 
     return undefined;
+  }
+
+  /**
+   * Parse danh sách giảng viên được phép từ lecturerName (TKB)
+   * Return: Danh sách tên giảng viên đã được normalize
+   */
+  private parseAllowedLecturers(
+    lecturerName: string | undefined,
+  ): Array<{ name: string; isVisiting: boolean }> {
+    if (
+      !lecturerName ||
+      lecturerName.trim() === '' ||
+      lecturerName.trim().toLowerCase() === 'giảng viên mời'
+    ) {
+      // Nếu là "Giảng viên mời" thì cho phép tất cả
+      return [];
+    }
+
+    return this.parseLecturerNames(lecturerName);
+  }
+
+  /**
+   * Kiểm tra xem giảng viên có trong danh sách allowed không
+   * Sử dụng fuzzy matching để so sánh tên
+   */
+  private isLecturerAllowed(
+    lecturerFullName: string,
+    allowedLecturers: Array<{ name: string; isVisiting: boolean }>,
+    isVisiting: boolean,
+  ): boolean {
+    // Nếu danh sách rỗng (TKB = "Giảng viên mời") thì cho phép tất cả
+    if (allowedLecturers.length === 0) {
+      return true;
+    }
+
+    const normalizedFullName = this.normalizeLecturerName(lecturerFullName);
+
+    for (const allowed of allowedLecturers) {
+      // Kiểm tra loại giảng viên phải match
+      if (allowed.isVisiting !== isVisiting) {
+        continue;
+      }
+
+      // So sánh tên với fuzzy matching (2 chiều)
+      if (
+        this.isNameMatch(normalizedFullName, allowed.name) ||
+        this.isNameMatch(allowed.name, normalizedFullName)
+      ) {
+        return true;
+      }
+    }
+
+    return false;
   }
 }
