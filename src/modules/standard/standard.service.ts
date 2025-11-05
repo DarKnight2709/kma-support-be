@@ -6,8 +6,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { UserEntity } from 'src/database/entities/user.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   DataSource,
@@ -21,9 +24,11 @@ import {
 } from 'typeorm';
 import {
   CreateStandardDto,
+  PublishOfficialStandardsDto,
   StandardQueryDto,
   StandardUploadDataDto,
   StandardUploadDto,
+  UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
 
@@ -38,6 +43,12 @@ export class StandardService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(FacultyDepartmentEntity)
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectRepository(VisitingLecturerEntity)
+    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
+    @InjectRepository(EducationalSystemEntity)
+    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -180,7 +191,14 @@ export class StandardService {
     id: string,
     updateStandardDto: UpdateStandardDto,
   ): Promise<StandardEntity> {
-    const standard = await this.findOne(id);
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: false },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy quy chuẩn');
+    }
+
     const {
       courseId,
       academicYearId,
@@ -317,10 +335,198 @@ export class StandardService {
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.standardRepository.delete(id);
-    if (result.affected === 0) {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: false },
+    });
+
+    if (!standard) {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
+
+    await this.standardRepository.delete(standard.id);
+  }
+
+  /**
+   * Cập nhật quy chuẩn chính thức
+   * Chỉ cho phép cập nhật: giảng viên, khoa, hệ đào tạo, ngày bắt đầu, ngày kết thúc
+   */
+  async updateOfficialStandard(
+    id: string,
+    updateDto: UpdateOfficialStandardDto,
+  ): Promise<StandardEntity> {
+    // Tìm quy chuẩn
+    const standard = await this.standardRepository.findOne({
+      where: { id },
+      relations: {
+        course: true,
+        academicYear: true,
+        facultyDepartment: true,
+        educationalSystem: true,
+      },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy quy chuẩn');
+    }
+
+    // Kiểm tra xem có phải quy chuẩn chính thức không
+    if (!standard.isOfficialStandard) {
+      throw new ConflictException(
+        'Chỉ có thể cập nhật quy chuẩn đã được ban hành chính thức',
+      );
+    }
+
+    // Batch validate các ID nếu được cung cấp
+    const validationPromises: Promise<any>[] = [];
+
+    // Validate firstLecturerId
+    if (updateDto.firstLecturerId !== undefined) {
+      if (updateDto.firstLecturerId === null) {
+        // Xóa giảng viên chính
+        standard.firstLecturerId = null;
+        standard.firstVisitingLecturerId = null;
+        standard.isFirstVisitingLecturer = false;
+      } else {
+        // Có ID giảng viên, kiểm tra loại dựa vào isFirstVisitingLecturer
+        const isVisiting = updateDto.isFirstVisitingLecturer === true;
+
+        if (isVisiting) {
+          // Là giảng viên mời
+          validationPromises.push(
+            this.visitingLecturerRepository
+              .findOne({ where: { id: updateDto.firstLecturerId } })
+              .then((lecturer) => {
+                if (!lecturer) {
+                  throw new NotFoundException(
+                    'Giảng viên mời chính không tồn tại',
+                  );
+                }
+                standard.firstVisitingLecturerId = lecturer.id;
+                standard.firstLecturerId = null;
+                standard.isFirstVisitingLecturer = true;
+              }),
+          );
+        } else {
+          // Là giảng viên cơ hữu
+          validationPromises.push(
+            this.userRepository
+              .findOne({ where: { id: updateDto.firstLecturerId } })
+              .then((user) => {
+                if (!user) {
+                  throw new NotFoundException(
+                    'Giảng viên cơ hữu chính không tồn tại',
+                  );
+                }
+                standard.firstLecturerId = user.id;
+                standard.firstVisitingLecturerId = null;
+                standard.isFirstVisitingLecturer = false;
+              }),
+          );
+        }
+      }
+    }
+
+    // Validate secondLecturerId
+    if (updateDto.secondLecturerId !== undefined) {
+      if (updateDto.secondLecturerId === null) {
+        // Xóa giảng viên phụ
+        standard.secondLecturerId = null;
+        standard.secondVisitingLecturerId = null;
+        standard.isSecondVisitingLecturer = false;
+      } else {
+        // Có ID giảng viên, kiểm tra loại dựa vào isSecondVisitingLecturer
+        const isVisiting = updateDto.isSecondVisitingLecturer === true;
+
+        if (isVisiting) {
+          // Là giảng viên mời
+          validationPromises.push(
+            this.visitingLecturerRepository
+              .findOne({ where: { id: updateDto.secondLecturerId } })
+              .then((lecturer) => {
+                if (!lecturer) {
+                  throw new NotFoundException(
+                    'Giảng viên mời phụ không tồn tại',
+                  );
+                }
+                standard.secondVisitingLecturerId = lecturer.id;
+                standard.secondLecturerId = null;
+                standard.isSecondVisitingLecturer = true;
+              }),
+          );
+        } else {
+          // Là giảng viên cơ hữu
+          validationPromises.push(
+            this.userRepository
+              .findOne({ where: { id: updateDto.secondLecturerId } })
+              .then((user) => {
+                if (!user) {
+                  throw new NotFoundException(
+                    'Giảng viên cơ hữu phụ không tồn tại',
+                  );
+                }
+                standard.secondLecturerId = user.id;
+                standard.secondVisitingLecturerId = null;
+                standard.isSecondVisitingLecturer = false;
+              }),
+          );
+        }
+      }
+    }
+
+    // Validate facultyDepartmentId
+    if (updateDto.facultyDepartmentId !== undefined) {
+      if (updateDto.facultyDepartmentId === null) {
+        standard.facultyDepartmentId = null;
+      } else {
+        validationPromises.push(
+          this.facultyDepartmentRepository
+            .findOne({ where: { id: updateDto.facultyDepartmentId } })
+            .then((department) => {
+              if (!department) {
+                throw new NotFoundException('Khoa/phòng ban không tồn tại');
+              }
+              standard.facultyDepartmentId = department.id;
+            }),
+        );
+      }
+    }
+
+    // Validate educationalSystemId
+    if (updateDto.educationalSystemId !== undefined) {
+      if (updateDto.educationalSystemId === null) {
+        standard.educationalSystemId = null;
+      } else {
+        validationPromises.push(
+          this.educationalSystemRepository
+            .findOne({ where: { id: updateDto.educationalSystemId } })
+            .then((system) => {
+              if (!system) {
+                throw new NotFoundException('Hệ đào tạo không tồn tại');
+              }
+              standard.educationalSystemId = system.id;
+            }),
+        );
+      }
+    }
+
+    // Chờ tất cả validation hoàn thành
+    if (validationPromises.length > 0) {
+      await Promise.all(validationPromises);
+    }
+
+    // Cập nhật ngày bắt đầu và ngày kết thúc
+    if (updateDto.startDate !== undefined) {
+      standard.startDate =
+        updateDto.startDate === null ? null : new Date(updateDto.startDate);
+    }
+
+    if (updateDto.endDate !== undefined) {
+      standard.endDate =
+        updateDto.endDate === null ? null : new Date(updateDto.endDate);
+    }
+
+    // Lưu thay đổi
+    return await this.standardRepository.save(standard);
   }
 
   async uploadFromWord(uploadDto: StandardUploadDto): Promise<{
@@ -655,5 +861,458 @@ export class StandardService {
       default:
         return KyHoc.KI_2_2;
     }
+  }
+
+  /**
+   * Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức
+   */
+  async publishOfficialStandards(dto: PublishOfficialStandardsDto): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{ standardId: string; className: string; error: string }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        standardId: string;
+        className: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      // Lấy tất cả quy chuẩn dự kiến theo filter
+      const whereConditions: any = {
+        isOfficialStandard: false,
+      };
+
+      if (dto.academicYearId) {
+        whereConditions.academicYearId = dto.academicYearId;
+      }
+
+      if (dto.semester) {
+        whereConditions.semester = dto.semester;
+      }
+
+      const standards = await manager.find(StandardEntity, {
+        where: whereConditions,
+        relations: {
+          course: {
+            facultyDepartment: true,
+          },
+        },
+      });
+
+      if (standards.length === 0) {
+        return results;
+      }
+
+      // Pre-load tất cả educational systems để tối ưu
+      const allEducationalSystems = await manager.find(EducationalSystemEntity);
+
+      // Tạo map để tra cứu nhanh theo code
+      const educationalSystemMap = new Map<string, EducationalSystemEntity>();
+      allEducationalSystems.forEach((sys) => {
+        sys.code.forEach((code) => {
+          educationalSystemMap.set(code.toUpperCase(), sys);
+        });
+      });
+
+      // Load TẤT CẢ giảng viên cơ hữu và giảng viên mời để dùng fuzzy matching
+      // Không query theo tên cụ thể vì tên trong TKB có thể viết tắt
+      const [users, visitingLecturers] = await Promise.all([
+        manager.find(UserEntity, {
+          select: ['id', 'fullName'],
+        }),
+        manager.find(VisitingLecturerEntity, {
+          select: ['id', 'fullName'],
+        }),
+      ]);
+
+      // Tạo map với key là fullName đã normalize để tìm kiếm nhanh hơn
+      const userMap = new Map(
+        users.map((u) => [this.normalizeLecturerName(u.fullName), u]),
+      );
+      const visitingLecturerMap = new Map(
+        visitingLecturers.map((v) => [
+          this.normalizeLecturerName(v.fullName),
+          v,
+        ]),
+      );
+
+      // Xử lý từng quy chuẩn
+      const standardsToUpdate: StandardEntity[] = [];
+
+      for (const standard of standards) {
+        try {
+          // 1. Xử lý giảng viên
+          const lecturerInfo = this.assignLecturers(
+            standard.lecturerName,
+            userMap,
+            visitingLecturerMap,
+          );
+
+          // 2. Lấy khoa từ course
+          if (
+            standard.course?.facultyDepartmentId &&
+            !standard.facultyDepartmentId
+          ) {
+            standard.facultyDepartmentId = standard.course.facultyDepartmentId;
+          }
+
+          // 3. Parse educational system từ className
+          const educationalSystemId =
+            this.extractEducationalSystemId(
+              standard.className,
+              educationalSystemMap,
+            ) || null;
+
+          // Assign values
+          standard.firstLecturerId = lecturerInfo.firstLecturerId;
+          standard.firstVisitingLecturerId =
+            lecturerInfo.firstVisitingLecturerId;
+          standard.isFirstVisitingLecturer =
+            lecturerInfo.isFirstVisitingLecturer;
+
+          standard.secondLecturerId = lecturerInfo.secondLecturerId;
+          standard.secondVisitingLecturerId =
+            lecturerInfo.secondVisitingLecturerId;
+          standard.isSecondVisitingLecturer =
+            lecturerInfo.isSecondVisitingLecturer;
+
+          standard.educationalSystemId = educationalSystemId;
+          standard.isOfficialStandard = true;
+
+          standardsToUpdate.push(standard);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            standardId: standard.id,
+            className: standard.className,
+            error: error.message,
+          });
+        }
+      }
+
+      // Batch update tất cả quy chuẩn
+      if (standardsToUpdate.length > 0) {
+        await manager.save(StandardEntity, standardsToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  /**
+   * Parse tên giảng viên từ chuỗi lecturerName
+   * Có thể có 1 hoặc 2 giảng viên, cách nhau bằng dấu ; hoặc ,
+   * Nếu kết thúc bằng "(GVM)" thì là giảng viên mời
+   * Loại bỏ học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
+   * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
+   */
+  private parseLecturerNames(
+    lecturerName: string,
+  ): Array<{ name: string; isVisiting: boolean }> {
+    if (!lecturerName || lecturerName.trim() === '') {
+      return [];
+    }
+
+    // Split by ; or ,
+    const parts = lecturerName.split(/[;,+]/);
+    const result: Array<{ name: string; isVisiting: boolean }> = [];
+
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
+        continue;
+      }
+
+      const isVisiting = trimmed.endsWith('(GVM)');
+      let name = isVisiting
+        ? trimmed.substring(0, trimmed.length - 5).trim()
+        : trimmed;
+
+      // Loại bỏ học hàm/học vị
+      name = this.removeAcademicTitles(name);
+
+      // Normalize tên (loại bỏ dấu thừa)
+      name = this.normalizeLecturerName(name);
+
+      if (name) {
+        result.push({ name, isVisiting });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Loại bỏ học hàm/học vị khỏi tên giảng viên
+   * VD: "TS. Nguyễn Văn A" => "Nguyễn Văn A"
+   *     "GS.TS. Trần Thị B" => "Trần Thị B"
+   */
+  private removeAcademicTitles(name: string): string {
+    if (!name) return name;
+
+    // Danh sách các học hàm/học vị phổ biến
+    // Pattern: bắt đầu với học hàm/học vị, theo sau bởi dấu cách hoặc không có gì
+    const titlePattern =
+      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+
+    // Loại bỏ tất cả các học hàm/học vị ở đầu (có thể có nhiều)
+    let cleanedName = name;
+    let previousName = '';
+
+    // Lặp cho đến khi không còn học hàm/học vị nào ở đầu
+    while (cleanedName !== previousName) {
+      previousName = cleanedName;
+      cleanedName = cleanedName.replace(titlePattern, '').trim();
+    }
+
+    return cleanedName;
+  }
+
+  /**
+   * Normalize tên giảng viên: loại bỏ dấu thừa, khoảng trắng thừa
+   * VD: " Nguyễn Văn A, " => "Nguyễn Văn A"
+   */
+  private normalizeLecturerName(name: string): string {
+    if (!name) return name;
+
+    // Loại bỏ dấu phẩy, chấm, khoảng trắng ở đầu và cuối
+    let normalized = name.trim().replace(/^[,.\s]+|[,.\s]+$/g, '');
+
+    // Loại bỏ nhiều khoảng trắng liên tiếp thành 1 khoảng trắng
+    normalized = normalized.replace(/\s+/g, ' ');
+
+    return normalized;
+  }
+
+  /**
+   * Tìm giảng viên với tên có thể viết tắt
+   * VD: "Hoàng Thanh Nam" có thể match với "Hoàng.T. Nam", "H.T. Nam"
+   * Map key đã được normalize, nên cần so sánh cả chiều ngược lại
+   */
+  private findLecturerByName(
+    name: string,
+    userMap: Map<string, UserEntity>,
+    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+    isVisiting: boolean,
+  ): { user?: UserEntity; visitingLecturer?: VisitingLecturerEntity } {
+    const targetMap = isVisiting ? visitingLecturerMap : userMap;
+
+    // Normalize tên tìm kiếm
+    const normalizedSearchName = this.normalizeLecturerName(name);
+
+    // 1. Thử exact match trước
+    const exactMatch = targetMap.get(normalizedSearchName);
+    if (exactMatch) {
+      return isVisiting
+        ? { visitingLecturer: exactMatch as VisitingLecturerEntity }
+        : { user: exactMatch as UserEntity };
+    }
+
+    // 2. Thử tìm với pattern viết tắt
+    // VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
+    // VD: "Hoàng Thanh Nam" match với "Hoàng.T. Nam" (reverse)
+    for (const [normalizedFullName, entity] of targetMap.entries()) {
+      // So sánh 2 chiều vì không biết tên nào viết tắt
+      if (
+        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
+        this.isNameMatch(normalizedFullName, normalizedSearchName)
+      ) {
+        return isVisiting
+          ? { visitingLecturer: entity as VisitingLecturerEntity }
+          : { user: entity as UserEntity };
+      }
+    }
+
+    return {};
+  }
+
+  /**
+   * Kiểm tra xem 2 tên có match không (xử lý viết tắt)
+   * VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
+   *     "H.T.Nam" match với "Hoàng Thanh Nam"
+   *     "Hoàng.T.Nam" match với "Hoàng Thanh Nam"
+   */
+  private isNameMatch(abbreviatedName: string, fullName: string): boolean {
+    // Normalize cả 2 tên
+    const abbr = abbreviatedName.toLowerCase().trim();
+    const full = fullName.toLowerCase().trim();
+
+    // Nếu giống nhau hoàn toàn
+    if (abbr === full) return true;
+
+    // Split tên viết tắt - xử lý cả pattern có và không có khoảng trắng
+    // VD: "H.T.Nam" hoặc "H.T. Nam" hoặc "Hoàng.T.Nam"
+    let abbrParts: string[];
+    if (abbr.includes('.')) {
+      // Nếu có dấu chấm, split theo dấu chấm và khoảng trắng
+      // Replace multiple dots/spaces with single space, then split
+      const normalized = abbr
+        .replace(/\.\s*/g, '.') // Normalize ". " thành "."
+        .replace(/\./g, ' ') // Replace "." thành " "
+        .replace(/\s+/g, ' '); // Multiple spaces thành single space
+      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
+    } else {
+      abbrParts = abbr.split(/\s+/);
+    }
+
+    // Split tên đầy đủ
+    const fullParts = full.split(/\s+/);
+
+    // Nếu số từ khác nhau thì không match
+    if (abbrParts.length !== fullParts.length) return false;
+
+    // Kiểm tra từng từ
+    for (let i = 0; i < abbrParts.length; i++) {
+      const abbrWord = abbrParts[i].toLowerCase();
+      const fullWord = fullParts[i].toLowerCase();
+
+      // Nếu là chữ viết tắt (1 ký tự) thì chỉ cần check ký tự đầu
+      if (abbrWord.length === 1) {
+        if (fullWord[0] !== abbrWord[0]) {
+          return false;
+        }
+      } else {
+        // Nếu không phải viết tắt thì phải giống nhau
+        if (abbrWord !== fullWord) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
+   * Gán giảng viên vào first và second
+   * Logic mới: isFirstVisitingLecturer/isSecondVisitingLecturer = true nếu là GVM, false nếu là GV cơ hữu
+   */
+  private assignLecturers(
+    lecturerName: string | undefined,
+    userMap: Map<string, UserEntity>,
+    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+  ): {
+    firstLecturerId: string | null;
+    firstVisitingLecturerId: string | null;
+    isFirstVisitingLecturer: boolean;
+    secondLecturerId: string | null;
+    secondVisitingLecturerId: string | null;
+    isSecondVisitingLecturer: boolean;
+  } {
+    const result = {
+      firstLecturerId: null as string | null,
+      firstVisitingLecturerId: null as string | null,
+      isFirstVisitingLecturer: false,
+      secondLecturerId: null as string | null,
+      secondVisitingLecturerId: null as string | null,
+      isSecondVisitingLecturer: false,
+    };
+
+    if (
+      !lecturerName ||
+      lecturerName.trim() === '' ||
+      lecturerName.trim().toLowerCase() === 'giảng viên mời'
+    ) {
+      return result;
+    }
+
+    const lecturers = this.parseLecturerNames(lecturerName);
+
+    // Assign first lecturer
+    if (lecturers.length > 0) {
+      const first = lecturers[0];
+      const found = this.findLecturerByName(
+        first.name,
+        userMap,
+        visitingLecturerMap,
+        first.isVisiting,
+      );
+
+      if (first.isVisiting && found.visitingLecturer) {
+        result.firstVisitingLecturerId = found.visitingLecturer.id;
+        result.isFirstVisitingLecturer = true;
+      } else if (!first.isVisiting && found.user) {
+        result.firstLecturerId = found.user.id;
+        result.isFirstVisitingLecturer = false;
+      }
+    }
+
+    // Assign second lecturer
+    if (lecturers.length > 1) {
+      const second = lecturers[1];
+      const found = this.findLecturerByName(
+        second.name,
+        userMap,
+        visitingLecturerMap,
+        second.isVisiting,
+      );
+
+      if (second.isVisiting && found.visitingLecturer) {
+        result.secondVisitingLecturerId = found.visitingLecturer.id;
+        result.isSecondVisitingLecturer = true;
+      } else if (!second.isVisiting && found.user) {
+        result.secondLecturerId = found.user.id;
+        result.isSecondVisitingLecturer = false;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Trích xuất educational system ID từ className
+   * VD: "An toàn cho IoT-2-24 (CHAT1101)" => tìm hệ đào tạo có code "CHAT1101", "CHAT", "CH", hoặc "C"
+   *     "Khóa học (A20C8D701)_103" => tìm "A20C8D701"
+   *     "Môn học (Bồi dưỡng cho ATB01)" => tìm "ATB01"
+   * Ưu tiên khớp chính xác nhất (CHAT1101 > CHAT > CH > C)
+   */
+  private extractEducationalSystemId(
+    className: string,
+    educationalSystemMap: Map<string, EducationalSystemEntity>,
+  ): string | undefined {
+    // Extract phần trong ngoặc cuối cùng
+    const matches = className.match(/\(([^)]+)\)$/);
+    if (!matches) {
+      return undefined;
+    }
+
+    const contentInBracket = matches[1].trim();
+
+    // Extract tất cả các mã code có thể có trong chuỗi
+    // Pattern: chữ in hoa theo sau bởi chữ/số (VD: CHAT1101, ATB01, CH5L, C)
+    const codePatterns = contentInBracket.match(/[A-Z]+[A-Z0-9]*/g);
+
+    if (!codePatterns || codePatterns.length === 0) {
+      return undefined;
+    }
+
+    // Thử match với từng code tìm được (ưu tiên code dài nhất)
+    // Sort theo độ dài giảm dần
+    const sortedCodes = [...new Set(codePatterns)].sort(
+      (a, b) => b.length - a.length,
+    );
+
+    for (const code of sortedCodes) {
+      // Thử khớp chính xác trước
+      if (educationalSystemMap.has(code)) {
+        return educationalSystemMap.get(code)!.id;
+      }
+
+      // Thử khớp theo độ dài giảm dần để tìm prefix dài nhất
+      // VD: CHAT1101 => thử CHAT110, CHAT11, CHAT1, CHAT, CHA, CH, C
+      for (let len = code.length - 1; len >= 1; len--) {
+        const prefix = code.substring(0, len);
+        if (educationalSystemMap.has(prefix)) {
+          return educationalSystemMap.get(prefix)!.id;
+        }
+      }
+    }
+
+    return undefined;
   }
 }

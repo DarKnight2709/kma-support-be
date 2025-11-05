@@ -4,10 +4,12 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { StandardController } from './standard.controller';
 import { StandardService } from './standard.service';
 import { StandardWordParserService } from './word-parser.service';
@@ -23,6 +25,8 @@ import { StandardWordParserService } from './word-parser.service';
       ClassroomEntity,
       FacultyDepartmentEntity,
       UserEntity,
+      VisitingLecturerEntity,
+      EducationalSystemEntity,
     ]),
   ],
   controllers: [StandardController],

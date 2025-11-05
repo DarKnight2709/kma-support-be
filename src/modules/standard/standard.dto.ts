@@ -303,3 +303,93 @@ export class StandardUploadDto {
   @Type(() => StandardUploadDataDto)
   data!: StandardUploadDataDto[];
 }
+
+export class PublishOfficialStandardsDto {
+  @ApiPropertyOptional({
+    description:
+      'ID năm học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả năm học)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Kỳ học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả kỳ học)',
+    enum: KyHoc,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+}
+
+export class UpdateOfficialStandardDto {
+  @ApiPropertyOptional({
+    description:
+      'ID giảng viên chính (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isFirstVisitingLecturer)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  firstLecturerId?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Giảng viên chính có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isFirstVisitingLecturer?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'ID giảng viên phụ (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isSecondVisitingLecturer)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  secondLecturerId?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Giảng viên phụ có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isSecondVisitingLecturer?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Ngày bắt đầu',
+    example: '2025-01-15',
+  })
+  @IsOptional()
+  @IsDateString()
+  startDate?: Date | string | null;
+
+  @ApiPropertyOptional({
+    description: 'Ngày kết thúc',
+    example: '2025-05-30',
+  })
+  @IsOptional()
+  @IsDateString()
+  endDate?: Date | string | null;
+}

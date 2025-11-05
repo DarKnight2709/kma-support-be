@@ -25,8 +25,10 @@ import {
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import {
   CreateStandardDto,
+  PublishOfficialStandardsDto,
   StandardQueryDto,
   StandardUploadDto,
+  UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
 import { StandardService } from './standard.service';
@@ -94,6 +96,19 @@ export class StandardController {
     return await this.standardService.uploadFromWord(uploadDto);
   }
 
+  @Post('publish-official')
+  @ApiOperation({
+    summary: 'Ban hành quy chuẩn chính thức',
+    description:
+      'Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức. ' +
+      'Tự động map giảng viên, khoa, hệ đào tạo và cập nhật isOfficialStandard = true. ' +
+      'Có thể lọc theo năm học và kỳ học, nếu không truyền gì sẽ chuyển toàn bộ quy chuẩn dự kiến.',
+  })
+  @HttpCode(HttpStatus.OK)
+  async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
+    return await this.standardService.publishOfficialStandards(dto);
+  }
+
   @Get(':id')
   @ApiOperation({
     summary: 'Lấy thông tin quy chuẩn theo ID',
@@ -113,6 +128,24 @@ export class StandardController {
     @Body() updateStandardDto: UpdateStandardDto,
   ): Promise<StandardEntity> {
     return await this.standardService.update(id, updateStandardDto);
+  }
+
+  @Patch('official/:id')
+  @ApiOperation({
+    summary: 'Cập nhật quy chuẩn chính thức',
+    description:
+      'Chỉ cho phép cập nhật: ' +
+      '• Giảng viên giảng dạy: truyền firstLecturerId/secondLecturerId kèm với isFirstVisitingLecturer/isSecondVisitingLecturer để xác định loại giảng viên (true = GVM, false = cơ hữu). ' +
+      '• Khoa (facultyDepartmentId), Hệ đào tạo (educationalSystemId), Ngày bắt đầu (startDate), Ngày kết thúc (endDate). ' +
+      '• Không cho phép cập nhật lecturerName và các field khác.',
+  })
+  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
+  @HttpCode(HttpStatus.OK)
+  async updateOfficialStandard(
+    @Param('id') id: string,
+    @Body() updateDto: UpdateOfficialStandardDto,
+  ): Promise<StandardEntity> {
+    return await this.standardService.updateOfficialStandard(id, updateDto);
   }
 
   @Delete(':id')
