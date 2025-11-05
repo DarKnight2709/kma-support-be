@@ -154,12 +154,8 @@ export class StandardService {
         facultyDepartment: true,
         firstLecturer: true,
         secondLecturer: true,
-        firstVisitingLecturer: {
-          academicCredential: true,
-        },
-        secondVisitingLecturer: {
-          academicCredential: true,
-        },
+        firstVisitingLecturer: true,
+        secondVisitingLecturer: true,
         educationalSystem: true,
       },
       select: {
@@ -203,18 +199,10 @@ export class StandardService {
         firstVisitingLecturer: {
           id: true,
           fullName: true,
-          academicCredential: {
-            id: true,
-            name: true,
-          },
         },
         secondVisitingLecturer: {
           id: true,
           fullName: true,
-          academicCredential: {
-            id: true,
-            name: true,
-          },
         },
         academicYear: {
           id: true,
@@ -229,6 +217,11 @@ export class StandardService {
             name: true,
             code: true,
           },
+        },
+        facultyDepartment: {
+          id: true,
+          name: true,
+          code: true,
         },
       },
       skip,
