@@ -158,6 +158,33 @@ export class VisitingLecturerService {
           subject: true,
           academicCredential: true,
         },
+        select: {
+          id: true,
+          fullName: true,
+          code: true,
+          email: true,
+          phone: true,
+          createdAt: true,
+          facultyDepartment: {
+            id: true,
+            name: true,
+            code: true,
+          },
+          subject: {
+            id: true,
+            code: true,
+            name: true,
+          },
+          academicCredential: {
+            id: true,
+            name: true,
+          },
+          areTeaching: true,
+          trainingApproved: true,
+          facultyApproved: true,
+          academyApproved: true,
+          notes: true,
+        },
       });
 
       return {

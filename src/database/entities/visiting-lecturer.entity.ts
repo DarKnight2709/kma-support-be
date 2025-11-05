@@ -258,7 +258,7 @@ export class VisitingLecturerEntity extends AuditableEntity {
   })
   academicCredentialId: string;
 
-  @ManyToOne(() => AcademicCredentialsEntity, { eager: true })
+  @ManyToOne(() => AcademicCredentialsEntity)
   @JoinColumn({ name: 'academic_credential_id' })
   academicCredential: AcademicCredentialsEntity;
 

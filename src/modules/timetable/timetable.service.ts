@@ -321,6 +321,40 @@ export class TimetableService {
       order: {
         className: 'ASC',
       },
+      select: {
+        id: true,
+        className: true,
+        semester: true,
+        studentCount: true,
+        theoryHours: true,
+        classType: true,
+        crowdClassCoefficient: true,
+        actualHours: true,
+        overtimeCoefficient: true,
+        standardHours: true,
+        lecturerName: true,
+        startDate: true,
+        endDate: true,
+        facultyDepartment: {
+          id: true,
+          name: true,
+          code: true,
+        },
+        academicYear: {
+          id: true,
+          yearCode: true,
+        },
+        course: {
+          id: true,
+          courseCode: true,
+          courseName: true,
+          facultyDepartment: {
+            id: true,
+            name: true,
+            code: true,
+          },
+        },
+      },
     });
 
     return {
