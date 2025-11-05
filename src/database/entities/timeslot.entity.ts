@@ -55,7 +55,9 @@ export class TimeSlotEntity extends AuditableEntity {
   })
   timetableId!: string;
 
-  @ManyToOne(() => TimetableEntity, (timetable) => timetable.timeSlots)
+  @ManyToOne(() => TimetableEntity, (timetable) => timetable.timeSlots, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'timetable_id' })
   timetable!: TimetableEntity;
 }

@@ -175,7 +175,11 @@ export class StandardEntity extends AuditableEntity {
   courseId?: string | null;
 
   @Type(() => CourseEntity)
-  @ManyToOne(() => CourseEntity, { eager: true, nullable: true })
+  @ManyToOne(() => CourseEntity, {
+    eager: true,
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'course_id' })
   course?: CourseEntity | null;
 
@@ -189,7 +193,11 @@ export class StandardEntity extends AuditableEntity {
   academicYearId?: string | null;
 
   @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity, { eager: true, nullable: true })
+  @ManyToOne(() => AcademicYearEntity, {
+    eager: true,
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'academic_year_id' })
   academicYear?: AcademicYearEntity | null;
 
@@ -199,7 +207,11 @@ export class StandardEntity extends AuditableEntity {
   facultyDepartmentId?: string | null;
 
   @Type(() => FacultyDepartmentEntity)
-  @ManyToOne(() => FacultyDepartmentEntity, { nullable: true, eager: true })
+  @ManyToOne(() => FacultyDepartmentEntity, {
+    nullable: true,
+    eager: true,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment?: FacultyDepartmentEntity | null;
 }

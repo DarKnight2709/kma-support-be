@@ -5,7 +5,6 @@ import { Gender } from 'src/shared/enums/gender.enum';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
-import { ExemptionPercentageEntity } from './exemption-percentage.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SubjectEntity } from './subject.entity';
 import { UserEntity } from './user.entity';
@@ -235,17 +234,6 @@ export class VisitingLecturerEntity extends AuditableEntity {
     comment: 'Ghi chú',
   })
   notes: string;
-
-  @Column({
-    name: 'exemption_percentage_id',
-    comment: 'Phần trăm miễn giảm',
-    nullable: true,
-  })
-  exemptionPercentageId: string | null;
-
-  @ManyToOne(() => ExemptionPercentageEntity)
-  @JoinColumn({ name: 'exemption_percentage_id' })
-  exemptionPercentage: ExemptionPercentageEntity;
 
   @ApiHideProperty()
   @Exclude()

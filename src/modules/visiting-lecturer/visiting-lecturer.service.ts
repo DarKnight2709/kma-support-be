@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
-import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
@@ -34,8 +33,6 @@ export class VisitingLecturerService {
     private readonly subjectRepository: Repository<SubjectEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
-    @InjectRepository(ExemptionPercentageEntity)
-    private readonly exemptionPercentageRepository: Repository<ExemptionPercentageEntity>,
   ) {}
 
   async create(createVisitingLecturerDto: CreateVisitingLecturerDto) {
@@ -60,18 +57,6 @@ export class VisitingLecturerService {
 
       if (!academicCredential) {
         throw new NotFoundException('Không tìm thấy học hàm/học vị');
-      }
-
-      // Kiểm tra exemptionPercentageId có tồn tại không (nếu có)
-      if (createVisitingLecturerDto.exemptionPercentageId) {
-        const exemptionPercentage =
-          await this.exemptionPercentageRepository.findOne({
-            where: { id: createVisitingLecturerDto.exemptionPercentageId },
-          });
-
-        if (!exemptionPercentage) {
-          throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-        }
       }
 
       // Kiểm tra subjectId có tồn tại và thuộc về khoa được chọn không
@@ -172,7 +157,6 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
-          exemptionPercentage: true,
         },
       });
 
@@ -202,7 +186,6 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
-          exemptionPercentage: true,
         },
       });
 
@@ -233,13 +216,8 @@ export class VisitingLecturerService {
         throw new NotFoundException('Không tìm thấy giảng viên mời');
       }
 
-      const {
-        facultyDepartmentId,
-        subjectId,
-        academicCredentialId,
-        exemptionPercentageId,
-        ...rest
-      } = updateVisitingLecturerDto;
+      const { facultyDepartmentId, subjectId, academicCredentialId, ...rest } =
+        updateVisitingLecturerDto;
 
       /** =========================
        *  Kiểm tra facultyDepartmentId
@@ -285,23 +263,6 @@ export class VisitingLecturerService {
           throw new NotFoundException('Không tìm thấy học hàm/học vị');
 
         visitingLecturer.academicCredentialId = academicCredential.id;
-      }
-
-      /** =========================
-       *  Kiểm tra exemptionPercentageId
-       * ========================= */
-      if (exemptionPercentageId) {
-        const exemptionPercentage =
-          await this.exemptionPercentageRepository.findOne({
-            where: { id: exemptionPercentageId },
-            select: { id: true },
-          });
-        if (!exemptionPercentage)
-          throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-
-        visitingLecturer.exemptionPercentageId = exemptionPercentage.id;
-      } else {
-        visitingLecturer.exemptionPercentageId = null;
       }
 
       /** =========================
@@ -419,7 +380,6 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
-          exemptionPercentage: true,
         },
       });
 

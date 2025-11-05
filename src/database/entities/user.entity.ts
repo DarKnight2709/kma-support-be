@@ -270,11 +270,11 @@ export class UserEntity extends AuditableEntity {
   @JoinTable({ name: 'tbl_user_roles' })
   roles: RoleEntity[];
 
-  @ManyToOne(() => UserEntity, (user) => user.id)
+  @ManyToOne(() => UserEntity, (user) => user.id, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'created_by_id' })
   createdBy: UserEntity;
 
-  @ManyToOne(() => UserEntity, (user) => user.id)
+  @ManyToOne(() => UserEntity, (user) => user.id, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'updated_by_id' })
   updatedBy: UserEntity;
 }

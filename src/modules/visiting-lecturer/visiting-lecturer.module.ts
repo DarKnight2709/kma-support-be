@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
-import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
@@ -15,7 +14,6 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
       FacultyDepartmentEntity,
       SubjectEntity,
       AcademicCredentialsEntity,
-      ExemptionPercentageEntity,
     ]),
   ],
   controllers: [VisitingLecturerController],

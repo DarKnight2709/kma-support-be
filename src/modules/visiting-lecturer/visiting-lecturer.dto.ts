@@ -282,15 +282,6 @@ export class CreateVisitingLecturerDto {
   notes?: string;
 
   @ApiProperty({
-    description: 'ID phần trăm miễn giảm',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  exemptionPercentageId?: string;
-
-  @ApiProperty({
     description: 'ID bộ môn (bắt buộc nếu thuộc khoa)',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: false,

@@ -52,7 +52,10 @@ export class CourseEntity extends AuditableEntity {
   facultyDepartmentId!: string | null;
 
   @Type(() => FacultyDepartmentEntity)
-  @ManyToOne(() => FacultyDepartmentEntity, { eager: true })
+  @ManyToOne(() => FacultyDepartmentEntity, {
+    eager: true,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment!: FacultyDepartmentEntity;
 
@@ -66,7 +69,7 @@ export class CourseEntity extends AuditableEntity {
   subjectId!: string | null;
 
   @Type(() => SubjectEntity)
-  @ManyToOne(() => SubjectEntity)
+  @ManyToOne(() => SubjectEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'subject_id' })
   subject!: SubjectEntity;
 }
