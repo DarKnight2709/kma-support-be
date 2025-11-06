@@ -689,6 +689,14 @@ export class QueryUserDto {
     return val;
   })
   includeDeleted?: boolean = false;
+
+  @ApiProperty({
+    description: 'Tên lớp học phần trong Standard để suy ra giảng viên',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  standardClassName?: string;
 }
 
 export class QueryUserDeletedDto {

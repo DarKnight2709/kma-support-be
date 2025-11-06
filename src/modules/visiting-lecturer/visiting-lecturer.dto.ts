@@ -750,6 +750,14 @@ export class QueryVisitingLecturerDto {
     return val;
   })
   includeDeleted?: boolean = false;
+
+  @ApiProperty({
+    description: 'Tên lớp học phần trong Standard để suy ra giảng viên mời',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  standardClassName?: string;
 }
 
 export class QueryVisitingLecturerDeletedDto {

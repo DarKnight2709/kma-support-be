@@ -160,6 +160,7 @@ export class UserService {
         gender,
         areTeaching,
         includeDeleted = false,
+        standardClassName,
       } = queryDto;
       const skip = (page - 1) * limit;
 
@@ -170,6 +171,19 @@ export class UserService {
         gender: gender || undefined,
         areTeaching: areTeaching !== undefined ? areTeaching : undefined,
       };
+
+      // Lọc theo className của Standard nếu có
+      if (standardClassName) {
+        const ids =
+          await this.findUserIdsByLecturersOnTimetable(standardClassName);
+        if (ids.length === 0) {
+          return {
+            data: [],
+            meta: { page, limit, total: 0, totalPages: 0 },
+          };
+        }
+        (whereConditions as any).id = In(ids);
+      }
 
       const [data, total] = await this.userRepository.findAndCount({
         where: [
@@ -242,6 +256,108 @@ export class UserService {
       this.logger.error('Lỗi lấy danh sách nhân viên', error);
       throw new BadRequestException('Không thể lấy danh sách nhân viên');
     }
+  }
+
+  /**
+   * Từ Standard.lecturerName => suy ra danh sách User IDs bằng cách parse lecturerName (loại GVM)
+   */
+  private async findUserIdsByLecturersOnTimetable(
+    lecturerName: string,
+  ): Promise<string[]> {
+    const names = new Set<string>();
+    const parsed = this.parseLecturerNames(lecturerName);
+    for (const p of parsed) if (!p.isVisiting && p.name) names.add(p.name);
+    if (names.size === 0) return [];
+
+    const users = await this.userRepository.find({
+      select: { id: true, fullName: true },
+    });
+    const ids: string[] = [];
+    for (const u of users) {
+      const nu = this.normalizeLecturerName(u.fullName);
+      for (const name of names) {
+        if (
+          this.isAbbrevNameMatch(name, nu) ||
+          this.isAbbrevNameMatch(nu, name)
+        ) {
+          ids.push(u.id);
+          break;
+        }
+      }
+    }
+    return [...new Set(ids)];
+  }
+
+  private parseLecturerNames(
+    lecturerName: string,
+  ): Array<{ name: string; isVisiting: boolean }> {
+    if (!lecturerName || lecturerName.trim() === '') return [];
+    const parts = lecturerName.split(/[;,+]/);
+    const result: Array<{ name: string; isVisiting: boolean }> = [];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời')
+        continue;
+      const isVisiting = trimmed.endsWith('(GVM)');
+      let name = isVisiting
+        ? trimmed.substring(0, trimmed.length - 5).trim()
+        : trimmed;
+      name = this.removeAcademicTitles(name);
+      name = this.normalizeLecturerName(name);
+      if (name) result.push({ name, isVisiting });
+    }
+    return result;
+  }
+
+  private removeAcademicTitles(name: string): string {
+    if (!name) return name;
+    const titlePattern =
+      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+    let cleaned = name;
+    let prev = '';
+    while (cleaned !== prev) {
+      prev = cleaned;
+      cleaned = cleaned.replace(titlePattern, '').trim();
+    }
+    return cleaned;
+  }
+
+  private normalizeLecturerName(name: string): string {
+    if (!name) return name;
+    let normalized = name.trim().replace(/^[.,\s]+|[.,\s]+$/g, '');
+    normalized = normalized.replace(/\s+/g, ' ');
+    return normalized;
+  }
+
+  private isAbbrevNameMatch(
+    abbreviatedName: string,
+    fullName: string,
+  ): boolean {
+    const abbr = abbreviatedName.toLowerCase().trim();
+    const full = fullName.toLowerCase().trim();
+    if (abbr === full) return true;
+    let abbrParts: string[];
+    if (abbr.includes('.')) {
+      const normalized = abbr
+        .replace(/\.\s*/g, '.')
+        .replace(/\./g, ' ')
+        .replace(/\s+/g, ' ');
+      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
+    } else {
+      abbrParts = abbr.split(/\s+/);
+    }
+    const fullParts = full.split(/\s+/);
+    if (abbrParts.length !== fullParts.length) return false;
+    for (let i = 0; i < abbrParts.length; i++) {
+      const aw = abbrParts[i];
+      const fw = fullParts[i];
+      if (aw.length === 1) {
+        if (fw[0] !== aw[0]) return false;
+      } else {
+        if (aw !== fw) return false;
+      }
+    }
+    return true;
   }
 
   async findOne(id: string, includeDeleted = false) {
