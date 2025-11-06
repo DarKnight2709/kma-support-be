@@ -1415,6 +1415,7 @@ export class StandardService {
       lecturerName.trim().toLowerCase() === 'giảng viên mời'
     ) {
       result.isFirstVisitingLecturer = true;
+      result.isSecondVisitingLecturer = true;
       return result;
     }
 
