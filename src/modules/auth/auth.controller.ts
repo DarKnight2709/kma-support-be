@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { CurrentUser } from 'src/shared/decorators/current-user.decorator';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import {
   LoginDto,
@@ -61,6 +62,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @IsProtected()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đăng xuất',
@@ -73,6 +75,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @IsProtected()
   @ApiOperation({
     summary: 'Lấy thông tin user hiện tại',
     description: 'Lấy thông tin user từ access token',

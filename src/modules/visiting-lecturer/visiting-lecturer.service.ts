@@ -164,6 +164,7 @@ export class VisitingLecturerService {
           code: true,
           email: true,
           phone: true,
+          gender: true,
           createdAt: true,
           facultyDepartment: {
             id: true,

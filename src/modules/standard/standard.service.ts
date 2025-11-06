@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -24,8 +25,11 @@ import {
   Repository,
 } from 'typeorm';
 import {
+  ApprovalActionDto,
   CreateStandardDto,
   PublishOfficialStandardsDto,
+  RejectionActionDto,
+  StandardBatchApprovalDto,
   StandardQueryDto,
   StandardUploadDataDto,
   StandardUploadDto,
@@ -1574,5 +1578,244 @@ export class StandardService {
     }
 
     return false;
+  }
+
+  // ============ APPROVAL WORKFLOW METHODS ============
+
+  /**
+   * Khoa duyệt quy chuẩn chính thức
+   * Có thể duyệt bất cứ lúc nào
+   */
+  async facultyApprove(
+    id: string,
+    approvalDto: ApprovalActionDto,
+  ): Promise<{ message: string; id: string }> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: true },
+    });
+
+    if (!standard) {
+      throw new NotFoundException(
+        'Không tìm thấy quy chuẩn chính thức hoặc quy chuẩn chưa được ban hành',
+      );
+    }
+
+    if (standard.officeApproved) {
+      throw new BadRequestException(
+        'Quy chuẩn đã được văn phòng duyệt trước đó',
+      );
+    }
+
+    // Khoa có thể duyệt bất cứ lúc nào
+    standard.facultyApproved = true;
+    standard.notes = '';
+
+    await this.standardRepository.save(standard);
+
+    return { message: 'Khoa đã duyệt quy chuẩn thành công', id };
+  }
+
+  /**
+   * Đào tạo duyệt quy chuẩn chính thức
+   * Phải sau khi khoa đã duyệt
+   */
+  async trainingApprove(
+    id: string,
+    approvalDto: ApprovalActionDto,
+  ): Promise<{ message: string; id: string }> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: true },
+    });
+
+    if (!standard) {
+      throw new NotFoundException(
+        'Không tìm thấy quy chuẩn chính thức hoặc quy chuẩn chưa được ban hành',
+      );
+    }
+
+    if (standard.officeApproved) {
+      throw new BadRequestException(
+        'Quy chuẩn đã được văn phòng duyệt trước đó',
+      );
+    }
+
+    // Chỉ được duyệt khi khoa đã duyệt
+    if (!standard.facultyApproved) {
+      throw new BadRequestException(
+        'Chỉ có thể duyệt khi khoa đã duyệt trước đó',
+      );
+    }
+
+    standard.trainingApproved = true;
+    standard.notes = '';
+
+    await this.standardRepository.save(standard);
+
+    return { message: 'Đào tạo đã duyệt quy chuẩn thành công', id };
+  }
+
+  /**
+   * Đào tạo bỏ duyệt của Khoa
+   * Reset cả trạng thái duyệt của Đào tạo
+   */
+  async trainingRejectFaculty(
+    id: string,
+    rejectionDto: RejectionActionDto,
+  ): Promise<{ message: string; id: string }> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: true },
+    });
+
+    if (!standard) {
+      throw new NotFoundException(
+        'Không tìm thấy quy chuẩn chính thức hoặc quy chuẩn chưa được ban hành',
+      );
+    }
+
+    if (standard.officeApproved) {
+      throw new BadRequestException(
+        'Không thể bỏ duyệt vì quy chuẩn đã được văn phòng duyệt trước đó',
+      );
+    }
+
+    // Chỉ có thể bỏ duyệt khi Khoa đã được duyệt
+    if (!standard.facultyApproved) {
+      throw new BadRequestException(
+        'Không thể bỏ duyệt vì Khoa chưa được duyệt',
+      );
+    }
+
+    // Đào tạo bỏ duyệt của Khoa
+    standard.facultyApproved = false;
+    // Khi bỏ duyệt Khoa thì reset tất cả các cấp sau
+    standard.trainingApproved = false;
+    standard.officeApproved = false;
+
+    // Update notes with rejection reason
+    standard.notes = rejectionDto.notes;
+
+    await this.standardRepository.save(standard);
+
+    return { message: 'Đào tạo đã bỏ duyệt Khoa', id };
+  }
+
+  /**
+   * Văn phòng duyệt hàng loạt quy chuẩn chính thức
+   * Duyệt tất cả quy chuẩn đã được đào tạo duyệt theo filter
+   */
+  async officeApprove(dto: StandardBatchApprovalDto): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{ standardId: string; className: string; error: string }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        standardId: string;
+        className: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      // Build where conditions
+      const whereConditions: any = {
+        isOfficialStandard: true,
+        facultyApproved: true,
+        trainingApproved: true,
+        officeApproved: false, // Chỉ duyệt những quy chuẩn chưa được văn phòng duyệt
+      };
+
+      if (dto.academicYearId) {
+        whereConditions.academicYearId = dto.academicYearId;
+      }
+
+      if (dto.semester) {
+        whereConditions.semester = dto.semester;
+      }
+
+      if (dto.facultyDepartmentId) {
+        whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
+      }
+
+      // Tìm tất cả quy chuẩn đáp ứng điều kiện
+      const standards = await manager.find(StandardEntity, {
+        where: whereConditions,
+      });
+
+      if (standards.length === 0) {
+        return results;
+      }
+
+      try {
+        // Cập nhật tất cả quy chuẩn (batch update)
+        standards.forEach((standard) => {
+          standard.officeApproved = true;
+          standard.notes = '';
+        });
+
+        // Batch save tất cả quy chuẩn
+        await manager.save(StandardEntity, standards);
+        results.success = standards.length;
+      } catch (error: any) {
+        // Nếu batch update fail, fallback về save từng cái
+        for (const standard of standards) {
+          try {
+            standard.officeApproved = true;
+            standard.notes = '';
+            await manager.save(StandardEntity, standard);
+            results.success++;
+          } catch (itemError: any) {
+            results.failed++;
+            results.errors.push({
+              standardId: standard.id,
+              className: standard.className,
+              error: itemError.message,
+            });
+          }
+        }
+      }
+
+      return results;
+    });
+  }
+
+  /**
+   * Văn phòng bỏ duyệt của Đào tạo
+   * Reset cả trạng thái duyệt của Văn phòng
+   */
+  async officeRejectTraining(
+    id: string,
+    rejectionDto: RejectionActionDto,
+  ): Promise<{ message: string; id: string }> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficialStandard: true },
+    });
+
+    if (!standard) {
+      throw new NotFoundException(
+        'Không tìm thấy quy chuẩn chính thức hoặc quy chuẩn chưa được ban hành',
+      );
+    }
+
+    // Chỉ có thể bỏ duyệt khi Đào tạo đã được duyệt
+    if (!standard.trainingApproved) {
+      throw new BadRequestException(
+        'Không thể bỏ duyệt vì Đào tạo chưa được duyệt',
+      );
+    }
+
+    // Văn phòng bỏ duyệt của Đào tạo
+    standard.trainingApproved = false;
+    // Khi bỏ duyệt Đào tạo thì cũng reset duyệt của Văn phòng
+    standard.officeApproved = false;
+
+    // Update notes with rejection reason
+    standard.notes = rejectionDto.notes;
+
+    await this.standardRepository.save(standard);
+
+    return { message: 'Văn phòng đã bỏ duyệt Đào tạo', id };
   }
 }

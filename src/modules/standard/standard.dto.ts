@@ -11,6 +11,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -392,4 +393,52 @@ export class UpdateOfficialStandardDto {
   @IsOptional()
   @IsDateString()
   endDate?: Date | string | null;
+}
+
+// ============ APPROVAL WORKFLOW DTOs ============
+
+export class ApprovalActionDto {
+  @ApiPropertyOptional({
+    description: 'Ghi chú khi duyệt',
+    example: 'Đã kiểm tra và phù hợp',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class RejectionActionDto {
+  @ApiProperty({
+    description: 'Lý do bỏ duyệt (bắt buộc)',
+    example: 'Thiếu thông tin giảng viên',
+  })
+  @IsString()
+  @IsNotEmpty()
+  notes!: string;
+}
+
+export class StandardBatchApprovalDto {
+  @ApiPropertyOptional({
+    description: 'ID năm học để lọc quy chuẩn cần duyệt',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Kỳ học để lọc quy chuẩn cần duyệt',
+    enum: KyHoc,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban để lọc quy chuẩn cần duyệt',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
 }
