@@ -253,37 +253,6 @@ export class RequestToChangeLecturerInfoInStandardController {
       'Endpoint này sẽ ban hành toàn bộ những yêu cầu mà đã được bộ giáo dục duyệt và cập nhật lecturerName trong standard và timetable tương ứng. Sử dụng batch operations để tối ưu hiệu suất.',
   })
   @ApiResponse({
-    status: 200,
-    description:
-      'Ban hành thành công, trả về số lượng yêu cầu đã được ban hành',
-    schema: {
-      type: 'object',
-      properties: {
-        message: { type: 'string', description: 'Thông báo kết quả' },
-        publishedCount: {
-          type: 'number',
-          description: 'Số lượng yêu cầu đã ban hành',
-        },
-        totalRequests: {
-          type: 'number',
-          description: 'Tổng số yêu cầu được xử lý',
-        },
-        standardsUpdated: {
-          type: 'number',
-          description: 'Số bản ghi standard đã cập nhật',
-        },
-        timetablesUpdated: {
-          type: 'number',
-          description: 'Số bản ghi timetable đã cập nhật',
-        },
-        lecturersParsed: {
-          type: 'number',
-          description: 'Số lecturerName đã được parse và gán giảng viên',
-        },
-      },
-    },
-  })
-  @ApiResponse({
     status: 400,
     description: 'Không thể ban hành yêu cầu hoặc đã được ban hành trước đó',
   })

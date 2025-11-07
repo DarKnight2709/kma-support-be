@@ -631,7 +631,9 @@ export class RequestToChangeLecturerInfoInStandardService {
         };
       }
 
-      this.logger.log(`Bắt đầu ban hành ${approvedRequests.length} yêu cầu`);
+      this.logger.log(
+        `Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu`,
+      );
 
       // Load tất cả users và visiting lecturers để tạo maps cho việc lookup nhanh
       const [users, visitingLecturers] = await Promise.all([
@@ -783,7 +785,7 @@ export class RequestToChangeLecturerInfoInStandardService {
       }
 
       this.logger.log(
-        `Đã cập nhật ${timetableUpdateCount} bản ghi trong bảng timetables`,
+        `Đã cập nhật ${timetableUpdateCount || 0} bản ghi trong bảng timetables`,
       );
 
       // Batch update requests để đánh dấu đã publish
@@ -796,14 +798,14 @@ export class RequestToChangeLecturerInfoInStandardService {
         `);
 
         this.logger.log(
-          `Đã đánh dấu ${requestIds.length} yêu cầu là đã ban hành`,
+          `Đã đánh dấu ${requestIds.length || 0} yêu cầu là đã ban hành`,
         );
       }
 
       await queryRunner.commitTransaction();
 
       const result = {
-        message: `Đã ban hành thành công ${requestIds.length} yêu cầu`,
+        message: `Đã ban hành thành công ${requestIds.length || 0} yêu cầu`,
         publishedCount: requestIds.length,
         totalRequests: approvedRequests.length,
         standardsUpdated: standardUpdates.length,
@@ -812,8 +814,8 @@ export class RequestToChangeLecturerInfoInStandardService {
       };
 
       this.logger.log(
-        `Ban hành hoàn tất: ${requestIds.length}/${approvedRequests.length} yêu cầu, ` +
-          `${standardUpdates.length} standards với giảng viên đã được parse, ${timetableUpdateCount} timetables đã được cập nhật`,
+        `Ban hành hoàn tất: ${requestIds.length || 0}/${approvedRequests.length || 0} yêu cầu, ` +
+          `${standardUpdates.length || 0} standards với giảng viên đã được parse, ${timetableUpdateCount || 0} timetables đã được cập nhật`,
       );
 
       return result;
