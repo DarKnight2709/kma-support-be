@@ -25,7 +25,7 @@ import {
 } from './request-to-change-lecturer-info-in-standard.dto';
 import { RequestToChangeLecturerInfoInStandardService } from './request-to-change-lecturer-info-in-standard.service';
 
-@ApiTags('RequestToChangeLecturerInfoInStandard')
+@ApiTags('Yêu cầu thay đổi thông tin giảng viên trong quy chuẩn')
 @Controller('request-to-change-lecturer-info-in-standard')
 export class RequestToChangeLecturerInfoInStandardController {
   constructor(
@@ -245,7 +245,6 @@ export class RequestToChangeLecturerInfoInStandardController {
   }
 
   // === PUBLISH ENDPOINT ===
-
   @Post('publish')
   @ApiOperation({
     summary:
@@ -276,6 +275,10 @@ export class RequestToChangeLecturerInfoInStandardController {
         timetablesUpdated: {
           type: 'number',
           description: 'Số bản ghi timetable đã cập nhật',
+        },
+        lecturersParsed: {
+          type: 'number',
+          description: 'Số lecturerName đã được parse và gán giảng viên',
         },
       },
     },
