@@ -50,6 +50,7 @@ export class RequestToChangeLecturerInfoInStandardService {
         where: { id: createDto.standardId },
         select: {
           id: true,
+          lecturerName: true,
         },
       });
 
@@ -57,7 +58,10 @@ export class RequestToChangeLecturerInfoInStandardService {
         throw new NotFoundException('Không tìm thấy quy chuẩn');
       }
 
-      const request = this.requestRepository.create(createDto);
+      const request = this.requestRepository.create({
+        ...createDto,
+        oldLecturerName: standard.lecturerName,
+      });
       const newRequest = await this.requestRepository.save(request);
 
       return newRequest;
@@ -125,6 +129,7 @@ export class RequestToChangeLecturerInfoInStandardService {
         select: {
           id: true,
           newLecturerName: true,
+          oldLecturerName: true,
           notes: true,
           trainingApproved: true,
           facultyApproved: true,
@@ -268,6 +273,12 @@ export class RequestToChangeLecturerInfoInStandardService {
   async hardRemove(id: string) {
     try {
       const request = await this.findOne(id, true);
+
+      if (request.isPublished) {
+        throw new BadRequestException(
+          'Không thể xóa vĩnh viễn yêu cầu đã được ban hành',
+        );
+      }
 
       await this.requestRepository.remove(request);
 

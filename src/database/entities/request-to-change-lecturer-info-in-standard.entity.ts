@@ -13,6 +13,14 @@ export class RequestToChangeLecturerInfoInStandardEntity extends AuditableEntity
   newLecturerName!: string;
 
   @Column({
+    name: 'old_lecturer_name',
+    type: 'varchar',
+    length: 255,
+    comment: 'Tên giảng viên cũ',
+  })
+  oldLecturerName!: string;
+
+  @Column({
     name: 'standard_id',
     type: 'uuid',
     comment: 'ID của quy chuẩn',
