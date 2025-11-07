@@ -605,7 +605,9 @@ export class RequestToChangeLecturerInfoInStandardService {
           isPublished: false,
         },
         relations: {
-          standard: true,
+          standard: {
+            educationalSystem: true,
+          },
         },
       });
 
@@ -620,8 +622,42 @@ export class RequestToChangeLecturerInfoInStandardService {
 
       this.logger.log(`Bắt đầu ban hành ${approvedRequests.length} yêu cầu`);
 
+      // Load tất cả users và visiting lecturers để tạo maps cho việc lookup nhanh
+      const [users, visitingLecturers] = await Promise.all([
+        this.userRepository.find({
+          select: { id: true, fullName: true },
+          withDeleted: false,
+        }),
+        this.visitingLecturerRepository.find({
+          select: { id: true, fullName: true },
+          withDeleted: false,
+        }),
+      ]);
+
+      // Tạo maps với key là normalized name để lookup nhanh
+      const userMap = new Map<string, UserEntity>();
+      const visitingLecturerMap = new Map<string, VisitingLecturerEntity>();
+
+      for (const user of users) {
+        const normalizedName = this.normalizeLecturerName(user.fullName);
+        if (normalizedName) {
+          userMap.set(normalizedName, user);
+        }
+      }
+
+      for (const vl of visitingLecturers) {
+        const normalizedName = this.normalizeLecturerName(vl.fullName);
+        if (normalizedName) {
+          visitingLecturerMap.set(normalizedName, vl);
+        }
+      }
+
       // Chuẩn bị dữ liệu cho batch update
-      const standardUpdates: { id: string; newLecturerName: string }[] = [];
+      const standardUpdates: {
+        id: string;
+        newLecturerName: string;
+        lecturerAssignment: any;
+      }[] = [];
       const timetableUpdates: {
         className: string;
         semester: string;
@@ -636,10 +672,19 @@ export class RequestToChangeLecturerInfoInStandardService {
           continue;
         }
 
+        // Parse lecturerName mới và gán ID giảng viên
+        const lecturerAssignment = await this.assignLecturerIds(
+          request.newLecturerName,
+          request.standard.educationalSystem,
+          userMap,
+          visitingLecturerMap,
+        );
+
         // Chuẩn bị update cho standard
         standardUpdates.push({
           id: request.standardId,
           newLecturerName: request.newLecturerName,
+          lecturerAssignment,
         });
 
         // Chuẩn bị update cho timetable
@@ -655,25 +700,46 @@ export class RequestToChangeLecturerInfoInStandardService {
         requestIds.push(request.id);
       }
 
-      // Batch update standards - sử dụng CASE WHEN để update nhiều records cùng lúc
+      // Batch update standards với cả lecturer assignment
       if (standardUpdates.length > 0) {
-        const standardIds = standardUpdates.map((u) => `'${u.id}'`).join(',');
-        const whenClauses = standardUpdates
-          .map(
-            (u) =>
-              `WHEN '${u.id}' THEN '${u.newLecturerName.replace(/'/g, "''")}'`,
-          )
-          .join(' ');
+        for (const update of standardUpdates) {
+          const {
+            firstLecturerId,
+            secondLecturerId,
+            firstVisitingLecturerId,
+            secondVisitingLecturerId,
+            isFirstVisitingLecturer,
+            isSecondVisitingLecturer,
+          } = update.lecturerAssignment;
 
-        await queryRunner.query(`
-          UPDATE tbl_standards 
-          SET lecturer_name = CASE id ${whenClauses} END,
-              updated_at = NOW()
-          WHERE id IN (${standardIds})
-        `);
+          await queryRunner.query(
+            `
+            UPDATE tbl_standards 
+            SET lecturer_name = $1,
+                first_lecturer_id = $2,
+                second_lecturer_id = $3,
+                first_visiting_lecturer_id = $4,
+                second_visiting_lecturer_id = $5,
+                is_first_visiting_lecturer = $6,
+                is_second_visiting_lecturer = $7,
+                updated_at = NOW()
+            WHERE id = $8
+          `,
+            [
+              update.newLecturerName.replace(/'/g, "''"),
+              firstLecturerId || null,
+              secondLecturerId || null,
+              firstVisitingLecturerId || null,
+              secondVisitingLecturerId || null,
+              isFirstVisitingLecturer,
+              isSecondVisitingLecturer,
+              update.id,
+            ],
+          );
+        }
 
         this.logger.log(
-          `Đã cập nhật ${standardUpdates.length} bản ghi trong bảng standards`,
+          `Đã cập nhật ${standardUpdates.length} bản ghi trong bảng standards với thông tin giảng viên`,
         );
       }
 
@@ -731,11 +797,12 @@ export class RequestToChangeLecturerInfoInStandardService {
         totalRequests: approvedRequests.length,
         standardsUpdated: standardUpdates.length,
         timetablesUpdated: timetableUpdateCount,
+        lecturersParsed: standardUpdates.length,
       };
 
       this.logger.log(
         `Ban hành hoàn tất: ${requestIds.length}/${approvedRequests.length} yêu cầu, ` +
-          `${standardUpdates.length} standards, ${timetableUpdateCount} timetables đã được cập nhật`,
+          `${standardUpdates.length} standards với giảng viên đã được parse, ${timetableUpdateCount} timetables đã được cập nhật`,
       );
 
       return result;
