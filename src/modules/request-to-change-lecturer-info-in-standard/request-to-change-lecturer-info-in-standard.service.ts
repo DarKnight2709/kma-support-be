@@ -675,7 +675,7 @@ export class RequestToChangeLecturerInfoInStandardService {
         // Parse lecturerName mới và gán ID giảng viên
         const lecturerAssignment = await this.assignLecturerIds(
           request.newLecturerName,
-          request.standard.educationalSystem,
+          request.standard.educationalSystem || null,
           userMap,
           visitingLecturerMap,
         );
