@@ -15,6 +15,7 @@ import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
+  QueryVisitingLecturerStatsWithPaginationDto,
   RejectionActionDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
@@ -39,6 +40,20 @@ export class VisitingLecturerController {
   @ApiOperation({ summary: 'Lấy danh sách giảng viên mời' })
   findAll(@Query() queryDto: QueryVisitingLecturerDto) {
     return this.visitingLecturerService.findAll(queryDto);
+  }
+
+  @Get('class-stats')
+  @ApiOperation({
+    summary: 'Thống kê lớp mời theo giảng viên mời (có phân trang)',
+    description:
+      'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
+  })
+  getClassStatsByVisitingLecturer(
+    @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
+  ) {
+    return this.visitingLecturerService.getClassStatsByVisitingLecturer(
+      queryDto,
+    );
   }
 
   // @Get('deleted')
