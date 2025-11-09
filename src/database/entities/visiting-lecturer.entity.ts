@@ -8,6 +8,8 @@ import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SubjectEntity } from './subject.entity';
 import { UserEntity } from './user.entity';
+// import { AcademicCredentialsEntity } from './academic-credentials.entity';
+import { LectureInvitationMoneyEntity } from './lecture-invitation-money.entity';
 
 @Entity('tbl_visiting_lecturers')
 export class VisitingLecturerEntity extends AuditableEntity {
@@ -278,4 +280,7 @@ export class VisitingLecturerEntity extends AuditableEntity {
   @ManyToOne(() => UserEntity, (user) => user.id)
   @JoinColumn({ name: 'updated_by_id' })
   updatedBy: UserEntity;
+
+  // Add this property for the virtual relation
+  invitationMoney?: LectureInvitationMoneyEntity;
 }

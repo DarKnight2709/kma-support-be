@@ -9,8 +9,9 @@ import {
   Post,
   Put,
   Query,
+  Res
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags, ApiParam } from '@nestjs/swagger';
 import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
@@ -18,15 +19,22 @@ import {
   RejectionActionDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
+  ExportVisitingLecturerAppendixDto
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
+import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
+import { Response } from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
+import { HttpException, NotFoundException } from '@nestjs/common';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
 export class VisitingLecturerController {
   constructor(
     private readonly visitingLecturerService: VisitingLecturerService,
-  ) {}
+    private readonly exportVisitingLecturerAppendixService: ExportVisitingLecturerAppendixService,
+  ) { }
 
   @Post()
   @ApiOperation({ summary: 'Tạo giảng viên mời mới' })
@@ -153,4 +161,45 @@ export class VisitingLecturerController {
   ) {
     return this.visitingLecturerService.academyReject(params.id, rejectionDto);
   }
+
+  //export visiting lecturer appendix
+  @Post('export-appendix')
+  @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
+  async exportAppendix(
+    @Body() dto: ExportVisitingLecturerAppendixDto,
+    @Res() res: Response,
+  ) {
+    try {
+      const { buffer, filename } = await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(dto);
+      
+      // Create export directory
+      const exportDir = path.join(process.cwd(), 'export-appendix');
+      if (!fs.existsSync(exportDir)) {
+        fs.mkdirSync(exportDir, { recursive: true });
+      }
+      const filePath = path.join(exportDir, filename);
+
+      // Write file
+      await fs.promises.writeFile(filePath, buffer);
+      console.log(`File saved to: ${filePath}`);
+
+      // Set response headers - Fixed the quote issue here
+      res.set({
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`, // Fixed extra quote
+        'Content-Length': buffer.length,
+      });
+
+      // Send response
+      res.send(buffer);
+    } catch (error) {
+      console.error('Export error:', error);
+      throw new HttpException(
+        'Không thể tạo file export. Vui lòng thử lại sau.',
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+ 
 }

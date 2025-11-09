@@ -6,6 +6,7 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerController } from './visiting-lecturer.controller';
 import { VisitingLecturerService } from './visiting-lecturer.service';
+import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
     ]),
   ],
   controllers: [VisitingLecturerController],
-  providers: [VisitingLecturerService],
+  providers: [VisitingLecturerService, ExportVisitingLecturerAppendixService],
   exports: [VisitingLecturerService],
 })
 export class VisitingLecturerModule {}
