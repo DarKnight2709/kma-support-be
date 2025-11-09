@@ -15,6 +15,7 @@ import {
   Min,
 } from 'class-validator';
 import { Gender } from 'src/shared/enums/gender.enum';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
 
 export class CreateVisitingLecturerDto {
@@ -913,4 +914,39 @@ export class RejectionActionDto {
   @IsString()
   @IsNotEmpty()
   notes: string;
+}
+
+export class QuerySupportingAppendixExportDto {
+  @ApiProperty({
+    description: 'Từ khóa tìm kiếm (tìm trong họ tên)',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiProperty({
+    description: 'ID phòng ban/khoa để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiProperty({
+    description: 'Kỳ học để lọc',
+    enum: KyHoc,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
 }

@@ -9,23 +9,29 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
+import { HttpException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
+  QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
   RejectionActionDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
+import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
 export class VisitingLecturerController {
   constructor(
     private readonly visitingLecturerService: VisitingLecturerService,
+    private readonly supportingAppendixExportService: SupportingAppendixExportService,
   ) {}
 
   @Post()
@@ -39,6 +45,36 @@ export class VisitingLecturerController {
   @ApiOperation({ summary: 'Lấy danh sách giảng viên mời' })
   findAll(@Query() queryDto: QueryVisitingLecturerDto) {
     return this.visitingLecturerService.findAll(queryDto);
+  }
+
+  @Get('supporting-appendix-export')
+  @ApiOperation({ summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời' })
+  async exportSupportingAppendix(
+    @Query() queryDto: QuerySupportingAppendixExportDto,
+    @Res() res: Response,
+  ) {
+    try {
+      const { stream, filename, metadata } =
+        await this.supportingAppendixExportService.exportSupportingAppendix(
+          queryDto,
+        );
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+      res.setHeader('X-File-Size', metadata.size.toString());
+
+      stream.pipe(res);
+    } catch (error: any) {
+      throw new HttpException(
+        error?.message || 'Không thể xuất Supporting Appendix giảng viên mời',
+        error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   // @Get('deleted')
