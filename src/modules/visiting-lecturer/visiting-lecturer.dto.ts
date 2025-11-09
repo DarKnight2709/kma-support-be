@@ -907,13 +907,12 @@ export class RejectionActionDto {
   notes: string;
 }
 
-
 export class ExportVisitingLecturerAppendixDto {
   @IsNotEmpty({ message: 'Năm học không được để trống' })
   @IsUUID()
   @ApiProperty({
     description: 'ID năm học (bắt buộc)',
-    example: '8420443e-835b-43f4-bc83-bbe3f75254f0'
+    example: '8420443e-835b-43f4-bc83-bbe3f75254f0',
   })
   academicYearId: string;
 
@@ -921,7 +920,7 @@ export class ExportVisitingLecturerAppendixDto {
   @IsString()
   @ApiProperty({
     description: 'Học kỳ (bắt buộc)',
-    example: 'Kỳ 1 đợt 2'
+    example: 'Kỳ 1 đợt 2',
   })
   semester: string;
 
@@ -930,7 +929,7 @@ export class ExportVisitingLecturerAppendixDto {
   @ApiProperty({
     description: 'ID hệ đào tạo (không bắt buộc)',
     example: '8d696b6b-0e5d-44fd-ac4a-3d5c71b7a893',
-    required: false
+    required: false,
   })
   educationalSystemId?: string;
 
@@ -939,7 +938,7 @@ export class ExportVisitingLecturerAppendixDto {
   @ApiProperty({
     description: 'ID khoa (không bắt buộc)',
     example: 'uuid-of-faculty',
-    required: false
+    required: false,
   })
   facultyId?: string;
 
@@ -948,7 +947,7 @@ export class ExportVisitingLecturerAppendixDto {
   @ApiProperty({
     description: 'Tìm kiếm theo tên giảng viên mời (không bắt buộc)',
     example: 'Nguyễn Văn',
-    required: false
+    required: false,
   })
   search?: string;
 }

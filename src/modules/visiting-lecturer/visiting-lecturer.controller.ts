@@ -4,29 +4,27 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   Param,
   Post,
   Put,
   Query,
-  Res
+  Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags, ApiParam } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
+  ExportVisitingLecturerAppendixDto,
   QueryVisitingLecturerDto,
   RejectionActionDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
-  ExportVisitingLecturerAppendixDto
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
-import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
-import { Response } from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
-import { HttpException, NotFoundException } from '@nestjs/common';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
@@ -34,7 +32,7 @@ export class VisitingLecturerController {
   constructor(
     private readonly visitingLecturerService: VisitingLecturerService,
     private readonly exportVisitingLecturerAppendixService: ExportVisitingLecturerAppendixService,
-  ) { }
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo giảng viên mời mới' })
@@ -170,22 +168,15 @@ export class VisitingLecturerController {
     @Res() res: Response,
   ) {
     try {
-      const { buffer, filename } = await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(dto);
-      
-      // Create export directory
-      const exportDir = path.join(process.cwd(), 'export-appendix');
-      if (!fs.existsSync(exportDir)) {
-        fs.mkdirSync(exportDir, { recursive: true });
-      }
-      const filePath = path.join(exportDir, filename);
-
-      // Write file
-      await fs.promises.writeFile(filePath, buffer);
-      console.log(`File saved to: ${filePath}`);
+      const { buffer, filename } =
+        await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
+          dto,
+        );
 
       // Set response headers - Fixed the quote issue here
       res.set({
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`, // Fixed extra quote
         'Content-Length': buffer.length,
       });
@@ -196,10 +187,8 @@ export class VisitingLecturerController {
       console.error('Export error:', error);
       throw new HttpException(
         'Không thể tạo file export. Vui lòng thử lại sau.',
-        HttpStatus.INTERNAL_SERVER_ERROR
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
-
- 
 }
