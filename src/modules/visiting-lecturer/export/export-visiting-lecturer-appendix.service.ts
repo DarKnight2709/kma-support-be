@@ -259,7 +259,7 @@ export class ExportVisitingLecturerAppendixService {
         this.createHeaderAndFormat(
           lecturerSheet1,
           dto,
-          'Hợp đồng số:             /HĐ-ĐT ngày 11 tháng 11 năm 2024',
+          'Hợp đồng số:             /HĐ-ĐT ngày  tháng  năm ',
         );
         const individualGroup = new Map<string, LecturerContractData[]>();
         individualGroup.set(lecturerName, contracts);
@@ -277,7 +277,7 @@ export class ExportVisitingLecturerAppendixService {
         this.createHeaderAndFormat(
           lecturerSheet2,
           dto,
-          'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT ngày 11 tháng 11 năm 2024',
+          'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT ngày  tháng  năm ',
         );
         const individualGroup2 = new Map<string, LecturerContractData[]>();
         individualGroup2.set(lecturerName, contracts);
