@@ -116,7 +116,7 @@ export class SupportingAppendixExportService {
       throw new Error(`Không thể tạo thư mục export: ${error.message}`);
     }
 
-    const zipFileName = `Supporting-Appendix-Visiting-Lecturers-${
+    const zipFileName = `Phu-luc-minh-chung-giang-vien-moi-${
       new Date().toISOString().split('T')[0]
     }.zip`;
     const zipFilePath = path.join(exportFolder, zipFileName);
@@ -181,12 +181,12 @@ export class SupportingAppendixExportService {
 
     const queryBuilder = this.visitingLecturerRepository
       .createQueryBuilder('lecturer')
-      .where('lecturer.profile_file IS NOT NULL')
+      .where('lecturer.profileFile IS NOT NULL')
       .select([
         'lecturer.id',
         'lecturer.code',
-        'lecturer.full_name',
-        'lecturer.profile_file',
+        'lecturer.fullName',
+        'lecturer.profileFile',
       ])
       .orderBy('lecturer.code', 'ASC');
 
@@ -248,7 +248,6 @@ export class SupportingAppendixExportService {
     }
     if (educationalSystemId) {
       secondCondition += ' AND s2.educational_system_id = :educationalSystemId';
-      parameters.educationalSystemId = educationalSystemId;
     }
     secondCondition += ')';
     existsConditions.push(secondCondition);

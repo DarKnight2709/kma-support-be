@@ -13,12 +13,12 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import {
-  ApprovalActionDto,
+  ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDeletedDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatsWithPaginationDto,
-  RejectionActionDto,
+  RejectionActionVisitingLecturerDto,
   UpdateVisitingLecturerDto,
 } from './visiting-lecturer.dto';
 
@@ -552,7 +552,10 @@ export class VisitingLecturerService {
 
   // === APPROVAL WORKFLOW METHODS ===
 
-  async facultyApprove(id: string, approvalDto: ApprovalActionDto) {
+  async facultyApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -579,7 +582,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async trainingApprove(id: string, approvalDto: ApprovalActionDto) {
+  async trainingApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -616,7 +622,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async trainingRejectFaculty(id: string, rejectionDto: RejectionActionDto) {
+  async trainingRejectFaculty(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -657,7 +666,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyApprove(id: string, approvalDto: ApprovalActionDto) {
+  async academyApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -699,7 +711,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyRejectTraining(id: string, rejectionDto: RejectionActionDto) {
+  async academyRejectTraining(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -740,7 +755,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyReject(id: string, rejectionDto: RejectionActionDto) {
+  async academyReject(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },

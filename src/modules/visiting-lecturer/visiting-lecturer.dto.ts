@@ -1130,7 +1130,7 @@ export class VisitingLecturerParamDto {
   id: string;
 }
 
-export class ApprovalActionDto {
+export class ApprovalActionVisitingLecturerDto {
   @ApiProperty({
     description: 'Ghi chú khi duyệt hoặc bỏ duyệt',
     example: 'Hồ sơ đã đầy đủ và phù hợp',
@@ -1141,7 +1141,7 @@ export class ApprovalActionDto {
   notes?: string;
 }
 
-export class RejectionActionDto {
+export class RejectionActionVisitingLecturerDto {
   @ApiProperty({
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thiếu bằng cấp chứng minh trình độ chuyên môn',
