@@ -887,6 +887,8 @@ export class VisitingLecturerService {
         ), 0)
       )`;
 
+      const totalStandardHoursQuery = baseQuery.clone();
+
       // Add calculated fields
       baseQuery
         .addSelect(totalStandardHoursSubquery, 'total_standard_hours')
@@ -900,7 +902,6 @@ export class VisitingLecturerService {
       const countQuery = baseQuery.clone();
       const totalLecturers = await countQuery.getCount();
 
-      // Get paginated IDs
       const paginatedResults = await baseQuery
         .skip(skip)
         .take(limit)
@@ -914,9 +915,19 @@ export class VisitingLecturerService {
             page,
             limit,
             totalPages: 0,
+            totalStandardHoursAllLecturers: 0,
           },
         };
       }
+
+      const allLecturersRaw = await totalStandardHoursQuery
+        .select(totalStandardHoursSubquery, 'total_standard_hours')
+        .getRawMany();
+
+      const totalStandardHoursAllLecturers = allLecturersRaw.reduce(
+        (sum, row) => sum + (Number(row.total_standard_hours) || 0),
+        0,
+      );
 
       const lecturerIds = paginatedResults.entities.map((l) => l.id);
 
@@ -1020,6 +1031,7 @@ export class VisitingLecturerService {
           page,
           limit,
           totalPages: Math.ceil(totalLecturers / limit),
+          totalStandardHoursAllLecturers,
         },
       };
     } catch (error) {

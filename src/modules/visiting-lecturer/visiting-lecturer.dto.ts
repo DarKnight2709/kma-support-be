@@ -541,6 +541,8 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
 
 export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginationDto {}
 
+export class ContractToApproveDto extends ExpectedContractDto {}
+
 export class UpdateVisitingLecturerDto {
   @ApiProperty({
     description: 'Họ và tên',
