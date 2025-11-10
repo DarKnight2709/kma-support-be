@@ -6,15 +6,14 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Client } from 'minio';
 import * as archiver from 'archiver';
-import { createWriteStream, createReadStream } from 'fs';
+import { createWriteStream, createReadStream, mkdirSync } from 'fs';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { QuerySupportingAppendixExportDto } from '../visiting-lecturer.dto';
-import { ILike, IsNull, Not, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 
 export interface SupportingAppendixExportResult {
   stream: NodeJS.ReadableStream;
@@ -35,21 +34,38 @@ export class SupportingAppendixExportService {
   constructor(
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepository: Repository<StandardEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
     this.tempRoot = path.join(process.cwd(), 'temp-export');
+    this.initiateTempExportFolder();
+  }
+
+  /**
+   * Khởi tạo thư mục tạm cho export (tạo nếu chưa tồn tại, có rồi thì bỏ qua)
+   * Gọi trong constructor để setup ban đầu và có thể gọi lại khi cần
+   */
+  private initiateTempExportFolder(): void {
+    try {
+      mkdirSync(this.tempRoot, { recursive: true });
+      this.logger.log(`✅ Thư mục temp-export sẵn sàng: ${this.tempRoot}`);
+    } catch (error: any) {
+      this.logger.error(
+        `❌ Lỗi khi tạo thư mục temp-export: ${error.message}`,
+        error.stack,
+      );
+      throw new Error(
+        `Không thể tạo thư mục temp-export: ${error.message}`,
+      );
+    }
   }
 
   /**
    * Export Supporting Appendix - Xuất phụ lục minh chứng giảng viên mời
-   * Logic tương tự backup service:
    * 1. Lấy danh sách giảng viên có profileFile với filter theo Standards
-   * 2. Download từng file từ MinIO và zip lại (giống backupMinioFiles)
-   * 3. Trả về stream để download (giống downloadBackup)
+   * 2. Download từng file từ MinIO và zip lại
+   * 3. Trả về stream để download 
    */
   async exportSupportingAppendix(
     queryDto?: QuerySupportingAppendixExportDto,
@@ -63,7 +79,7 @@ export class SupportingAppendixExportService {
       );
     }
 
-    // 2. Chuẩn bị danh sách files để download (tương tự backup có minioObjectKey)
+    // 2. Chuẩn bị danh sách files để download 
     const filesToExport = lecturers
       .map((lecturer) => {
         const file = lecturer.profileFile;
@@ -71,7 +87,7 @@ export class SupportingAppendixExportService {
           return null;
         }
         return {
-          objectKey: file.fileName, // Đây là minioObjectKey (giống backup.minioObjectKey)
+          objectKey: file.fileName, 
           originalName: file.originalName || `${lecturer.code}.pdf`,
           lecturerCode: lecturer.code,
           lecturerName: lecturer.fullName,
@@ -81,7 +97,7 @@ export class SupportingAppendixExportService {
 
     if (filesToExport.length === 0) {
       throw new NotFoundException(
-        'Không có file minh chứng hợp lệ để xuất',
+        'Không có file minh chứng .docx hợp lệ để xuất',
       );
     }
 
@@ -89,13 +105,27 @@ export class SupportingAppendixExportService {
       `📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`,
     );
 
-    // 3. Tạo thư mục tạm để lưu zip file (giống backupFolderPath)
+
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const exportFolder = path.join(
       this.tempRoot,
       `supporting-appendix-${timestamp}`,
     );
-    await fs.mkdir(exportFolder, { recursive: true });
+    
+    try {
+      await fs.mkdir(exportFolder, { recursive: true });
+      this.logger.log(
+        `✅ Đã tạo thư mục export: ${exportFolder}`,
+      );
+    } catch (error: any) {
+      this.logger.error(
+        `❌ Lỗi khi tạo thư mục export: ${error.message}`,
+        error.stack,
+      );
+      throw new Error(
+        `Không thể tạo thư mục export: ${error.message}`,
+      );
+    }
 
     const zipFileName = `Supporting-Appendix-Visiting-Lecturers-${new Date()
       .toISOString()
@@ -103,16 +133,16 @@ export class SupportingAppendixExportService {
     const zipFilePath = path.join(exportFolder, zipFileName);
 
     try {
-      // 4. Tạo zip file từ các file trên MinIO (logic giống backupMinioFiles)
+      // 4. Tạo zip file từ các file trên MinIO 
       await this.createZipFromMinioFiles(filesToExport, zipFilePath);
 
-      // 5. Lấy thông tin file (giống backup service)
+      // 5. Lấy thông tin file 
       const stats = await fs.stat(zipFilePath);
 
-      // 6. Tạo stream để download (giống downloadBackup)
+      // 6. Tạo stream để download 
       const stream = createReadStream(zipFilePath);
 
-      // 7. Cleanup sau khi stream được đọc (giống backup)
+      // 7. Cleanup sau khi stream được đọc 
       stream.on('end', () => {
         setTimeout(async () => {
           try {
@@ -156,31 +186,6 @@ export class SupportingAppendixExportService {
     const { search, facultyDepartmentId, academicYearId, semester } =
       queryDto || {};
 
-    // Nếu không có filter về academicYearId hoặc semester, chỉ query đơn giản
-    if (!academicYearId && !semester) {
-      const whereConditions: any = {
-        profileFile: Not(IsNull()),
-        facultyDepartmentId: facultyDepartmentId || undefined,
-      };
-
-      if (search) {
-        whereConditions.fullName = ILike(`%${search}%`);
-      }
-
-      return await this.visitingLecturerRepository.find({
-        where: whereConditions,
-        select: {
-          id: true,
-          code: true,
-          fullName: true,
-          profileFile: true,
-        },
-        order: { code: 'ASC' },
-      });
-    }
-
-    // Nếu có filter về academicYearId hoặc semester, cần join với StandardEntity
-    // Query builder để join với StandardEntity
     const queryBuilder = this.visitingLecturerRepository
       .createQueryBuilder('lecturer')
       .where('lecturer.profile_file IS NOT NULL')
