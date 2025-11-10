@@ -1009,44 +1009,7 @@ export class VisitingLecturerService {
 
           if (!lecturer || !calculatedFields) return null;
 
-          return {
-            id: lecturer.id,
-            fullName: lecturer.fullName,
-            code: lecturer.code,
-            email: lecturer.email,
-            phone: lecturer.phone,
-            gender: lecturer.gender,
-            academyApproved: lecturer.academyApproved,
-            facultyDepartment: lecturer.facultyDepartment,
-            firstVisitingStandards: (lecturer.firstVisitingStandards || []).map(
-              (std) => ({
-                id: std.id,
-                className: std.className,
-                semester: std.semester,
-                startDate: std.startDate,
-                endDate: std.endDate,
-                academicYear: std.academicYear,
-                course: std.course,
-                educationalSystem: std.educationalSystem,
-                standardHours: std.standardHours,
-              }),
-            ),
-            secondVisitingStandards: (
-              lecturer.secondVisitingStandards || []
-            ).map((std) => ({
-              id: std.id,
-              className: std.className,
-              semester: std.semester,
-              startDate: std.startDate,
-              endDate: std.endDate,
-              academicYear: std.academicYear,
-              course: std.course,
-              educationalSystem: std.educationalSystem,
-              standardHours: std.standardHours,
-            })),
-            totalStandardHours: calculatedFields.totalStandardHours,
-            totalStandardHoursInYear: calculatedFields.totalStandardHoursInYear,
-          };
+          return this.mapLecturer(lecturer, calculatedFields);
         })
         .filter((item) => item !== null);
 
@@ -1065,5 +1028,108 @@ export class VisitingLecturerService {
         'Lỗi không xác định khi lấy thống kê lớp theo giảng viên mời',
       );
     }
+  }
+
+  private mapLecturer(
+    lecturer: VisitingLecturerEntity,
+    calculatedFields: {
+      totalStandardHours: number;
+      totalStandardHoursInYear: number;
+    },
+  ) {
+    return {
+      id: lecturer.id,
+      fullName: lecturer.fullName,
+      code: lecturer.code,
+      email: lecturer.email,
+      phone: lecturer.phone,
+      gender: lecturer.gender,
+      academyApproved: lecturer.academyApproved,
+      facultyDepartment: lecturer?.facultyDepartment
+        ? {
+            id: lecturer.facultyDepartment.id,
+            name: lecturer.facultyDepartment.name,
+            code: lecturer.facultyDepartment.code,
+          }
+        : null,
+      firstVisitingStandards: (lecturer.firstVisitingStandards || []).map(
+        (std) => ({
+          id: std.id,
+          className: std.className,
+          semester: std.semester,
+          startDate: std.startDate,
+          endDate: std.endDate,
+          academicYear: std?.academicYear
+            ? {
+                id: std.academicYear.id,
+                yearCode: std.academicYear.yearCode,
+              }
+            : null,
+          course: std?.course
+            ? {
+                id: std.course.id,
+                courseCode: std.course.courseCode,
+                courseName: std.course.courseName,
+                credits: std.course.credits,
+                facultyDepartment: std.course.facultyDepartment
+                  ? {
+                      id: std.course.facultyDepartment.id,
+                      name: std.course.facultyDepartment.name,
+                      code: std.course.facultyDepartment.code,
+                    }
+                  : null,
+              }
+            : null,
+          educationalSystem: std?.educationalSystem
+            ? {
+                id: std.educationalSystem.id,
+                educationLevels: std.educationalSystem.educationLevels,
+                tuitions: std.educationalSystem.tuitions,
+              }
+            : null,
+          standardHours: std.standardHours,
+        }),
+      ),
+      secondVisitingStandards: (lecturer.secondVisitingStandards || []).map(
+        (std) => ({
+          id: std.id,
+          className: std.className,
+          semester: std.semester,
+          startDate: std.startDate,
+          endDate: std.endDate,
+          academicYear: std?.academicYear
+            ? {
+                id: std.academicYear.id,
+                yearCode: std.academicYear.yearCode,
+              }
+            : null,
+          course: std?.course
+            ? {
+                id: std.course.id,
+                courseCode: std.course.courseCode,
+                courseName: std.course.courseName,
+                credits: std.course.credits,
+                facultyDepartment: std.course.facultyDepartment
+                  ? {
+                      id: std.course.facultyDepartment.id,
+                      name: std.course.facultyDepartment.name,
+                      code: std.course.facultyDepartment.code,
+                    }
+                  : null,
+              }
+            : null,
+          educationalSystem: std?.educationalSystem
+            ? {
+                id: std.educationalSystem.id,
+                educationLevels: std.educationalSystem.educationLevels,
+                tuitions: std.educationalSystem.tuitions,
+              }
+            : null,
+          standardHours: std.standardHours,
+        }),
+      ),
+      totalStandardHours: calculatedFields.totalStandardHours,
+      totalStandardHoursInYear: calculatedFields.totalStandardHoursInYear,
+    };
   }
 }
