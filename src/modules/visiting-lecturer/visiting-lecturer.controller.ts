@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   Param,
   Post,
@@ -11,9 +12,9 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { Response } from 'express';
-import { HttpException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
   ApprovalActionDto,
   CreateVisitingLecturerDto,
@@ -24,7 +25,6 @@ import {
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
-import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
@@ -48,7 +48,9 @@ export class VisitingLecturerController {
   }
 
   @Get('supporting-appendix-export')
-  @ApiOperation({ summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời' })
+  @ApiOperation({
+    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời',
+  })
   async exportSupportingAppendix(
     @Query() queryDto: QuerySupportingAppendixExportDto,
     @Res() res: Response,

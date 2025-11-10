@@ -918,12 +918,12 @@ export class RejectionActionDto {
 
 export class QuerySupportingAppendixExportDto {
   @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong họ tên)',
+    description: 'ID giảng viên mời để lọc',
     required: false,
   })
   @IsOptional()
-  @IsString()
-  search?: string;
+  @IsUUID()
+  visitingLecturerId?: string;
 
   @ApiProperty({
     description: 'ID phòng ban/khoa để lọc',
@@ -940,6 +940,14 @@ export class QuerySupportingAppendixExportDto {
   @IsOptional()
   @IsUUID()
   academicYearId?: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
 
   @ApiProperty({
     description: 'Kỳ học để lọc',

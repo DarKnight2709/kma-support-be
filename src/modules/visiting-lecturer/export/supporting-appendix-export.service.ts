@@ -1,19 +1,15 @@
-import {
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Client } from 'minio';
 import * as archiver from 'archiver';
-import { createWriteStream, createReadStream, mkdirSync } from 'fs';
+import { createReadStream, createWriteStream, mkdirSync } from 'fs';
 import * as fs from 'fs/promises';
+import { Client } from 'minio';
 import * as path from 'path';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
-import { QuerySupportingAppendixExportDto } from '../visiting-lecturer.dto';
 import { Repository } from 'typeorm';
+import { QuerySupportingAppendixExportDto } from '../visiting-lecturer.dto';
 
 export interface SupportingAppendixExportResult {
   stream: NodeJS.ReadableStream;
@@ -55,9 +51,7 @@ export class SupportingAppendixExportService {
         `❌ Lỗi khi tạo thư mục temp-export: ${error.message}`,
         error.stack,
       );
-      throw new Error(
-        `Không thể tạo thư mục temp-export: ${error.message}`,
-      );
+      throw new Error(`Không thể tạo thư mục temp-export: ${error.message}`);
     }
   }
 
@@ -65,7 +59,7 @@ export class SupportingAppendixExportService {
    * Export Supporting Appendix - Xuất phụ lục minh chứng giảng viên mời
    * 1. Lấy danh sách giảng viên có profileFile với filter theo Standards
    * 2. Download từng file từ MinIO và zip lại
-   * 3. Trả về stream để download 
+   * 3. Trả về stream để download
    */
   async exportSupportingAppendix(
     queryDto?: QuerySupportingAppendixExportDto,
@@ -79,7 +73,7 @@ export class SupportingAppendixExportService {
       );
     }
 
-    // 2. Chuẩn bị danh sách files để download 
+    // 2. Chuẩn bị danh sách files để download
     const filesToExport = lecturers
       .map((lecturer) => {
         const file = lecturer.profileFile;
@@ -87,7 +81,7 @@ export class SupportingAppendixExportService {
           return null;
         }
         return {
-          objectKey: file.fileName, 
+          objectKey: file.fileName,
           originalName: file.originalName || `${lecturer.code}.pdf`,
           lecturerCode: lecturer.code,
           lecturerName: lecturer.fullName,
@@ -105,44 +99,39 @@ export class SupportingAppendixExportService {
       `📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`,
     );
 
-
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const exportFolder = path.join(
       this.tempRoot,
       `supporting-appendix-${timestamp}`,
     );
-    
+
     try {
       await fs.mkdir(exportFolder, { recursive: true });
-      this.logger.log(
-        `✅ Đã tạo thư mục export: ${exportFolder}`,
-      );
+      this.logger.log(`✅ Đã tạo thư mục export: ${exportFolder}`);
     } catch (error: any) {
       this.logger.error(
         `❌ Lỗi khi tạo thư mục export: ${error.message}`,
         error.stack,
       );
-      throw new Error(
-        `Không thể tạo thư mục export: ${error.message}`,
-      );
+      throw new Error(`Không thể tạo thư mục export: ${error.message}`);
     }
 
-    const zipFileName = `Supporting-Appendix-Visiting-Lecturers-${new Date()
-      .toISOString()
-      .split('T')[0]}.zip`;
+    const zipFileName = `Supporting-Appendix-Visiting-Lecturers-${
+      new Date().toISOString().split('T')[0]
+    }.zip`;
     const zipFilePath = path.join(exportFolder, zipFileName);
 
     try {
-      // 4. Tạo zip file từ các file trên MinIO 
+      // 4. Tạo zip file từ các file trên MinIO
       await this.createZipFromMinioFiles(filesToExport, zipFilePath);
 
-      // 5. Lấy thông tin file 
+      // 5. Lấy thông tin file
       const stats = await fs.stat(zipFilePath);
 
-      // 6. Tạo stream để download 
+      // 6. Tạo stream để download
       const stream = createReadStream(zipFilePath);
 
-      // 7. Cleanup sau khi stream được đọc 
+      // 7. Cleanup sau khi stream được đọc
       stream.on('end', () => {
         setTimeout(async () => {
           try {
@@ -161,9 +150,8 @@ export class SupportingAppendixExportService {
         filename: zipFileName,
         metadata: {
           totalFiles: filesToExport.length,
-          totalLecturers: new Set(
-            filesToExport.map((f) => f.lecturerCode),
-          ).size,
+          totalLecturers: new Set(filesToExport.map((f) => f.lecturerCode))
+            .size,
           size: stats.size,
         },
       };
@@ -183,8 +171,13 @@ export class SupportingAppendixExportService {
   private async getLecturersWithFilters(
     queryDto?: QuerySupportingAppendixExportDto,
   ): Promise<VisitingLecturerEntity[]> {
-    const { search, facultyDepartmentId, academicYearId, semester } =
-      queryDto || {};
+    const {
+      visitingLecturerId,
+      facultyDepartmentId,
+      academicYearId,
+      semester,
+      educationalSystemId,
+    } = queryDto || {};
 
     const queryBuilder = this.visitingLecturerRepository
       .createQueryBuilder('lecturer')
@@ -199,15 +192,18 @@ export class SupportingAppendixExportService {
 
     // Filter theo facultyDepartmentId
     if (facultyDepartmentId) {
-      queryBuilder.andWhere('lecturer.faculty_department_id = :facultyDepartmentId', {
-        facultyDepartmentId,
-      });
+      queryBuilder.andWhere(
+        'lecturer.faculty_department_id = :facultyDepartmentId',
+        {
+          facultyDepartmentId,
+        },
+      );
     }
 
-    // Filter theo search (fullName)
-    if (search) {
-      queryBuilder.andWhere('lecturer.full_name ILIKE :search', {
-        search: `%${search}%`,
+    // Filter theo visitingLecturerId
+    if (visitingLecturerId) {
+      queryBuilder.andWhere('lecturer.id = :visitingLecturerId', {
+        visitingLecturerId,
       });
     }
 
@@ -230,6 +226,10 @@ export class SupportingAppendixExportService {
       firstCondition += ' AND s1.semester = :semester';
       parameters.semester = semester;
     }
+    if (educationalSystemId) {
+      firstCondition += ' AND s1.educational_system_id = :educationalSystemId';
+      parameters.educationalSystemId = educationalSystemId;
+    }
     firstCondition += ')';
     existsConditions.push(firstCondition);
 
@@ -245,6 +245,10 @@ export class SupportingAppendixExportService {
     if (semester) {
       secondCondition += ' AND s2.semester = :semester';
       // Không cần set lại parameter vì đã set ở trên
+    }
+    if (educationalSystemId) {
+      secondCondition += ' AND s2.educational_system_id = :educationalSystemId';
+      parameters.educationalSystemId = educationalSystemId;
     }
     secondCondition += ')';
     existsConditions.push(secondCondition);
@@ -313,7 +317,7 @@ export class SupportingAppendixExportService {
               // - Nếu đã trùng, thêm mã giảng viên vào tên file
               // - Nếu vẫn trùng (trường hợp hiếm), thêm số thứ tự
               let finalZipEntryName = cleanedName;
-              
+
               // Nếu tên file đã được sử dụng, thêm mã giảng viên
               if (usedFileNames.has(finalZipEntryName)) {
                 finalZipEntryName = `${nameWithoutExt}_${file.lecturerCode}${ext}`;
@@ -332,9 +336,7 @@ export class SupportingAppendixExportService {
               // Append file vào zip (trực tiếp trong root, không có folder)
               archive.append(objectStream, { name: finalZipEntryName });
 
-              this.logger.log(
-                `✅ Đã thêm file vào zip: ${finalZipEntryName}`,
-              );
+              this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
             } catch (error: any) {
               this.logger.warn(
                 `⚠️ Không thể download file ${file.objectKey}: ${error.message}`,
@@ -358,6 +360,9 @@ export class SupportingAppendixExportService {
    * Làm sạch tên file/folder để tránh lỗi trên Windows
    */
   private safeSegment(value: string): string {
-    return value.replace(/[\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+    return value
+      .replace(/[\\/:*?"<>|]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 }
