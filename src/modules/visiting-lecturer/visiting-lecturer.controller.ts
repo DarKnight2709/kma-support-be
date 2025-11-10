@@ -16,11 +16,12 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
-  ApprovalActionDto,
+  ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
   QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
-  RejectionActionDto,
+  QueryVisitingLecturerStatsWithPaginationDto,
+  RejectionActionVisitingLecturerDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
@@ -79,6 +80,20 @@ export class VisitingLecturerController {
     }
   }
 
+  @Get('class-stats')
+  @ApiOperation({
+    summary: 'Thống kê lớp mời theo giảng viên mời (có phân trang)',
+    description:
+      'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
+  })
+  getClassStatsByVisitingLecturer(
+    @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
+  ) {
+    return this.visitingLecturerService.getClassStatsByVisitingLecturer(
+      queryDto,
+    );
+  }
+
   // @Get('deleted')
   // @ApiOperation({ summary: 'Lấy danh sách giảng viên mời đã xóa mềm' })
   // getDeletedRecords(@Query() queryDto: QueryVisitingLecturerDeletedDto) {
@@ -131,7 +146,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   facultyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.facultyApprove(params.id, approvalDto);
   }
@@ -141,7 +156,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   trainingApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.trainingApprove(params.id, approvalDto);
   }
@@ -151,7 +166,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   trainingRejectFaculty(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.trainingRejectFaculty(
       params.id,
@@ -164,7 +179,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyApprove(params.id, approvalDto);
   }
@@ -174,7 +189,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyRejectTraining(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyRejectTraining(
       params.id,
@@ -187,7 +202,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyReject(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyReject(params.id, rejectionDto);
   }

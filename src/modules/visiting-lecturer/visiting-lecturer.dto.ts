@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -307,6 +307,241 @@ export class CreateVisitingLecturerDto {
   @IsNotEmpty()
   facultyDepartmentId: string;
 }
+
+// DTO cho thống kê lớp mời theo giảng viên
+export class QueryVisitingLecturerStatsDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiProperty({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+}
+
+// DTO cho thông tin lớp học trong stats
+export class ClassInStatsDto {
+  @ApiProperty({
+    description: 'ID lớp học',
+  })
+  classId: string;
+
+  @ApiProperty({
+    description: 'Tên lớp học',
+  })
+  className: string;
+
+  @ApiProperty({
+    description: 'Mã môn học',
+  })
+  subjectCode: string;
+
+  @ApiProperty({
+    description: 'Tên môn học',
+  })
+  subjectName: string;
+
+  @ApiProperty({
+    description: 'Số tín chỉ',
+  })
+  credits: number;
+
+  @ApiProperty({
+    description: 'Kỳ học',
+  })
+  semester: string;
+
+  @ApiProperty({
+    description: 'Năm học',
+  })
+  academicYear: string;
+
+  @ApiProperty({
+    description: 'Ngày bắt đầu',
+  })
+  startDate?: Date;
+
+  @ApiProperty({
+    description: 'Ngày kết thúc',
+  })
+  endDate?: Date;
+
+  @ApiProperty({
+    description: 'Số tiết quy chuẩn',
+  })
+  standardHours?: number;
+
+  @ApiProperty({
+    description: 'Tên khoa',
+  })
+  facultyName: string;
+
+  @ApiProperty({
+    description: 'Loại giảng viên (chính/phụ)',
+  })
+  lecturerType: 'main' | 'assistant';
+
+  @ApiProperty({
+    description: 'Thông tin hệ đào tạo',
+  })
+  educationalSystem?: {
+    id: string;
+    code: string[];
+    nameClass: string;
+    educationLevel: string;
+    tuition: string;
+    studentCategory: string;
+  };
+}
+
+// DTO cho một giảng viên và các lớp của họ
+export class VisitingLecturerWithClassesDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+  })
+  visitingLecturerId: string;
+
+  @ApiProperty({
+    description: 'Tên giảng viên mời',
+  })
+  lecturerName: string;
+
+  @ApiProperty({
+    description: 'Mã giảng viên mời',
+  })
+  lecturerCode: string;
+
+  @ApiProperty({
+    description: 'Giới tính',
+  })
+  gender: string;
+
+  @ApiProperty({
+    description: 'Email',
+  })
+  email?: string;
+
+  @ApiProperty({
+    description: 'Số điện thoại',
+  })
+  phone?: string;
+
+  @ApiProperty({
+    description: 'Nơi công tác',
+  })
+  workPlace?: string;
+
+  @ApiProperty({
+    description: 'Tên khoa',
+  })
+  facultyName: string;
+
+  @ApiProperty({
+    description: 'Tổng số tiết quy chuẩn',
+  })
+  totalStandardHours: number;
+
+  @ApiProperty({
+    description: 'Số lớp đang giảng dạy',
+  })
+  totalClasses: number;
+
+  @ApiProperty({
+    description: 'Danh sách lớp học',
+    type: [ClassInStatsDto],
+  })
+  classes: ClassInStatsDto[];
+}
+
+// DTO response có phân trang
+export class VisitingLecturerStatsResponseDto {
+  @ApiProperty({
+    description: 'Dữ liệu giảng viên',
+    type: [VisitingLecturerWithClassesDto],
+  })
+  data: VisitingLecturerWithClassesDto[];
+
+  @ApiProperty({
+    description: 'Thông tin phân trang',
+  })
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+// DTO cho query có pagination
+export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLecturerStatsDto {
+  @ApiProperty({
+    description: 'Trang hiện tại',
+    example: 1,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiProperty({
+    description: 'Số bản ghi trên mỗi trang',
+    example: 10,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 10;
+
+  @ApiProperty({
+    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}
+
+export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginationDto {}
+
+export class ContractToApproveDto extends ExpectedContractDto {}
 
 export class UpdateVisitingLecturerDto {
   @ApiProperty({
