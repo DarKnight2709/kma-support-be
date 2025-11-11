@@ -1130,7 +1130,7 @@ export class VisitingLecturerParamDto {
   id: string;
 }
 
-export class ApprovalActionDto {
+export class ApprovalActionVisitingLecturerDto {
   @ApiProperty({
     description: 'Ghi chú khi duyệt hoặc bỏ duyệt',
     example: 'Hồ sơ đã đầy đủ và phù hợp',
@@ -1141,7 +1141,7 @@ export class ApprovalActionDto {
   notes?: string;
 }
 
-export class RejectionActionDto {
+export class RejectionActionVisitingLecturerDto {
   @ApiProperty({
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thiếu bằng cấp chứng minh trình độ chuyên môn',
@@ -1149,4 +1149,47 @@ export class RejectionActionDto {
   @IsString()
   @IsNotEmpty()
   notes: string;
+}
+
+export class QuerySupportingAppendixExportDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiProperty({
+    description: 'ID phòng ban/khoa để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiProperty({
+    description: 'Kỳ học để lọc',
+    enum: KyHoc,
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
 }

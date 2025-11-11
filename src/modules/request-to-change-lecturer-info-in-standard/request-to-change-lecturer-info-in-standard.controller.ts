@@ -16,10 +16,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
-  ApprovalActionDto,
+  ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
-  RejectionActionDto,
+  RejectionActionRequestToChangeLecturerInfoInStandardDto,
   RequestToChangeLecturerInfoInStandardParamDto,
   UpdateRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
@@ -113,7 +113,7 @@ export class RequestToChangeLecturerInfoInStandardController {
 
   @Post(':id/faculty-approve')
   @ApiOperation({ summary: 'Khoa duyệt yêu cầu thay đổi thông tin giảng viên' })
-  @ApiBody({ type: ApprovalActionDto })
+  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({ status: 200, description: 'Khoa đã duyệt thành công' })
   @ApiResponse({
     status: 404,
@@ -121,7 +121,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async facultyApprove(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.facultyApprove(params.id, approvalDto);
   }
@@ -130,7 +130,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   @ApiOperation({
     summary: 'Đào tạo duyệt yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiBody({ type: ApprovalActionDto })
+  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({ status: 200, description: 'Đào tạo đã duyệt thành công' })
   @ApiResponse({
     status: 400,
@@ -142,7 +142,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async trainingApprove(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.trainingApprove(params.id, approvalDto);
   }
@@ -151,7 +151,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   @ApiOperation({
     summary: 'Đào tạo bỏ duyệt khoa cho yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiBody({ type: RejectionActionDto })
+  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({
     status: 200,
     description: 'Đào tạo đã bỏ duyệt khoa thành công',
@@ -166,7 +166,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async trainingRejectFaculty(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body()
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.trainingRejectFaculty(
       params.id,
@@ -178,7 +179,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   @ApiOperation({
     summary: 'Bộ giáo dục duyệt yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiBody({ type: ApprovalActionDto })
+  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({ status: 200, description: 'Bộ giáo dục đã duyệt thành công' })
   @ApiResponse({
     status: 400,
@@ -190,7 +191,7 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async educationApprove(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.educationApprove(params.id, approvalDto);
   }
@@ -200,7 +201,7 @@ export class RequestToChangeLecturerInfoInStandardController {
     summary:
       'Bộ giáo dục bỏ duyệt đào tạo cho yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiBody({ type: RejectionActionDto })
+  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({
     status: 200,
     description: 'Bộ giáo dục đã bỏ duyệt đào tạo thành công',
@@ -215,7 +216,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async educationRejectTraining(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body()
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.educationRejectTraining(
       params.id,
@@ -228,7 +230,7 @@ export class RequestToChangeLecturerInfoInStandardController {
     summary:
       'Bộ giáo dục bỏ duyệt toàn bộ yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiBody({ type: RejectionActionDto })
+  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInStandardDto })
   @ApiResponse({
     status: 200,
     description: 'Bộ giáo dục đã bỏ duyệt thành công',
@@ -239,7 +241,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   })
   async educationReject(
     @Param() params: RequestToChangeLecturerInfoInStandardParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body()
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
   ) {
     return await this.requestService.educationReject(params.id, rejectionDto);
   }

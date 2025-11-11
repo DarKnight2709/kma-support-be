@@ -219,7 +219,7 @@ export class RequestToChangeLecturerInfoInStandardParamDto {
   id: string;
 }
 
-export class ApprovalActionDto {
+export class ApprovalActionRequestToChangeLecturerInfoInStandardDto {
   @ApiProperty({
     description: 'Ghi chú khi duyệt hoặc bỏ duyệt',
     example: 'Yêu cầu phù hợp và đầy đủ thông tin',
@@ -230,7 +230,7 @@ export class ApprovalActionDto {
   notes?: string;
 }
 
-export class RejectionActionDto {
+export class RejectionActionRequestToChangeLecturerInfoInStandardDto {
   @ApiProperty({
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thông tin giảng viên mới không đầy đủ',

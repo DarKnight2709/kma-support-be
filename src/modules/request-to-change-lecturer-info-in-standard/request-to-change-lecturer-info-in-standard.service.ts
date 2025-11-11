@@ -15,10 +15,10 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
-  ApprovalActionDto,
+  ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
-  RejectionActionDto,
+  RejectionActionRequestToChangeLecturerInfoInStandardDto,
   UpdateRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
 
@@ -299,7 +299,10 @@ export class RequestToChangeLecturerInfoInStandardService {
 
   // === APPROVAL WORKFLOW METHODS ===
 
-  async facultyApprove(id: string, approvalDto: ApprovalActionDto) {
+  async facultyApprove(
+    id: string,
+    approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
@@ -340,7 +343,10 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async trainingApprove(id: string, approvalDto: ApprovalActionDto) {
+  async trainingApprove(
+    id: string,
+    approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
@@ -390,7 +396,10 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async trainingRejectFaculty(id: string, rejectionDto: RejectionActionDto) {
+  async trainingRejectFaculty(
+    id: string,
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
@@ -443,7 +452,10 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async educationApprove(id: string, approvalDto: ApprovalActionDto) {
+  async educationApprove(
+    id: string,
+    approvalDto: ApprovalActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
@@ -498,7 +510,10 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async educationRejectTraining(id: string, rejectionDto: RejectionActionDto) {
+  async educationRejectTraining(
+    id: string,
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
@@ -550,7 +565,10 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async educationReject(id: string, rejectionDto: RejectionActionDto) {
+  async educationReject(
+    id: string,
+    rejectionDto: RejectionActionRequestToChangeLecturerInfoInStandardDto,
+  ) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
