@@ -6,6 +6,8 @@ import * as fs from 'fs/promises';
 import { Client } from 'minio';
 import * as path from 'path';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { Repository } from 'typeorm';
@@ -30,6 +32,10 @@ export class SupportingAppendixExportService {
   constructor(
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
+    @InjectRepository(AcademicYearEntity)
+    private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(EducationalSystemEntity)
+    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
   ) {
@@ -116,11 +122,43 @@ export class SupportingAppendixExportService {
       throw new Error(`Không thể tạo thư mục export: ${error.message}`);
     }
 
-    const zipFileName = `Phu-luc-minh-chung-giang-vien-moi-${
-      new Date().toISOString().split('T')[0]
-    }.zip`;
-    const zipFilePath = path.join(exportFolder, zipFileName);
 
+    const { academicYearId, semester = "Tất cả các học kỳ", educationalSystemId } = queryDto || {};
+
+    // academicYear
+    const academicYearEntity  = await this.academicYearRepository
+    .createQueryBuilder('academicYear')
+    .select(['academicYear.yearCode'])
+    .where('academicYear.id = :academicYearId', { academicYearId })
+    .getOne(); 
+    
+    const academicYear = academicYearEntity?.yearCode || "Tất cả năm học";
+    
+
+    // educationalSystem
+    const educationalSystemEntity = await this.educationalSystemRepository
+    .createQueryBuilder('educationalSystem')
+    .select(['educationalSystem.educationLevels', 'educationalSystem.tuitions'])
+    .where('educationalSystem.id = :educationalSystemId', { educationalSystemId })
+    .getOne();
+
+    const educationalSystem = educationalSystemEntity 
+      ? `${educationalSystemEntity.educationLevels} ${educationalSystemEntity.tuitions}`
+      : "Tất cả hệ đào tạo";
+
+    const parts = [academicYear, semester, educationalSystem];
+    
+    const normalize = (str: string) =>
+      str.normalize('NFD')                 // tách dấu
+        .replace(/[\u0300-\u036f]/g, '')  // xóa dấu
+        .replace(/Đ/g, 'D')               // Đ → D
+        .replace(/đ/g, 'd')               // đ → d
+        .replace(/\s+/g, '-')             // khoảng trắng → -
+        .toLowerCase();
+    
+    const zipFileName = `Phu-luc-minh-chung-giang-vien-moi-${parts.map(normalize).join('-')}.zip`;
+
+    const zipFilePath = path.join(exportFolder, zipFileName);
     try {
       // 4. Tạo zip file từ các file trên MinIO
       await this.createZipFromMinioFiles(filesToExport, zipFilePath);

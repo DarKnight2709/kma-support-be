@@ -5,6 +5,8 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { SharedModule } from 'src/shared/shared.module';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import { VisitingLecturerController } from './visiting-lecturer.controller';
@@ -18,6 +20,8 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
       SubjectEntity,
       AcademicCredentialsEntity,
       StandardEntity,
+      AcademicYearEntity,
+      EducationalSystemEntity,
     ]),
     SharedModule,
   ],
