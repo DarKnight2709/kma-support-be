@@ -74,7 +74,7 @@ export class VisitingLecturerController {
       stream.pipe(res);
     } catch (error: any) {
       throw new HttpException(
-        error?.message || 'Không thể xuất Supporting Appendix giảng viên mời',
+        error?.message || 'Không thể xuất phụ lục minh chứng giảng viên mời',
         error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
