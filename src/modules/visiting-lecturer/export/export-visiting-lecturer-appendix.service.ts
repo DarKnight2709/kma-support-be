@@ -57,7 +57,7 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
@@ -308,8 +308,9 @@ export class ExportVisitingLecturerAppendixService {
     );
 
     return standards.map((standard) => {
-      this.attachInvitationMoney(standard.firstVisitingLecturer, ratesMap);
-      this.attachInvitationMoney(standard.secondVisitingLecturer, ratesMap);
+      let invitationSalaryRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
+      this.attachInvitationMoney(standard.firstVisitingLecturer, ratesMap, invitationSalaryRate);
+      this.attachInvitationMoney(standard.secondVisitingLecturer, ratesMap, 0.3);
       return standard;
     });
   }
@@ -345,12 +346,13 @@ export class ExportVisitingLecturerAppendixService {
   private attachInvitationMoney(
     lecturer: any,
     ratesMap: Map<string, LectureInvitationMoneyEntity>,
+    invitationSalaryRate: number,
   ): void {
     if (!lecturer?.academicCredential?.id) return;
-
     const rate = ratesMap.get(lecturer.academicCredential.id);
     if (rate) {
       lecturer.invitationMoney = rate;
+      lecturer.RealInvitationMoney = rate.money * invitationSalaryRate;
     }
   }
 
@@ -432,7 +434,7 @@ export class ExportVisitingLecturerAppendixService {
     lecturer: any,
     stt: number,
   ): LecturerContractData {
-    const hourlyRate = lecturer.invitationMoney?.money || this.HOURLY_RATE;
+    const hourlyRate = lecturer.RealInvitationMoney || this.HOURLY_RATE;
     const standardHours = parseFloat(standard.standardHours) || 0;
     const salaryCoefficient = lecturer.salaryCoefficient || 1;
 
