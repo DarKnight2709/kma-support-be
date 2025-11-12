@@ -7,7 +7,7 @@ import * as ExcelJS from 'exceljs';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { DataSource, ILike, In, IsNull, Not } from 'typeorm';
+import { DataSource, In, IsNull, Not } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
 interface LecturerContractData {
@@ -36,15 +36,15 @@ export class ExportVisitingLecturerAppendixService {
   private readonly HOURLY_RATE = 100000;
   private readonly TAX_RATE = 0.1;
 
-  constructor(private dataSource: DataSource) {}
+  constructor(private dataSource: DataSource) { }
 
   private async getStandardsData(dto: ExportVisitingLecturerAppendixDto) {
     try {
       const whereConditions: any[] = [];
-
+      const semesterValue = KyHoc[dto.semester] || dto.semester;
       const firstLecturerCondition: any = {
         isOfficialStandard: true,
-        semester: dto.semester as KyHoc,
+        semester: semesterValue,
         academicYearId: dto.academicYearId,
         isFirstVisitingLecturer: true,
         firstVisitingLecturer: {
@@ -54,7 +54,7 @@ export class ExportVisitingLecturerAppendixService {
 
       const secondLecturerCondition: any = {
         isOfficialStandard: true,
-        semester: dto.semester as KyHoc,
+        semester: semesterValue,
         academicYearId: dto.academicYearId,
         isSecondVisitingLecturer: true,
         secondVisitingLecturer: {
@@ -74,13 +74,10 @@ export class ExportVisitingLecturerAppendixService {
           dto.facultyId;
       }
 
-      if (dto.search) {
-        firstLecturerCondition.firstVisitingLecturer.fullName = ILike(
-          `%${dto.search}%`,
-        );
-        secondLecturerCondition.secondVisitingLecturer.fullName = ILike(
-          `%${dto.search}%`,
-        );
+      // Filter by visitingLecturerId instead of search
+      if (dto.visitingLecturerId) {
+        firstLecturerCondition.firstVisitingLecturer.id = dto.visitingLecturerId;
+        secondLecturerCondition.secondVisitingLecturer.id = dto.visitingLecturerId;
       }
 
       whereConditions.push(firstLecturerCondition, secondLecturerCondition);
@@ -324,7 +321,7 @@ export class ExportVisitingLecturerAppendixService {
 
       // Semester
       if (dto.semester) {
-        parts.push(dto.semester.replace(/\s+/g, '-'));
+        parts.push(KyHoc[dto.semester].replace(/\s+/g, '-'));
       }
 
       // Faculty
@@ -336,16 +333,18 @@ export class ExportVisitingLecturerAppendixService {
         }
       }
 
-      // Search term (lecturer name)
-      if (dto.search) {
-        const sanitizedSearch = this.sanitizeFilename(dto.search);
-        parts.push(sanitizedSearch);
+      // Lecturer name from visitingLecturerId
+      if (dto.visitingLecturerId && standards.length > 0) {
+        const lecturerName = this.getLecturerNameFromStandards(standards);
+        if (lecturerName) {
+          const sanitizedLecturerName = this.sanitizeFilename(lecturerName);
+          parts.push(sanitizedLecturerName);
+        }
       }
 
       return parts.join('-') + '.xlsx';
     } catch (error) {
       console.error('Error generating filename:', error);
-      // Fallback filename
       return `phu-luc-giang-day.xlsx`;
     }
   }
@@ -367,17 +366,33 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
+  private getLecturerNameFromStandards(standards: any[]): string {
+    try {
+      for (const standard of standards) {
+        if (standard.firstVisitingLecturer?.fullName) {
+          return standard.firstVisitingLecturer.fullName;
+        }
+        if (standard.secondVisitingLecturer?.fullName) {
+          return standard.secondVisitingLecturer.fullName;
+        }
+      }
+      return '';
+    } catch (error) {
+      console.error('Error getting lecturer name:', error);
+      return '';
+    }
+  }
+
   private sanitizeFilename(name: string): string {
     try {
-      // Remove special characters and normalize Vietnamese characters
       return name
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // Remove diacritics
+        .replace(/[\u0300-\u036f]/g, '')
         .replace(/đ/g, 'd')
-        .replace(/[^a-z0-9]+/g, '-') // Replace non-alphanumeric with dash
-        .replace(/^-+|-+$/g, '') // Remove leading/trailing dashes
-        .substring(0, 50); // Limit length
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .substring(0, 50);
     } catch (error) {
       console.error('Error sanitizing filename:', error);
       return '';
@@ -386,7 +401,6 @@ export class ExportVisitingLecturerAppendixService {
 
   private sanitizeSheetName(name: string): string {
     try {
-      // Excel sheet names cannot exceed 31 chars and cannot contain: \ / ? * [ ]
       return name.replace(/[\\/?*[\]]/g, '').substring(0, 31);
     } catch (error) {
       console.error('Error sanitizing sheet name:', error);
@@ -730,7 +744,7 @@ export class ExportVisitingLecturerAppendixService {
     isIndividualSheet: boolean,
   ): number {
     try {
-      let currentRow = isIndividualSheet ? 9 : 10; // Summary sheet starts at row 10
+      let currentRow = isIndividualSheet ? 9 : 10;
       let rowIndex = 1;
 
       lecturerGroups.forEach((contracts) => {
@@ -743,7 +757,7 @@ export class ExportVisitingLecturerAppendixService {
           row.getCell(4).value = this.extractClassCode(contract.className);
           row.getCell(5).value = contract.standardHours;
           row.getCell(6).value = `${contract.startDate} - ${contract.endDate}`;
-          row.getCell(7).value = dto.semester;
+          row.getCell(7).value = KyHoc[dto.semester] || dto.semester;
           row.getCell(8).value = contract.location;
           row.getCell(9).value = contract.academicTitle;
           row.getCell(10).value = contract.salaryCoefficient;
@@ -780,7 +794,7 @@ export class ExportVisitingLecturerAppendixService {
         });
       });
 
-      return currentRow - 1; // Return last data row number
+      return currentRow - 1;
     } catch (error) {
       console.error('Error adding lecturer data:', error);
       throw new InternalServerErrorException(
@@ -797,14 +811,12 @@ export class ExportVisitingLecturerAppendixService {
     try {
       const totalRow = worksheet.getRow(rowNumber);
 
-      // Merge cells for "Tổng cộng"
       worksheet.mergeCells(`A${rowNumber}:B${rowNumber}`);
       const totalCell = totalRow.getCell(1);
       totalCell.value = 'Tổng cộng';
       totalCell.alignment = { horizontal: 'center', vertical: 'middle' };
       totalCell.font = { bold: true, name: 'Times New Roman' };
 
-      // Calculate totals - NO ROUNDING
       const totalHours = contracts.reduce((sum, c) => sum + c.standardHours, 0);
       const totalPayment = contracts.reduce((sum, c) => sum + c.payment, 0);
       const totalTax = contracts.reduce((sum, c) => sum + c.tax, 0);
@@ -815,7 +827,6 @@ export class ExportVisitingLecturerAppendixService {
       totalRow.getCell(13).value = totalTax;
       totalRow.getCell(14).value = totalRemaining;
 
-      // Format numbers - use decimal format to show exact values
       totalRow.getCell(5).numFmt = '0.00';
       totalRow.getCell(5).alignment = {
         horizontal: 'center',
@@ -825,12 +836,11 @@ export class ExportVisitingLecturerAppendixService {
 
       [12, 13, 14].forEach((col) => {
         const cell = totalRow.getCell(col);
-        cell.numFmt = '#,##0.00'; // Show 2 decimal places
+        cell.numFmt = '#,##0.00';
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
         cell.font = { bold: true };
       });
 
-      // Add borders
       for (let i = 1; i <= 14; i++) {
         const cell = totalRow.getCell(i);
         cell.border = {
@@ -856,7 +866,6 @@ export class ExportVisitingLecturerAppendixService {
       worksheet.mergeCells(`A${rowNumber}:N${rowNumber}`);
       const noteCell = noteRow.getCell(1);
 
-      // Calculate total remaining for note - use exact value, then round for words
       const totalRemaining = contracts.reduce((sum, c) => sum + c.total, 0);
       const roundedTotal = Math.round(totalRemaining);
       const amountInWords = this.numberToVietnameseWords(roundedTotal);
@@ -945,7 +954,6 @@ export class ExportVisitingLecturerAppendixService {
         scaleIndex++;
       }
 
-      // Capitalize first letter
       result = result.charAt(0).toUpperCase() + result.slice(1);
 
       return result + ' đồng';

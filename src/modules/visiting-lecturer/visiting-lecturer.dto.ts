@@ -8,6 +8,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -15,6 +16,7 @@ import {
   Min,
 } from 'class-validator';
 import { Gender } from 'src/shared/enums/gender.enum';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
 
 export class CreateVisitingLecturerDto {
@@ -908,36 +910,40 @@ export class RejectionActionDto {
 }
 
 export class ExportVisitingLecturerAppendixDto {
-  @IsNotEmpty({ message: 'Năm học không được để trống' })
-  @IsUUID()
+  @IsNotEmpty()
+  @IsString()
   @ApiProperty({
     description: 'ID năm học (bắt buộc)',
-    example: '8420443e-835b-43f4-bc83-bbe3f75254f0',
+    example: 'e614f2ea-35df-4800-bedf-64eb466a961c',
+    required: true,
   })
   academicYearId: string;
 
-  @IsNotEmpty({ message: 'Học kỳ không được để trống' })
+  @IsNotEmpty()
   @IsString()
+  @IsIn(['KI_1_1', 'KI_1_2', 'KI_2_1', 'KI_2_2'])
   @ApiProperty({
     description: 'Học kỳ (bắt buộc)',
-    example: 'Kỳ 1 đợt 2',
+    enum: ['KI_1_1', 'KI_1_2', 'KI_2_1', 'KI_2_2'],
+    example: 'KI_2_1',
+    required: true,
   })
   semester: string;
 
-  @IsOptional()
-  @IsUUID()
+  @IsNotEmpty()
+  @IsString()
   @ApiProperty({
-    description: 'ID hệ đào tạo (không bắt buộc)',
-    example: '8d696b6b-0e5d-44fd-ac4a-3d5c71b7a893',
-    required: false,
+    description: 'ID hệ đào tạo (bắt buộc)',
+    example: '9a3d720a-924a-4053-aea0-7623bd7a5bd8',
+    required: true,
   })
   educationalSystemId?: string;
 
   @IsOptional()
-  @IsUUID()
+  @IsString()
   @ApiProperty({
     description: 'ID khoa (không bắt buộc)',
-    example: 'uuid-of-faculty',
+    example: '90022085-81c9-4b89-aaa8-5284ad0e96f6',
     required: false,
   })
   facultyId?: string;
@@ -945,9 +951,9 @@ export class ExportVisitingLecturerAppendixDto {
   @IsOptional()
   @IsString()
   @ApiProperty({
-    description: 'Tìm kiếm theo tên giảng viên mời (không bắt buộc)',
-    example: 'Nguyễn Văn',
+    description: 'ID của giảng viên mời (không bắt buộc)',
+    example: '90022085-81c9-4b89-aaa8-5284ad0e96f6',
     required: false,
   })
-  search?: string;
+  visitingLecturerId?: string;
 }
