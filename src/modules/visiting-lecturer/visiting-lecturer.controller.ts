@@ -28,6 +28,7 @@ import {
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
+import { Readable } from 'node:stream';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
@@ -35,41 +36,33 @@ export class VisitingLecturerController {
   constructor(
     private readonly visitingLecturerService: VisitingLecturerService,
     private readonly exportVisitingLecturerAppendixService: ExportVisitingLecturerAppendixService,
-        private readonly supportingAppendixExportService: SupportingAppendixExportService,
+    private readonly supportingAppendixExportService: SupportingAppendixExportService,
+  ) {}
 
-  ) { }
-
-   //export visiting lecturer appendix
+  //export visiting lecturer appendix
   @Get('export-appendix')
   @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
   async exportAppendix(
     @Query() dto: ExportVisitingLecturerAppendixDto,
     @Res() res: Response,
   ) {
-    try {
-
-      const { buffer, filename } =
-        await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
-          dto,
-        );
-
-      // Set response headers
-      res.set({
-        'Content-Type':
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-        'Content-Length': buffer.length,
-      });
-
-      // Send response
-      res.send(buffer);
-    } catch (error) {
-      console.error('Export error:', error);
-      throw new HttpException(
-        'Không thể tạo file export. Vui lòng thử lại sau.',
-        HttpStatus.INTERNAL_SERVER_ERROR,
+    const { buffer, filename } =
+      await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
+        dto,
       );
-    }
+
+    const stream = Readable.from(buffer);
+
+    // Set response headers
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length,
+    });
+
+    // Send response
+    stream.pipe(res);
   }
 
   @Post()
@@ -243,6 +236,4 @@ export class VisitingLecturerController {
   ) {
     return this.visitingLecturerService.academyReject(params.id, rejectionDto);
   }
-
- 
 }

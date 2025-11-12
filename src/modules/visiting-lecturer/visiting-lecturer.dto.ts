@@ -8,7 +8,6 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
-  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -540,9 +539,9 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
   search?: string;
 }
 
-export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginationDto { }
+export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginationDto {}
 
-export class ContractToApproveDto extends ExpectedContractDto { }
+export class ContractToApproveDto extends ExpectedContractDto {}
 
 export class UpdateVisitingLecturerDto {
   @ApiProperty({
@@ -1162,16 +1161,14 @@ export class ExportVisitingLecturerAppendixDto {
   })
   academicYearId: string;
 
-  @IsNotEmpty()
-  @IsString()
-  @IsIn(['KI_1_1', 'KI_1_2', 'KI_2_1', 'KI_2_2'])
   @ApiProperty({
-    description: 'Học kỳ (bắt buộc)',
-    enum: ['KI_1_1', 'KI_1_2', 'KI_2_1', 'KI_2_2'],
-    example: 'KI_2_1',
+    description: 'Kỳ học để lọc',
+    enum: KyHoc,
     required: true,
   })
-  semester: string;
+  @IsNotEmpty()
+  @IsEnum(KyHoc)
+  semester: KyHoc;
 
   @IsNotEmpty()
   @IsString()
@@ -1189,7 +1186,7 @@ export class ExportVisitingLecturerAppendixDto {
     example: '90022085-81c9-4b89-aaa8-5284ad0e96f6',
     required: false,
   })
-  facultyId?: string;
+  facultyDepartmentId?: string;
 
   @IsOptional()
   @IsString()

@@ -6,7 +6,6 @@ import {
 import * as ExcelJS from 'exceljs';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
@@ -31,11 +30,6 @@ interface LecturerContractData {
   hourlyRate: number;
 }
 
-interface WorksheetConfig {
-  startRow: number;
-  hasUnit: boolean;
-}
-
 @Injectable()
 export class ExportVisitingLecturerAppendixService {
   private readonly HOURLY_RATE = 100000;
@@ -43,7 +37,9 @@ export class ExportVisitingLecturerAppendixService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
   private readonly FILENAME_MAX_LENGTH = 50;
 
-  private readonly COLUMN_WIDTHS = [5, 20, 25, 20, 10, 20, 8, 35, 8, 8, 10, 15, 15, 15];
+  private readonly COLUMN_WIDTHS = [
+    5, 20, 25, 20, 10, 20, 8, 35, 8, 8, 10, 15, 15, 15,
+  ];
   private readonly HEADERS = [
     'STT',
     'Họ tên giảng viên',
@@ -78,7 +74,12 @@ export class ExportVisitingLecturerAppendixService {
 
       return { buffer: Buffer.from(buffer), filename };
     } catch (error) {
-      this.handleExportError(error);
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new InternalServerErrorException(
+        'Không thể tạo file export. Vui lòng thử lại sau.',
+      );
     }
   }
 
@@ -105,7 +106,12 @@ export class ExportVisitingLecturerAppendixService {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
     this.setupSummaryHeader(summarySheet);
 
-    const lastRow = this.addAllLecturerData(summarySheet, lecturerGroups, dto, false);
+    const lastRow = this.addAllLecturerData(
+      summarySheet,
+      lecturerGroups,
+      dto,
+      false,
+    );
     const allContracts = Array.from(lecturerGroups.values()).flat();
     this.addTotalRow(summarySheet, lastRow + 1, allContracts);
   }
@@ -116,8 +122,15 @@ export class ExportVisitingLecturerAppendixService {
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     const sheetConfigs = [
-      { suffix: '_1', title: 'Hợp đồng số:             /HĐ-ĐT ngày  tháng  năm ' },
-      { suffix: '_2', title: 'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT ngày  tháng  năm ' },
+      {
+        suffix: '_1',
+        title: 'Hợp đồng số:             /HĐ-ĐT ngày  tháng  năm ',
+      },
+      {
+        suffix: '_2',
+        title:
+          'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT ngày  tháng  năm ',
+      },
     ];
 
     lecturerGroups.forEach((contracts, lecturerName) => {
@@ -125,7 +138,13 @@ export class ExportVisitingLecturerAppendixService {
 
       sheetConfigs.forEach(({ suffix, title }) => {
         const sheet = workbook.addWorksheet(`${sanitizedName}${suffix}`);
-        this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title, dto);
+        this.setupIndividualLecturerSheet(
+          sheet,
+          contracts,
+          lecturerName,
+          title,
+          dto,
+        );
       });
     });
   }
@@ -146,7 +165,9 @@ export class ExportVisitingLecturerAppendixService {
     this.addNote(sheet, lastRow + 3, contracts);
   }
 
-  private async getStandardsData(dto: ExportVisitingLecturerAppendixDto): Promise<StandardEntity[]> {
+  private async getStandardsData(
+    dto: ExportVisitingLecturerAppendixDto,
+  ): Promise<StandardEntity[]> {
     try {
       const whereConditions = this.buildWhereConditions(dto);
       const standards = await this.fetchStandards(whereConditions);
@@ -156,12 +177,14 @@ export class ExportVisitingLecturerAppendixService {
       return await this.enrichWithInvitationMoney(standards, dto);
     } catch (error) {
       console.error('Error getting standards data:', error);
-      throw new InternalServerErrorException('Không thể lấy dữ liệu từ database');
+      throw new InternalServerErrorException(
+        'Không thể lấy dữ liệu từ database',
+      );
     }
   }
 
   private buildWhereConditions(dto: ExportVisitingLecturerAppendixDto): any[] {
-    const semesterValue = KyHoc[dto.semester] || dto.semester;
+    const semesterValue = dto.semester;
     const baseConditions = {
       isOfficialStandard: true,
       semester: semesterValue,
@@ -172,17 +195,19 @@ export class ExportVisitingLecturerAppendixService {
       ...baseConditions,
       isFirstVisitingLecturer: true,
       firstVisitingLecturer: { id: Not(IsNull()) },
-      ...(dto.educationalSystemId && { educationalSystemId: dto.educationalSystemId }),
-      ...(dto.facultyId && { 
-        firstVisitingLecturer: { 
-          facultyDepartmentId: dto.facultyId,
-          id: Not(IsNull())
-        } 
+      ...(dto.educationalSystemId && {
+        educationalSystemId: dto.educationalSystemId,
       }),
-      ...(dto.visitingLecturerId && { 
-        firstVisitingLecturer: { 
-          id: dto.visitingLecturerId 
-        } 
+      ...(dto.facultyDepartmentId && {
+        firstVisitingLecturer: {
+          facultyDepartmentId: dto.facultyDepartmentId,
+          id: Not(IsNull()),
+        },
+      }),
+      ...(dto.visitingLecturerId && {
+        firstVisitingLecturer: {
+          id: dto.visitingLecturerId,
+        },
       }),
     };
 
@@ -190,24 +215,28 @@ export class ExportVisitingLecturerAppendixService {
       ...baseConditions,
       isSecondVisitingLecturer: true,
       secondVisitingLecturer: { id: Not(IsNull()) },
-      ...(dto.educationalSystemId && { educationalSystemId: dto.educationalSystemId }),
-      ...(dto.facultyId && { 
-        secondVisitingLecturer: { 
-          facultyDepartmentId: dto.facultyId,
-          id: Not(IsNull())
-        } 
+      ...(dto.educationalSystemId && {
+        educationalSystemId: dto.educationalSystemId,
       }),
-      ...(dto.visitingLecturerId && { 
-        secondVisitingLecturer: { 
-          id: dto.visitingLecturerId 
-        } 
+      ...(dto.facultyDepartmentId && {
+        secondVisitingLecturer: {
+          facultyDepartmentId: dto.facultyDepartmentId,
+          id: Not(IsNull()),
+        },
+      }),
+      ...(dto.visitingLecturerId && {
+        secondVisitingLecturer: {
+          id: dto.visitingLecturerId,
+        },
       }),
     };
 
     return [firstLecturerCondition, secondLecturerCondition];
   }
 
-  private async fetchStandards(whereConditions: any[]): Promise<StandardEntity[]> {
+  private async fetchStandards(
+    whereConditions: any[],
+  ): Promise<StandardEntity[]> {
     return this.dataSource.getRepository(StandardEntity).find({
       where: whereConditions,
       relations: {
@@ -289,8 +318,10 @@ export class ExportVisitingLecturerAppendixService {
     const credentialIds = new Set<string>();
 
     standards.forEach((standard) => {
-      const firstCredentialId = standard.firstVisitingLecturer?.academicCredential?.id;
-      const secondCredentialId = standard.secondVisitingLecturer?.academicCredential?.id;
+      const firstCredentialId =
+        standard.firstVisitingLecturer?.academicCredential?.id;
+      const secondCredentialId =
+        standard.secondVisitingLecturer?.academicCredential?.id;
 
       if (firstCredentialId) credentialIds.add(firstCredentialId);
       if (secondCredentialId) credentialIds.add(secondCredentialId);
@@ -331,25 +362,45 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private groupByLecturer(standards: StandardEntity[]): Map<string, LecturerContractData[]> {
+  private groupByLecturer(
+    standards: StandardEntity[],
+  ): Map<string, LecturerContractData[]> {
     try {
       const groups = new Map<string, LecturerContractData[]>();
       let globalIndex = 1;
 
       standards.forEach((standard) => {
-        if (standard.isFirstVisitingLecturer && standard.firstVisitingLecturer) {
-          this.addLecturerToGroup(groups, standard, standard.firstVisitingLecturer, globalIndex++);
+        if (
+          standard.isFirstVisitingLecturer &&
+          standard.firstVisitingLecturer
+        ) {
+          this.addLecturerToGroup(
+            groups,
+            standard,
+            standard.firstVisitingLecturer,
+            globalIndex++,
+          );
         }
 
-        if (standard.isSecondVisitingLecturer && standard.secondVisitingLecturer) {
-          this.addLecturerToGroup(groups, standard, standard.secondVisitingLecturer, globalIndex++);
+        if (
+          standard.isSecondVisitingLecturer &&
+          standard.secondVisitingLecturer
+        ) {
+          this.addLecturerToGroup(
+            groups,
+            standard,
+            standard.secondVisitingLecturer,
+            globalIndex++,
+          );
         }
       });
 
       return groups;
     } catch (error) {
       console.error('Error grouping by lecturer:', error);
-      throw new InternalServerErrorException('Không thể nhóm dữ liệu theo giảng viên');
+      throw new InternalServerErrorException(
+        'Không thể nhóm dữ liệu theo giảng viên',
+      );
     }
   }
 
@@ -370,7 +421,9 @@ export class ExportVisitingLecturerAppendixService {
       groups.get(lecturerName)!.push(contractData);
     } catch (error) {
       console.error('Error adding to group:', error);
-      throw new InternalServerErrorException('Không thể xử lý dữ liệu giảng viên');
+      throw new InternalServerErrorException(
+        'Không thể xử lý dữ liệu giảng viên',
+      );
     }
   }
 
@@ -417,7 +470,10 @@ export class ExportVisitingLecturerAppendixService {
     this.addTableHeaders(worksheet, 9);
   }
 
-  private setupIndividualHeader(worksheet: ExcelJS.Worksheet, title: string): void {
+  private setupIndividualHeader(
+    worksheet: ExcelJS.Worksheet,
+    title: string,
+  ): void {
     this.addInstitutionHeader(worksheet, 1, 2);
     this.addAppendixTitle(worksheet, 4);
     this.addCustomTitle(worksheet, 5, title);
@@ -473,7 +529,11 @@ export class ExportVisitingLecturerAppendixService {
     worksheet.addRow([]);
   }
 
-  private addCustomTitle(worksheet: ExcelJS.Worksheet, rowNum: number, title: string): void {
+  private addCustomTitle(
+    worksheet: ExcelJS.Worksheet,
+    rowNum: number,
+    title: string,
+  ): void {
     this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
       value: title,
       alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
@@ -489,7 +549,11 @@ export class ExportVisitingLecturerAppendixService {
 
     const cell = worksheet.getCell(`J${rowNum}`);
     cell.value = 'Đơn vị tính: Đồng';
-    cell.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
+    cell.alignment = {
+      horizontal: 'right',
+      vertical: 'middle',
+      wrapText: true,
+    };
     cell.font = { italic: true, name: 'Times New Roman' };
   }
 
@@ -501,14 +565,18 @@ export class ExportVisitingLecturerAppendixService {
       this.styleHeaderCell(cell, header);
     });
 
-    worksheet.columns = this.COLUMN_WIDTHS.map(width => ({ width }));
+    worksheet.columns = this.COLUMN_WIDTHS.map((width) => ({ width }));
     worksheet.getRow(rowNum).height = 30;
   }
 
   private styleHeaderCell(cell: ExcelJS.Cell, value: string): void {
     cell.value = value;
     cell.font = { bold: true, size: 11, name: 'Times New Roman' };
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+      wrapText: true,
+    };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
@@ -547,7 +615,9 @@ export class ExportVisitingLecturerAppendixService {
       return currentRow - 1;
     } catch (error) {
       console.error('Error adding lecturer data:', error);
-      throw new InternalServerErrorException('Không thể thêm dữ liệu giảng viên vào worksheet');
+      throw new InternalServerErrorException(
+        'Không thể thêm dữ liệu giảng viên vào worksheet',
+      );
     }
   }
 
@@ -567,7 +637,7 @@ export class ExportVisitingLecturerAppendixService {
       this.extractClassCode(contract.className),
       contract.standardHours,
       `${contract.startDate} - ${contract.endDate}`,
-      KyHoc[dto.semester] || dto.semester,
+      dto.semester,
       contract.location,
       contract.academicTitle,
       contract.salaryCoefficient,
@@ -592,6 +662,9 @@ export class ExportVisitingLecturerAppendixService {
         vertical: 'middle',
       };
     });
+
+    // Number formatting for hours column (column 5)
+    row.getCell(5).numFmt = '0.00';
 
     // Number formatting for currency columns
     [11, 12, 13, 14].forEach((col) => {
@@ -650,12 +723,15 @@ export class ExportVisitingLecturerAppendixService {
 
   private styleTotalRow(totalRow: ExcelJS.Row): void {
     totalRow.getCell(5).numFmt = '0.00';
-    totalRow.getCell(5).alignment = { horizontal: 'center', vertical: 'middle' };
+    totalRow.getCell(5).alignment = {
+      horizontal: 'center',
+      vertical: 'middle',
+    };
     totalRow.getCell(5).font = { bold: true };
 
     [12, 13, 14].forEach((col) => {
       const cell = totalRow.getCell(col);
-      cell.numFmt = '#,##0.00';
+      cell.numFmt = '#,##0';
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
       cell.font = { bold: true };
     });
@@ -701,16 +777,16 @@ export class ExportVisitingLecturerAppendixService {
     standards: StandardEntity[],
   ): string {
     try {
-      const parts = ['phu-luc-giang-day'];
+      const parts = ['phu-luc-hop-dong'];
 
       const academicYear = standards[0]?.academicYear?.yearCode;
       if (academicYear) parts.push(academicYear);
 
       if (dto.semester) {
-        parts.push(KyHoc[dto.semester].replace(/\s+/g, '-'));
+        parts.push(this.sanitizeFilename(dto.semester));
       }
 
-      if (dto.facultyId) {
+      if (dto.facultyDepartmentId) {
         const facultyName = this.getFacultyNameFromStandards(standards);
         if (facultyName) parts.push(this.sanitizeFilename(facultyName));
       }
@@ -723,7 +799,7 @@ export class ExportVisitingLecturerAppendixService {
       return `${parts.join('-')}.xlsx`;
     } catch (error) {
       console.error('Error generating filename:', error);
-      return 'phu-luc-giang-day.xlsx';
+      return 'phu-luc-hop-dong.xlsx';
     }
   }
 
@@ -799,7 +875,7 @@ export class ExportVisitingLecturerAppendixService {
   private formatDate(date: Date | null | undefined): string {
     if (!date) return '';
     try {
-      const dateObj = typeof date === 'string' ? new Date(date) : date;
+      const dateObj = new Date(date);
       return dateObj.toLocaleDateString('vi-VN', {
         day: '2-digit',
         month: '2-digit',
@@ -815,7 +891,18 @@ export class ExportVisitingLecturerAppendixService {
     try {
       if (num === 0) return 'Không đồng';
 
-      const units = ['', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+      const units = [
+        '',
+        'một',
+        'hai',
+        'ba',
+        'bốn',
+        'năm',
+        'sáu',
+        'bảy',
+        'tám',
+        'chín',
+      ];
       const tens = [
         '',
         'mười',
@@ -866,7 +953,10 @@ export class ExportVisitingLecturerAppendixService {
         if (group > 0) {
           const groupText = readGroup(group);
           const scale = scales[scaleIndex] || '';
-          result = groupText + (scale ? ' ' + scale : '') + (result ? ' ' + result : '');
+          result =
+            groupText +
+            (scale ? ' ' + scale : '') +
+            (result ? ' ' + result : '');
         }
         absNum = Math.floor(absNum / 1000);
         scaleIndex++;
@@ -878,15 +968,5 @@ export class ExportVisitingLecturerAppendixService {
       console.error('Error converting number to Vietnamese words:', error);
       return 'Không xác định';
     }
-  }
-
-  private handleExportError(error: any): never {
-    console.error('Error exporting visiting lecturer contract:', error);
-    if (error instanceof NotFoundException) {
-      throw error;
-    }
-    throw new InternalServerErrorException(
-      'Không thể tạo file export. Vui lòng thử lại sau.',
-    );
   }
 }
