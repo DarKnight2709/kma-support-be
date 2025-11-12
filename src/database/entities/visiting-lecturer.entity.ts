@@ -284,7 +284,7 @@ export class VisitingLecturerEntity extends AuditableEntity {
 
   // Add this property for the virtual relation
   invitationMoney?: LectureInvitationMoneyEntity;
-  
+
   @OneToMany(() => StandardEntity, (standard) => standard.firstVisitingLecturer)
   firstVisitingStandards: StandardEntity[];
 
