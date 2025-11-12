@@ -23,6 +23,7 @@ import { FacultyDepartmentModule } from './modules/faculty-department/faculty-de
 import { FilesModule } from './modules/files/files.module';
 import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money/lecture-invitation-money.module';
 import { PermissionModule } from './modules/permission/permission.module';
+import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
 import { RoleModule } from './modules/role/role.module';
 import { StandardLectureHoursModule } from './modules/standard-lecture-hours/standard-lecture-hours.module';
 import { StandardModule } from './modules/standard/standard.module';
@@ -38,6 +39,7 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
+import { ContractModule } from './modules/contract/contract.module';
 
 @Module({
   imports: [
@@ -75,6 +77,8 @@ import { SharedModule } from './shared/shared.module';
     BackupModule,
     WebsocketModule,
     StandardModule,
+    RequestToChangeLecturerInfoInStandardModule,
+    ContractModule,
   ],
   controllers: [AppController],
   providers: [

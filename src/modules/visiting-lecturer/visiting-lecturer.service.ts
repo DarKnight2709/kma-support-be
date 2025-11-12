@@ -8,15 +8,17 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import {
-  ApprovalActionDto,
+  ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDeletedDto,
   QueryVisitingLecturerDto,
-  RejectionActionDto,
+  QueryVisitingLecturerStatsWithPaginationDto,
+  RejectionActionVisitingLecturerDto,
   UpdateVisitingLecturerDto,
 } from './visiting-lecturer.dto';
 
@@ -33,6 +35,8 @@ export class VisitingLecturerService {
     private readonly subjectRepository: Repository<SubjectEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
   ) {}
 
   async create(createVisitingLecturerDto: CreateVisitingLecturerDto) {
@@ -113,6 +117,7 @@ export class VisitingLecturerService {
         facultyApproved,
         academyApproved,
         includeDeleted = false,
+        standardClassName,
       } = queryDto;
       const skip = (page - 1) * limit;
 
@@ -129,6 +134,22 @@ export class VisitingLecturerService {
         academyApproved:
           academyApproved !== undefined ? academyApproved : undefined,
       };
+
+      // Lọc theo lecturerName từ Standard nếu có
+      if (
+        standardClassName &&
+        standardClassName.trim().toLowerCase() !== 'giảng viên mời'
+      ) {
+        const ids =
+          await this.findVisitingLecturerIdsByLecturerName(standardClassName);
+        if (ids.length === 0) {
+          return {
+            data: [],
+            meta: { page, limit, total: 0, totalPages: 0 },
+          };
+        }
+        (whereConditions as any).id = In(ids);
+      }
 
       const [data, total] = await this.visitingLecturerRepository.findAndCount({
         where: [
@@ -201,6 +222,107 @@ export class VisitingLecturerService {
       this.logger.error('Lỗi lấy danh sách giảng viên mời', error);
       throw new BadRequestException('Không thể lấy danh sách giảng viên mời');
     }
+  }
+
+  /**
+   * Từ Standard.lecturerName => suy ra VisitingLecturer IDs bằng cách parse lecturerName (CHỈ GVM)
+   */
+  private async findVisitingLecturerIdsByLecturerName(
+    lecturerName: string,
+  ): Promise<string[]> {
+    const names = new Set<string>();
+    const parsed = this.parseLecturerNames(lecturerName);
+    for (const p of parsed) if (p.isVisiting && p.name) names.add(p.name);
+    if (names.size === 0) return [];
+
+    const all = await this.visitingLecturerRepository.find({
+      select: { id: true, fullName: true },
+    });
+    const ids: string[] = [];
+    for (const v of all) {
+      const nv = this.normalizeLecturerName(v.fullName);
+      for (const name of names) {
+        if (this.isNameMatch(name, nv) || this.isNameMatch(nv, name)) {
+          ids.push(v.id);
+          break;
+        }
+      }
+    }
+    return [...new Set(ids)];
+  }
+
+  private parseLecturerNames(
+    lecturerName: string,
+  ): Array<{ name: string; isVisiting: boolean }> {
+    if (!lecturerName || lecturerName.trim() === '') {
+      return [];
+    }
+    const parts = lecturerName.split(/[;,+]/);
+    const result: Array<{ name: string; isVisiting: boolean }> = [];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
+        continue;
+      }
+      const isVisiting = trimmed.endsWith('(GVM)');
+      let name = isVisiting
+        ? trimmed.substring(0, trimmed.length - 5).trim()
+        : trimmed;
+      name = this.removeAcademicTitles(name);
+      name = this.normalizeLecturerName(name);
+      if (name) {
+        result.push({ name, isVisiting });
+      }
+    }
+    return result;
+  }
+
+  private removeAcademicTitles(name: string): string {
+    if (!name) return name;
+    const titlePattern =
+      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+    let cleaned = name;
+    let prev = '';
+    while (cleaned !== prev) {
+      prev = cleaned;
+      cleaned = cleaned.replace(titlePattern, '').trim();
+    }
+    return cleaned;
+  }
+
+  private normalizeLecturerName(name: string): string {
+    if (!name) return name;
+    let normalized = name.trim().replace(/^[.,\s]+|[.,\s]+$/g, '');
+    normalized = normalized.replace(/\s+/g, ' ');
+    return normalized;
+  }
+
+  private isNameMatch(abbreviatedName: string, fullName: string): boolean {
+    const abbr = abbreviatedName.toLowerCase().trim();
+    const full = fullName.toLowerCase().trim();
+    if (abbr === full) return true;
+    let abbrParts: string[];
+    if (abbr.includes('.')) {
+      const normalized = abbr
+        .replace(/\.\s*/g, '.')
+        .replace(/\./g, ' ')
+        .replace(/\s+/g, ' ');
+      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
+    } else {
+      abbrParts = abbr.split(/\s+/);
+    }
+    const fullParts = full.split(/\s+/);
+    if (abbrParts.length !== fullParts.length) return false;
+    for (let i = 0; i < abbrParts.length; i++) {
+      const aw = abbrParts[i];
+      const fw = fullParts[i];
+      if (aw.length === 1) {
+        if (fw[0] !== aw[0]) return false;
+      } else {
+        if (aw !== fw) return false;
+      }
+    }
+    return true;
   }
 
   async findOne(id: string, includeDeleted = false) {
@@ -430,7 +552,10 @@ export class VisitingLecturerService {
 
   // === APPROVAL WORKFLOW METHODS ===
 
-  async facultyApprove(id: string, approvalDto: ApprovalActionDto) {
+  async facultyApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -457,7 +582,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async trainingApprove(id: string, approvalDto: ApprovalActionDto) {
+  async trainingApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -494,7 +622,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async trainingRejectFaculty(id: string, rejectionDto: RejectionActionDto) {
+  async trainingRejectFaculty(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -535,7 +666,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyApprove(id: string, approvalDto: ApprovalActionDto) {
+  async academyApprove(
+    id: string,
+    approvalDto: ApprovalActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -577,7 +711,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyRejectTraining(id: string, rejectionDto: RejectionActionDto) {
+  async academyRejectTraining(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -618,7 +755,10 @@ export class VisitingLecturerService {
     }
   }
 
-  async academyReject(id: string, rejectionDto: RejectionActionDto) {
+  async academyReject(
+    id: string,
+    rejectionDto: RejectionActionVisitingLecturerDto,
+  ) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: { id },
@@ -648,5 +788,378 @@ export class VisitingLecturerService {
       this.logger.error('Lỗi khi học viện bỏ duyệt giảng viên mời', error);
       throw new BadRequestException('Không thể thực hiện bỏ duyệt');
     }
+  }
+
+  async getClassStatsByVisitingLecturer(
+    queryDto: QueryVisitingLecturerStatsWithPaginationDto,
+  ) {
+    try {
+      const { page = 1, limit = 10, search, ...filters } = queryDto;
+      const skip = (page - 1) * limit;
+
+      // Build base query
+      const baseQuery = this.visitingLecturerRepository
+        .createQueryBuilder('lecturer')
+        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment');
+
+      // Apply base filters
+      if (search) {
+        baseQuery.andWhere('lecturer.full_name ILIKE :search', {
+          search: `%${search}%`,
+        });
+      }
+      if (filters.visitingLecturerId) {
+        baseQuery.andWhere('lecturer.id = :visitingLecturerId', {
+          visitingLecturerId: filters.visitingLecturerId,
+        });
+      }
+      if (filters.facultyDepartmentId) {
+        baseQuery.andWhere(
+          'lecturer.faculty_department_id = :facultyDepartmentId',
+          {
+            facultyDepartmentId: filters.facultyDepartmentId,
+          },
+        );
+      }
+
+      // Build WHERE conditions cho visiting standards (sử dụng tên column database)
+      const whereParams: any = {};
+      const filterConditions: string[] = [];
+
+      if (filters.academicYearId) {
+        filterConditions.push('academic_year_id = :academicYearId');
+        whereParams.academicYearId = filters.academicYearId;
+      }
+      if (filters.semester) {
+        filterConditions.push('semester = :semester');
+        whereParams.semester = filters.semester;
+      }
+      if (filters.educationalSystemId) {
+        filterConditions.push('educational_system_id = :educationalSystemId');
+        whereParams.educationalSystemId = filters.educationalSystemId;
+      }
+
+      const filterWhereClause =
+        filterConditions.length > 0
+          ? `AND ${filterConditions.join(' AND ')}`
+          : '';
+
+      // Build WHERE cho year total (không có semester)
+      const yearFilterConditions: string[] = [];
+      if (filters.academicYearId) {
+        yearFilterConditions.push('academic_year_id = :academicYearId');
+      }
+      if (filters.educationalSystemId) {
+        yearFilterConditions.push(
+          'educational_system_id = :educationalSystemId',
+        );
+      }
+      const yearFilterWhereClause =
+        yearFilterConditions.length > 0
+          ? `AND ${yearFilterConditions.join(' AND ')}`
+          : '';
+
+      // Điều kiện lecturer phải có ít nhất 1 visiting standard match filter
+      baseQuery.andWhere(
+        `(EXISTS (
+          SELECT 1 FROM tbl_standards vs1 
+          WHERE vs1.first_visiting_lecturer_id = lecturer.id 
+          ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
+        ) OR EXISTS (
+          SELECT 1 FROM tbl_standards vs2 
+          WHERE vs2.second_visiting_lecturer_id = lecturer.id 
+          ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
+        ))`,
+        whereParams,
+      );
+
+      // Subquery để tính tổng số tiết theo filter
+      const totalStandardHoursSubquery = `(
+        COALESCE((
+          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          FROM tbl_standards vs1
+          WHERE vs1.first_visiting_lecturer_id = lecturer.id
+          ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
+        ), 0) +
+        COALESCE((
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          FROM tbl_standards vs2
+          WHERE vs2.second_visiting_lecturer_id = lecturer.id
+          ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
+        ), 0)
+      )`;
+
+      // Subquery để tính tổng số tiết cả năm
+      const totalStandardHoursInYearSubquery = `(
+        COALESCE((
+          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          FROM tbl_standards vs1
+          WHERE vs1.first_visiting_lecturer_id = lecturer.id
+          ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
+        ), 0) +
+        COALESCE((
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          FROM tbl_standards vs2
+          WHERE vs2.second_visiting_lecturer_id = lecturer.id
+          ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
+        ), 0)
+      )`;
+
+      const totalStandardHoursQuery = baseQuery.clone();
+
+      // Add calculated fields
+      baseQuery
+        .addSelect(totalStandardHoursSubquery, 'total_standard_hours')
+        .addSelect(
+          totalStandardHoursInYearSubquery,
+          'total_standard_hours_in_year',
+        )
+        .orderBy('total_standard_hours_in_year', 'DESC');
+
+      // Clone query để count
+      const countQuery = baseQuery.clone();
+      const totalLecturers = await countQuery.getCount();
+
+      const paginatedResults = await baseQuery
+        .skip(skip)
+        .take(limit)
+        .getRawAndEntities();
+
+      if (paginatedResults.entities.length === 0) {
+        return {
+          data: [],
+          meta: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+            totalStandardHoursAllLecturers: 0,
+          },
+        };
+      }
+
+      const allLecturersRaw = await totalStandardHoursQuery
+        .select(totalStandardHoursSubquery, 'total_standard_hours')
+        .getRawMany();
+
+      const totalStandardHoursAllLecturers = allLecturersRaw.reduce(
+        (sum, row) => sum + (Number(row.total_standard_hours) || 0),
+        0,
+      );
+
+      const lecturerIds = paginatedResults.entities.map((l) => l.id);
+
+      // Query để lấy chi tiết visiting standards với LEFT JOIN và WHERE
+      // Với TypeORM QueryBuilder, sử dụng camelCase cho entity properties
+      const firstStandardsCondition =
+        filterConditions.length > 0
+          ? filterConditions
+              .map((c) =>
+                c
+                  .replace('academic_year_id', 'firstStandards.academicYearId')
+                  .replace('semester', 'firstStandards.semester')
+                  .replace(
+                    'educational_system_id',
+                    'firstStandards.educationalSystemId',
+                  )
+                  .replace(':academicYearId', ':academicYearId')
+                  .replace(':semester', ':semester')
+                  .replace(':educationalSystemId', ':educationalSystemId'),
+              )
+              .join(' AND ')
+          : '1=1';
+
+      const secondStandardsCondition =
+        filterConditions.length > 0
+          ? filterConditions
+              .map((c) =>
+                c
+                  .replace('academic_year_id', 'secondStandards.academicYearId')
+                  .replace('semester', 'secondStandards.semester')
+                  .replace(
+                    'educational_system_id',
+                    'secondStandards.educationalSystemId',
+                  )
+                  .replace(':academicYearId', ':academicYearId')
+                  .replace(':semester', ':semester')
+                  .replace(':educationalSystemId', ':educationalSystemId'),
+              )
+              .join(' AND ')
+          : '1=1';
+
+      const lecturersWithStandards = await this.visitingLecturerRepository
+        .createQueryBuilder('lecturer')
+        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment')
+        .leftJoinAndSelect(
+          'lecturer.firstVisitingStandards',
+          'firstStandards',
+          firstStandardsCondition,
+        )
+        .leftJoinAndSelect('firstStandards.course', 'firstCourse')
+        .leftJoinAndSelect('firstStandards.academicYear', 'firstAcademicYear')
+        .leftJoinAndSelect(
+          'firstStandards.educationalSystem',
+          'firstEducationalSystem',
+        )
+        .leftJoinAndSelect(
+          'lecturer.secondVisitingStandards',
+          'secondStandards',
+          secondStandardsCondition,
+        )
+        .leftJoinAndSelect('secondStandards.course', 'secondCourse')
+        .leftJoinAndSelect('secondStandards.academicYear', 'secondAcademicYear')
+        .leftJoinAndSelect(
+          'secondStandards.educationalSystem',
+          'secondEducationalSystem',
+        )
+        .where('lecturer.id IN (:...lecturerIds)', { lecturerIds })
+        .setParameters(whereParams)
+        .getMany();
+
+      // Map với calculated fields và sort theo thứ tự ban đầu
+      const lecturersMap = new Map(
+        lecturersWithStandards.map((l) => [l.id, l]),
+      );
+      const calculatedFieldsMap = new Map(
+        paginatedResults.raw.map((raw, idx) => [
+          paginatedResults.entities[idx].id,
+          {
+            totalStandardHours: Number(raw.total_standard_hours) || 0,
+            totalStandardHoursInYear:
+              Number(raw.total_standard_hours_in_year) || 0,
+          },
+        ]),
+      );
+
+      const finalData = lecturerIds
+        .map((id) => {
+          const lecturer = lecturersMap.get(id);
+          const calculatedFields = calculatedFieldsMap.get(id);
+
+          if (!lecturer || !calculatedFields) return null;
+
+          return this.mapLecturer(lecturer, calculatedFields);
+        })
+        .filter((item) => item !== null);
+
+      return {
+        data: finalData,
+        meta: {
+          total: totalLecturers,
+          page,
+          limit,
+          totalPages: Math.ceil(totalLecturers / limit),
+          totalStandardHoursAllLecturers,
+        },
+      };
+    } catch (error) {
+      this.logger.error('Lỗi khi lấy thống kê lớp theo giảng viên mời', error);
+      throw new BadRequestException(
+        'Lỗi không xác định khi lấy thống kê lớp theo giảng viên mời',
+      );
+    }
+  }
+
+  private mapLecturer(
+    lecturer: VisitingLecturerEntity,
+    calculatedFields: {
+      totalStandardHours: number;
+      totalStandardHoursInYear: number;
+    },
+  ) {
+    return {
+      id: lecturer.id,
+      fullName: lecturer.fullName,
+      code: lecturer.code,
+      email: lecturer.email,
+      phone: lecturer.phone,
+      gender: lecturer.gender,
+      academyApproved: lecturer.academyApproved,
+      facultyDepartment: lecturer?.facultyDepartment
+        ? {
+            id: lecturer.facultyDepartment.id,
+            name: lecturer.facultyDepartment.name,
+            code: lecturer.facultyDepartment.code,
+          }
+        : null,
+      firstVisitingStandards: (lecturer.firstVisitingStandards || []).map(
+        (std) => ({
+          id: std.id,
+          className: std.className,
+          semester: std.semester,
+          startDate: std.startDate,
+          endDate: std.endDate,
+          academicYear: std?.academicYear
+            ? {
+                id: std.academicYear.id,
+                yearCode: std.academicYear.yearCode,
+              }
+            : null,
+          course: std?.course
+            ? {
+                id: std.course.id,
+                courseCode: std.course.courseCode,
+                courseName: std.course.courseName,
+                credits: std.course.credits,
+                facultyDepartment: std.course.facultyDepartment
+                  ? {
+                      id: std.course.facultyDepartment.id,
+                      name: std.course.facultyDepartment.name,
+                      code: std.course.facultyDepartment.code,
+                    }
+                  : null,
+              }
+            : null,
+          educationalSystem: std?.educationalSystem
+            ? {
+                id: std.educationalSystem.id,
+                educationLevels: std.educationalSystem.educationLevels,
+                tuitions: std.educationalSystem.tuitions,
+              }
+            : null,
+          standardHours: std.standardHours,
+        }),
+      ),
+      secondVisitingStandards: (lecturer.secondVisitingStandards || []).map(
+        (std) => ({
+          id: std.id,
+          className: std.className,
+          semester: std.semester,
+          startDate: std.startDate,
+          endDate: std.endDate,
+          academicYear: std?.academicYear
+            ? {
+                id: std.academicYear.id,
+                yearCode: std.academicYear.yearCode,
+              }
+            : null,
+          course: std?.course
+            ? {
+                id: std.course.id,
+                courseCode: std.course.courseCode,
+                courseName: std.course.courseName,
+                credits: std.course.credits,
+                facultyDepartment: std.course.facultyDepartment
+                  ? {
+                      id: std.course.facultyDepartment.id,
+                      name: std.course.facultyDepartment.name,
+                      code: std.course.facultyDepartment.code,
+                    }
+                  : null,
+              }
+            : null,
+          educationalSystem: std?.educationalSystem
+            ? {
+                id: std.educationalSystem.id,
+                educationLevels: std.educationalSystem.educationLevels,
+                tuitions: std.educationalSystem.tuitions,
+              }
+            : null,
+          standardHours: std.standardHours,
+        }),
+      ),
+      totalStandardHours: calculatedFields.totalStandardHours,
+      totalStandardHoursInYear: calculatedFields.totalStandardHoursInYear,
+    };
   }
 }

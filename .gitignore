@@ -17,8 +17,13 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+.vscode
+
 *.xlsx
 *.xls
+
+/temp-export	
+/temp-export/*
 
 # OS
 .DS_Store
@@ -62,3 +67,5 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+/.vscode/
+/temp-export/

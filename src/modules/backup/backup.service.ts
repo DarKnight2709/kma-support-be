@@ -293,11 +293,13 @@ export class BackupService {
       archive.pipe(output);
 
       // Thêm database backup
-      archive.file(dbPath, { name: 'database.sql' });
+      archive.file(dbPath, { name: path.basename(dbPath) });
 
       // Thêm files backup nếu có
       if (filesPath) {
-        archive.file(filesPath, { name: 'files.zip' });
+        archive.file(filesPath, {
+          name: path.basename(filesPath),
+        });
       }
 
       // Thêm metadata vào archive
@@ -481,12 +483,17 @@ export class BackupService {
 
       this.logger.log(`✅ Đã giải nén backup: ${extractDir}`);
 
+      const metadataPath = path.join(extractDir, 'metadata.json');
+      const metadata = await fs.readFile(metadataPath, 'utf-8');
+      const metadataObj = JSON.parse(metadata);
+
       // 3. Restore database
-      const sqlFile = path.join(extractDir, 'database.sql');
+      const sqlFile = path.join(extractDir, metadataObj.files.database);
+      const filesZipPath = path.join(extractDir, metadataObj.files.files);
       await this.restoreDatabase(sqlFile);
 
       // 4. Restore files
-      await this.restoreMinioFiles(extractDir);
+      await this.restoreMinioFiles(extractDir, filesZipPath);
 
       // 5. Cập nhật trạng thái
       // await this.backupMetadataService.updateBackup(backup.id, {
@@ -600,9 +607,13 @@ export class BackupService {
     });
   }
 
-  private async restoreMinioFiles(extractDir: string): Promise<void> {
-    const filesZipPath = path.join(extractDir, 'files.zip');
-    const filesExtractDir = path.resolve(path.join(extractDir, 'files'));
+  private async restoreMinioFiles(
+    extractDir: string,
+    filesZipPath: string,
+  ): Promise<void> {
+    const filesExtractDir = path.resolve(
+      path.join(extractDir, path.basename(filesZipPath).replace('.zip', '')),
+    );
 
     try {
       // Kiểm tra có file backup files không
@@ -919,24 +930,17 @@ export class BackupService {
     await extract(backupFilePath, { dir: extractDir });
     this.logger.log(`✅ Giải nén file backup thành công`);
 
+    const metadataPath = path.join(extractDir, 'metadata.json');
+    const metadata = await fs.readFile(metadataPath, 'utf-8');
+    const metadataObj = JSON.parse(metadata);
+
+    const sqlFilePath = path.join(extractDir, metadataObj.files.database);
+    const filesZipPath = path.join(extractDir, metadataObj.files.files);
+
     // 5. Kiểm tra file backup có đúng định dạng không
     try {
       // Kiểm tra file database.sql
-      const sqlFilePath = path.resolve(path.join(extractDir, 'database.sql'));
       await fs.access(sqlFilePath);
-
-      // Cố gắng đọc metadata nếu có
-      let metadata: any = {};
-      try {
-        const metadataPath = path.resolve(
-          path.join(extractDir, 'metadata.json'),
-        );
-        const metadataContent = await fs.readFile(metadataPath, 'utf-8');
-        metadata = JSON.parse(metadataContent);
-        this.logger.log('✅ Đọc metadata từ file backup thành công');
-      } catch (err) {
-        this.logger.warn('⚠️ Không tìm thấy metadata trong file backup');
-      }
 
       // 6. Lưu backup vào metadata
       const timestamp = new Date();
@@ -950,7 +954,7 @@ export class BackupService {
         status: BackupStatus.PENDING,
         type: BackupType.MANUAL,
         metadata: {
-          ...metadata,
+          ...metadataObj,
           uploaded: true,
           uploadedAt: timestamp,
           originalFilename: backupFile.originalname,
@@ -970,7 +974,12 @@ export class BackupService {
 
       // Thực hiện restore đồng bộ
       try {
-        await this.performRestoreFromUploadedFile(backup.id, backupFile);
+        await this.performRestoreFromUploadedFile(
+          backup.id,
+          backupFile,
+          sqlFilePath,
+          filesZipPath,
+        );
       } catch (error) {
         this.logger.error(
           `Restore from upload failed for ${backup.id}:`,
@@ -993,6 +1002,8 @@ export class BackupService {
   private async performRestoreFromUploadedFile(
     backupId: string,
     backupFile: Express.Multer.File,
+    sqlFilePath: string,
+    filesZipPath: string,
   ): Promise<void> {
     const backup = await this.backupMetadataService.findOne(backupId);
     if (!backup) return;
@@ -1008,13 +1019,12 @@ export class BackupService {
       const extractDir = path.resolve(path.join(tempFolderPath, 'extracted'));
 
       // 1. Khôi phục database
-      const sqlFilePath = path.resolve(path.join(extractDir, 'database.sql'));
       await this.restoreDatabase(sqlFilePath);
 
       this.logger.log(`✅ Đã khôi phục database từ uploaded backup`);
 
       // 2. Khôi phục files nếu được yêu cầu
-      await this.restoreMinioFilesFromUpload(extractDir);
+      await this.restoreMinioFilesFromUpload(extractDir, filesZipPath);
 
       // 3. Lưu file backup vào MinIO
       const minioKey = `backups/uploaded/${backupFile.originalname}`;
@@ -1078,15 +1088,18 @@ export class BackupService {
   /**
    * Phương thức khôi phục files từ backup được upload
    */
-  private async restoreMinioFilesFromUpload(extractDir: string): Promise<void> {
-    const filesZipPath = path.resolve(path.join(extractDir, 'files.zip'));
-
+  private async restoreMinioFilesFromUpload(
+    extractDir: string,
+    filesZipPath: string,
+  ): Promise<void> {
     try {
       // Kiểm tra có file backup files không
       await fs.access(filesZipPath);
 
       // Tạo thư mục đích và giải nén files backup
-      const filesExtractDir = path.resolve(path.join(extractDir, 'files'));
+      const filesExtractDir = path.resolve(
+        path.join(extractDir, path.basename(filesZipPath).replace('.zip', '')),
+      );
       await fs.mkdir(filesExtractDir, { recursive: true });
       await extract(filesZipPath, { dir: filesExtractDir });
 

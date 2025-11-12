@@ -139,6 +139,7 @@ export class StandardService {
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
+        educationalSystemId: filters.educationalSystemId || undefined,
         isOfficialStandard:
           filters.isOfficialStandard !== undefined
             ? filters.isOfficialStandard
@@ -171,6 +172,8 @@ export class StandardService {
         classType: true,
         crowdClassCoefficient: true,
         actualHours: true,
+        facultyDepartmentId: true,
+        educationalSystemId: true,
         standardHours: true,
         overtimeCoefficient: true,
         startDate: true,
@@ -1412,6 +1415,7 @@ export class StandardService {
       lecturerName.trim().toLowerCase() === 'giảng viên mời'
     ) {
       result.isFirstVisitingLecturer = true;
+      result.isSecondVisitingLecturer = true;
       return result;
     }
 

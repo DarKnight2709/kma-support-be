@@ -15,12 +15,15 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
+import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
-  ApprovalActionDto,
+  ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
   ExportVisitingLecturerAppendixDto,
+  QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
-  RejectionActionDto,
+  QueryVisitingLecturerStatsWithPaginationDto,
+  RejectionActionVisitingLecturerDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
@@ -32,6 +35,8 @@ export class VisitingLecturerController {
   constructor(
     private readonly visitingLecturerService: VisitingLecturerService,
     private readonly exportVisitingLecturerAppendixService: ExportVisitingLecturerAppendixService,
+        private readonly supportingAppendixExportService: SupportingAppendixExportService,
+
   ) { }
 
    //export visiting lecturer appendix
@@ -78,6 +83,52 @@ export class VisitingLecturerController {
   @ApiOperation({ summary: 'Lấy danh sách giảng viên mời' })
   findAll(@Query() queryDto: QueryVisitingLecturerDto) {
     return this.visitingLecturerService.findAll(queryDto);
+  }
+
+  @Get('supporting-appendix-export')
+  @ApiOperation({
+    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời',
+  })
+  async exportSupportingAppendix(
+    @Query() queryDto: QuerySupportingAppendixExportDto,
+    @Res() res: Response,
+  ) {
+    try {
+      const { stream, filename, metadata } =
+        await this.supportingAppendixExportService.exportSupportingAppendix(
+          queryDto,
+        );
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+      res.setHeader('X-File-Size', metadata.size.toString());
+
+      stream.pipe(res);
+    } catch (error: any) {
+      throw new HttpException(
+        error?.message || 'Không thể xuất phụ lục minh chứng giảng viên mời',
+        error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('class-stats')
+  @ApiOperation({
+    summary: 'Thống kê lớp mời theo giảng viên mời (có phân trang)',
+    description:
+      'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
+  })
+  getClassStatsByVisitingLecturer(
+    @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
+  ) {
+    return this.visitingLecturerService.getClassStatsByVisitingLecturer(
+      queryDto,
+    );
   }
 
   // @Get('deleted')
@@ -132,7 +183,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   facultyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.facultyApprove(params.id, approvalDto);
   }
@@ -142,7 +193,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   trainingApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.trainingApprove(params.id, approvalDto);
   }
@@ -152,7 +203,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   trainingRejectFaculty(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.trainingRejectFaculty(
       params.id,
@@ -165,7 +216,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionDto,
+    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyApprove(params.id, approvalDto);
   }
@@ -175,7 +226,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyRejectTraining(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyRejectTraining(
       params.id,
@@ -188,7 +239,7 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyReject(
     @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionDto,
+    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
   ) {
     return this.visitingLecturerService.academyReject(params.id, rejectionDto);
   }

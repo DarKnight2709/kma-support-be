@@ -2,10 +2,11 @@ import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Gender } from 'src/shared/enums/gender.enum';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
 import { UserEntity } from './user.entity';
 // import { AcademicCredentialsEntity } from './academic-credentials.entity';
@@ -283,4 +284,13 @@ export class VisitingLecturerEntity extends AuditableEntity {
 
   // Add this property for the virtual relation
   invitationMoney?: LectureInvitationMoneyEntity;
+  
+  @OneToMany(() => StandardEntity, (standard) => standard.firstVisitingLecturer)
+  firstVisitingStandards: StandardEntity[];
+
+  @OneToMany(
+    () => StandardEntity,
+    (standard) => standard.secondVisitingLecturer,
+  )
+  secondVisitingStandards: StandardEntity[];
 }

@@ -178,6 +178,14 @@ export class StandardQueryDto {
   facultyDepartmentId?: string;
   // =================================================
 
+  // ========== THÊM FILTER THEO EDUCATIONAL SYSTEM ==========
+  @ApiPropertyOptional({
+    description: 'Tìm kiếm theo hệ đào tạo',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
   @ApiPropertyOptional({ description: 'Số trang', default: 1 })
   @IsOptional()
   @Type(() => Number)
