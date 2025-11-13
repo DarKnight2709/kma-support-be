@@ -101,15 +101,23 @@ export class ContractService {
       );
 
       // Subquery để tính tổng số tiết theo filter
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
+      // Second lecturer: luôn 30%
       const totalStandardHoursSubquery = `(
         COALESCE((
-          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          SELECT SUM(
+            CAST(vs1.standard_hours AS DECIMAL) * 
+            CASE 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
+              ELSE 1.0 
+            END
+          )
           FROM tbl_standards vs1
           WHERE vs1.first_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -117,15 +125,23 @@ export class ContractService {
       )`;
 
       // Subquery để tính tổng số tiết cả năm
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
+      // Second lecturer: luôn 30%
       const totalStandardHoursInYearSubquery = `(
         COALESCE((
-          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          SELECT SUM(
+            CAST(vs1.standard_hours AS DECIMAL) * 
+            CASE 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
+              ELSE 1.0 
+            END
+          )
           FROM tbl_standards vs1
           WHERE vs1.first_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -383,15 +399,23 @@ export class ContractService {
       );
 
       // Subquery để tính tổng số tiết theo filter
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
+      // Second lecturer: luôn 30%
       const totalStandardHoursSubquery = `(
         COALESCE((
-          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          SELECT SUM(
+            CAST(vs1.standard_hours AS DECIMAL) * 
+            CASE 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
+              ELSE 1.0 
+            END
+          )
           FROM tbl_standards vs1
           WHERE vs1.first_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -399,15 +423,23 @@ export class ContractService {
       )`;
 
       // Subquery để tính tổng số tiết cả năm
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
+      // Second lecturer: luôn 30%
       const totalStandardHoursInYearSubquery = `(
         COALESCE((
-          SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
+          SELECT SUM(
+            CAST(vs1.standard_hours AS DECIMAL) * 
+            CASE 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
+              ELSE 1.0 
+            END
+          )
           FROM tbl_standards vs1
           WHERE vs1.first_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL))
+          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -598,22 +630,48 @@ export class ContractService {
     // Nhóm theo educationalSystem.id
     const groupedMap = new Map<string, any>();
 
-    for (const standard of allStandards) {
+    // Tính giờ cho first visiting lecturer (70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không)
+    for (const standard of lecturer.firstVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
       const eduSysId = standard.educationalSystem.id;
       const hours = Number(standard.standardHours || 0);
+      const adjustedHours =
+        standard.secondVisitingLecturerId || standard.secondLecturerId
+          ? hours * 0.7
+          : hours;
 
       if (!groupedMap.has(eduSysId)) {
         groupedMap.set(eduSysId, {
           educationalSystemId: eduSysId,
           educationLevels: standard.educationalSystem.educationLevels,
           tuitions: standard.educationalSystem.tuitions,
-          totalStandardHours: hours,
+          totalStandardHours: adjustedHours,
         });
       } else {
         const group = groupedMap.get(eduSysId)!;
-        group.totalStandardHours += hours;
+        group.totalStandardHours += adjustedHours;
+      }
+    }
+
+    // Tính giờ cho second visiting lecturer (luôn 30%)
+    for (const standard of lecturer.secondVisitingStandards || []) {
+      if (!standard.educationalSystem) continue;
+
+      const eduSysId = standard.educationalSystem.id;
+      const hours = Number(standard.standardHours || 0);
+      const adjustedHours = hours * 0.3;
+
+      if (!groupedMap.has(eduSysId)) {
+        groupedMap.set(eduSysId, {
+          educationalSystemId: eduSysId,
+          educationLevels: standard.educationalSystem.educationLevels,
+          tuitions: standard.educationalSystem.tuitions,
+          totalStandardHours: adjustedHours,
+        });
+      } else {
+        const group = groupedMap.get(eduSysId)!;
+        group.totalStandardHours += adjustedHours;
       }
     }
 
