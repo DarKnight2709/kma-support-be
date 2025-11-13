@@ -6,6 +6,7 @@ import {
 import * as ExcelJS from 'exceljs';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
@@ -28,6 +29,8 @@ interface LecturerContractData {
   academicTitle: string;
   salaryCoefficient: number;
   hourlyRate: number;
+  contractNumber?: number;
+  liquidationNumber?: number;
 }
 
 @Injectable()
@@ -57,7 +60,7 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource) { }
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
@@ -121,23 +124,19 @@ export class ExportVisitingLecturerAppendixService {
     lecturerGroups: Map<string, LecturerContractData[]>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
-   
-    // console.log("$$$$$$$$$$$$$$$$$$$$$$$$",lecturerGroups);
     lecturerGroups.forEach((contracts, lecturerName) => {
-      // console.log("contracts", contracts[0].startDate.split("/"));
       const [day, month, year] = contracts[0].startDate.split('/');
-      console.log("day",day, "month",month,"year",year);
-       const sheetConfigs = [
-      {
-        suffix: '_1',
-        title: `Hợp đồng số:   /HĐ-ĐT ngày ${day} tháng ${month} năm ${year}`,
-      },
-      {
-        suffix: '_2',
-        title:
-          `Kèm theo biên bản nghiệm thu Hợp đồng số:  /HĐNT-ĐT ngày ${day} tháng ${month} năm ${year}`,
-      },
-    ];
+      const sheetConfigs = [
+        {
+          suffix: '_1',
+          title: `Hợp đồng số: ${contracts[0].contractNumber || ""}  /HĐ-ĐT ngày ${day || ""} tháng ${month || ""} năm ${year || ""}`,
+        },
+        {
+          suffix: '_2',
+          title:
+            `Kèm theo biên bản nghiệm thu Hợp đồng số:  ${contracts[0].liquidationNumber || ""}  /HĐNT-ĐT ngày ${day || ""} tháng ${month || ""} năm ${year || ""}`,
+        },
+      ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
 
       sheetConfigs.forEach(({ suffix, title }) => {
@@ -178,7 +177,11 @@ export class ExportVisitingLecturerAppendixService {
 
       if (!standards?.length) return [];
 
-      return await this.enrichWithInvitationMoney(standards, dto);
+      // Enrich với invitation money
+      const enrichedStandards = await this.enrichWithInvitationMoney(standards, dto);
+
+      // Enrich với contract numbers
+      return await this.enrichWithContractNumbers(enrichedStandards, dto);
     } catch (error) {
       console.error('Error getting standards data:', error);
       throw new InternalServerErrorException(
@@ -186,6 +189,73 @@ export class ExportVisitingLecturerAppendixService {
       );
     }
   }
+
+  private async enrichWithContractNumbers(
+    standards: StandardEntity[],
+    dto: ExportVisitingLecturerAppendixDto,
+  ): Promise<StandardEntity[]> {
+    const contractNumbers = await this.fetchContractNumbers(
+      dto.semester,
+      dto.educationalSystemId,
+      dto.academicYearId,
+      dto.facultyDepartmentId,
+    );
+
+    const contractNumbersMap = new Map(
+      contractNumbers.map((contract) => {
+        return [contract.visitingLecturerId, contract]
+      }),
+    );
+    return standards.map((standard) => {
+      this.attachContractNumbers(
+        standard.firstVisitingLecturer,
+        contractNumbersMap,
+      );
+      this.attachContractNumbers(
+        standard.secondVisitingLecturer,
+        contractNumbersMap,
+      );
+      return standard;
+    });
+  }
+
+  private async fetchContractNumbers(
+    semester: string,
+    educationalSystemId: string | undefined,
+    academicYearId: string,
+    facultyDepartmentId?: string,
+  ): Promise<ContractNumberEntity[]> {
+    const whereConditions: any = {
+      semester,
+      academicYearId,
+    };
+
+    if (educationalSystemId) {
+      whereConditions.educationalSystemId = educationalSystemId;
+    }
+
+    if (facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = facultyDepartmentId;
+    }
+
+    return this.dataSource.getRepository(ContractNumberEntity).find({
+      where: whereConditions,
+    });
+  }
+
+  private attachContractNumbers(
+    lecturer: any,
+    contractNumbersMap: Map<string, ContractNumberEntity>,
+  ): void {
+    if (!lecturer?.facultyDepartment?.id) return;
+
+    const contractNumber = contractNumbersMap.get(lecturer.id);
+    if (contractNumber) {
+      lecturer.contractNumber = contractNumber.contractNumber;
+      lecturer.liquidationNumber = contractNumber.liquidationNumber;
+    }
+  }
+
 
   private buildWhereConditions(dto: ExportVisitingLecturerAppendixDto): any[] {
     const semesterValue = dto.semester;
@@ -473,6 +543,8 @@ export class ExportVisitingLecturerAppendixService {
       payment,
       tax,
       total,
+      contractNumber: lecturer.contractNumber,
+      liquidationNumber: lecturer.liquidationNumber,
     };
   }
 
