@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { Repository } from 'typeorm';
@@ -7,6 +8,12 @@ import {
   ContractToApproveDto,
   ExpectedContractDto,
 } from '../visiting-lecturer/visiting-lecturer.dto';
+import {
+  ContractNumberPreviewResponseDto,
+  CreateContractNumberDto,
+  LecturerContractInfoDto,
+  PreviewContractNumberDto,
+} from './contract.dto';
 
 @Injectable()
 export class ContractService {
@@ -17,6 +24,8 @@ export class ContractService {
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     @InjectRepository(LectureInvitationMoneyEntity)
     private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
+    @InjectRepository(ContractNumberEntity)
+    private readonly contractNumberRepository: Repository<ContractNumberEntity>,
   ) {}
 
   async getContractToApprove(queryDto: ContractToApproveDto) {
@@ -603,6 +612,162 @@ export class ContractService {
     }
   }
 
+  async previewContractNumbers(queryDto: PreviewContractNumberDto) {
+    try {
+      const {
+        startNumber,
+        academicYearId,
+        semester,
+        educationalSystemId,
+        facultyDepartmentId,
+      } = queryDto;
+
+      // Get all lecturer-educational system combinations
+      const combinations =
+        await this.getVisitingLecturerEducationalSystemCombinations(
+          academicYearId,
+          semester,
+          educationalSystemId,
+          facultyDepartmentId,
+        );
+
+      if (combinations.length === 0) {
+        return {
+          data: [],
+          meta: {
+            total: 0,
+          },
+        };
+      }
+
+      // Sort combinations first, then assign contract numbers
+      const sortedCombinations = this.sortCombinations(combinations);
+
+      // Get existing contract numbers from database
+      const existingContractNumbers = await this.getExistingContractNumbers(
+        sortedCombinations,
+        academicYearId,
+        semester,
+      );
+
+      // Group by faculty, education level, and tuition with sequential numbers
+      const groupedData = this.groupCombinationsByFacultyAndEducation(
+        sortedCombinations,
+        startNumber,
+        existingContractNumbers,
+      );
+
+      return {
+        data: groupedData,
+        meta: {
+          total: combinations.length,
+        },
+      };
+    } catch (error) {
+      this.logger.error('Lỗi khi xem trước số hợp đồng', error);
+      throw new BadRequestException(
+        'Lỗi không xác định khi xem trước số hợp đồng',
+      );
+    }
+  }
+
+  async createContractNumbers(createDto: CreateContractNumberDto) {
+    try {
+      const {
+        startNumber,
+        academicYearId,
+        semester,
+        educationalSystemId,
+        facultyDepartmentId,
+      } = createDto;
+
+      // Get all lecturer-educational system combinations
+      const combinations =
+        await this.getVisitingLecturerEducationalSystemCombinations(
+          academicYearId,
+          semester,
+          educationalSystemId,
+          facultyDepartmentId,
+        );
+
+      if (combinations.length === 0) {
+        throw new BadRequestException(
+          'Không tìm thấy giảng viên mời nào phù hợp với điều kiện',
+        );
+      }
+
+      // Check if contract numbers already exist for these combinations
+      const lecturerIds = [...new Set(combinations.map((c) => c.lecturerId))];
+      let existingQuery = this.contractNumberRepository
+        .createQueryBuilder('contract')
+        .where('contract.academic_year_id = :academicYearId', {
+          academicYearId,
+        })
+        .andWhere('contract.semester = :semester', { semester })
+        .andWhere('contract.visiting_lecturer_id IN (:...lecturerIds)', {
+          lecturerIds,
+        });
+
+      if (educationalSystemId) {
+        existingQuery = existingQuery.andWhere(
+          'contract.educational_system_id = :educationalSystemId',
+          { educationalSystemId },
+        );
+      }
+
+      const existingContracts = await existingQuery.getMany();
+
+      if (existingContracts.length > 0) {
+        throw new BadRequestException(
+          `Đã tồn tại ${existingContracts.length} số hợp đồng cho kỳ học và năm học này.`,
+        );
+      }
+
+      // Sort combinations first, then assign contract numbers
+      const sortedCombinations = this.sortCombinations(combinations);
+
+      // Group by faculty, education level, and tuition
+      const { groupedData, contractEntitiesData } =
+        this.groupCombinationsByFacultyAndEducationForCreation(
+          sortedCombinations,
+          startNumber,
+        );
+
+      // Create contract numbers for all combinations
+      const contractNumbersToCreate: ContractNumberEntity[] = [];
+
+      for (const entityData of contractEntitiesData) {
+        const contractEntity = this.contractNumberRepository.create({
+          contractNumber: entityData.contractNumber,
+          liquidationNumber: entityData.liquidationNumber,
+          visitingLecturerId: entityData.lecturerId,
+          semester,
+          academicYearId,
+          educationalSystemId: entityData.educationalSystemId,
+        });
+
+        contractNumbersToCreate.push(contractEntity);
+      }
+
+      // Save all contract numbers
+      await this.contractNumberRepository.save(contractNumbersToCreate);
+
+      return {
+        data: groupedData,
+        meta: {
+          total: contractNumbersToCreate.length,
+          message: `Đã tạo thành công ${contractNumbersToCreate.length} số hợp đồng`,
+        },
+      };
+    } catch (error) {
+      this.logger.error('Lỗi khi tạo số hợp đồng', error);
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new BadRequestException('Lỗi không xác định khi tạo số hợp đồng');
+    }
+  }
+
   private mapContractToApprove(
     lecturer: VisitingLecturerEntity,
     calculatedFields: {
@@ -785,5 +950,328 @@ export class ContractService {
       totalStandardHours: calculatedFields.totalStandardHours,
       totalStandardHoursInYear: calculatedFields.totalStandardHoursInYear,
     };
+  }
+
+  /**
+   * Get existing contract numbers from database
+   */
+  private async getExistingContractNumbers(
+    combinations: Array<{
+      lecturerId: string;
+      educationalSystemId: string;
+    }>,
+    academicYearId: string,
+    semester: string,
+  ): Promise<
+    Map<string, { contractNumber: number; liquidationNumber: number }>
+  > {
+    const lecturerIds = [...new Set(combinations.map((c) => c.lecturerId))];
+
+    if (lecturerIds.length === 0) {
+      return new Map();
+    }
+
+    // Query existing contract numbers
+    const existingContracts = await this.contractNumberRepository
+      .createQueryBuilder('contract')
+      .where('contract.visiting_lecturer_id IN (:...lecturerIds)', {
+        lecturerIds,
+      })
+      .andWhere('contract.academic_year_id = :academicYearId', {
+        academicYearId,
+      })
+      .andWhere('contract.semester = :semester', { semester })
+      .getMany();
+
+    // Create a map for quick lookup
+    const contractMap = new Map<
+      string,
+      { contractNumber: number; liquidationNumber: number }
+    >();
+
+    for (const contract of existingContracts) {
+      const key = `${contract.visitingLecturerId}|${contract.educationalSystemId}`;
+      contractMap.set(key, {
+        contractNumber: contract.contractNumber,
+        liquidationNumber: contract.liquidationNumber,
+      });
+    }
+
+    return contractMap;
+  }
+
+  /**
+   * Sort combinations by faculty code, education levels, and tuitions
+   */
+  private sortCombinations(
+    combinations: Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }>,
+  ): Array<{
+    lecturerId: string;
+    lecturerCode: string;
+    lecturerName: string;
+    educationalSystemId: string;
+    facultyDepartmentId: string;
+    facultyDepartmentCode: string;
+    facultyDepartmentName: string;
+    educationLevels: string;
+    tuitions: string;
+  }> {
+    return [...combinations].sort((a, b) => {
+      // Sort by faculty code first
+      if (a.facultyDepartmentCode !== b.facultyDepartmentCode) {
+        return a.facultyDepartmentCode.localeCompare(b.facultyDepartmentCode);
+      }
+      // Then by education levels
+      if (a.educationLevels !== b.educationLevels) {
+        return a.educationLevels.localeCompare(b.educationLevels);
+      }
+      // Then by tuitions
+      if (a.tuitions !== b.tuitions) {
+        return a.tuitions.localeCompare(b.tuitions);
+      }
+      // Finally by lecturer code to ensure consistent ordering
+      return a.lecturerCode.localeCompare(b.lecturerCode);
+    });
+  }
+
+  /**
+   * Group combinations by faculty, education level, and tuition for creation
+   * Returns both grouped data and entity metadata for efficient creation
+   */
+  private groupCombinationsByFacultyAndEducationForCreation(
+    combinations: Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }>,
+    startNumber: number,
+  ): {
+    groupedData: ContractNumberPreviewResponseDto[];
+    contractEntitiesData: Array<{
+      lecturerId: string;
+      educationalSystemId: string;
+      contractNumber: number;
+      liquidationNumber: number;
+    }>;
+  } {
+    const groupMap = new Map<
+      string,
+      {
+        facultyDepartmentCode: string;
+        facultyDepartmentName: string;
+        educationLevels: string;
+        tuitions: string;
+        lecturers: LecturerContractInfoDto[];
+      }
+    >();
+
+    const contractEntitiesData: Array<{
+      lecturerId: string;
+      educationalSystemId: string;
+      contractNumber: number;
+      liquidationNumber: number;
+    }> = [];
+
+    let contractCounter = 0;
+
+    // Group combinations
+    for (const combination of combinations) {
+      const groupKey = `${combination.facultyDepartmentCode}|${combination.educationLevels}|${combination.tuitions}`;
+
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, {
+          facultyDepartmentCode: combination.facultyDepartmentCode,
+          facultyDepartmentName: combination.facultyDepartmentName,
+          educationLevels: combination.educationLevels,
+          tuitions: combination.tuitions,
+          lecturers: [],
+        });
+      }
+
+      const group = groupMap.get(groupKey)!;
+      const contractNumber = startNumber + contractCounter;
+      const liquidationNumber = startNumber + contractCounter;
+
+      group.lecturers.push({
+        lecturerCode: combination.lecturerCode,
+        lecturerName: combination.lecturerName,
+        previewContractNumber: contractNumber,
+        previewLiquidationNumber: liquidationNumber,
+      });
+
+      // Store metadata for entity creation
+      contractEntitiesData.push({
+        lecturerId: combination.lecturerId,
+        educationalSystemId: combination.educationalSystemId,
+        contractNumber,
+        liquidationNumber,
+      });
+
+      contractCounter++;
+    }
+
+    // Convert map to array (already sorted from input)
+    const groupedData = Array.from(groupMap.values());
+
+    return { groupedData, contractEntitiesData };
+  }
+
+  /**
+   * Group combinations by faculty, education level, and tuition
+   */
+  private groupCombinationsByFacultyAndEducation(
+    combinations: Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }>,
+    startNumber: number,
+    existingContractNumbers: Map<
+      string,
+      { contractNumber: number; liquidationNumber: number }
+    >,
+  ): ContractNumberPreviewResponseDto[] {
+    // Create a map for grouping
+    const groupMap = new Map<
+      string,
+      {
+        facultyDepartmentCode: string;
+        facultyDepartmentName: string;
+        educationLevels: string;
+        tuitions: string;
+        lecturers: LecturerContractInfoDto[];
+      }
+    >();
+
+    let contractCounter = 0;
+
+    // Group combinations
+    for (const combination of combinations) {
+      const groupKey = `${combination.facultyDepartmentCode}|${combination.educationLevels}|${combination.tuitions}`;
+
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, {
+          facultyDepartmentCode: combination.facultyDepartmentCode,
+          facultyDepartmentName: combination.facultyDepartmentName,
+          educationLevels: combination.educationLevels,
+          tuitions: combination.tuitions,
+          lecturers: [],
+        });
+      }
+
+      const group = groupMap.get(groupKey)!;
+      const previewContractNumber = startNumber + contractCounter;
+      const previewLiquidationNumber = startNumber + contractCounter;
+
+      // Get existing contract number if available
+      const existingKey = `${combination.lecturerId}|${combination.educationalSystemId}`;
+      const existing = existingContractNumbers.get(existingKey);
+
+      group.lecturers.push({
+        lecturerCode: combination.lecturerCode,
+        lecturerName: combination.lecturerName,
+        currentContractNumber: existing?.contractNumber,
+        currentLiquidationNumber: existing?.liquidationNumber,
+        previewContractNumber,
+        previewLiquidationNumber,
+      });
+
+      contractCounter++;
+    }
+
+    // Convert map to array (already sorted from input)
+    return Array.from(groupMap.values());
+  }
+
+  /**
+   * Get all unique combinations of visiting lecturer and educational system
+   * for the given academic year, semester, and optional filters
+   */
+  private async getVisitingLecturerEducationalSystemCombinations(
+    academicYearId: string,
+    semester: string,
+    educationalSystemId?: string,
+    facultyDepartmentId?: string,
+  ): Promise<
+    Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }>
+  > {
+    // Build query to get distinct combinations of lecturer and educational system
+    let query = `
+      SELECT DISTINCT
+        lecturer.id as "lecturerId",
+        lecturer.code as "lecturerCode",
+        lecturer.full_name as "lecturerName",
+        lecturer.faculty_department_id as "facultyDepartmentId",
+        fd.code as "facultyDepartmentCode",
+        fd.name as "facultyDepartmentName",
+        COALESCE(firstStandards.educational_system_id, secondStandards.educational_system_id) as "educationalSystemId",
+        COALESCE(firstEduSys.education_levels, secondEduSys.education_levels) as "educationLevels",
+        COALESCE(firstEduSys.tuitions, secondEduSys.tuitions) as "tuitions"
+      FROM tbl_visiting_lecturers lecturer
+      LEFT JOIN tbl_faculty_departments fd ON fd.id = lecturer.faculty_department_id
+      LEFT JOIN tbl_standards firstStandards ON firstStandards.first_visiting_lecturer_id = lecturer.id
+        AND firstStandards.academic_year_id = $1
+        AND firstStandards.semester = $2
+      LEFT JOIN tbl_educational_systems firstEduSys ON firstEduSys.id = firstStandards.educational_system_id
+      LEFT JOIN tbl_standards secondStandards ON secondStandards.second_visiting_lecturer_id = lecturer.id
+        AND secondStandards.academic_year_id = $1
+        AND secondStandards.semester = $2
+      LEFT JOIN tbl_educational_systems secondEduSys ON secondEduSys.id = secondStandards.educational_system_id
+      WHERE (firstStandards.id IS NOT NULL OR secondStandards.id IS NOT NULL)
+    `;
+
+    const params: any[] = [academicYearId, semester];
+    let paramIndex = 3;
+
+    if (educationalSystemId) {
+      query += ` AND (firstStandards.educational_system_id = $${paramIndex} OR secondStandards.educational_system_id = $${paramIndex})`;
+      params.push(educationalSystemId);
+      paramIndex++;
+    }
+
+    if (facultyDepartmentId) {
+      query += ` AND lecturer.faculty_department_id = $${paramIndex}`;
+      params.push(facultyDepartmentId);
+      paramIndex++;
+    }
+
+    query += ` ORDER BY lecturer.code ASC, "educationalSystemId" ASC`;
+
+    const results = await this.visitingLecturerRepository.query(query, params);
+
+    // Filter out null educational system IDs
+    return results.filter((r: any) => r.educationalSystemId != null);
   }
 }

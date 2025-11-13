@@ -5,6 +5,7 @@ import { Gender } from 'src/shared/enums/gender.enum';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
+import { ContractNumberEntity } from './contract-number.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
@@ -288,4 +289,10 @@ export class VisitingLecturerEntity extends AuditableEntity {
     (standard) => standard.secondVisitingLecturer,
   )
   secondVisitingStandards: StandardEntity[];
+
+  @OneToMany(
+    () => ContractNumberEntity,
+    (contractNumber) => contractNumber.visitingLecturer,
+  )
+  contractNumbers: ContractNumberEntity[];
 }

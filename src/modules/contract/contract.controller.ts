@@ -1,9 +1,13 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ContractToApproveDto,
   ExpectedContractDto,
 } from '../visiting-lecturer/visiting-lecturer.dto';
+import {
+  CreateContractNumberDto,
+  PreviewContractNumberDto,
+} from './contract.dto';
 import { ContractService } from './contract.service';
 
 @ApiTags('Hợp đồng')
@@ -21,5 +25,17 @@ export class ContractController {
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng cần phê duyệt' })
   getContractToApprove(@Query() queryDto: ContractToApproveDto) {
     return this.contractService.getContractToApprove(queryDto);
+  }
+
+  @Get('preview-contract-numbers')
+  @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý' })
+  previewContractNumbers(@Query() queryDto: PreviewContractNumberDto) {
+    return this.contractService.previewContractNumbers(queryDto);
+  }
+
+  @Post('create-contract-numbers')
+  @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý' })
+  createContractNumbers(@Body() createDto: CreateContractNumberDto) {
+    return this.contractService.createContractNumbers(createDto);
   }
 }
