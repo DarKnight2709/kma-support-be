@@ -51,7 +51,7 @@ export class ExportVisitingLecturerAppendixService {
     'Địa chỉ',
     'Học vị',
     'HS lương',
-    'Mức thành toán',
+    'Mức thanh toán',
     'Thành tiền',
     'Trừ thuế TNCN 10%',
     'Còn lại',
@@ -121,19 +121,23 @@ export class ExportVisitingLecturerAppendixService {
     lecturerGroups: Map<string, LecturerContractData[]>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
-    const sheetConfigs = [
+   
+    // console.log("$$$$$$$$$$$$$$$$$$$$$$$$",lecturerGroups);
+    lecturerGroups.forEach((contracts, lecturerName) => {
+      // console.log("contracts", contracts[0].startDate.split("/"));
+      const [day, month, year] = contracts[0].startDate.split('/');
+      console.log("day",day, "month",month,"year",year);
+       const sheetConfigs = [
       {
         suffix: '_1',
-        title: 'Hợp đồng số:             /HĐ-ĐT ngày  tháng  năm ',
+        title: `Hợp đồng số:   /HĐ-ĐT ngày ${day} tháng ${month} năm ${year}`,
       },
       {
         suffix: '_2',
         title:
-          'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT ngày  tháng  năm ',
+          `Kèm theo biên bản nghiệm thu Hợp đồng số:  /HĐNT-ĐT ngày ${day} tháng ${month} năm ${year}`,
       },
     ];
-
-    lecturerGroups.forEach((contracts, lecturerName) => {
       const sanitizedName = this.sanitizeSheetName(lecturerName);
 
       sheetConfigs.forEach(({ suffix, title }) => {
@@ -308,11 +312,11 @@ export class ExportVisitingLecturerAppendixService {
     );
 
     return standards.map((standard) => {
-      const invitationSalaryRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
+      const hourRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
       this.attachInvitationMoney(
         standard.firstVisitingLecturer,
         ratesMap,
-        invitationSalaryRate,
+        hourRate,
       );
       this.attachInvitationMoney(
         standard.secondVisitingLecturer,
@@ -354,13 +358,13 @@ export class ExportVisitingLecturerAppendixService {
   private attachInvitationMoney(
     lecturer: any,
     ratesMap: Map<string, LectureInvitationMoneyEntity>,
-    invitationSalaryRate: number,
+    hourRate: number,
   ): void {
     if (!lecturer?.academicCredential?.id) return;
     const rate = ratesMap.get(lecturer.academicCredential.id);
     if (rate) {
       lecturer.invitationMoney = rate;
-      lecturer.RealInvitationMoney = rate.money * invitationSalaryRate;
+      lecturer.standardHoursRate = hourRate;
     }
   }
 
@@ -442,8 +446,8 @@ export class ExportVisitingLecturerAppendixService {
     lecturer: any,
     stt: number,
   ): LecturerContractData {
-    const hourlyRate = lecturer.RealInvitationMoney || this.HOURLY_RATE;
-    const standardHours = parseFloat(standard.standardHours) || 0;
+    const hourlyRate = lecturer.invitationMoney?.money || this.HOURLY_RATE;
+    const standardHours = parseFloat(standard.standardHours) * lecturer.standardHoursRate || 0;
     const salaryCoefficient = lecturer.salaryCoefficient || 1;
 
     const payment = standardHours * hourlyRate;
