@@ -1,0 +1,61 @@
+import { ApiHideProperty } from '@nestjs/swagger';
+import { Exclude, Type } from 'class-transformer';
+import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { AuditableEntity } from '../base/auditable.entity';
+import { AcademicYearEntity } from './academic-years.entity';
+import { EducationalSystemEntity } from './educational-system.entity';
+import { VisitingLecturerEntity } from './visiting-lecturer.entity';
+
+@Entity('tbl_contract_numbers')
+export class ContractNumberEntity extends AuditableEntity {
+  @Column({ name: 'contract_number', comment: 'Số hợp đồng' })
+  contractNumber!: number;
+
+  @Column({ name: 'liquidation_number', comment: 'Số thanh lý' })
+  liquidationNumber!: number;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'visiting_lecturer_id', nullable: true })
+  visitingLecturerId!: string;
+
+  @Type(() => VisitingLecturerEntity)
+  @ManyToOne(() => VisitingLecturerEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'visiting_lecturer_id' })
+  visitingLecturer!: VisitingLecturerEntity;
+
+  @Column({
+    name: 'semester',
+    type: 'enum',
+    enum: KyHoc,
+    comment: 'Kỳ học trong chương trình',
+  })
+  semester!: KyHoc;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'academic_year_id' })
+  academicYearId!: string;
+
+  @Type(() => AcademicYearEntity)
+  @ManyToOne(() => AcademicYearEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'academic_year_id' })
+  academicYear!: AcademicYearEntity;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'educational_system_id' })
+  educationalSystemId!: string;
+
+  @Type(() => EducationalSystemEntity)
+  @ManyToOne(() => EducationalSystemEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'educational_system_id' })
+  educationalSystem!: EducationalSystemEntity;
+}
