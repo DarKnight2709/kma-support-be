@@ -57,7 +57,7 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(private readonly dataSource: DataSource) {}
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
@@ -308,9 +308,17 @@ export class ExportVisitingLecturerAppendixService {
     );
 
     return standards.map((standard) => {
-      let invitationSalaryRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
-      this.attachInvitationMoney(standard.firstVisitingLecturer, ratesMap, invitationSalaryRate);
-      this.attachInvitationMoney(standard.secondVisitingLecturer, ratesMap, 0.3);
+      const invitationSalaryRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
+      this.attachInvitationMoney(
+        standard.firstVisitingLecturer,
+        ratesMap,
+        invitationSalaryRate,
+      );
+      this.attachInvitationMoney(
+        standard.secondVisitingLecturer,
+        ratesMap,
+        0.3,
+      );
       return standard;
     });
   }
