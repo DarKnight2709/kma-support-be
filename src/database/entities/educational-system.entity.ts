@@ -1,3 +1,4 @@
+import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
 import { Column, Entity, Index } from 'typeorm';
@@ -42,4 +43,11 @@ export class EducationalSystemEntity extends AuditableEntity {
     nullable: false,
   })
   studentCategory!: string;
+
+  @Column({
+    name: 'contract_form',
+    type: 'jsonb',
+    nullable: true,
+  })
+  contractForm?: FileUploadResponseDto | null;
 }

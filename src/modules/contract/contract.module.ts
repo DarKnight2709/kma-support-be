@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { ContractFormService } from './contract-form.service';
 import { ContractController } from './contract.controller';
 import { ContractService } from './contract.service';
 
@@ -12,9 +14,10 @@ import { ContractService } from './contract.service';
       VisitingLecturerEntity,
       LectureInvitationMoneyEntity,
       ContractNumberEntity,
+      EducationalSystemEntity,
     ]),
   ],
   controllers: [ContractController],
-  providers: [ContractService],
+  providers: [ContractService, ContractFormService],
 })
 export class ContractModule {}

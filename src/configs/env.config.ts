@@ -82,6 +82,9 @@ export class EnvironmentValidation {
   @IsString()
   MINIO_BACKUP_BUCKET_NAME: string;
 
+  @IsString()
+  MINIO_CONTRACT_FORM_BUCKET_NAME: string;
+
   // Swagger
   @IsString()
   SWAGGER_TITLE: string;
