@@ -796,6 +796,16 @@ export class ExportVisitingLecturerAppendixService {
         parts.push(this.sanitizeFilename(dto.semester));
       }
 
+      if (dto.educationalSystemId) {
+        const educationLevels =
+          standards[0]?.educationalSystem?.educationLevels;
+        const tuitions = standards[0]?.educationalSystem?.tuitions;
+        const eduSystemPart = [educationLevels, tuitions]
+          .filter(Boolean)
+          .join('-');
+        if (eduSystemPart) parts.push(this.sanitizeFilename(eduSystemPart));
+      }
+
       if (dto.facultyDepartmentId) {
         const facultyName = this.getFacultyNameFromStandards(standards);
         if (facultyName) parts.push(this.sanitizeFilename(facultyName));
