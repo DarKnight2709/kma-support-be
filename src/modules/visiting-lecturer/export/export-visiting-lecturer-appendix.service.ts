@@ -129,11 +129,11 @@ export class ExportVisitingLecturerAppendixService {
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts[0].contractNumber || ''}  /HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Hợp đồng số: ${contracts[0].contractNumber ? String(contracts[0].contractNumber).padStart(3, '0') : ''}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
         {
           suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số:  ${contracts[0].liquidationNumber || ''}  /HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts[0].liquidationNumber ? String(contracts[0].liquidationNumber).padStart(3, '0') : ''}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
       ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
