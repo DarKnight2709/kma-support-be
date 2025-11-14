@@ -4,9 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
+import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
@@ -60,7 +60,7 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(private readonly dataSource: DataSource) {}
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
@@ -129,12 +129,11 @@ export class ExportVisitingLecturerAppendixService {
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts[0].contractNumber || ""}  /HĐ-ĐT ngày ${day || ""} tháng ${month || ""} năm ${year || ""}`,
+          title: `Hợp đồng số: ${contracts[0].contractNumber || ''}  /HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
         {
           suffix: '_2',
-          title:
-            `Kèm theo biên bản nghiệm thu Hợp đồng số:  ${contracts[0].liquidationNumber || ""}  /HĐNT-ĐT ngày ${day || ""} tháng ${month || ""} năm ${year || ""}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số:  ${contracts[0].liquidationNumber || ''}  /HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
       ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
@@ -178,7 +177,10 @@ export class ExportVisitingLecturerAppendixService {
       if (!standards?.length) return [];
 
       // Enrich với invitation money
-      const enrichedStandards = await this.enrichWithInvitationMoney(standards, dto);
+      const enrichedStandards = await this.enrichWithInvitationMoney(
+        standards,
+        dto,
+      );
 
       // Enrich với contract numbers
       return await this.enrichWithContractNumbers(enrichedStandards, dto);
@@ -203,7 +205,7 @@ export class ExportVisitingLecturerAppendixService {
 
     const contractNumbersMap = new Map(
       contractNumbers.map((contract) => {
-        return [contract.visitingLecturerId, contract]
+        return [contract.visitingLecturerId, contract];
       }),
     );
     return standards.map((standard) => {
@@ -255,7 +257,6 @@ export class ExportVisitingLecturerAppendixService {
       lecturer.liquidationNumber = contractNumber.liquidationNumber;
     }
   }
-
 
   private buildWhereConditions(dto: ExportVisitingLecturerAppendixDto): any[] {
     const semesterValue = dto.semester;
@@ -517,7 +518,8 @@ export class ExportVisitingLecturerAppendixService {
     stt: number,
   ): LecturerContractData {
     const hourlyRate = lecturer.invitationMoney?.money || this.HOURLY_RATE;
-    const standardHours = parseFloat(standard.standardHours) * lecturer.standardHoursRate || 0;
+    const standardHours =
+      parseFloat(standard.standardHours) * lecturer.standardHoursRate || 0;
     const salaryCoefficient = lecturer.salaryCoefficient || 1;
 
     const payment = standardHours * hourlyRate;
