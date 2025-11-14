@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   FileTypeValidator,
+  HttpCode,
   MaxFileSizeValidator,
   ParseFilePipe,
   Post,
@@ -67,6 +68,7 @@ export class FilesController {
   }
 
   @Public()
+  @HttpCode(200)
   @Post('callback')
   async handleCallback(@Body() body: any) {
     console.log('OnlyOffice callback:', body);
