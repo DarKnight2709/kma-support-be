@@ -1,3 +1,4 @@
+import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
@@ -16,6 +17,7 @@ import { ContractService } from './contract.service';
       ContractNumberEntity,
       EducationalSystemEntity,
     ]),
+    HttpModule,
   ],
   controllers: [ContractController],
   providers: [ContractService, ContractFormService],

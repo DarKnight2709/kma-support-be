@@ -1,3 +1,4 @@
+import { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
   Injectable,
@@ -6,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Client } from 'minio';
+import { firstValueFrom } from 'rxjs';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
@@ -23,6 +25,7 @@ export class ContractFormService {
     private readonly configService: ConfigService,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    private readonly httpService: HttpService,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.initializeBucket();
@@ -51,6 +54,10 @@ export class ContractFormService {
           educationLevels: true,
           tuitions: true,
           contractForm: true,
+        },
+        order: {
+          educationLevels: 'ASC',
+          tuitions: 'ASC',
         },
       });
       return contractForms;
@@ -155,6 +162,59 @@ export class ContractFormService {
     } catch (error) {
       console.error('Error sanitizing filename:', error);
       return '';
+    }
+  }
+
+  /**
+   * Tải file từ một URL và ghi đè (replace) lên MinIO
+   * @param objectName Tên/đường dẫn file trên MinIO (ví dụ: 'documents/my-file.docx')
+   * @param fileUrl URL tạm thời của file do OnlyOffice cung cấp
+   */
+  async replaceFileFromUrl(objectName: string, fileUrl: string): Promise<void> {
+    try {
+      this.logger.log(`Bắt đầu tải file từ: ${fileUrl}`);
+
+      // 1. Tải file từ URL của OnlyOffice dưới dạng stream
+      const response = await firstValueFrom(
+        this.httpService.get(fileUrl, {
+          responseType: 'stream',
+        }),
+      );
+
+      // 2. Upload stream đó lên MinIO
+      // putObject sẽ tự động GHI ĐÈ nếu objectName đã tồn tại.
+      this.logger.log(
+        `Bắt đầu upload (thay thế) file lên MinIO: ${this.bucketName}/${objectName}`,
+      );
+
+      const contentType =
+        response.headers['content-type'] || 'application/octet-stream';
+      const contentLength = response.headers['content-length']
+        ? parseInt(response.headers['content-length'], 10)
+        : undefined;
+
+      // Đặt MetaData để trình duyệt không cache file
+      const metaData = {
+        'Content-Type': contentType,
+        // Chỉ thị quan trọng nhất
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+      };
+
+      await this.minioClient.putObject(
+        this.bucketName,
+        objectName,
+        response.data, // response.data ở đây là một stream
+        contentLength,
+        metaData,
+      );
+
+      this.logger.log(`Thay thế file thành công: ${objectName}`);
+    } catch (error) {
+      this.logger.error(
+        `Lỗi khi thay thế file trên MinIO: ${objectName}`,
+        error.stack,
+      );
+      throw new Error('Không thể thay thế file trên MinIO');
     }
   }
 }

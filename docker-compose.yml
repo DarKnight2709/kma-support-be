@@ -32,10 +32,27 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/
 
+  onlyoffice_document_server:
+    image: onlyoffice/documentserver:latest
+    container_name: onlyoffice-document-server
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    environment:
+      - JWT_ENABLED=true
+      - JWT_SECRET=1234567890
+      #- JWT_HEADER=AuthorizationJwt   # nếu bạn muốn thay header
+    volumes:
+      - onlyoffice_logs:/var/log/onlyoffice
+      - onlyoffice_certs:/var/www/onlyoffice/Data
+      - onlyoffice_lib:/var/lib/onlyoffice
+
 volumes:
   pgdata:
   miniodata:
-
+  onlyoffice_logs:
+  onlyoffice_certs:
+  onlyoffice_lib:
   # khi có nhiều service trong cùng một docker-compose.yml, chúng nằm chung trong một mạng nội bộ cho Docker quản lý
 
   # tóm lại file này dùng để tạo môi trường các thứ cho postgres, minio

@@ -1,9 +1,7 @@
 import {
   BadRequestException,
-  Body,
   Controller,
   FileTypeValidator,
-  HttpCode,
   MaxFileSizeValidator,
   ParseFilePipe,
   Post,
@@ -14,7 +12,6 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from 'src/shared/decorators/current-user.decorator';
-import { Public } from 'src/shared/decorators/public.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
@@ -65,13 +62,5 @@ export class FilesController {
     }
 
     return this.filesService.uploadMultipleFiles(files, currentUser.id);
-  }
-
-  @Public()
-  @HttpCode(200)
-  @Post('callback')
-  async handleCallback(@Body() body: any) {
-    console.log('OnlyOffice callback:', body);
-    return { error: 0 };
   }
 }
