@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import * as https from 'https';
 import { Client } from 'minio';
 import { firstValueFrom } from 'rxjs';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
@@ -165,6 +166,10 @@ export class ContractFormService {
     }
   }
 
+  private readonly unsafeAgent = new https.Agent({
+    rejectUnauthorized: false,
+  });
+
   /**
    * Tải file từ một URL và ghi đè (replace) lên MinIO
    * @param objectName Tên/đường dẫn file trên MinIO (ví dụ: 'documents/my-file.docx')
@@ -178,6 +183,7 @@ export class ContractFormService {
       const response = await firstValueFrom(
         this.httpService.get(fileUrl, {
           responseType: 'stream',
+          httpsAgent: this.unsafeAgent,
         }),
       );
 
