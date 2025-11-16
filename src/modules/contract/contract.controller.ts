@@ -153,27 +153,30 @@ export class ContractController {
     @Query() queryDto: ExportContractsDto,
     @Res() res: Response,
   ) {
-    const stream =
-      await this.contractFormService.generateContractsZip(queryDto);
+    const {
+      archive,
+      yearCode,
+      semester,
+      facultyDepartment,
+      educationalSystem,
+    } = await this.contractFormService.generateContractsZip(queryDto);
 
-    if (!stream) {
+    if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng');
     }
 
     // Tạo tên file zip
-    const semester = queryDto.semester || 'Unknown';
-    const academicYear = 'NamHoc'; // Có thể lấy từ academicYearId nếu cần
-    const faculty = queryDto.facultyDepartmentId
-      ? `Khoa_${queryDto.facultyDepartmentId}`
-      : 'TatCaKhoa';
-    const fileName = `HopDong_GiangDay_${semester}_${academicYear}_${faculty}.zip`;
+    const fileName =
+      this.contractFormService.sanitizeFilename(
+        `HopDong_GiangDay_${semester}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
+      ) + '.zip';
 
     res.set({
       'Content-Type': 'application/zip',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
     });
 
-    stream.pipe(res);
-    await stream.finalize();
+    archive.pipe(res);
+    await archive.finalize();
   }
 }

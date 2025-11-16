@@ -171,7 +171,7 @@ export class ContractFormService {
     }
   }
 
-  private sanitizeFilename(name: string): string {
+  sanitizeFilename(name: string): string {
     try {
       return name
         .toLowerCase()
@@ -679,9 +679,10 @@ export class ContractFormService {
               Nơi_công_tác: contractData.workPlace || '',
               Mã_số_thuế: contractData.taxCode || '',
               Số_tài_khoản: contractData.bankAccount || '',
-              Tại_ngân_hàng: contractData.bankName
-                ? `${contractData.bankName}${contractData.bankBranch ? ' - ' + contractData.bankBranch : ''}`
-                : '',
+              Tại_ngân_hàng: this.formatBankInfo(
+                contractData.bankName,
+                contractData.bankBranch,
+              ),
               Cấp_bậc: contractData.academicCredential?.name || '',
               Hệ_số_lương: contractData.salaryCoefficient?.toString() || '',
               Điện_thoại: contractData.phone || '',
@@ -695,7 +696,9 @@ export class ContractFormService {
               Tiền_thực_nhận_Text: this.formatMoney(netAmount),
               Bằng_chữ_của_thực_nhận: this.numberToVietnameseWords(netAmount),
               Ngày_kết_thúc: this.formatDate(contractData.endDate),
-              Số_thanh_lý: eduSystem.liquidationNumber?.toString() || '',
+              Số_thanh_lý: eduSystem.liquidationNumber
+                ? String(eduSystem.liquidationNumber).padStart(3, '0')
+                : '   ',
             };
 
             // --- Tạo file docx ---
@@ -714,8 +717,7 @@ export class ContractFormService {
             });
 
             // Tạo tên file
-            const sanitizedName = this.sanitizeFilename(contractData.fullName);
-            const fileName = `HopDong_${sanitizedName}_${contractData.citizenId}_${eduSystem.educationLevels}.docx`;
+            const fileName = `HopDong_${contractData.fullName}_${contractData.citizenId}.docx`;
 
             // Add file vào archive
             archive.append(buffer, { name: fileName });
@@ -768,11 +770,64 @@ export class ContractFormService {
         this.logger.error('Lỗi khi tạo file Excel:', excelError);
       }
 
-      return archive;
+      // Trả về thêm thông tin về năm học kì học, khoa, hệ đào tạo
+      let yearCode = '';
+      let semester = '';
+      let facultyDepartment = '';
+      let educationalSystem = '';
+
+      if (filters.academicYearId) {
+        const academicYear = await this.academicYearRepository.findOne({
+          where: { id: filters.academicYearId },
+        });
+        if (academicYear) {
+          yearCode = academicYear.yearCode;
+        }
+      }
+      if (filters.semester) {
+        semester = filters.semester;
+      }
+      if (filters.facultyDepartmentId) {
+        facultyDepartment = contractsData[0].facultyDepartment?.name || '';
+      }
+      if (filters.educationalSystemId) {
+        educationalSystem = `${contractsData[0].educationalSystems[0].educationLevels}_${contractsData[0].educationalSystems[0].tuitions}`;
+      }
+
+      return {
+        archive,
+        yearCode,
+        semester,
+        facultyDepartment,
+        educationalSystem,
+      };
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
       throw new BadRequestException('Không thể tạo xuất hợp đồng');
     }
+  }
+
+  private formatBankInfo(bankName?: string, bankBranch?: string) {
+    let formattedName = bankName ? bankName.trim() : '';
+    let formattedBranch = bankBranch ? bankBranch.trim() : '';
+
+    if (formattedName && !/^ngân hàng/i.test(formattedName)) {
+      formattedName = `Ngân hàng ${formattedName}`;
+    }
+
+    if (formattedBranch && !/^chi nhánh/i.test(formattedBranch)) {
+      formattedBranch = `Chi nhánh ${formattedBranch}`;
+    }
+
+    return formattedName
+      ? `${formattedName}${formattedBranch ? ' - ' + formattedBranch : ''}`
+      : '';
   }
 
   /**
