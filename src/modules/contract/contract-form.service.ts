@@ -684,11 +684,15 @@ export class ContractFormService {
                 contractData.bankBranch,
               ),
               Cấp_bậc: contractData.academicCredential?.name || '',
-              Hệ_số_lương: contractData.salaryCoefficient?.toFixed(2) || '0,00',
+              Hệ_số_lương: contractData.salaryCoefficient
+                ? contractData.salaryCoefficient.toFixed(2)
+                : '0.00',
               Điện_thoại: contractData.phone || '',
               Email: contractData.email || '',
               Thời_gian_thực_hiện: `${this.formatDate(contractData.startDate)} - ${this.formatDate(contractData.endDate)}`,
-              Số_tiết: eduSystem.totalStandardHours.toFixed(2) || '0,00',
+              Số_tiết: eduSystem.totalStandardHours
+                ? eduSystem.totalStandardHours.toFixed(2)
+                : '0.00',
               Mức_tiền: this.formatMoney(eduSystem.money || 0),
               Tiền_text: this.formatMoney(totalMoney),
               Bằng_chữ_số_tiền: this.numberToVietnameseWords(totalMoney),
@@ -941,9 +945,7 @@ export class ContractFormService {
           contractData.fullName,
           contractData.taxCode || '',
           contractData.bankAccount || '',
-          contractData.bankName
-            ? `${contractData.bankName}${contractData.bankBranch ? ' - ' + contractData.bankBranch : ''}`
-            : '',
+          this.formatBankInfo(contractData.bankName, contractData.bankBranch),
           amount,
         ];
 
