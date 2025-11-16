@@ -817,21 +817,38 @@ export class ContractFormService {
     }
   }
 
+  private cleanText(text?: string) {
+    if (!text) return '';
+
+    return text
+      .replace(/-/g, ' ') // đổi tất cả dấu '-' thành khoảng trắng
+      .replace(/\s+/g, ' ') // gom nhiều khoảng trắng thành 1
+      .trim(); // bỏ khoảng trắng đầu/cuối
+  }
+
+  private ensurePrefix(text: string, prefix: string) {
+    const lower = text.toLowerCase();
+    const lowerPrefix = prefix.toLowerCase();
+
+    // nếu đã bắt đầu bằng "ngân hàng" hoặc "chi nhánh" rồi thì giữ nguyên
+    if (lower.startsWith(lowerPrefix)) return text;
+
+    return `${prefix} ${text}`;
+  }
+
   private formatBankInfo(bankName?: string, bankBranch?: string) {
-    let formattedName = bankName ? bankName.trim() : '';
-    let formattedBranch = bankBranch ? bankBranch.trim() : '';
+    let name = this.cleanText(bankName);
+    let branch = this.cleanText(bankBranch);
 
-    if (formattedName && !/^ngân hàng/i.test(formattedName)) {
-      formattedName = `Ngân hàng ${formattedName}`;
+    if (name) {
+      name = this.ensurePrefix(name, 'Ngân hàng');
     }
 
-    if (formattedBranch && !/^chi nhánh/i.test(formattedBranch)) {
-      formattedBranch = `Chi nhánh ${formattedBranch}`;
+    if (branch) {
+      branch = this.ensurePrefix(branch, 'Chi nhánh');
     }
 
-    return formattedName
-      ? `${formattedName}${formattedBranch ? ' - ' + formattedBranch : ''}`
-      : '';
+    return name ? `${name}${branch ? ' - ' + branch : ''}` : '';
   }
 
   /**
