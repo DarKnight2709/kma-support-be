@@ -685,13 +685,13 @@ export class ContractFormService {
               ),
               Cấp_bậc: contractData.academicCredential?.name || '',
               Hệ_số_lương: contractData.salaryCoefficient
-                ? contractData.salaryCoefficient.toFixed(2)
+                ? Number(contractData.salaryCoefficient).toFixed(2)
                 : '0.00',
               Điện_thoại: contractData.phone || '',
               Email: contractData.email || '',
               Thời_gian_thực_hiện: `${this.formatDate(contractData.startDate)} - ${this.formatDate(contractData.endDate)}`,
               Số_tiết: eduSystem.totalStandardHours
-                ? eduSystem.totalStandardHours.toFixed(2)
+                ? Number(eduSystem.totalStandardHours).toFixed(2)
                 : '0.00',
               Mức_tiền: this.formatMoney(eduSystem.money || 0),
               Tiền_text: this.formatMoney(totalMoney),
