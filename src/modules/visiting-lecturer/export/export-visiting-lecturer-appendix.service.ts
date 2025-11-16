@@ -182,8 +182,13 @@ export class ExportVisitingLecturerAppendixService {
         dto,
       );
 
+      const result = await this.enrichWithContractNumbers(
+        enrichedStandards,
+        dto,
+      );
+
       // Enrich với contract numbers
-      return await this.enrichWithContractNumbers(enrichedStandards, dto);
+      return result;
     } catch (error) {
       console.error('Error getting standards data:', error);
       throw new InternalServerErrorException(

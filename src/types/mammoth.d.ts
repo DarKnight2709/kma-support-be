@@ -27,11 +27,11 @@ declare module 'mammoth' {
   export function convertToHtml(
     options: ConvertToHtmlOptions,
   ): Promise<Result<string>>;
-  
+
   export function convertToMarkdown(
     options: ConvertToMarkdownOptions,
   ): Promise<Result<string>>;
-  
+
   export function extractRawText(
     options: ExtractRawTextOptions,
   ): Promise<Result<string>>;

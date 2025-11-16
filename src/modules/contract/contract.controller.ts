@@ -10,16 +10,19 @@ import {
   ParseFilePipe,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { WordFileValidator } from '../standard/word-file.validator';
 import {
   ContractToApproveDto,
   ExpectedContractDto,
+  ExportContractsDto,
 } from '../visiting-lecturer/visiting-lecturer.dto';
 import { ContractFormService } from './contract-form.service';
 import {
@@ -142,5 +145,35 @@ export class ContractController {
     // Đối với các status khác (ví dụ: 1 - đang sửa, 4 - đóng không thay đổi)
     // Chúng ta không cần làm gì, chỉ cần báo cho OnlyOffice là đã nhận.
     return { error: 0 };
+  }
+
+  @Get('export-contracts')
+  @ApiOperation({ summary: 'Xuất hợp đồng' })
+  async exportContracts(
+    @Query() queryDto: ExportContractsDto,
+    @Res() res: Response,
+  ) {
+    const stream =
+      await this.contractFormService.generateContractsZip(queryDto);
+
+    if (!stream) {
+      throw new BadRequestException('Không thể tạo file xuất hợp đồng');
+    }
+
+    // Tạo tên file zip
+    const semester = queryDto.semester || 'Unknown';
+    const academicYear = 'NamHoc'; // Có thể lấy từ academicYearId nếu cần
+    const faculty = queryDto.facultyDepartmentId
+      ? `Khoa_${queryDto.facultyDepartmentId}`
+      : 'TatCaKhoa';
+    const fileName = `HopDong_GiangDay_${semester}_${academicYear}_${faculty}.zip`;
+
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
+    });
+
+    stream.pipe(res);
+    await stream.finalize();
   }
 }

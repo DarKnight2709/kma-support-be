@@ -543,6 +543,47 @@ export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginatio
 
 export class ContractToApproveDto extends ExpectedContractDto {}
 
+export class ExportContractsDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  academicYearId: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+    required: true,
+  })
+  @IsUUID()
+  educationalSystemId: string;
+
+  @ApiProperty({ enum: KyHoc, description: 'Kỳ học', required: true })
+  @IsNotEmpty()
+  @IsEnum(KyHoc)
+  semester: KyHoc;
+
+  @ApiProperty({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+}
+
 export class UpdateVisitingLecturerDto {
   @ApiProperty({
     description: 'Họ và tên',
