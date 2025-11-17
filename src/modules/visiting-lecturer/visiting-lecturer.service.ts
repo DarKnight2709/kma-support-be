@@ -172,6 +172,8 @@ export class VisitingLecturerService {
         take: limit,
         order: {
           createdAt: 'DESC',
+          fullName: 'ASC',
+          code: 'ASC',
         },
         withDeleted: includeDeleted,
         relations: {
