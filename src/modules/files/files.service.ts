@@ -72,7 +72,7 @@ export class FilesService {
       .replace('T', '-');
     const randomSuffix = Math.random().toString(36).substring(2, 8);
     const extension = originalName.split('.').pop();
-    const filename = `${originalName}-${timestamp}-${randomSuffix}.${extension}`;
+    const filename = `${this.sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
     return `${folderPath}/${filename}`;
   }
 
@@ -194,9 +194,7 @@ export class FilesService {
   ): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
-    const originalName = this.sanitizeFilename(
-      file.originalname.split('.').shift()?.trim() || '',
-    );
+    const originalName = file.originalname;
     const folderPath = await this.createFolderPath(userId);
     const fileName = this.generateFileName(originalName, folderPath);
     const mimeType = file.mimetype;
@@ -216,7 +214,7 @@ export class FilesService {
       fileBuffer,
       fileName,
       mimeType,
-      originalName,
+      this.sanitizeFilename(originalName),
     );
 
     return {
