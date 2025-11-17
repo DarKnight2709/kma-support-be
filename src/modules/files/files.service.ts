@@ -72,8 +72,24 @@ export class FilesService {
       .replace('T', '-');
     const randomSuffix = Math.random().toString(36).substring(2, 8);
     const extension = originalName.split('.').pop();
-    const filename = `${timestamp}-${randomSuffix}.${extension}`;
+    const filename = `${originalName}-${timestamp}-${randomSuffix}.${extension}`;
     return `${folderPath}/${filename}`;
+  }
+
+  private sanitizeFilename(name: string): string {
+    try {
+      return name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '') // bỏ dấu tiếng Việt
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .replace(/[^a-zA-Z0-9]+/g, '-') // giữ nguyên chữ hoa chữ thường
+        .replace(/^-+|-+$/g, '') // bỏ dấu - ở đầu/cuối
+        .trim();
+    } catch (error) {
+      console.error('Error sanitizing filename:', error);
+      return '';
+    }
   }
 
   private isImageFile(mimeType: string): boolean {
@@ -178,7 +194,9 @@ export class FilesService {
   ): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
-    const originalName = file.originalname;
+    const originalName = this.sanitizeFilename(
+      file.originalname.split('.').shift()?.trim() || '',
+    );
     const folderPath = await this.createFolderPath(userId);
     const fileName = this.generateFileName(originalName, folderPath);
     const mimeType = file.mimetype;

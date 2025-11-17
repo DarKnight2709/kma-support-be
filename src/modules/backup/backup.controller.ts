@@ -121,7 +121,16 @@ export class BackupController {
   }
 
   @Post('restore-from-upload')
-  @UseInterceptors(FileInterceptor('backupFile'))
+  @UseInterceptors(
+    FileInterceptor('backupFile', {
+      fileFilter: (req, file, callback) => {
+        file.originalname = Buffer.from(file.originalname, 'latin1')
+          .toString('utf8')
+          .normalize('NFC');
+        callback(null, true);
+      },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload file backup và khôi phục' })
   @ApiBody({
