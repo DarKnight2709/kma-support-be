@@ -102,36 +102,52 @@ export class BackupService {
       throw new Error('Không thể tạo thư mục backup');
     }
 
-    // 2. Tạo backup bucket trong MinIO
-    try {
-      const backupBucketExists = await this.minioClient.bucketExists(
-        this.backupBucketName,
-      );
-      if (!backupBucketExists) {
-        await this.minioClient.makeBucket(this.backupBucketName, 'us-east-1');
-        this.logger.log(
-          `✅ Backup bucket "${this.backupBucketName}" đã được tạo thành công`,
-        );
-      }
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi khởi tạo backup bucket:', error);
-      throw new Error('Không thể khởi tạo backup bucket MinIO');
-    }
+    // 2. Khởi tạo backup bucket (có set public)
+    await this.ensureBucketWithPublicPolicy(this.backupBucketName);
 
-    // 3. Kiểm tra main bucket tồn tại
+    // 3. Khởi tạo main bucket (có set public)
+    await this.ensureBucketWithPublicPolicy(this.mainBucketName);
+  }
+
+  /**
+   * Tạo bucket nếu chưa tồn tại và tự động đặt policy PUBLIC READ
+   */
+  private async ensureBucketWithPublicPolicy(
+    bucketName: string,
+  ): Promise<void> {
     try {
-      const mainBucketExists = await this.minioClient.bucketExists(
-        this.mainBucketName,
-      );
-      if (!mainBucketExists) {
-        await this.minioClient.makeBucket(this.mainBucketName, 'us-east-1');
-        this.logger.log(
-          `✅ Main bucket "${this.mainBucketName}" đã được tạo thành công`,
-        );
+      const exists = await this.minioClient.bucketExists(bucketName);
+      if (!exists) {
+        await this.minioClient.makeBucket(bucketName, 'us-east-1');
+        this.logger.log(`✅ Bucket "${bucketName}" đã được tạo thành công`);
+
+        // Set bucket public
+        await this.setBucketPublic(bucketName);
+        this.logger.log(`🌐 Bucket "${bucketName}" đã được set PUBLIC`);
       }
     } catch (error) {
-      this.logger.error('❌ Lỗi khi kiểm tra main bucket:', error);
+      this.logger.error(`❌ Lỗi khi khởi tạo bucket "${bucketName}":`, error);
+      throw new Error(`Không thể khởi tạo bucket ${bucketName}`);
     }
+  }
+
+  /**
+   * Set bucket thành public read-only
+   */
+  private async setBucketPublic(bucketName: string): Promise<void> {
+    const policy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: ['*'] },
+          Action: ['s3:GetObject'],
+          Resource: [`arn:aws:s3:::${bucketName}/*`],
+        },
+      ],
+    };
+
+    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
   }
 
   private async performBackup(backupId: string): Promise<void> {

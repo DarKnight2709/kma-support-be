@@ -57,11 +57,31 @@ export class FilesService {
         this.logger.log(
           `✅ Bucket "${this.bucketName}" đã được tạo thành công`,
         );
+
+        // Set bucket public
+        await this.setBucketPublic(this.bucketName);
+        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
       }
     } catch (error) {
       this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
       throw new Error('Không thể khởi tạo bucket MinIO');
     }
+  }
+
+  private async setBucketPublic(bucketName: string): Promise<void> {
+    const policy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: ['*'] },
+          Action: ['s3:GetObject'],
+          Resource: [`arn:aws:s3:::${bucketName}/*`],
+        },
+      ],
+    };
+
+    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
   }
 
   private generateFileName(originalName: string, folderPath: string): string {
