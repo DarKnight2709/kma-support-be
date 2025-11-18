@@ -14,6 +14,8 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { Gender } from 'src/shared/enums/gender.enum';
+import { SystemRole } from 'src/shared/enums/system-role';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import { FilesService } from '../files/files.service';
@@ -678,6 +680,114 @@ export class UserService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách nhân viên đã xóa', error);
       throw new BadRequestException('Không thể lấy danh sách nhân viên đã xóa');
+    }
+  }
+
+  async syncAdminUser() {
+    try {
+      // Tạo exemption percentage mặc định
+      let exemptionPercentage =
+        await this.exemptionPercentageRepository.findOne({
+          where: { percentage: 0, reason: 'Không có miễn giảm' },
+        });
+
+      if (!exemptionPercentage) {
+        exemptionPercentage = this.exemptionPercentageRepository.create({
+          percentage: 0,
+          reason: 'Không có miễn giảm',
+        });
+        await this.exemptionPercentageRepository.save(exemptionPercentage);
+        console.log('Đã tạo exemption percentage mặc định');
+      }
+
+      // Tạo academic credential mặc định
+      let academicCredential = await this.academicCredentialRepository.findOne({
+        where: {
+          name: 'Không có học hàm/học vị',
+          description: 'Mặc định cho admin',
+        },
+      });
+
+      if (!academicCredential) {
+        academicCredential = this.academicCredentialRepository.create({
+          name: 'Không có học hàm/học vị',
+          description: 'Mặc định cho admin',
+        });
+        await this.academicCredentialRepository.save(academicCredential);
+        console.log('Đã tạo academic credential mặc định');
+      }
+
+      // Tạo faculty department mặc định
+      let facultyDepartment = await this.facultyDepartmentRepository.findOne({
+        where: {
+          code: 'ADMIN',
+          name: 'Administration',
+          description: 'Phòng quản trị hệ thống',
+          isFaculty: false,
+        },
+      });
+
+      if (!facultyDepartment) {
+        facultyDepartment = this.facultyDepartmentRepository.create({
+          code: 'ADMIN',
+          name: 'Administration',
+          description: 'Phòng quản trị hệ thống',
+          isFaculty: false,
+        });
+        await this.facultyDepartmentRepository.save(facultyDepartment);
+        console.log('Đã tạo faculty department mặc định');
+      }
+
+      // Tạo role admin nếu chưa có
+      let adminRole = await this.roleRepository.findOne({
+        where: { name: SystemRole.ADMIN },
+      });
+
+      if (!adminRole) {
+        adminRole = this.roleRepository.create({
+          name: SystemRole.ADMIN,
+          description: 'Administrator',
+        });
+        await this.roleRepository.save(adminRole);
+        console.log('Đã tạo role admin');
+      }
+
+      // Kiểm tra user admin đã tồn tại chưa
+      const existingAdmin = await this.userRepository.findOne({
+        where: { username: SystemRole.ADMIN },
+      });
+
+      if (existingAdmin) {
+        console.log('User admin đã tồn tại');
+        return;
+      }
+
+      // Tạo user admin
+      const hashedPassword = this.hashingService.hash('Admin@123');
+
+      const adminUser = this.userRepository.create({
+        username: SystemRole.ADMIN,
+        password: hashedPassword,
+        fullName: 'Administrator',
+        code: 'ADMIN001',
+        gender: Gender.OTHER,
+        areTeaching: true,
+        salaryCoefficient: 0,
+        salary: 0,
+        position: 'Administrator',
+        citizenId: '000000000000',
+        exemptionPercentageId: exemptionPercentage.id,
+        academicCredentialId: academicCredential.id,
+        facultyDepartmentId: facultyDepartment.id,
+        roles: [adminRole],
+      });
+
+      await this.userRepository.save(adminUser);
+      console.log('Đã tạo user admin thành công');
+      console.log('Username: admin');
+      console.log('Password: Admin@123');
+    } catch (error) {
+      console.error('Lỗi khi tạo user admin:', error);
     }
   }
 }
