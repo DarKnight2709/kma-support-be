@@ -1,6 +1,5 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { AuditableEntity } from 'src/database/base/auditable.entity';
 import {
   Column,
   Entity,
@@ -9,6 +8,7 @@ import {
   ManyToMany,
   ManyToOne,
 } from 'typeorm';
+import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { PermissionEntity } from './permission.entity';
 

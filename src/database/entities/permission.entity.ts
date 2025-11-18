@@ -1,6 +1,6 @@
-import { AuditableEntity } from 'src/database/base/auditable.entity';
-import { HttpMethod } from 'src/shared/enums/http-method.enum';
 import { Column, Entity, Index, ManyToMany } from 'typeorm';
+import { HttpMethod } from '../../shared/enums/http-method.enum';
+import { AuditableEntity } from '../base/auditable.entity';
 import { RoleEntity } from './role.entity';
 
 @Entity('tbl_permissions')

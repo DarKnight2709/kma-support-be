@@ -11,8 +11,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
-import { Tuitions } from 'src/shared/enums/tuitions.enum';
+import { EducationLevels } from '../../shared/enums/education-levels.enum';
+import { Tuitions } from '../../shared/enums/tuitions.enum';
 
 export class CreateEducationalSystemDto {
   @ApiProperty({

@@ -1,5 +1,5 @@
-import { AuditableEntity } from 'src/database/base/auditable.entity';
 import { Column, Entity } from 'typeorm';
+import { AuditableEntity } from '../base/auditable.entity';
 
 @Entity('tbl_faculty_departments')
 export class FacultyDepartmentEntity extends AuditableEntity {

@@ -1,7 +1,7 @@
-import { FileUploadResponseDto } from 'src/modules/files/files.dto';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
-import { Tuitions } from 'src/shared/enums/tuitions.enum';
 import { Column, Entity, Index } from 'typeorm';
+import { FileUploadResponseDto } from '../../modules/files/files.dto';
+import { EducationLevels } from '../../shared/enums/education-levels.enum';
+import { Tuitions } from '../../shared/enums/tuitions.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 
 @Entity('tbl_educational_systems')

@@ -1,6 +1,5 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   Column,
   Entity,
@@ -9,6 +8,7 @@ import {
   OneToMany,
   Unique,
 } from 'typeorm';
+import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { CourseEntity } from './course.entity';

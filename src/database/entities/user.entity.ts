@@ -1,7 +1,5 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { FileUploadResponseDto } from 'src/modules/files/files.dto';
-import { Gender } from 'src/shared/enums/gender.enum';
 import {
   Column,
   Entity,
@@ -10,6 +8,8 @@ import {
   ManyToMany,
   ManyToOne,
 } from 'typeorm';
+import { FileUploadResponseDto } from '../../modules/files/files.dto';
+import { Gender } from '../../shared/enums/gender.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { ExemptionPercentageEntity } from './exemption-percentage.entity';

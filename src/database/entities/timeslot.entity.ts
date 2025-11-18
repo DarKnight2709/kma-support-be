@@ -1,7 +1,7 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { DayOfWeek } from '../../shared/enums/day-of-week.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { ClassroomEntity } from './classrooms.entity';
 import { TimetableEntity } from './timetable.entity';

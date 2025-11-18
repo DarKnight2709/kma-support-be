@@ -1,7 +1,7 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
