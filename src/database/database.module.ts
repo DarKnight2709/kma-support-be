@@ -18,7 +18,6 @@ import { ConfigService } from 'src/shared/services/config.service';
           entities: [join(__dirname, 'entities/*.entity.{ts,js}')],
           synchronize: configService.isDevelopment,
           migrations: [join(__dirname, 'migrations/*.{ts,js}')],
-          migrationsRun: configService.isProduction,
         };
       },
     }),
