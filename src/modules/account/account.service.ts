@@ -169,6 +169,9 @@ export class AccountService {
           where: {
             id: In(Array.from(roleIdsSet)),
           },
+          select: {
+            id: true,
+          },
         });
         if (roles.length !== roleIdsSet.size) {
           throw new NotFoundException({
@@ -177,6 +180,8 @@ export class AccountService {
           });
         }
         user.roles = roles;
+      } else {
+        user.roles = [];
       }
 
       // Chỉ cập nhật các thông tin được phép
