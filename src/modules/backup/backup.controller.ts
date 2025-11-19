@@ -9,7 +9,6 @@ import {
   ParseFilePipe,
   Post,
   Query,
-  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -22,7 +21,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { Response } from 'express';
 import {
   BackupStatisticsDto,
   CreateBackupDto,
@@ -73,17 +71,12 @@ export class BackupController {
   @Get(':id/download')
   @ApiOperation({ summary: 'Tải backup' })
   @ApiParam({ name: 'id', type: String })
-  async downloadBackup(@Param('id') id: string, @Res() res: Response) {
+  async downloadBackup(@Param('id') id: string) {
     try {
-      const { stream, filename } = await this.backupService.downloadBackup(id);
+      const { presignedUrl, filename } =
+        await this.backupService.downloadBackup(id);
 
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${encodeURIComponent(filename)}"`,
-      );
-
-      stream.pipe(res);
+      return { presignedUrl, filename };
     } catch (error) {
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }

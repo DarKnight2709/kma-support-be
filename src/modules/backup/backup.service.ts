@@ -407,9 +407,10 @@ export class BackupService {
     await this.backupMetadataService.deleteBackup(id);
   }
 
-  async downloadBackup(
-    id: string,
-  ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
+  async downloadBackup(id: string): Promise<{
+    filename: string;
+    presignedUrl: string;
+  }> {
     const backup = await this.getBackupById(id);
 
     if (backup.status !== BackupStatus.COMPLETED) {
@@ -420,13 +421,15 @@ export class BackupService {
       throw new NotFoundException('Backup file not found');
     }
 
-    const stream = await this.minioClient.getObject(
-      this.backupBucketName,
-      backup.minioObjectKey,
-    );
     const filename = `${backup.name}-${backup.createdAt.toISOString().split('T')[0]}.zip`;
 
-    return { stream, filename };
+    const presignedUrl = await this.minioClient.presignedGetObject(
+      this.backupBucketName,
+      backup.minioObjectKey,
+      60 * 60 * 24, // 1 day
+    );
+
+    return { filename, presignedUrl };
   }
 
   async restoreBackup(id: string): Promise<void> {
