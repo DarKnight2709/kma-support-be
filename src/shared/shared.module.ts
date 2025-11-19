@@ -44,7 +44,7 @@ const services = [ConfigService, HashingService, RsaKeyManager];
           port: configService.get('MINIO_PORT'),
           accessKey: configService.get('MINIO_ACCESSKEY'),
           secretKey: configService.get('MINIO_SECRETKEY'),
-          useSSL: false,
+          useSSL: configService.get('MINIO_USE_SSL'),
         });
         return client;
       },
