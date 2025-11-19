@@ -1,6 +1,6 @@
 import { Transform, plainToClass } from 'class-transformer';
 import {
-  IsBoolean,
+  IsBooleanString,
   IsEnum,
   IsNumber,
   IsString,
@@ -67,9 +67,8 @@ export class EnvironmentValidation {
   @Transform(({ value }) => (value ? parseInt(value, 10) : 9000))
   MINIO_PORT: number = 9000;
 
-  @IsBoolean()
-  @Transform(({ value }) => value === 'true')
-  MINIO_USE_SSL: boolean = false;
+  @IsBooleanString()
+  MINIO_USE_SSL: string;
 
   @IsString()
   MINIO_ACCESSKEY: string;

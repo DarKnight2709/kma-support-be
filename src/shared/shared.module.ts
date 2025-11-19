@@ -41,12 +41,13 @@ const services = [ConfigService, HashingService, RsaKeyManager];
       useFactory: async (configService: ConfigService): Promise<Client> => {
         const client = new Client({
           endPoint: configService.get('MINIO_HOST'),
-          port: configService.get('MINIO_USE_SSL')
-            ? undefined
-            : configService.get('MINIO_PORT'),
+          port:
+            configService.get('MINIO_USE_SSL') === 'true'
+              ? undefined
+              : configService.get('MINIO_PORT'),
           accessKey: configService.get('MINIO_ACCESSKEY'),
           secretKey: configService.get('MINIO_SECRETKEY'),
-          useSSL: configService.get('MINIO_USE_SSL'),
+          useSSL: configService.get('MINIO_USE_SSL') === 'true',
         });
         return client;
       },
