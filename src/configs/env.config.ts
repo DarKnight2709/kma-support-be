@@ -68,6 +68,7 @@ export class EnvironmentValidation {
   MINIO_PORT: number = 9000;
 
   @IsBoolean()
+  @Transform(({ value }) => value === 'true')
   MINIO_USE_SSL: boolean = false;
 
   @IsString()
