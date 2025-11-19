@@ -78,7 +78,7 @@ export class BackupController {
 
       return {
         presignedUrl: presignedUrl.replace(
-          'http://192.168.1.111',
+          'http://192.168.1.111:40900',
           'https://minio-api.vittapcode.id.vn',
         ),
         filename,
