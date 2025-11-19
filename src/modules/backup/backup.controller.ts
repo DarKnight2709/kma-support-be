@@ -76,7 +76,13 @@ export class BackupController {
       const { presignedUrl, filename } =
         await this.backupService.downloadBackup(id);
 
-      return { presignedUrl, filename };
+      return {
+        presignedUrl: presignedUrl.replace(
+          'http://192.168.1.111',
+          'https://minio-api.vittapcode.id.vn',
+        ),
+        filename,
+      };
     } catch (error) {
       throw new HttpException(error.message, HttpStatus.BAD_REQUEST);
     }
