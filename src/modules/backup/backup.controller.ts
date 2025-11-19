@@ -77,10 +77,7 @@ export class BackupController {
         await this.backupService.downloadBackup(id);
 
       return {
-        presignedUrl: presignedUrl.replace(
-          'http://192.168.1.111:40900',
-          'https://minio-api.vittapcode.id.vn',
-        ),
+        presignedUrl,
         filename,
       };
     } catch (error) {
