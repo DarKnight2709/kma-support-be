@@ -79,14 +79,14 @@ async function bootstrap() {
   // Setup Swagger
   const { swaggerEnabled, swaggerUrl } = configSwagger(app, configService);
 
-  if (configService.isProduction) {
-    // Init permissions
-    await initPermissions(app);
-    // Init system role
-    await initSystemRole(app);
-    // Init admin user
-    await initAdminUser(app);
-  }
+  // if (configService.isProduction) {
+  //   // Init permissions
+  //   await initPermissions(app);
+  //   // Init system role
+  //   await initSystemRole(app);
+  //   // Init admin user
+  //   await initAdminUser(app);
+  // }
 
   // Start server
   try {
