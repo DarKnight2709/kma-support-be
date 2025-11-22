@@ -1,6 +1,9 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
+import {
+  ContractNumberEntity,
+  ContractNumberType,
+} from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { Repository } from 'typeorm';
@@ -718,6 +721,9 @@ export class ContractService {
           academicYearId,
         })
         .andWhere('contract.semester = :semester', { semester })
+        .andWhere('contract.type = :type', {
+          type: ContractNumberType.INVITATION,
+        })
         .andWhere('contract.visiting_lecturer_id IN (:...lecturerIds)', {
           lecturerIds,
         });
@@ -1015,6 +1021,9 @@ export class ContractService {
         academicYearId,
       })
       .andWhere('contract.semester = :semester', { semester })
+      .andWhere('contract.type = :type', {
+        type: ContractNumberType.INVITATION,
+      })
       .getMany();
 
     // Create a map for quick lookup

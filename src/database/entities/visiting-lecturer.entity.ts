@@ -7,6 +7,7 @@ import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { ContractNumberEntity } from './contract-number.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { ProjectEntity } from './project.entity';
 import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
 import { UserEntity } from './user.entity';
@@ -289,6 +290,12 @@ export class VisitingLecturerEntity extends AuditableEntity {
     (standard) => standard.secondVisitingLecturer,
   )
   secondVisitingStandards: StandardEntity[];
+
+  @OneToMany(() => ProjectEntity, (project) => project.firstVisitingLecturer)
+  firstVisitingProjects: ProjectEntity[];
+
+  @OneToMany(() => ProjectEntity, (project) => project.secondVisitingLecturer)
+  secondVisitingProjects: ProjectEntity[];
 
   @OneToMany(
     () => ContractNumberEntity,

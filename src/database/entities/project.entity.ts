@@ -1,0 +1,221 @@
+import { ApiHideProperty } from '@nestjs/swagger';
+import { Exclude, Type } from 'class-transformer';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { AuditableEntity } from '../base/auditable.entity';
+import { AcademicYearEntity } from './academic-years.entity';
+import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { UserEntity } from './user.entity';
+import { VisitingLecturerEntity } from './visiting-lecturer.entity';
+
+// Loại đồ án cao học và đại học
+export enum ProjectType {
+  CAO_HOC = 'Cao học',
+  DAI_HOC = 'Đại học',
+}
+
+@Entity('tbl_projects')
+export class ProjectEntity extends AuditableEntity {
+  @Column({
+    name: 'student_name',
+    type: 'varchar',
+    length: 255,
+    nullable: false,
+    comment: 'Tên sinh viên',
+  })
+  studentName!: string;
+
+  @Column({
+    name: 'student_code',
+    type: 'varchar',
+    length: 255,
+    nullable: false,
+    comment: 'Mã sinh viên',
+  })
+  studentCode!: string;
+
+  @Column({
+    name: 'project_type',
+    type: 'enum',
+    enum: ProjectType,
+    nullable: false,
+    comment: 'Loại đồ án',
+  })
+  projectType!: ProjectType;
+
+  @Column({
+    name: 'topic_name',
+    type: 'text',
+    nullable: false,
+    comment: 'Tên đề tài',
+  })
+  topicName!: string;
+
+  @Column({
+    name: 'instructor_name',
+    type: 'varchar',
+    length: 255,
+    nullable: false,
+    comment: 'Tên cán bộ/giảng viên hướng dẫn',
+  })
+  instructorName!: string;
+
+  @Column({
+    name: 'work_unit',
+    type: 'varchar',
+    length: 255,
+    nullable: false,
+    comment: 'Cơ quan/đơn vị công tác',
+  })
+  workUnit!: string;
+
+  // Đợt đồ án
+  @Column({
+    name: 'project_batch',
+    type: 'int',
+    nullable: false,
+    comment: 'Đợt đồ án',
+  })
+  projectBatch!: number;
+
+  // Năm học
+  @Column({
+    name: 'academic_year_id',
+    nullable: false,
+    comment: 'ID năm học',
+  })
+  academicYearId!: string;
+
+  @Type(() => AcademicYearEntity)
+  @ManyToOne(() => AcademicYearEntity, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'academic_year_id' })
+  academicYear!: AcademicYearEntity;
+
+  // Số quyết định
+  @Column({
+    name: 'decision_number',
+    type: 'varchar',
+    length: 255,
+    nullable: false,
+    comment: 'Số quyết định',
+  })
+  decisionNumber!: string;
+
+  // Ngày bắt đầu đồ án
+  @Column({
+    name: 'start_date',
+    type: 'date',
+    nullable: false,
+    comment: 'Ngày bắt đầu đồ án',
+  })
+  startDate!: Date;
+
+  // Ngày kết thúc đồ án
+  @Column({
+    name: 'end_date',
+    type: 'date',
+    nullable: false,
+    comment: 'Ngày kết thúc đồ án',
+  })
+  endDate!: Date;
+
+  // Ghi chú
+  @Column({
+    name: 'notes',
+    type: 'text',
+    nullable: true,
+    comment: 'Ghi chú',
+  })
+  notes?: string;
+
+  @Column({
+    name: 'is_first_visiting_lecturer',
+    type: 'boolean',
+    default: false,
+    comment: 'Là giảng viên chính, true nếu là giảng viên mời',
+  })
+  isFirstVisitingLecturer!: boolean;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'first_visiting_lecturer_id', nullable: true })
+  firstVisitingLecturerId?: string | null;
+
+  @Type(() => VisitingLecturerEntity)
+  @ManyToOne(() => VisitingLecturerEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'first_visiting_lecturer_id' })
+  firstVisitingLecturer?: VisitingLecturerEntity | null;
+
+  @Column({
+    name: 'is_second_visiting_lecturer',
+    type: 'boolean',
+    default: false,
+    comment: 'Là giảng viên phụ, true nếu là giảng viên mời',
+  })
+  isSecondVisitingLecturer!: boolean;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'second_visiting_lecturer_id', nullable: true })
+  secondVisitingLecturerId?: string | null;
+
+  @Type(() => VisitingLecturerEntity)
+  @ManyToOne(() => VisitingLecturerEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'second_visiting_lecturer_id' })
+  secondVisitingLecturer?: VisitingLecturerEntity | null;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'first_lecturer_id', nullable: true })
+  firstLecturerId?: string | null;
+
+  @Type(() => UserEntity)
+  @ManyToOne(() => UserEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'first_lecturer_id' })
+  firstLecturer?: UserEntity | null;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'second_lecturer_id', nullable: true })
+  secondLecturerId?: string | null;
+
+  @Type(() => UserEntity)
+  @ManyToOne(() => UserEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'second_lecturer_id' })
+  secondLecturer?: UserEntity | null;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'faculty_department_id', nullable: true })
+  facultyDepartmentId?: string | null;
+
+  @Type(() => FacultyDepartmentEntity)
+  @ManyToOne(() => FacultyDepartmentEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'faculty_department_id' })
+  facultyDepartment?: FacultyDepartmentEntity | null;
+
+  // Trạng thái ban hành: false = dự kiến, true = đã ban hành
+  @Column({
+    name: 'is_published',
+    type: 'boolean',
+    default: false,
+    comment: 'Trạng thái ban hành (false = dự kiến, true = đã ban hành)',
+  })
+  isPublished!: boolean;
+}

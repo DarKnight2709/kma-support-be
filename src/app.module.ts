@@ -40,6 +40,7 @@ import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
 import { ContractModule } from './modules/contract/contract.module';
+import { ProjectModule } from './modules/project/project.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { ContractModule } from './modules/contract/contract.module';
     StandardModule,
     RequestToChangeLecturerInfoInStandardModule,
     ContractModule,
+    ProjectModule,
   ],
   controllers: [AppController],
   providers: [

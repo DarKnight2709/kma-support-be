@@ -268,6 +268,7 @@ export class VisitingLecturerService {
       let name = isVisiting
         ? trimmed.substring(0, trimmed.length - 5).trim()
         : trimmed;
+      name = this.removeNumberPrefix(name);
       name = this.removeAcademicTitles(name);
       name = this.normalizeLecturerName(name);
       if (name) {
@@ -275,6 +276,21 @@ export class VisitingLecturerService {
       }
     }
     return result;
+  }
+
+  /**
+   * Loại bỏ số thứ tự ở đầu tên
+   * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
+   *     "10. Trần Thị B" => "Trần Thị B"
+   *     "1) Lê Văn C" => "Lê Văn C"
+   */
+  private removeNumberPrefix(name: string): string {
+    if (!name) return name;
+
+    // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
+    const numberPrefixPattern = /^\d+[.)]\s*/;
+
+    return name.replace(numberPrefixPattern, '').trim();
   }
 
   private removeAcademicTitles(name: string): string {

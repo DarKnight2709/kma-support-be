@@ -4,7 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
+import {
+  ContractNumberEntity,
+  ContractNumberType,
+} from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { DataSource, In, IsNull, Not } from 'typeorm';
@@ -31,6 +34,10 @@ interface LecturerContractData {
   hourlyRate: number;
   contractNumber?: number;
   liquidationNumber?: number;
+  contractFirstCharacter?: string;
+  contractLastCharacter?: string;
+  liquidationFirstCharacter?: string;
+  liquidationLastCharacter?: string;
 }
 
 @Injectable()
@@ -126,14 +133,25 @@ export class ExportVisitingLecturerAppendixService {
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
       const [day, month, year] = contracts[0].startDate.split('/');
+      const contractNumberFormatted = this.formatContractNumber(
+        contracts[0].contractFirstCharacter,
+        contracts[0].contractNumber,
+        contracts[0].contractLastCharacter,
+      );
+      const liquidationNumberFormatted = this.formatContractNumber(
+        contracts[0].liquidationFirstCharacter,
+        contracts[0].liquidationNumber,
+        contracts[0].liquidationLastCharacter,
+      );
+
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts[0].contractNumber ? String(contracts[0].contractNumber).padStart(3, '0') : ''}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Hợp đồng số: ${contractNumberFormatted}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
         {
           suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts[0].liquidationNumber ? String(contracts[0].liquidationNumber).padStart(3, '0') : ''}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${liquidationNumberFormatted}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
       ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
@@ -245,8 +263,18 @@ export class ExportVisitingLecturerAppendixService {
       whereConditions.facultyDepartmentId = facultyDepartmentId;
     }
 
+    whereConditions.type = ContractNumberType.INVITATION;
+
     return this.dataSource.getRepository(ContractNumberEntity).find({
       where: whereConditions,
+      select: [
+        'id',
+        'contractNumber',
+        'liquidationNumber',
+        'firstCharacter',
+        'lastCharacter',
+        'visitingLecturerId',
+      ],
     });
   }
 
@@ -260,6 +288,10 @@ export class ExportVisitingLecturerAppendixService {
     if (contractNumber) {
       lecturer.contractNumber = contractNumber.contractNumber;
       lecturer.liquidationNumber = contractNumber.liquidationNumber;
+      lecturer.contractFirstCharacter = contractNumber.firstCharacter || '';
+      lecturer.contractLastCharacter = contractNumber.lastCharacter || '';
+      lecturer.liquidationFirstCharacter = contractNumber.firstCharacter || '';
+      lecturer.liquidationLastCharacter = contractNumber.lastCharacter || '';
     }
   }
 
@@ -560,6 +592,10 @@ export class ExportVisitingLecturerAppendixService {
       total,
       contractNumber: lecturer.contractNumber,
       liquidationNumber: lecturer.liquidationNumber,
+      contractFirstCharacter: lecturer.contractFirstCharacter || '',
+      contractLastCharacter: lecturer.contractLastCharacter || '',
+      liquidationFirstCharacter: lecturer.liquidationFirstCharacter || '',
+      liquidationLastCharacter: lecturer.liquidationLastCharacter || '',
     };
   }
 
@@ -1079,5 +1115,23 @@ export class ExportVisitingLecturerAppendixService {
       console.error('Error converting number to Vietnamese words:', error);
       return 'Không xác định';
     }
+  }
+
+  /**
+   * Format số hợp đồng với cấu trúc: {ký_tự_trước}{số_3_chữ_số}{ký_tự_sau}
+   * VD: "ABC" + 5 + "XYZ" => "ABC005XYZ"
+   */
+  private formatContractNumber(
+    firstCharacter: string | undefined,
+    number: number | undefined,
+    lastCharacter: string | undefined,
+  ): string {
+    if (!number) return '';
+
+    const prefix = firstCharacter || '';
+    const numStr = String(number).padStart(3, '0');
+    const suffix = lastCharacter || '';
+
+    return `${prefix}${numStr}${suffix}`;
   }
 }

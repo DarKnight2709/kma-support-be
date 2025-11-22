@@ -7,6 +7,13 @@ import { AcademicYearEntity } from './academic-years.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
+export enum ContractNumberType {
+  // Mời giảng
+  INVITATION = 'Mời giảng',
+  // Đồ án
+  PROJECT = 'Đồ án',
+}
+
 @Entity('tbl_contract_numbers')
 export class ContractNumberEntity extends AuditableEntity {
   @Column({ name: 'contract_number', comment: 'Số hợp đồng' })
@@ -22,6 +29,16 @@ export class ContractNumberEntity extends AuditableEntity {
     length: 5,
   })
   firstCharacter?: string;
+
+  @Column({
+    name: 'type',
+    type: 'enum',
+    enum: ContractNumberType,
+    nullable: false,
+    comment: 'Loại số hợp đồng',
+    default: ContractNumberType.INVITATION,
+  })
+  type!: ContractNumberType;
 
   @Column({
     name: 'last_character',
