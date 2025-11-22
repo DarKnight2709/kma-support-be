@@ -1,6 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsOptional, IsUUID, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Min,
+} from 'class-validator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class PreviewContractNumberDto {
@@ -16,6 +25,26 @@ export class PreviewContractNumberDto {
   startNumber!: number;
 
   @ApiProperty({
+    description: 'Ký tự đầu',
+    example: 'A',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 5)
+  firstCharacter?: string;
+
+  @ApiProperty({
+    description: 'Ký tự cuối',
+    example: 'Z',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 5)
+  lastCharacter?: string;
+
+  @ApiProperty({
     description: 'ID năm học',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
@@ -33,22 +62,30 @@ export class PreviewContractNumberDto {
   semester!: KyHoc;
 
   @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Danh sách ID hệ đào tạo',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
     required: false,
+    type: [String],
   })
+  @IsArray()
+  @IsUUID('4', { each: true })
   @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
+  @Type(() => String)
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  educationalSystemIds?: string[];
 
   @ApiProperty({
-    description: 'ID khoa',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Danh sách ID khoa',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
     required: false,
+    type: [String],
   })
+  @IsArray()
   @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
+  @Type(() => String)
+  @IsUUID('4', { each: true })
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  facultyDepartmentIds?: string[];
 }
 
 export class CreateContractNumberDto {
@@ -64,6 +101,26 @@ export class CreateContractNumberDto {
   startNumber!: number;
 
   @ApiProperty({
+    description: 'Ký tự đầu',
+    example: 'A',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 5)
+  firstCharacter?: string;
+
+  @ApiProperty({
+    description: 'Ký tự cuối',
+    example: 'Z',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 5)
+  lastCharacter?: string;
+
+  @ApiProperty({
     description: 'ID năm học',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
@@ -81,22 +138,24 @@ export class CreateContractNumberDto {
   semester!: KyHoc;
 
   @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Danh sách ID hệ đào tạo',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
     required: false,
+    type: [String],
   })
   @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
+  @IsUUID('4', { each: true })
+  educationalSystemIds?: string[];
 
   @ApiProperty({
-    description: 'ID khoa',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Danh sách ID khoa',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
     required: false,
+    type: [String],
   })
   @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
+  @IsUUID('4', { each: true })
+  facultyDepartmentIds?: string[];
 }
 
 export class LecturerContractInfoDto {
@@ -127,6 +186,20 @@ export class LecturerContractInfoDto {
   currentLiquidationNumber?: number;
 
   @ApiProperty({
+    description: 'Số hợp đồng hiện tại có format (với ký tự đầu/cuối)',
+    example: 'K001B',
+    required: false,
+  })
+  currentContractNumberFormatted?: string;
+
+  @ApiProperty({
+    description: 'Số thanh lý hiện tại có format (với ký tự đầu/cuối)',
+    example: 'K001B',
+    required: false,
+  })
+  currentLiquidationNumberFormatted?: string;
+
+  @ApiProperty({
     description: 'Số hợp đồng preview (sẽ tạo mới)',
     example: 1,
   })
@@ -137,6 +210,18 @@ export class LecturerContractInfoDto {
     example: 1,
   })
   previewLiquidationNumber: number;
+
+  @ApiProperty({
+    description: 'Số hợp đồng preview có format (với ký tự đầu/cuối)',
+    example: 'K001B',
+  })
+  previewContractNumberFormatted: string;
+
+  @ApiProperty({
+    description: 'Số thanh lý preview có format (với ký tự đầu/cuối)',
+    example: 'K001B',
+  })
+  previewLiquidationNumberFormatted: string;
 }
 
 export class ContractNumberPreviewResponseDto {

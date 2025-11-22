@@ -388,16 +388,25 @@ export class ExportVisitingLecturerAppendixService {
     );
 
     return standards.map((standard) => {
-      const hourRate = standard.isSecondVisitingLecturer ? 0.7 : 1;
-      this.attachInvitationMoney(
+      const totalHours = parseFloat(String(standard.standardHours || 0)) || 0;
+      // First lecturer: 70% làm tròn nếu có second lecturer, 100% nếu không
+      const firstLecturerHours = standard.isSecondVisitingLecturer
+        ? Math.round(totalHours * 0.7 * 100) / 100
+        : totalHours;
+      // Second lecturer: tổng trừ đi phần first đã làm tròn
+      const secondLecturerHours = standard.isSecondVisitingLecturer
+        ? Math.round((totalHours - firstLecturerHours) * 100) / 100
+        : 0;
+
+      this.attachInvitationMoneyAndHours(
         standard.firstVisitingLecturer,
         ratesMap,
-        hourRate,
+        firstLecturerHours,
       );
-      this.attachInvitationMoney(
+      this.attachInvitationMoneyAndHours(
         standard.secondVisitingLecturer,
         ratesMap,
-        0.3,
+        secondLecturerHours,
       );
       return standard;
     });
@@ -431,16 +440,16 @@ export class ExportVisitingLecturerAppendixService {
     });
   }
 
-  private attachInvitationMoney(
+  private attachInvitationMoneyAndHours(
     lecturer: any,
     ratesMap: Map<string, LectureInvitationMoneyEntity>,
-    hourRate: number,
+    calculatedHours: number,
   ): void {
     if (!lecturer?.academicCredential?.id) return;
     const rate = ratesMap.get(lecturer.academicCredential.id);
     if (rate) {
       lecturer.invitationMoney = rate;
-      lecturer.standardHoursRate = hourRate;
+      lecturer.calculatedStandardHours = calculatedHours;
     }
   }
 
@@ -523,8 +532,7 @@ export class ExportVisitingLecturerAppendixService {
     stt: number,
   ): LecturerContractData {
     const hourlyRate = lecturer.invitationMoney?.money || this.HOURLY_RATE;
-    const standardHours =
-      parseFloat(standard.standardHours) * lecturer.standardHoursRate || 0;
+    const standardHours = lecturer.calculatedStandardHours || 0;
     const salaryCoefficient = lecturer.salaryCoefficient || 1;
 
     const payment = standardHours * hourlyRate;

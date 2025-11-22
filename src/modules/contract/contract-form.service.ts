@@ -360,6 +360,27 @@ export class ContractFormService {
   }
 
   /**
+   * Format số hợp đồng hoặc số thanh lý với ký tự đầu và cuối
+   * @param number - Số cần format
+   * @param firstChar - Ký tự đầu (tùy chọn)
+   * @param lastChar - Ký tự cuối (tùy chọn)
+   * @returns String đã format (ví dụ: A001B)
+   */
+  private formatContractNumber(
+    number: number | null | undefined,
+    firstChar?: string,
+    lastChar?: string,
+  ): string {
+    if (number === null || number === undefined) {
+      return '   ';
+    }
+    const numStr = String(number).padStart(3, '0');
+    const prefix = firstChar || '';
+    const suffix = lastChar || '';
+    return `${prefix}${numStr}${suffix}`;
+  }
+
+  /**
    * Lấy danh xưng dựa trên giới tính
    */
   private getTitle(gender: string): string {
@@ -456,15 +477,15 @@ export class ContractFormService {
       );
 
       // Subquery để tính tổng số tiết theo filter
-      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: luôn 30%
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), làm tròn 2 chữ số, 100% nếu không
+      // Second lecturer: tổng trừ đi phần 70% đã làm tròn của first lecturer
       const totalStandardHoursSubquery = `(
         COALESCE((
           SELECT SUM(
-            CAST(vs1.standard_hours AS DECIMAL) * 
             CASE 
-              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
-              ELSE 1.0 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) 
+              THEN ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+              ELSE CAST(vs1.standard_hours AS DECIMAL)
             END
           )
           FROM tbl_standards vs1
@@ -472,7 +493,9 @@ export class ContractFormService {
           ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
+          SELECT SUM(
+            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+          )
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -684,9 +707,11 @@ export class ContractFormService {
 
             const templateData = {
               Ngày_bắt_đầu: this.formatDate(contractData.startDate),
-              Số_hợp_đồng: eduSystem.contractNumber
-                ? String(eduSystem.contractNumber).padStart(3, '0')
-                : '   ',
+              Số_hợp_đồng: this.formatContractNumber(
+                eduSystem.contractNumber,
+                eduSystem.firstCharacter,
+                eduSystem.lastCharacter,
+              ),
               Kỳ: filters.semester || '',
               Danh_xưng: this.getTitle(contractData.gender),
               Họ_và_tên: contractData.fullName || '',
@@ -719,9 +744,11 @@ export class ContractFormService {
               Tiền_thực_nhận_Text: this.formatMoney(netAmount),
               Bằng_chữ_của_thực_nhận: this.numberToVietnameseWords(netAmount),
               Ngày_kết_thúc: this.formatDate(contractData.endDate),
-              Số_thanh_lý: eduSystem.liquidationNumber
-                ? String(eduSystem.liquidationNumber).padStart(3, '0')
-                : '   ',
+              Số_thanh_lý: this.formatContractNumber(
+                eduSystem.liquidationNumber,
+                eduSystem.firstCharacter,
+                eduSystem.lastCharacter,
+              ),
             };
 
             // --- Tạo file docx ---
@@ -888,6 +915,7 @@ export class ContractFormService {
       { width: 5 }, // STT
       { width: 15 }, // Số HĐ
       { width: 25 }, // Đơn vị thụ hưởng
+      { width: 15 }, // Số điện thoại
       { width: 15 }, // Mã số thuế
       { width: 20 }, // Số tài khoản
       { width: 50 }, // Tại ngân hàng
@@ -895,7 +923,7 @@ export class ContractFormService {
     ];
 
     // Header rows
-    worksheet.mergeCells('A1:G1');
+    worksheet.mergeCells('A1:H1');
     worksheet.getCell('A1').value = 'BAN CƠ YẾU CHÍNH PHỦ';
     worksheet.getCell('A1').alignment = {
       horizontal: 'center',
@@ -903,7 +931,7 @@ export class ContractFormService {
     };
     worksheet.getCell('A1').font = { bold: true };
 
-    worksheet.mergeCells('A2:G2');
+    worksheet.mergeCells('A2:H2');
     worksheet.getCell('A2').value = 'HỌC VIỆN KỸ THUẬT MẬT MÃ';
     worksheet.getCell('A2').alignment = {
       horizontal: 'center',
@@ -911,7 +939,7 @@ export class ContractFormService {
     };
     worksheet.getCell('A2').font = { bold: true };
 
-    worksheet.mergeCells('A4:G4');
+    worksheet.mergeCells('A4:H4');
     worksheet.getCell('A4').value = 'BẢNG KÊ CHI TIẾT THÔNG TIN CHUYỂN KHOẢN';
     worksheet.getCell('A4').alignment = {
       horizontal: 'center',
@@ -930,7 +958,7 @@ export class ContractFormService {
       }
     }
 
-    worksheet.mergeCells('A6:G6');
+    worksheet.mergeCells('A6:H6');
     const contentText = `Nội dung: ${filters.semester || ''} năm học ${academicYearName}`;
     worksheet.getCell('A6').value = contentText;
     worksheet.getCell('A6').font = { bold: true };
@@ -941,6 +969,7 @@ export class ContractFormService {
       'STT',
       'Số HĐ',
       'Đơn vị thụ hưởng',
+      'Số điện thoại',
       'Mã số thuế',
       'Số tài khoản',
       'Tại ngân hàng',
@@ -969,16 +998,22 @@ export class ContractFormService {
         const netAmount = totalMoney - taxAmount;
         const amount = isAfterTax ? netAmount : totalMoney;
 
-        // Format số hợp đồng: nếu có thì hiển thị, không thì để trống
+        // Format số hợp đồng với ký tự đầu/cuối
+        const contractNumberFormatted = this.formatContractNumber(
+          eduSystem.contractNumber,
+          eduSystem.firstCharacter,
+          eduSystem.lastCharacter,
+        );
         const contractNumberDisplay = eduSystem.contractNumber
-          ? `${String(eduSystem.contractNumber).padStart(3, '0')}/HĐ-ĐT`
-          : '   /HĐ-ĐT';
+          ? `${contractNumberFormatted}/HĐ-ĐT`
+          : '/HĐ-ĐT';
 
         const row = worksheet.getRow(rowIndex);
         row.values = [
           stt,
           contractNumberDisplay,
           contractData.fullName,
+          contractData.phone || '',
           contractData.taxCode || '',
           contractData.bankAccount || '',
           this.formatBankInfo(contractData.bankName, contractData.bankBranch),
@@ -995,7 +1030,7 @@ export class ContractFormService {
         });
 
         // Format currency
-        row.getCell(7).numFmt = '#,##0';
+        row.getCell(8).numFmt = '#,##0';
 
         totalAmount += amount;
         rowIndex++;
@@ -1005,9 +1040,9 @@ export class ContractFormService {
 
     // Total row
     const totalRow = worksheet.getRow(rowIndex);
-    totalRow.values = ['', '', '', '', '', 'Tổng cộng:', totalAmount];
+    totalRow.values = ['', '', '', '', '', '', 'Tổng cộng:', totalAmount];
     totalRow.font = { bold: true };
-    totalRow.getCell(7).numFmt = '#,##0';
+    totalRow.getCell(8).numFmt = '#,##0';
     totalRow.eachCell((cell) => {
       cell.border = {
         top: { style: 'thin' },
@@ -1019,7 +1054,7 @@ export class ContractFormService {
 
     // Note row
     rowIndex++;
-    worksheet.mergeCells(`A${rowIndex}:G${rowIndex}`);
+    worksheet.mergeCells(`A${rowIndex}:H${rowIndex}`);
     const noteText = isAfterTax
       ? 'Ghi chú: Số tiền chuyển khoản là số tiền sau thuế'
       : 'Ghi chú: Số tiền chuyển khoản là số tiền trước thuế';
@@ -1049,6 +1084,7 @@ export class ContractFormService {
       { width: 12 }, // Ngày cấp
       { width: 35 }, // Nơi cấp
       { width: 40 }, // Địa chỉ CCCD
+      { width: 15 }, // Số điện thoại
       { width: 15 }, // Mã số thuế
       { width: 15 }, // Số tiền
       { width: 15 }, // Trừ thuế
@@ -1056,7 +1092,7 @@ export class ContractFormService {
     ];
 
     // Header rows
-    worksheet.mergeCells('A1:L1');
+    worksheet.mergeCells('A1:M1');
     worksheet.getCell('A1').value = 'BAN CƠ YẾU CHÍNH PHỦ';
     worksheet.getCell('A1').font = { bold: true };
     worksheet.getCell('A1').alignment = {
@@ -1064,7 +1100,7 @@ export class ContractFormService {
       vertical: 'middle',
     };
 
-    worksheet.mergeCells('A2:L2');
+    worksheet.mergeCells('A2:M2');
     worksheet.getCell('A2').value = 'HỌC VIỆN KỸ THUẬT MẬT MÃ';
     worksheet.getCell('A2').font = { bold: true };
     worksheet.getCell('A2').alignment = {
@@ -1072,7 +1108,7 @@ export class ContractFormService {
       vertical: 'middle',
     };
 
-    worksheet.mergeCells('A4:L4');
+    worksheet.mergeCells('A4:M4');
     worksheet.getCell('A4').value = 'BẢNG KÊ TỔNG HỢP THUẾ';
     worksheet.getCell('A4').alignment = {
       horizontal: 'center',
@@ -1080,7 +1116,7 @@ export class ContractFormService {
     };
     worksheet.getCell('A4').font = { bold: true, size: 14 };
 
-    // worksheet.mergeCells('A5:L5');
+    // worksheet.mergeCells('A5:M5');
     // worksheet.getCell('A5').value = 'Hợp đồng hướng dẫn đồ án tốt nghiệp';
     // worksheet.getCell('A5').alignment = {
     //   horizontal: 'center',
@@ -1099,6 +1135,7 @@ export class ContractFormService {
       'Ngày cấp',
       'Nơi cấp',
       'Địa chỉ CCCD',
+      'Số điện thoại',
       'Mã số thuế',
       'Số tiền',
       'Trừ thuế',
@@ -1133,10 +1170,15 @@ export class ContractFormService {
         const taxAmount = totalMoney * 0.1;
         const netAmount = totalMoney - taxAmount;
 
-        // Format số hợp đồng: nếu có thì hiển thị, không thì để trống
+        // Format số hợp đồng với ký tự đầu/cuối
+        const contractNumberFormatted = this.formatContractNumber(
+          eduSystem.contractNumber,
+          eduSystem.firstCharacter,
+          eduSystem.lastCharacter,
+        );
         const contractNumberDisplay = eduSystem.contractNumber
-          ? `${String(eduSystem.contractNumber).padStart(3, '0')}/HĐ-ĐT`
-          : '   /HĐ-ĐT';
+          ? `${contractNumberFormatted}/HĐ-ĐT`
+          : '/HĐ-ĐT';
 
         const row = worksheet.getRow(rowIndex);
         row.values = [
@@ -1148,6 +1190,7 @@ export class ContractFormService {
           this.formatDate(contractData.citizenIdIssueDate),
           contractData.citizenIdIssuePlace || '',
           contractData.citizenIdAddress || '',
+          contractData.phone || '',
           contractData.taxCode || '',
           totalMoney,
           taxAmount,
@@ -1164,9 +1207,9 @@ export class ContractFormService {
         });
 
         // Format currency
-        row.getCell(10).numFmt = '#,##0';
         row.getCell(11).numFmt = '#,##0';
         row.getCell(12).numFmt = '#,##0';
+        row.getCell(13).numFmt = '#,##0';
 
         totalAmount += totalMoney;
         totalTax += taxAmount;
@@ -1187,15 +1230,16 @@ export class ContractFormService {
       '',
       '',
       '',
+      '',
       'Tổng cộng:',
-      { formula: `SUM(J8:J${rowIndex - 1})` },
       { formula: `SUM(K8:K${rowIndex - 1})` },
       { formula: `SUM(L8:L${rowIndex - 1})` },
+      { formula: `SUM(M8:M${rowIndex - 1})` },
     ];
     totalRow.font = { bold: true };
-    totalRow.getCell(10).numFmt = '#,##0';
     totalRow.getCell(11).numFmt = '#,##0';
     totalRow.getCell(12).numFmt = '#,##0';
+    totalRow.getCell(13).numFmt = '#,##0';
     totalRow.eachCell((cell) => {
       cell.border = {
         top: { style: 'thin' },
@@ -1207,7 +1251,7 @@ export class ContractFormService {
 
     // Total in words row
     rowIndex++;
-    worksheet.mergeCells(`A${rowIndex}:L${rowIndex}`);
+    worksheet.mergeCells(`A${rowIndex}:M${rowIndex}`);
     const totalInWords = this.numberToVietnameseWords(totalAmount);
     worksheet.getCell(`A${rowIndex}`).value =
       `Bằng chữ: ${totalInWords.charAt(0).toUpperCase() + totalInWords.slice(1)} chẵn.`;
@@ -1217,10 +1261,10 @@ export class ContractFormService {
     rowIndex += 2;
 
     // Date and signature rows
-    worksheet.mergeCells(`H${rowIndex}:L${rowIndex}`);
-    worksheet.getCell(`H${rowIndex}`).value = 'Ngày ... tháng ... năm 2025';
-    worksheet.getCell(`H${rowIndex}`).alignment = { horizontal: 'center' };
-    worksheet.getCell(`H${rowIndex}`).font = { italic: true };
+    worksheet.mergeCells(`I${rowIndex}:M${rowIndex}`);
+    worksheet.getCell(`I${rowIndex}`).value = 'Ngày ... tháng ... năm 2025';
+    worksheet.getCell(`I${rowIndex}`).alignment = { horizontal: 'center' };
+    worksheet.getCell(`I${rowIndex}`).font = { italic: true };
 
     rowIndex += 2;
     worksheet.mergeCells(`D${rowIndex}:F${rowIndex}`);
@@ -1228,10 +1272,10 @@ export class ContractFormService {
     worksheet.getCell(`D${rowIndex}`).alignment = { horizontal: 'center' };
     worksheet.getCell(`D${rowIndex}`).font = { bold: true };
 
-    worksheet.mergeCells(`H${rowIndex}:L${rowIndex}`);
-    worksheet.getCell(`H${rowIndex}`).value = 'Trưởng phòng Đào tạo';
-    worksheet.getCell(`H${rowIndex}`).alignment = { horizontal: 'center' };
-    worksheet.getCell(`H${rowIndex}`).font = { bold: true };
+    worksheet.mergeCells(`I${rowIndex}:M${rowIndex}`);
+    worksheet.getCell(`I${rowIndex}`).value = 'Trưởng phòng Đào tạo';
+    worksheet.getCell(`I${rowIndex}`).alignment = { horizontal: 'center' };
+    worksheet.getCell(`I${rowIndex}`).font = { bold: true };
 
     return Buffer.from(await workbook.xlsx.writeBuffer());
   }
@@ -1263,7 +1307,7 @@ export class ContractFormService {
     // Nhóm theo educationalSystem.id
     const groupedMap = new Map<string, any>();
 
-    // Tính giờ cho first visiting lecturer (70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không)
+    // Tính giờ cho first visiting lecturer (70% làm tròn 2 chữ số nếu có second lecturer, 100% nếu không)
     for (const standard of lecturer.firstVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
@@ -1272,7 +1316,7 @@ export class ContractFormService {
       const hours = Number(standard.standardHours || 0);
       const adjustedHours =
         standard.secondVisitingLecturerId || standard.secondLecturerId
-          ? hours * 0.7
+          ? Math.round(hours * 0.7 * 100) / 100 // Làm tròn đến 2 chữ số thập phân
           : hours;
 
       if (!groupedMap.has(eduSysId)) {
@@ -1289,14 +1333,17 @@ export class ContractFormService {
       }
     }
 
-    // Tính giờ cho second visiting lecturer (luôn 30%)
+    // Tính giờ cho second visiting lecturer (tổng trừ đi phần 70% đã làm tròn của first lecturer)
     for (const standard of lecturer.secondVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
       const eduSysId = standard.educationalSystem.id;
       const contractForm = standard.educationalSystem.contractForm;
       const hours = Number(standard.standardHours || 0);
-      const adjustedHours = hours * 0.3;
+      // Second lecturer = Tổng - (First lecturer đã làm tròn)
+      const firstLecturerHours = Math.round(hours * 0.7 * 100) / 100;
+      const adjustedHours =
+        Math.round((hours - firstLecturerHours) * 100) / 100;
 
       if (!groupedMap.has(eduSysId)) {
         groupedMap.set(eduSysId, {
@@ -1334,6 +1381,8 @@ export class ContractFormService {
             : null,
           contractNumber: contractNumberEntity?.contractNumber || null,
           liquidationNumber: contractNumberEntity?.liquidationNumber || null,
+          firstCharacter: contractNumberEntity?.firstCharacter || '',
+          lastCharacter: contractNumberEntity?.lastCharacter || '',
         };
       },
     );

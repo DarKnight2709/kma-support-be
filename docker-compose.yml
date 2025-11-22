@@ -13,6 +13,7 @@ services:
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_KMS_SECRET_KEY: 'miniokey:szMGCjNCdcFZv31CtMkoxvZ2dPcOhNdjqySqLSgygbg='
     volumes:
       - miniodata:/var/lib/minio/data
 
@@ -39,8 +40,9 @@ services:
     ports:
       - '80:80'
     environment:
-      - JWT_ENABLED=true
+      - JWT_ENABLED=false
       - JWT_SECRET=1234567890
+      - ALLOW_PRIVATE_IP_ADDRESS=true
       #- JWT_HEADER=AuthorizationJwt   # nếu bạn muốn thay header
     volumes:
       - onlyoffice_logs:/var/log/onlyoffice

@@ -110,15 +110,15 @@ export class ContractService {
       );
 
       // Subquery để tính tổng số tiết theo filter
-      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: luôn 30%
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), làm tròn 2 chữ số, 100% nếu không
+      // Second lecturer: tổng trừ đi phần 70% đã làm tròn của first lecturer
       const totalStandardHoursSubquery = `(
         COALESCE((
           SELECT SUM(
-            CAST(vs1.standard_hours AS DECIMAL) * 
             CASE 
-              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
-              ELSE 1.0 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) 
+              THEN ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+              ELSE CAST(vs1.standard_hours AS DECIMAL)
             END
           )
           FROM tbl_standards vs1
@@ -126,7 +126,9 @@ export class ContractService {
           ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
+          SELECT SUM(
+            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+          )
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -134,15 +136,15 @@ export class ContractService {
       )`;
 
       // Subquery để tính tổng số tiết cả năm
-      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: luôn 30%
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), làm tròn 2 chữ số, 100% nếu không
+      // Second lecturer: tổng trừ đi phần 70% đã làm tròn của first lecturer
       const totalStandardHoursInYearSubquery = `(
         COALESCE((
           SELECT SUM(
-            CAST(vs1.standard_hours AS DECIMAL) * 
             CASE 
-              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
-              ELSE 1.0 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) 
+              THEN ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+              ELSE CAST(vs1.standard_hours AS DECIMAL)
             END
           )
           FROM tbl_standards vs1
@@ -150,7 +152,9 @@ export class ContractService {
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
+          SELECT SUM(
+            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+          )
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -408,15 +412,15 @@ export class ContractService {
       );
 
       // Subquery để tính tổng số tiết theo filter
-      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: luôn 30%
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), làm tròn 2 chữ số, 100% nếu không
+      // Second lecturer: tổng trừ đi phần 70% đã làm tròn của first lecturer
       const totalStandardHoursSubquery = `(
         COALESCE((
           SELECT SUM(
-            CAST(vs1.standard_hours AS DECIMAL) * 
             CASE 
-              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
-              ELSE 1.0 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) 
+              THEN ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+              ELSE CAST(vs1.standard_hours AS DECIMAL)
             END
           )
           FROM tbl_standards vs1
@@ -424,7 +428,9 @@ export class ContractService {
           ${filterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
+          SELECT SUM(
+            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+          )
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${filterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -432,15 +438,15 @@ export class ContractService {
       )`;
 
       // Subquery để tính tổng số tiết cả năm
-      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: luôn 30%
+      // First lecturer: 70% nếu có second lecturer (visiting hoặc chính thức), làm tròn 2 chữ số, 100% nếu không
+      // Second lecturer: tổng trừ đi phần 70% đã làm tròn của first lecturer
       const totalStandardHoursInYearSubquery = `(
         COALESCE((
           SELECT SUM(
-            CAST(vs1.standard_hours AS DECIMAL) * 
             CASE 
-              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) THEN 0.7 
-              ELSE 1.0 
+              WHEN (vs1.second_visiting_lecturer_id IS NOT NULL OR vs1.second_lecturer_id IS NOT NULL) 
+              THEN ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+              ELSE CAST(vs1.standard_hours AS DECIMAL)
             END
           )
           FROM tbl_standards vs1
@@ -448,7 +454,9 @@ export class ContractService {
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs1.$1 =')}
         ), 0) +
         COALESCE((
-          SELECT SUM(CAST(vs2.standard_hours AS DECIMAL) * 0.3)
+          SELECT SUM(
+            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+          )
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
@@ -616,10 +624,12 @@ export class ContractService {
     try {
       const {
         startNumber,
+        firstCharacter,
+        lastCharacter,
         academicYearId,
         semester,
-        educationalSystemId,
-        facultyDepartmentId,
+        educationalSystemIds,
+        facultyDepartmentIds,
       } = queryDto;
 
       // Get all lecturer-educational system combinations
@@ -627,8 +637,8 @@ export class ContractService {
         await this.getVisitingLecturerEducationalSystemCombinations(
           academicYearId,
           semester,
-          educationalSystemId,
-          facultyDepartmentId,
+          educationalSystemIds,
+          facultyDepartmentIds,
         );
 
       if (combinations.length === 0) {
@@ -655,6 +665,8 @@ export class ContractService {
         sortedCombinations,
         startNumber,
         existingContractNumbers,
+        firstCharacter,
+        lastCharacter,
       );
 
       return {
@@ -675,10 +687,12 @@ export class ContractService {
     try {
       const {
         startNumber,
+        firstCharacter,
+        lastCharacter,
         academicYearId,
         semester,
-        educationalSystemId,
-        facultyDepartmentId,
+        educationalSystemIds,
+        facultyDepartmentIds,
       } = createDto;
 
       // Get all lecturer-educational system combinations
@@ -686,8 +700,8 @@ export class ContractService {
         await this.getVisitingLecturerEducationalSystemCombinations(
           academicYearId,
           semester,
-          educationalSystemId,
-          facultyDepartmentId,
+          educationalSystemIds,
+          facultyDepartmentIds,
         );
 
       if (combinations.length === 0) {
@@ -708,10 +722,10 @@ export class ContractService {
           lecturerIds,
         });
 
-      if (educationalSystemId) {
+      if (educationalSystemIds && educationalSystemIds.length > 0) {
         existingQuery = existingQuery.andWhere(
-          'contract.educational_system_id = :educationalSystemId',
-          { educationalSystemId },
+          'contract.educational_system_id IN (:...educationalSystemIds)',
+          { educationalSystemIds },
         );
       }
 
@@ -731,6 +745,8 @@ export class ContractService {
         this.groupCombinationsByFacultyAndEducationForCreation(
           sortedCombinations,
           startNumber,
+          firstCharacter,
+          lastCharacter,
         );
 
       // Create contract numbers for all combinations
@@ -740,6 +756,8 @@ export class ContractService {
         const contractEntity = this.contractNumberRepository.create({
           contractNumber: entityData.contractNumber,
           liquidationNumber: entityData.liquidationNumber,
+          firstCharacter: firstCharacter || '',
+          lastCharacter: lastCharacter || '',
           visitingLecturerId: entityData.lecturerId,
           semester,
           academicYearId,
@@ -795,7 +813,7 @@ export class ContractService {
     // Nhóm theo educationalSystem.id
     const groupedMap = new Map<string, any>();
 
-    // Tính giờ cho first visiting lecturer (70% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không)
+    // Tính giờ cho first visiting lecturer (70% làm tròn 2 chữ số nếu có second lecturer, 100% nếu không)
     for (const standard of lecturer.firstVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
@@ -803,7 +821,7 @@ export class ContractService {
       const hours = Number(standard.standardHours || 0);
       const adjustedHours =
         standard.secondVisitingLecturerId || standard.secondLecturerId
-          ? hours * 0.7
+          ? Math.round(hours * 0.7 * 100) / 100 // Làm tròn đến 2 chữ số thập phân
           : hours;
 
       if (!groupedMap.has(eduSysId)) {
@@ -819,13 +837,16 @@ export class ContractService {
       }
     }
 
-    // Tính giờ cho second visiting lecturer (luôn 30%)
+    // Tính giờ cho second visiting lecturer (tổng trừ đi phần 70% đã làm tròn của first lecturer)
     for (const standard of lecturer.secondVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
       const eduSysId = standard.educationalSystem.id;
       const hours = Number(standard.standardHours || 0);
-      const adjustedHours = hours * 0.3;
+      // Second lecturer = Tổng - (First lecturer đã làm tròn)
+      const firstLecturerHours = Math.round(hours * 0.7 * 100) / 100;
+      const adjustedHours =
+        Math.round((hours - firstLecturerHours) * 100) / 100;
 
       if (!groupedMap.has(eduSysId)) {
         groupedMap.set(eduSysId, {
@@ -968,7 +989,15 @@ export class ContractService {
     academicYearId: string,
     semester: string,
   ): Promise<
-    Map<string, { contractNumber: number; liquidationNumber: number }>
+    Map<
+      string,
+      {
+        contractNumber: number;
+        liquidationNumber: number;
+        firstCharacter?: string;
+        lastCharacter?: string;
+      }
+    >
   > {
     const lecturerIds = [...new Set(combinations.map((c) => c.lecturerId))];
 
@@ -991,7 +1020,12 @@ export class ContractService {
     // Create a map for quick lookup
     const contractMap = new Map<
       string,
-      { contractNumber: number; liquidationNumber: number }
+      {
+        contractNumber: number;
+        liquidationNumber: number;
+        firstCharacter?: string;
+        lastCharacter?: string;
+      }
     >();
 
     for (const contract of existingContracts) {
@@ -999,6 +1033,8 @@ export class ContractService {
       contractMap.set(key, {
         contractNumber: contract.contractNumber,
         liquidationNumber: contract.liquidationNumber,
+        firstCharacter: contract.firstCharacter,
+        lastCharacter: contract.lastCharacter,
       });
     }
 
@@ -1066,6 +1102,8 @@ export class ContractService {
       tuitions: string;
     }>,
     startNumber: number,
+    firstCharacter?: string,
+    lastCharacter?: string,
   ): {
     groupedData: ContractNumberPreviewResponseDto[];
     contractEntitiesData: Array<{
@@ -1095,6 +1133,13 @@ export class ContractService {
 
     let contractCounter = 0;
 
+    // Helper function to format contract number with characters
+    const formatContractNumber = (num: number): string => {
+      const prefix = firstCharacter || '';
+      const suffix = lastCharacter || '';
+      return `${prefix}${num}${suffix}`;
+    };
+
     // Group combinations
     for (const combination of combinations) {
       const groupKey = `${combination.facultyDepartmentCode}|${combination.educationLevels}|${combination.tuitions}`;
@@ -1118,7 +1163,10 @@ export class ContractService {
         lecturerName: combination.lecturerName,
         previewContractNumber: contractNumber,
         previewLiquidationNumber: liquidationNumber,
-      });
+        previewContractNumberFormatted: formatContractNumber(contractNumber),
+        previewLiquidationNumberFormatted:
+          formatContractNumber(liquidationNumber),
+      } as any);
 
       // Store metadata for entity creation
       contractEntitiesData.push({
@@ -1155,8 +1203,15 @@ export class ContractService {
     startNumber: number,
     existingContractNumbers: Map<
       string,
-      { contractNumber: number; liquidationNumber: number }
+      {
+        contractNumber: number;
+        liquidationNumber: number;
+        firstCharacter?: string;
+        lastCharacter?: string;
+      }
     >,
+    firstCharacter?: string,
+    lastCharacter?: string,
   ): ContractNumberPreviewResponseDto[] {
     // Create a map for grouping
     const groupMap = new Map<
@@ -1171,6 +1226,17 @@ export class ContractService {
     >();
 
     let contractCounter = 0;
+
+    // Helper function to format contract number with characters
+    const formatContractNumber = (
+      num: number,
+      prefix?: string,
+      suffix?: string,
+    ): string => {
+      const pre = prefix || '';
+      const suf = suffix || '';
+      return `${pre}${num.toString().padStart(3, '0')}${suf}`;
+    };
 
     // Group combinations
     for (const combination of combinations) {
@@ -1197,11 +1263,31 @@ export class ContractService {
       group.lecturers.push({
         lecturerCode: combination.lecturerCode,
         lecturerName: combination.lecturerName,
-        currentContractNumber: existing?.contractNumber,
-        currentLiquidationNumber: existing?.liquidationNumber,
-        previewContractNumber,
-        previewLiquidationNumber,
-      });
+        currentContractNumber: existing
+          ? formatContractNumber(
+              existing.contractNumber,
+              existing.firstCharacter,
+              existing.lastCharacter,
+            )
+          : undefined,
+        currentLiquidationNumber: existing
+          ? formatContractNumber(
+              existing.liquidationNumber,
+              existing.firstCharacter,
+              existing.lastCharacter,
+            )
+          : undefined,
+        previewContractNumber: formatContractNumber(
+          previewContractNumber,
+          firstCharacter,
+          lastCharacter,
+        ),
+        previewLiquidationNumber: formatContractNumber(
+          previewLiquidationNumber,
+          firstCharacter,
+          lastCharacter,
+        ),
+      } as any);
 
       contractCounter++;
     }
@@ -1217,8 +1303,8 @@ export class ContractService {
   private async getVisitingLecturerEducationalSystemCombinations(
     academicYearId: string,
     semester: string,
-    educationalSystemId?: string,
-    facultyDepartmentId?: string,
+    educationalSystemIds?: string[],
+    facultyDepartmentIds?: string[],
   ): Promise<
     Array<{
       lecturerId: string;
@@ -1260,15 +1346,15 @@ export class ContractService {
     const params: any[] = [academicYearId, semester];
     let paramIndex = 3;
 
-    if (educationalSystemId) {
-      query += ` AND (firstStandards.educational_system_id = $${paramIndex} OR secondStandards.educational_system_id = $${paramIndex})`;
-      params.push(educationalSystemId);
+    if (educationalSystemIds && educationalSystemIds.length > 0) {
+      query += ` AND (firstStandards.educational_system_id = ANY($${paramIndex}::uuid[]) OR secondStandards.educational_system_id = ANY($${paramIndex}::uuid[]))`;
+      params.push(educationalSystemIds);
       paramIndex++;
     }
 
-    if (facultyDepartmentId) {
-      query += ` AND lecturer.faculty_department_id = $${paramIndex}`;
-      params.push(facultyDepartmentId);
+    if (facultyDepartmentIds && facultyDepartmentIds.length > 0) {
+      query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
+      params.push(facultyDepartmentIds);
       paramIndex++;
     }
 

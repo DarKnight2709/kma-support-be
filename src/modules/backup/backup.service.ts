@@ -4,7 +4,6 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 import * as archiver from 'archiver';
 import { exec } from 'child_process';
 import * as extract from 'extract-zip';
@@ -792,7 +791,7 @@ export class BackupService {
   }
 
   // Scheduled backup - chạy hàng ngày lúc 2:00 AM
-  @Cron('0 2 * * *')
+  // @Cron('0 2 * * *')
   async handleScheduledBackup(): Promise<void> {
     try {
       this.logger.log('🔄 Bắt đầu backup tự động');
@@ -814,7 +813,7 @@ export class BackupService {
   }
 
   // Cleanup old backups - chạy hàng tuần
-  @Cron('0 3 * * 0')
+  // @Cron('0 3 * * 0')
   async cleanupOldBackups(): Promise<void> {
     try {
       this.logger.log('🧹 Bắt đầu dọn dẹp backup cũ');

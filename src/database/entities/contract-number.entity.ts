@@ -15,6 +15,22 @@ export class ContractNumberEntity extends AuditableEntity {
   @Column({ name: 'liquidation_number', comment: 'Số thanh lý' })
   liquidationNumber!: number;
 
+  @Column({
+    name: 'first_character',
+    comment: 'Ký tự đầu',
+    default: '',
+    length: 5,
+  })
+  firstCharacter?: string;
+
+  @Column({
+    name: 'last_character',
+    comment: 'Ký tự cuối',
+    default: '',
+    length: 5,
+  })
+  lastCharacter?: string;
+
   @Exclude()
   @ApiHideProperty()
   @Column({ name: 'visiting_lecturer_id', nullable: true })
