@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import { Readable } from 'node:stream';
 import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
@@ -28,7 +29,6 @@ import {
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
-import { Readable } from 'node:stream';
 
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
@@ -87,7 +87,7 @@ export class VisitingLecturerController {
     @Res() res: Response,
   ) {
     try {
-      const { stream, filename, metadata } =
+      const { archive, filename, metadata } =
         await this.supportingAppendixExportService.exportSupportingAppendix(
           queryDto,
         );
@@ -101,7 +101,8 @@ export class VisitingLecturerController {
       res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
       res.setHeader('X-File-Size', metadata.size.toString());
 
-      stream.pipe(res);
+      archive.pipe(res);
+      archive.finalize();
     } catch (error: any) {
       throw new HttpException(
         error?.message || 'Không thể xuất phụ lục minh chứng giảng viên mời',

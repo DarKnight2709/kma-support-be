@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
-import { mkdirSync } from 'fs';
 import { Client } from 'minio';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
@@ -33,7 +32,6 @@ export class SupportingAppendixExportProjectService {
     SupportingAppendixExportProjectService.name,
   );
   private readonly bucketName: string;
-  private readonly tempRoot: string;
 
   constructor(
     @InjectRepository(VisitingLecturerEntity)
@@ -46,24 +44,6 @@ export class SupportingAppendixExportProjectService {
     private readonly configService: ConfigService,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
-    this.tempRoot = path.join(process.cwd(), 'temp-export');
-    this.initiateTempExportFolder();
-  }
-
-  /**
-   * Khởi tạo thư mục tạm cho export
-   */
-  private initiateTempExportFolder(): void {
-    try {
-      mkdirSync(this.tempRoot, { recursive: true });
-      this.logger.log(`✅ Thư mục temp-export sẵn sàng: ${this.tempRoot}`);
-    } catch (error: any) {
-      this.logger.error(
-        `❌ Lỗi khi tạo thư mục temp-export: ${error.message}`,
-        error.stack,
-      );
-      throw new Error(`Không thể tạo thư mục temp-export: ${error.message}`);
-    }
   }
 
   /**
