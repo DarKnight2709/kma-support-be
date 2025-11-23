@@ -3,6 +3,7 @@ import { Exclude, Type } from 'class-transformer';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
+import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
@@ -33,14 +34,18 @@ export class ProjectEntity extends AuditableEntity {
   })
   studentCode!: string;
 
-  @Column({
-    name: 'project_type',
-    type: 'enum',
-    enum: ProjectType,
-    nullable: false,
-    comment: 'Loại đồ án',
+  @Exclude()
+  @ApiHideProperty()
+  @Column({ name: 'educational_system_id', nullable: true })
+  educationalSystemId?: string | null;
+
+  @Type(() => EducationalSystemEntity)
+  @ManyToOne(() => EducationalSystemEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
   })
-  projectType!: ProjectType;
+  @JoinColumn({ name: 'educational_system_id' })
+  educationalSystem?: EducationalSystemEntity | null;
 
   @Column({
     name: 'topic_name',
@@ -119,6 +124,33 @@ export class ProjectEntity extends AuditableEntity {
     comment: 'Ngày kết thúc đồ án',
   })
   endDate!: Date;
+
+  // khoa duyệt
+  @Column({
+    name: 'faculty_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Khoa duyệt',
+  })
+  facultyApproved!: boolean;
+
+  // đào tạo duyệt
+  @Column({
+    name: 'training_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Đào tạo duyệt',
+  })
+  trainingApproved!: boolean;
+
+  // văn phòng duyệt
+  @Column({
+    name: 'office_approved',
+    type: 'boolean',
+    default: false,
+    comment: 'Văn phòng duyệt',
+  })
+  officeApproved!: boolean;
 
   // Ghi chú
   @Column({

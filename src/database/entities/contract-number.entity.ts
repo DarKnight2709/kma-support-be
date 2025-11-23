@@ -26,7 +26,7 @@ export class ContractNumberEntity extends AuditableEntity {
     name: 'first_character',
     comment: 'Ký tự đầu',
     default: '',
-    length: 5,
+    length: 50,
   })
   firstCharacter?: string;
 
@@ -44,9 +44,17 @@ export class ContractNumberEntity extends AuditableEntity {
     name: 'last_character',
     comment: 'Ký tự cuối',
     default: '',
-    length: 5,
+    length: 50,
   })
   lastCharacter?: string;
+
+  @Column({
+    name: 'project_batch',
+    comment: 'Đợt đồ án',
+    type: 'int',
+    nullable: true,
+  })
+  projectBatch!: number;
 
   @Exclude()
   @ApiHideProperty()
@@ -65,6 +73,7 @@ export class ContractNumberEntity extends AuditableEntity {
     type: 'enum',
     enum: KyHoc,
     comment: 'Kỳ học trong chương trình',
+    nullable: true,
   })
   semester!: KyHoc;
 

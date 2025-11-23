@@ -11,7 +11,15 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  ILike,
+  In,
+  IsNull,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import {
   ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
@@ -37,6 +45,7 @@ export class VisitingLecturerService {
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
     @InjectRepository(StandardEntity)
     private readonly standardRepository: Repository<StandardEntity>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(createVisitingLecturerDto: CreateVisitingLecturerDto) {
@@ -860,15 +869,10 @@ export class VisitingLecturerService {
           ? `AND ${filterConditions.join(' AND ')}`
           : '';
 
-      // Build WHERE cho year total (không có semester)
+      // Build WHERE cho year total (chỉ theo năm học, không có semester và educationalSystemId)
       const yearFilterConditions: string[] = [];
       if (filters.academicYearId) {
         yearFilterConditions.push('academic_year_id = :academicYearId');
-      }
-      if (filters.educationalSystemId) {
-        yearFilterConditions.push(
-          'educational_system_id = :educationalSystemId',
-        );
       }
       const yearFilterWhereClause =
         yearFilterConditions.length > 0
@@ -905,7 +909,17 @@ export class VisitingLecturerService {
         ), 0)
       )`;
 
-      // Subquery để tính tổng số tiết cả năm
+      // Build WHERE cho projects cả năm (chỉ theo năm học)
+      const projectYearFilterConditions: string[] = [];
+      if (filters.academicYearId) {
+        projectYearFilterConditions.push('academic_year_id = :academicYearId');
+      }
+      const projectYearFilterWhereClause =
+        projectYearFilterConditions.length > 0
+          ? `AND ${projectYearFilterConditions.join(' AND ')}`
+          : '';
+
+      // Subquery để tính tổng số tiết cả năm (standards + projects)
       const totalStandardHoursInYearSubquery = `(
         COALESCE((
           SELECT SUM(CAST(vs1.standard_hours AS DECIMAL))
@@ -918,6 +932,62 @@ export class VisitingLecturerService {
           FROM tbl_standards vs2
           WHERE vs2.second_visiting_lecturer_id = lecturer.id
           ${yearFilterWhereClause.replace(/(\w+) =/g, 'vs2.$1 =')}
+        ), 0) +
+        COALESCE((
+          SELECT SUM(
+            CASE 
+              WHEN (p1.first_lecturer_id IS NOT NULL OR p1.first_visiting_lecturer_id IS NOT NULL)
+                  AND (p1.second_lecturer_id IS NOT NULL OR p1.second_visiting_lecturer_id IS NOT NULL)
+              THEN ROUND(
+                CASE 
+                  WHEN es1.education_levels = 'Đồ án' AND es1.tuitions = 'Cao học'
+                  THEN 35 * 0.6
+                  ELSE 25 * 0.6
+                END
+              )
+              ELSE 
+                CASE 
+                  WHEN es1.education_levels = 'Đồ án' AND es1.tuitions = 'Cao học'
+                  THEN 35
+                  ELSE 25
+                END
+            END
+          )
+          FROM tbl_projects p1
+          LEFT JOIN tbl_educational_systems es1 ON p1.educational_system_id = es1.id
+          WHERE p1.first_visiting_lecturer_id = lecturer.id
+          ${projectYearFilterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
+        ), 0) +
+        COALESCE((
+          SELECT SUM(
+            CASE 
+              WHEN (p2.first_lecturer_id IS NOT NULL OR p2.first_visiting_lecturer_id IS NOT NULL)
+                  AND (p2.second_lecturer_id IS NOT NULL OR p2.second_visiting_lecturer_id IS NOT NULL)
+              THEN (
+                CASE 
+                  WHEN es2.education_levels = 'Đồ án' AND es2.tuitions = 'Cao học'
+                  THEN 35
+                  ELSE 25
+                END
+              ) - ROUND(
+                CASE 
+                  WHEN es2.education_levels = 'Đồ án' AND es2.tuitions = 'Cao học'
+                  THEN 35 * 0.6
+                  ELSE 25 * 0.6
+                END
+              )
+              ELSE 
+                CASE 
+                  WHEN es2.education_levels = 'Đồ án' AND es2.tuitions = 'Cao học'
+                  THEN 35
+                  ELSE 25
+                END
+            END
+          )
+          FROM tbl_projects p2
+          LEFT JOIN tbl_educational_systems es2 ON p2.educational_system_id = es2.id
+          WHERE p2.second_visiting_lecturer_id = lecturer.id
+          ${projectYearFilterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
         ), 0)
       )`;
 

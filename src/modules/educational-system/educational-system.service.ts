@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { QueryFailedError, Repository } from 'typeorm';
 import {
   CreateEducationalSystemDto,
@@ -60,6 +61,7 @@ export class EducationalSystemService {
         educationLevels,
         tuitions,
         includeDeleted = false,
+        isProject,
       } = queryDto;
       const skip = (page - 1) * limit;
 
@@ -79,7 +81,16 @@ export class EducationalSystemService {
       );
 
       return {
-        data,
+        data:
+          isProject !== undefined
+            ? isProject
+              ? data.filter(
+                  (item) => item.educationLevels === EducationLevels.Project,
+                )
+              : data.filter(
+                  (item) => item.educationLevels !== EducationLevels.Project,
+                )
+            : data,
         meta: {
           page,
           limit,

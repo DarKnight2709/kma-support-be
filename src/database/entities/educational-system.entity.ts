@@ -10,14 +10,14 @@ export class EducationalSystemEntity extends AuditableEntity {
   @Column({
     name: 'code',
     type: 'simple-array',
-    nullable: false,
+    nullable: true,
   })
   code!: string[];
 
   @Column({
     name: 'name_class',
     type: 'varchar',
-    nullable: false,
+    nullable: true,
   })
   nameClass!: string;
 
@@ -40,7 +40,7 @@ export class EducationalSystemEntity extends AuditableEntity {
   @Column({
     name: 'student_category',
     type: 'varchar',
-    nullable: false,
+    nullable: true,
   })
   studentCategory!: string;
 

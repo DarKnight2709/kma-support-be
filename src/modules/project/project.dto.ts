@@ -1,17 +1,17 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDate,
-  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Min,
 } from 'class-validator';
-import { ProjectType } from 'src/database/entities/project.entity';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
@@ -24,10 +24,10 @@ export class CreateProjectDto {
   @IsString()
   studentCode!: string;
 
-  @ApiProperty({ description: 'Loại đồ án', enum: ProjectType })
-  @IsEnum(ProjectType)
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
   @IsNotEmpty()
-  projectType!: ProjectType;
+  educationalSystemId!: string;
 
   @ApiProperty({ description: 'Tên đề tài' })
   @IsNotEmpty()
@@ -158,10 +158,10 @@ export class ProjectQueryDto {
   @IsString()
   studentCode?: string;
 
-  @ApiPropertyOptional({ description: 'Loại đồ án', enum: ProjectType })
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
-  @IsEnum(ProjectType)
-  projectType?: ProjectType;
+  @IsUUID()
+  educationalSystemId?: string;
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
@@ -200,10 +200,10 @@ export class ProjectUploadDataDto {
 }
 
 export class ProjectUploadDto {
-  @ApiProperty({ description: 'Loại đồ án', enum: ProjectType })
-  @IsEnum(ProjectType)
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
   @IsNotEmpty()
-  projectType!: ProjectType;
+  educationalSystemId!: string;
 
   @ApiProperty({ description: 'Đợt đồ án' })
   @IsInt()
@@ -258,10 +258,10 @@ export class PublishProjectsDto {
   @IsUUID()
   facultyDepartmentId?: string;
 
-  @ApiPropertyOptional({ description: 'Loại đồ án', enum: ProjectType })
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
-  @IsEnum(ProjectType)
-  projectType?: ProjectType;
+  @IsUUID()
+  educationalSystemId?: string;
 }
 
 export class UpdateProjectsByFilterDto {
@@ -281,10 +281,10 @@ export class UpdateProjectsByFilterDto {
   @IsUUID()
   facultyDepartmentId?: string;
 
-  @ApiPropertyOptional({ description: 'Loại đồ án', enum: ProjectType })
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
-  @IsEnum(ProjectType)
-  projectType?: ProjectType;
+  @IsUUID()
+  educationalSystemId?: string;
 
   @ApiProperty({ description: 'Dữ liệu cập nhật' })
   @IsNotEmpty()
@@ -294,4 +294,499 @@ export class UpdateProjectsByFilterDto {
     notes?: string;
     decisionNumber?: string;
   };
+}
+
+// DTOs for approval workflow
+export class ApprovalActionProjectDto {
+  @ApiPropertyOptional({ description: 'Ghi chú' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class RejectionActionProjectDto {
+  @ApiProperty({ description: 'Lý do bỏ duyệt' })
+  @IsNotEmpty()
+  @IsString()
+  notes!: string;
+}
+
+export class ProjectBatchApprovalDto {
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  projectBatch?: number;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
+// DTOs for export
+export class ExportProjectAppendixDto {
+  @ApiProperty({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiProperty({ description: 'Đợt đồ án' })
+  @Type(() => Number)
+  @IsInt()
+  @IsNotEmpty()
+  projectBatch!: number;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời' })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+}
+
+export class QuerySupportingAppendixExportProjectDto {
+  @ApiProperty({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  projectBatch?: number;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời' })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+}
+
+export class QueryProjectStatsWithPaginationDto {
+  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 10;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên' })
+  @IsOptional()
+  @IsUUID()
+  instructorId?: string;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  projectBatch?: number;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
+export class ProjectParamDto {
+  @ApiProperty({ description: 'ID đồ án' })
+  @IsUUID()
+  @IsNotEmpty()
+  id!: string;
+}
+
+// ============ CONTRACT NUMBER DTOs ============
+
+export class ExpectedProjectContractDto {
+  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 10;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời' })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  projectBatch?: number;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
+export class ProjectContractToApproveDto {
+  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number = 10;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời' })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  projectBatch?: number;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
+export class PreviewProjectContractNumberDto {
+  @ApiProperty({
+    description: 'Số hợp đồng bắt đầu',
+    example: 1,
+    required: true,
+  })
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  startNumber!: number;
+
+  @ApiProperty({
+    description: 'Ký tự đầu',
+    example: 'DA',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  firstCharacter?: string;
+
+  @ApiProperty({
+    description: 'Ký tự cuối',
+    example: '/2024',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  lastCharacter?: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  academicYearId!: string;
+
+  @ApiProperty({
+    description: 'Đợt đồ án',
+    example: 1,
+    required: true,
+  })
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectBatch!: number;
+
+  @ApiProperty({
+    description: 'Danh sách ID hệ đào tạo',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsArray()
+  @IsUUID('4', { each: true })
+  @IsOptional()
+  @Type(() => String)
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  educationalSystemIds?: string[];
+
+  @ApiProperty({
+    description: 'Danh sách ID khoa',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsArray()
+  @IsOptional()
+  @Type(() => String)
+  @IsUUID('4', { each: true })
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  facultyDepartmentIds?: string[];
+}
+
+export class CreateProjectContractNumberDto {
+  @ApiProperty({
+    description: 'Số hợp đồng bắt đầu',
+    example: 1,
+    required: true,
+  })
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  startNumber!: number;
+
+  @ApiProperty({
+    description: 'Ký tự đầu',
+    example: 'DA',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  firstCharacter?: string;
+
+  @ApiProperty({
+    description: 'Ký tự cuối',
+    example: '/2024',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  lastCharacter?: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  academicYearId!: string;
+
+  @ApiProperty({
+    description: 'Đợt đồ án',
+    example: 1,
+    required: true,
+  })
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectBatch!: number;
+
+  @ApiProperty({
+    description: 'Danh sách ID hệ đào tạo',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsUUID('4', { each: true })
+  educationalSystemIds?: string[];
+
+  @ApiProperty({
+    description: 'Danh sách ID khoa',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsOptional()
+  @IsUUID('4', { each: true })
+  facultyDepartmentIds?: string[];
+}
+
+export class LecturerProjectContractInfoDto {
+  @ApiProperty({
+    description: 'Mã giảng viên',
+    example: 'GVM001',
+  })
+  lecturerCode: string;
+
+  @ApiProperty({
+    description: 'Tên giảng viên',
+    example: 'Nguyễn Văn A',
+  })
+  lecturerName: string;
+
+  @ApiProperty({
+    description: 'Số hợp đồng hiện tại',
+    example: 1,
+    required: false,
+  })
+  currentContractNumber?: number;
+
+  @ApiProperty({
+    description: 'Số thanh lý hiện tại',
+    example: 1,
+    required: false,
+  })
+  currentLiquidationNumber?: number;
+
+  @ApiProperty({
+    description: 'Số hợp đồng hiện tại có format (với ký tự đầu/cuối)',
+    example: 'DA001/2024',
+    required: false,
+  })
+  currentContractNumberFormatted?: string;
+
+  @ApiProperty({
+    description: 'Số thanh lý hiện tại có format (với ký tự đầu/cuối)',
+    example: 'DA001/2024',
+    required: false,
+  })
+  currentLiquidationNumberFormatted?: string;
+
+  @ApiProperty({
+    description: 'Số hợp đồng preview (sẽ tạo mới)',
+    example: 1,
+  })
+  previewContractNumber: number;
+
+  @ApiProperty({
+    description: 'Số thanh lý preview (sẽ tạo mới)',
+    example: 1,
+  })
+  previewLiquidationNumber: number;
+
+  @ApiProperty({
+    description: 'Số hợp đồng preview có format (với ký tự đầu/cuối)',
+    example: 'DA001/2024',
+  })
+  previewContractNumberFormatted: string;
+
+  @ApiProperty({
+    description: 'Số thanh lý preview có format (với ký tự đầu/cuối)',
+    example: 'DA001/2024',
+  })
+  previewLiquidationNumberFormatted: string;
+}
+
+export class ProjectContractNumberPreviewResponseDto {
+  @ApiProperty({
+    description: 'Mã khoa',
+    example: 'CNTT',
+  })
+  facultyDepartmentCode: string;
+
+  @ApiProperty({
+    description: 'Tên khoa',
+    example: 'Khoa Công nghệ thông tin',
+  })
+  facultyDepartmentName: string;
+
+  @ApiProperty({
+    description: 'Trình độ đào tạo',
+    example: 'Đại học',
+  })
+  educationLevels: string;
+
+  @ApiProperty({
+    description: 'Học phí',
+    example: 'Miễn phí',
+  })
+  tuitions: string;
+
+  @ApiProperty({
+    description: 'Danh sách giảng viên trong nhóm',
+    type: [LecturerProjectContractInfoDto],
+  })
+  lecturers: LecturerProjectContractInfoDto[];
 }

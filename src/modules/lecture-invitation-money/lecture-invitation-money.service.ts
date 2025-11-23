@@ -35,34 +35,39 @@ export class LectureInvitationMoneyService {
     createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto,
   ) {
     try {
-      const educationalSystem = await this.educationalSystemRepository.findOne({
-        where: { id: createLectureInvitationMoneyDto.educationalSystemId },
-      });
-
-      if (!educationalSystem) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy hệ đào tạo',
+      let educationalSystem: EducationalSystemEntity | null = null;
+      if (createLectureInvitationMoneyDto.educationalSystemId) {
+        educationalSystem = await this.educationalSystemRepository.findOne({
+          where: { id: createLectureInvitationMoneyDto.educationalSystemId },
         });
+
+        if (!educationalSystem) {
+          throw new NotFoundException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: 'Không tìm thấy hệ đào tạo',
+          });
+        }
       }
 
-      const academicCredential =
-        await this.academicCredentialRepository.findOne({
+      let academicCredential: AcademicCredentialsEntity | null = null;
+      if (createLectureInvitationMoneyDto.academicCredentialId) {
+        academicCredential = await this.academicCredentialRepository.findOne({
           where: { id: createLectureInvitationMoneyDto.academicCredentialId },
         });
 
-      if (!academicCredential) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy học hàm/học vị',
-        });
+        if (!academicCredential) {
+          throw new NotFoundException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: 'Không tìm thấy học hàm/học vị',
+          });
+        }
       }
 
       const lectureInvitationMoney =
         this.lectureInvitationMoneyRepository.create({
           ...createLectureInvitationMoneyDto,
-          academicCredential,
-          educationalSystem,
+          academicCredential: academicCredential || undefined,
+          educationalSystem: educationalSystem || undefined,
         });
 
       const newLectureInvitationMoney =

@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   MaxFileSizeValidator,
   Param,
@@ -10,6 +11,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,11 +23,26 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { Response } from 'express';
+import { Readable } from 'node:stream';
 import { ProjectEntity } from 'src/database/entities/project.entity';
+import { ExportProjectAppendixService } from './export/export-project-appendix.service';
+import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
 import {
+  ApprovalActionProjectDto,
+  CreateProjectContractNumberDto,
+  ExpectedProjectContractDto,
+  ExportProjectAppendixDto,
+  PreviewProjectContractNumberDto,
+  ProjectBatchApprovalDto,
+  ProjectContractToApproveDto,
+  ProjectParamDto,
   ProjectQueryDto,
   ProjectUploadDto,
   PublishProjectsDto,
+  QueryProjectStatsWithPaginationDto,
+  QuerySupportingAppendixExportProjectDto,
+  RejectionActionProjectDto,
   UpdateProjectDto,
   UpdateProjectsByFilterDto,
 } from './project.dto';
@@ -39,12 +56,110 @@ export class ProjectController {
   constructor(
     private readonly projectService: ProjectService,
     private readonly wordParserService: ProjectWordParserService,
+    private readonly exportProjectAppendixService: ExportProjectAppendixService,
+    private readonly supportingAppendixExportService: SupportingAppendixExportProjectService,
   ) {}
 
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách đồ án' })
   async findAll(@Query() query: ProjectQueryDto) {
     return await this.projectService.findAll(query);
+  }
+
+  // ============ EXPORT ENDPOINTS ============
+
+  @Get('export-appendix')
+  @ApiOperation({
+    summary: 'Xuất phụ lục hợp đồng đồ án',
+    description:
+      'Xuất phụ lục hợp đồng đồ án cho giảng viên mời. ' +
+      'Số tiết: Đại học = 25 tiết, Cao học = 35 tiết. ' +
+      'Nếu có 2 GVHD: GVHD 1 nhận 60%, GVHD 2 nhận 40%.',
+  })
+  async exportAppendix(
+    @Query() dto: ExportProjectAppendixDto,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } =
+      await this.exportProjectAppendixService.exportProjectContract(dto);
+
+    const stream = Readable.from(buffer);
+
+    // Set response headers
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length,
+    });
+
+    // Send response
+    stream.pipe(res);
+  }
+
+  @Get('supporting-appendix-export')
+  @ApiOperation({
+    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng đồ án',
+    description:
+      'Xuất phụ lục minh chứng (file hồ sơ) của giảng viên mời hướng dẫn đồ án.',
+  })
+  async exportSupportingAppendix(
+    @Query() queryDto: QuerySupportingAppendixExportProjectDto,
+    @Res() res: Response,
+  ) {
+    try {
+      const { archive, filename, metadata } =
+        await this.supportingAppendixExportService.exportSupportingAppendix(
+          queryDto,
+        );
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(filename)}"`,
+      );
+      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+      res.setHeader('X-File-Size', metadata.size.toString());
+
+      archive.pipe(res);
+      archive.finalize();
+    } catch (error: any) {
+      throw new HttpException(
+        error?.message || 'Không thể xuất phụ lục minh chứng đồ án',
+        error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  // ============ CONTRACT NUMBER ENDPOINTS ============
+
+  @Get('expected-contracts')
+  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án dự kiến' })
+  getExpectedProjectContract(@Query() queryDto: ExpectedProjectContractDto) {
+    return this.projectService.getExpectedProjectContract(queryDto);
+  }
+
+  @Get('contracts-to-approve')
+  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án cần phê duyệt' })
+  getProjectContractToApprove(@Query() queryDto: ProjectContractToApproveDto) {
+    return this.projectService.getProjectContractToApprove(queryDto);
+  }
+
+  @Get('preview-contract-numbers')
+  @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý cho đồ án' })
+  previewProjectContractNumbers(
+    @Query() queryDto: PreviewProjectContractNumberDto,
+  ) {
+    return this.projectService.previewProjectContractNumbers(queryDto);
+  }
+
+  @Post('create-contract-numbers')
+  @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý cho đồ án' })
+  createProjectContractNumbers(
+    @Body() createDto: CreateProjectContractNumberDto,
+  ) {
+    return this.projectService.createProjectContractNumbers(createDto);
   }
 
   @Post('upload-word')
@@ -65,7 +180,7 @@ export class ProjectController {
       type: 'object',
       required: [
         'file',
-        'projectType',
+        'educationalSystemId',
         'projectBatch',
         'academicYearId',
         'decisionNumber',
@@ -78,10 +193,10 @@ export class ProjectController {
           format: 'binary',
           description: 'File Word chứa danh sách đồ án',
         },
-        projectType: {
+        educationalSystemId: {
           type: 'string',
-          enum: ['Cao học', 'Đại học'],
-          description: 'Loại đồ án',
+          format: 'uuid',
+          description: 'ID hệ đào tạo',
         },
         projectBatch: {
           type: 'integer',
@@ -140,7 +255,7 @@ export class ProjectController {
 
     // Create upload DTO
     const uploadDto: ProjectUploadDto = {
-      projectType: body.projectType,
+      educationalSystemId: body.educationalSystemId,
       projectBatch: parseInt(body.projectBatch),
       academicYearId: body.academicYearId,
       decisionNumber: body.decisionNumber,
@@ -190,5 +305,109 @@ export class ProjectController {
     @Body() updateProjectDto: UpdateProjectDto,
   ): Promise<ProjectEntity> {
     return await this.projectService.update(id, updateProjectDto);
+  }
+
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Lấy thông tin chi tiết đồ án',
+  })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async findOne(@Param() params: ProjectParamDto): Promise<ProjectEntity> {
+    return await this.projectService.findOne(params.id);
+  }
+
+  // ============ APPROVAL ENDPOINTS ============
+
+  @Post('published/:id/faculty-approve')
+  @ApiOperation({
+    summary: 'Khoa duyệt đồ án đã ban hành',
+    description: 'Khoa có thể duyệt bất cứ lúc nào',
+  })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async facultyApprove(
+    @Param() params: ProjectParamDto,
+    @Body() approvalDto: ApprovalActionProjectDto,
+  ) {
+    return await this.projectService.facultyApprove(params.id, approvalDto);
+  }
+
+  @Post('published/:id/training-approve')
+  @ApiOperation({
+    summary: 'Đào tạo duyệt đồ án đã ban hành',
+    description: 'Chỉ được duyệt khi khoa đã duyệt trước đó',
+  })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async trainingApprove(
+    @Param() params: ProjectParamDto,
+    @Body() approvalDto: ApprovalActionProjectDto,
+  ) {
+    return await this.projectService.trainingApprove(params.id, approvalDto);
+  }
+
+  @Post('published/:id/training-reject-faculty')
+  @ApiOperation({
+    summary: 'Đào tạo bỏ duyệt của Khoa',
+    description:
+      'Đào tạo bỏ duyệt của Khoa, đồng thời reset trạng thái duyệt của Đào tạo và Văn phòng',
+  })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async trainingRejectFaculty(
+    @Param() params: ProjectParamDto,
+    @Body() rejectionDto: RejectionActionProjectDto,
+  ) {
+    return await this.projectService.trainingRejectFaculty(
+      params.id,
+      rejectionDto,
+    );
+  }
+
+  @Post('published/office-approve')
+  @ApiOperation({
+    summary: 'Văn phòng duyệt hàng loạt đồ án đã ban hành',
+    description:
+      'Duyệt tất cả đồ án đã được đào tạo duyệt theo filter (năm học, đợt, khoa, hệ đào tạo). ' +
+      'Nếu không truyền filter sẽ duyệt tất cả đồ án đã được đào tạo duyệt.',
+  })
+  @HttpCode(HttpStatus.OK)
+  async officeApprove(@Body() dto: ProjectBatchApprovalDto) {
+    return await this.projectService.officeApprove(dto);
+  }
+
+  @Post('published/:id/office-reject-training')
+  @ApiOperation({
+    summary: 'Văn phòng bỏ duyệt của Đào tạo',
+    description:
+      'Văn phòng bỏ duyệt của Đào tạo, đồng thời reset trạng thái duyệt của Văn phòng',
+  })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async officeRejectTraining(
+    @Param() params: ProjectParamDto,
+    @Body() rejectionDto: RejectionActionProjectDto,
+  ) {
+    return await this.projectService.officeRejectTraining(
+      params.id,
+      rejectionDto,
+    );
+  }
+
+  // ============ STATISTICS ENDPOINTS ============
+
+  @Get('statistics/by-instructor')
+  @ApiOperation({
+    summary: 'Thống kê đồ án theo giảng viên hướng dẫn (có phân trang)',
+    description:
+      'Trả về danh sách giảng viên hướng dẫn và các đồ án họ đang hướng dẫn với thông tin hệ đào tạo. ' +
+      'Tính số tiết quy chuẩn: Cao học = 35 tiết, Đại học = 25 tiết. ' +
+      'Nếu có 2 giảng viên hướng dẫn: GVHD 1 nhận 60%, GVHD 2 nhận 40%.',
+  })
+  getProjectStatsByInstructor(
+    @Query() queryDto: QueryProjectStatsWithPaginationDto,
+  ) {
+    return this.projectService.getProjectStatsByInstructor(queryDto);
   }
 }

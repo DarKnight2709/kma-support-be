@@ -20,7 +20,7 @@ export class CreateEducationalSystemDto {
     example: 'CQ',
   })
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   code: string;
 
   @ApiProperty({
@@ -28,7 +28,7 @@ export class CreateEducationalSystemDto {
     example: 'Lớp CQ2023',
   })
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   nameClass: string;
 
   @ApiProperty({
@@ -52,7 +52,7 @@ export class CreateEducationalSystemDto {
     example: 'Sinh viên chính quy',
   })
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   studentCategory: string;
 }
 
@@ -118,6 +118,20 @@ export class QueryEducationalSystemDto {
     return val;
   })
   includeDeleted?: boolean = false;
+
+  @ApiProperty({
+    description: 'Có phải là hệ đào tạo của đồ án không',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  isProject?: boolean;
 }
 
 export class QueryEducationalSystemDeletedDto {

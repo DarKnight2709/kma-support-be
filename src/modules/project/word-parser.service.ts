@@ -107,13 +107,21 @@ export class ProjectWordParserService {
           studentName,
           studentCode,
           topicName,
-          instructorName: instructorName || 'Chưa có giảng viên',
+          instructorName:
+            this.splitNames(instructorName).join('; ') || 'Chưa có giảng viên',
           workUnit: workUnit || 'Chưa xác định',
         });
       }
     }
 
     return result;
+  }
+
+  private splitNames(input: string): string[] {
+    if (!input) return [];
+    // Tìm các vị trí bắt đầu bằng số thứ tự + dấu chấm
+    const parts = input.split(/(?=\d+\.\s*)/).map((s) => s.trim());
+    return parts.filter((p) => p);
   }
 
   private mapColumns(headerRow: string[]): Record<string, number> {

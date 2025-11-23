@@ -25,7 +25,7 @@ export class LectureInvitationMoneyEntity extends AuditableEntity {
 
   @Column({
     name: 'academic_credential_id',
-    nullable: false,
+    nullable: true,
   })
   academicCredentialId!: string;
 

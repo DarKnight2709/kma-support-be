@@ -31,7 +31,7 @@ export class PreviewContractNumberDto {
   })
   @IsOptional()
   @IsString()
-  @Length(0, 5)
+  @Length(0, 50)
   firstCharacter?: string;
 
   @ApiProperty({
@@ -41,7 +41,7 @@ export class PreviewContractNumberDto {
   })
   @IsOptional()
   @IsString()
-  @Length(0, 5)
+  @Length(0, 50)
   lastCharacter?: string;
 
   @ApiProperty({
@@ -107,7 +107,7 @@ export class CreateContractNumberDto {
   })
   @IsOptional()
   @IsString()
-  @Length(0, 5)
+  @Length(0, 50)
   firstCharacter?: string;
 
   @ApiProperty({
@@ -117,7 +117,7 @@ export class CreateContractNumberDto {
   })
   @IsOptional()
   @IsString()
-  @Length(0, 5)
+  @Length(0, 50)
   lastCharacter?: string;
 
   @ApiProperty({
