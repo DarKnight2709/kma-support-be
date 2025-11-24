@@ -212,7 +212,7 @@ export class ProjectService {
     updateProjectDto: UpdateProjectDto,
   ): Promise<ProjectEntity> {
     const project = await this.projectRepository.findOne({
-      where: { id, isPublished: false },
+      where: { id },
     });
 
     if (!project) {
