@@ -216,6 +216,11 @@ export class ProjectUploadDto {
   @IsNotEmpty()
   academicYearId!: string;
 
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsUUID()
+  @IsNotEmpty()
+  facultyDepartmentId!: string;
+
   @ApiProperty({ description: 'Số quyết định' })
   @IsNotEmpty()
   @IsString()

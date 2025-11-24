@@ -363,21 +363,37 @@ export class ProjectService {
           );
 
           // Tự động lấy khoa từ GVHD 1 (giảng viên hướng dẫn chính)
-          let facultyDepartmentId: string | undefined;
-          if (instructorInfo.firstLecturerId) {
-            const firstLecturer = users.find(
-              (u) => u.id === instructorInfo.firstLecturerId,
+          let facultyDepartmentId: string | null = null;
+          if (uploadDto.facultyDepartmentId) {
+            const facultyDepartment = await manager.findOne(
+              FacultyDepartmentEntity,
+              {
+                where: { id: uploadDto.facultyDepartmentId },
+              },
             );
-            if (firstLecturer?.facultyDepartmentId) {
-              facultyDepartmentId = firstLecturer.facultyDepartmentId;
+            if (facultyDepartment) {
+              facultyDepartmentId = facultyDepartment.id;
             }
-          } else if (instructorInfo.firstVisitingLecturerId) {
-            const firstVisitingLecturer = visitingLecturers.find(
-              (v) => v.id === instructorInfo.firstVisitingLecturerId,
-            );
-            if (firstVisitingLecturer?.facultyDepartmentId) {
-              facultyDepartmentId = firstVisitingLecturer.facultyDepartmentId;
+          } else {
+            if (instructorInfo.firstLecturerId) {
+              const firstLecturer = users.find(
+                (u) => u.id === instructorInfo.firstLecturerId,
+              );
+              if (firstLecturer?.facultyDepartmentId) {
+                facultyDepartmentId = firstLecturer.facultyDepartmentId;
+              }
+            } else if (instructorInfo.firstVisitingLecturerId) {
+              const firstVisitingLecturer = visitingLecturers.find(
+                (v) => v.id === instructorInfo.firstVisitingLecturerId,
+              );
+              if (firstVisitingLecturer?.facultyDepartmentId) {
+                facultyDepartmentId = firstVisitingLecturer.facultyDepartmentId;
+              }
             }
+          }
+
+          if (!facultyDepartmentId) {
+            throw new BadRequestException('Không tìm thấy khoa/phòng ban');
           }
 
           // Check unique theo tổ hợp: năm, đợt, mã sv, tên sv, tên đề tài, ngày bđ, ngày kt

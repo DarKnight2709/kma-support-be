@@ -244,6 +244,11 @@ export class ProjectController {
           format: 'uuid',
           description: 'ID năm học',
         },
+        facultyDepartmentId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'ID khoa/phòng ban',
+        },
         decisionNumber: {
           type: 'string',
           description: 'Số quyết định',
@@ -299,6 +304,7 @@ export class ProjectController {
       startDate: new Date(body.startDate),
       endDate: new Date(body.endDate),
       notes: body.notes || undefined,
+      facultyDepartmentId: body.facultyDepartmentId,
       data: wordData,
     };
 

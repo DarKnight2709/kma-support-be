@@ -622,6 +622,9 @@ export class ProjectContractFormService {
                 eduSystem.firstCharacter,
                 eduSystem.lastCharacter,
               ),
+              Ngành: contractData.facultyDepartment?.name || 'Không xác định',
+              Khóa: eduSystem.lockKey || 'Không xác định',
+              Khoá: eduSystem.lockKey || 'Không xác định',
             };
 
             // --- Tạo file docx ---
@@ -1187,6 +1190,13 @@ export class ProjectContractFormService {
       }
     }
 
+    // Lấy thông tin về khoá đào tạo từ studentCode
+    const studentCodes = allProjects
+      .map((project) => project.studentCode)
+      .sort();
+
+    const lockKey = studentCodes?.[0]?.substring(0, 4) || 'Không xác định';
+
     // Thêm thông tin money và contract number vào mỗi educational system
     const educationalSystemsWithMoney = Array.from(groupedMap.values()).map(
       (eduSys) => {
@@ -1209,6 +1219,7 @@ export class ProjectContractFormService {
           liquidationNumber: contractNumberEntity?.liquidationNumber || null,
           firstCharacter: contractNumberEntity?.firstCharacter || '',
           lastCharacter: contractNumberEntity?.lastCharacter || '',
+          lockKey: lockKey,
         };
       },
     );
