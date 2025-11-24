@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -28,11 +29,13 @@ import { Readable } from 'node:stream';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
+import { ProjectContractFormService } from './project-contract-form.service';
 import {
   ApprovalActionProjectDto,
   CreateProjectContractNumberDto,
   ExpectedProjectContractDto,
   ExportProjectAppendixDto,
+  ExportProjectContractsDto,
   PreviewProjectContractNumberDto,
   ProjectBatchApprovalDto,
   ProjectContractToApproveDto,
@@ -58,6 +61,7 @@ export class ProjectController {
     private readonly wordParserService: ProjectWordParserService,
     private readonly exportProjectAppendixService: ExportProjectAppendixService,
     private readonly supportingAppendixExportService: SupportingAppendixExportProjectService,
+    private readonly projectContractFormService: ProjectContractFormService,
   ) {}
 
   @Get()
@@ -130,6 +134,39 @@ export class ProjectController {
         error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  @Get('export-contracts')
+  @ApiOperation({ summary: 'Xuất hợp đồng đồ án' })
+  async exportContracts(
+    @Query() queryDto: ExportProjectContractsDto,
+    @Res() res: Response,
+  ) {
+    const {
+      archive,
+      yearCode,
+      projectBatch,
+      facultyDepartment,
+      educationalSystem,
+    } = await this.projectContractFormService.generateContractsZip(queryDto);
+
+    if (!archive) {
+      throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
+    }
+
+    // Tạo tên file zip
+    const fileName =
+      this.projectContractFormService.sanitizeFilename(
+        `HopDong_DoAn_Dot${projectBatch}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
+      ) + '.zip';
+
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
+    });
+
+    archive.pipe(res);
+    await archive.finalize();
   }
 
   // ============ CONTRACT NUMBER ENDPOINTS ============

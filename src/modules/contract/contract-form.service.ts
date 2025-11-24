@@ -706,6 +706,8 @@ export class ContractFormService {
             const netAmount = totalMoney - taxAmount;
 
             const templateData = {
+              Tại_đâu_xuất_hợp_đồng:
+                filters.where || 'Học viện Kỹ thuật Mật mã',
               Ngày_bắt_đầu: this.formatDate(contractData.startDate),
               Số_hợp_đồng: this.formatContractNumber(
                 eduSystem.contractNumber,

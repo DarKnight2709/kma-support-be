@@ -545,6 +545,15 @@ export class ContractToApproveDto extends ExpectedContractDto {}
 
 export class ExportContractsDto {
   @ApiProperty({
+    description: 'Tại đâu xuất hợp đồng',
+    example: 'Học viện Kỹ thuật Mật mã',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  where?: string;
+
+  @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: false,

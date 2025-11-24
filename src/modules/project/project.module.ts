@@ -12,6 +12,7 @@ import { SharedModule } from 'src/shared/shared.module';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
 import { ProjectController } from './project.controller';
+import { ProjectContractFormService } from './project-contract-form.service';
 import { ProjectService } from './project.service';
 import { ProjectWordParserService } from './word-parser.service';
 
@@ -35,6 +36,7 @@ import { ProjectWordParserService } from './word-parser.service';
     ProjectWordParserService,
     ExportProjectAppendixService,
     SupportingAppendixExportProjectService,
+    ProjectContractFormService,
   ],
   exports: [ProjectService],
 })
