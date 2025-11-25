@@ -521,7 +521,9 @@ export class StandardService {
       if (updateDto.firstLecturerId === null) {
         // Xóa giảng viên chính
         standard.firstLecturerId = null;
+        standard.firstLecturer = null;
         standard.firstVisitingLecturerId = null;
+        standard.firstVisitingLecturer = null;
         standard.isFirstVisitingLecturer = false;
       } else {
         // Có ID giảng viên, kiểm tra loại dựa vào isFirstVisitingLecturer
@@ -551,6 +553,7 @@ export class StandardService {
                   );
                 }
                 standard.firstVisitingLecturerId = lecturer.id;
+                standard.firstVisitingLecturer = lecturer;
                 standard.firstLecturerId = null;
                 standard.isFirstVisitingLecturer = true;
               }),
@@ -592,7 +595,9 @@ export class StandardService {
       if (updateDto.secondLecturerId === null) {
         // Xóa giảng viên phụ
         standard.secondLecturerId = null;
+        standard.secondLecturer = null;
         standard.secondVisitingLecturerId = null;
+        standard.secondVisitingLecturer = null;
         standard.isSecondVisitingLecturer = false;
       } else {
         // Có ID giảng viên, kiểm tra loại dựa vào isSecondVisitingLecturer
@@ -622,6 +627,7 @@ export class StandardService {
                   );
                 }
                 standard.secondVisitingLecturerId = lecturer.id;
+                standard.secondVisitingLecturer = lecturer;
                 standard.secondLecturerId = null;
                 standard.isSecondVisitingLecturer = true;
               }),
@@ -650,6 +656,7 @@ export class StandardService {
                   );
                 }
                 standard.secondLecturerId = user.id;
+                standard.secondLecturer = user;
                 standard.secondVisitingLecturerId = null;
                 standard.isSecondVisitingLecturer = false;
               }),
@@ -662,6 +669,7 @@ export class StandardService {
     if (updateDto.facultyDepartmentId !== undefined) {
       if (updateDto.facultyDepartmentId === null) {
         standard.facultyDepartmentId = null;
+        standard.facultyDepartment = null;
       } else {
         validationPromises.push(
           this.facultyDepartmentRepository
@@ -671,6 +679,7 @@ export class StandardService {
                 throw new NotFoundException('Khoa/phòng ban không tồn tại');
               }
               standard.facultyDepartmentId = department.id;
+              standard.facultyDepartment = department;
             }),
         );
       }
@@ -680,6 +689,7 @@ export class StandardService {
     if (updateDto.educationalSystemId !== undefined) {
       if (updateDto.educationalSystemId === null) {
         standard.educationalSystemId = null;
+        standard.educationalSystem = null;
       } else {
         validationPromises.push(
           this.educationalSystemRepository
@@ -689,6 +699,7 @@ export class StandardService {
                 throw new NotFoundException('Hệ đào tạo không tồn tại');
               }
               standard.educationalSystemId = system.id;
+              standard.educationalSystem = system;
             }),
         );
       }
@@ -1108,10 +1119,18 @@ export class StandardService {
       // Không query theo tên cụ thể vì tên trong TKB có thể viết tắt
       const [users, visitingLecturers] = await Promise.all([
         manager.find(UserEntity, {
-          select: ['id', 'fullName'],
+          select: {
+            id: true,
+            fullName: true,
+            facultyDepartmentId: true,
+          },
         }),
         manager.find(VisitingLecturerEntity, {
-          select: ['id', 'fullName'],
+          select: {
+            id: true,
+            fullName: true,
+            facultyDepartmentId: true,
+          },
         }),
       ]);
 
@@ -1152,12 +1171,12 @@ export class StandardService {
             educationalSystem,
           );
 
-          // 3. Lấy khoa từ course
-          if (
-            standard.course?.facultyDepartmentId &&
-            !standard.facultyDepartmentId
-          ) {
-            standard.facultyDepartmentId = standard.course.facultyDepartmentId;
+          // 3. Lấy khoa từ course hoặc giảng viên đầu tiên
+          if (!standard.facultyDepartmentId) {
+            standard.facultyDepartmentId =
+              lecturerInfo.firstFacultyDepartmentId ||
+              standard.course?.facultyDepartmentId ||
+              null;
           }
 
           // 4. Assign values
@@ -1417,6 +1436,8 @@ export class StandardService {
     secondLecturerId: string | null;
     secondVisitingLecturerId: string | null;
     isSecondVisitingLecturer: boolean;
+    firstFacultyDepartmentId: string | null;
+    secondFacultyDepartmentId: string | null;
   } {
     const result = {
       firstLecturerId: null as string | null,
@@ -1425,6 +1446,8 @@ export class StandardService {
       secondLecturerId: null as string | null,
       secondVisitingLecturerId: null as string | null,
       isSecondVisitingLecturer: false,
+      firstFacultyDepartmentId: null as string | null,
+      secondFacultyDepartmentId: null as string | null,
     };
 
     // Trường hợp đặc biệt: "Giảng viên mời"
@@ -1462,9 +1485,13 @@ export class StandardService {
       if (first.isVisiting && found.visitingLecturer) {
         result.firstVisitingLecturerId = found.visitingLecturer.id;
         result.isFirstVisitingLecturer = true;
+        result.firstFacultyDepartmentId =
+          found.visitingLecturer.facultyDepartmentId || null;
       } else if (!first.isVisiting && found.user) {
         result.firstLecturerId = found.user.id;
         result.isFirstVisitingLecturer = false;
+        result.firstFacultyDepartmentId =
+          found.user.facultyDepartmentId || null;
       }
     }
 
@@ -1481,9 +1508,13 @@ export class StandardService {
       if (second.isVisiting && found.visitingLecturer) {
         result.secondVisitingLecturerId = found.visitingLecturer.id;
         result.isSecondVisitingLecturer = true;
+        result.secondFacultyDepartmentId =
+          found.visitingLecturer.facultyDepartmentId || null;
       } else if (!second.isVisiting && found.user) {
         result.secondLecturerId = found.user.id;
         result.isSecondVisitingLecturer = false;
+        result.secondFacultyDepartmentId =
+          found.user.facultyDepartmentId || null;
       }
     }
 

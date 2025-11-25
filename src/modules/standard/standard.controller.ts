@@ -91,7 +91,7 @@ export class StandardController {
     @UploadedFile(
       new ParseFilePipe({
         validators: [
-          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), // 10MB
+          new MaxFileSizeValidator({ maxSize: 100 * 1024 * 1024 }), // 10MB
           new WordFileValidator(),
         ],
       }),
@@ -100,7 +100,6 @@ export class StandardController {
   ) {
     // Parse Word file and convert to DTO
     const wordData = await this.wordParserService.parseWordFile(file.buffer);
-    // console.log("############################", wordData);
     const uploadDto: StandardUploadDto = {
       data: wordData,
     };
