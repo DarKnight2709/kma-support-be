@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -9,9 +10,10 @@ import {
   IsUUID,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
-export class CreateRequestToChangeLecturerInfoInStandardDto {
+export class CreateRequestToChangeLecturerInfoInStandardItemDto {
   @ApiProperty({
     description: 'Tên giảng viên mới',
     example: 'TS. Nguyễn Văn A',
@@ -36,6 +38,17 @@ export class CreateRequestToChangeLecturerInfoInStandardDto {
   @IsOptional()
   @IsString()
   notes?: string;
+}
+
+export class CreateRequestToChangeLecturerInfoInStandardDto {
+  @ApiProperty({
+    description: 'Danh sách yêu cầu thay đổi giảng viên',
+    type: [CreateRequestToChangeLecturerInfoInStandardItemDto],
+  })
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => CreateRequestToChangeLecturerInfoInStandardItemDto)
+  data: CreateRequestToChangeLecturerInfoInStandardItemDto[];
 }
 
 export class UpdateRequestToChangeLecturerInfoInStandardDto {

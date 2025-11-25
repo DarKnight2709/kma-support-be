@@ -11,6 +11,7 @@ import {
   IsUUID,
   Length,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreateProjectDto {
@@ -148,15 +149,12 @@ export class ProjectQueryDto {
   @Min(1)
   limit?: number = 20;
 
-  @ApiPropertyOptional({ description: 'Tên sinh viên (tìm kiếm gần đúng)' })
+  @ApiPropertyOptional({
+    description: 'Tên sinh viên, mã sinh viên (tìm kiếm gần đúng)',
+  })
   @IsOptional()
   @IsString()
-  studentName?: string;
-
-  @ApiPropertyOptional({ description: 'Mã sinh viên (tìm kiếm gần đúng)' })
-  @IsOptional()
-  @IsString()
-  studentCode?: string;
+  search?: string;
 
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
@@ -269,6 +267,28 @@ export class PublishProjectsDto {
   educationalSystemId?: string;
 }
 
+export class UpdateProjectDataDto {
+  @ApiPropertyOptional({ description: 'Ngày bắt đầu' })
+  @IsOptional()
+  @IsDate()
+  startDate?: Date;
+
+  @ApiPropertyOptional({ description: 'Ngày kết thúc' })
+  @IsOptional()
+  @IsDate()
+  endDate?: Date;
+
+  @ApiPropertyOptional({ description: 'Ghi chú' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({ description: 'Số quyết định' })
+  @IsOptional()
+  @IsString()
+  decisionNumber?: string;
+}
+
 export class UpdateProjectsByFilterDto {
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
@@ -293,12 +313,9 @@ export class UpdateProjectsByFilterDto {
 
   @ApiProperty({ description: 'Dữ liệu cập nhật' })
   @IsNotEmpty()
-  updateData!: {
-    startDate?: Date;
-    endDate?: Date;
-    notes?: string;
-    decisionNumber?: string;
-  };
+  @ValidateNested({ each: true })
+  @Type(() => UpdateProjectDataDto)
+  updateData!: UpdateProjectDataDto;
 }
 
 // DTOs for approval workflow

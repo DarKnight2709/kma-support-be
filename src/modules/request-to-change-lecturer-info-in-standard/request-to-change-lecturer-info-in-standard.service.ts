@@ -13,7 +13,7 @@ import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
-import { ILike, QueryFailedError, Repository } from 'typeorm';
+import { ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   ApprovalActionRequestToChangeLecturerInfoInStandardDto,
   CreateRequestToChangeLecturerInfoInStandardDto,
@@ -45,26 +45,46 @@ export class RequestToChangeLecturerInfoInStandardService {
 
   async create(createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
     try {
-      // Kiểm tra standardId có tồn tại không
-      const standard = await this.standardRepository.findOne({
-        where: { id: createDto.standardId },
+      const standardIds = createDto.data.map((item) => item.standardId);
+      const standards = await this.standardRepository.find({
+        where: { id: In(standardIds) },
         select: {
           id: true,
           lecturerName: true,
+          className: true,
+          notes: true,
         },
       });
 
-      if (!standard) {
-        throw new NotFoundException('Không tìm thấy quy chuẩn');
+      if (standards.length !== standardIds.length) {
+        throw new NotFoundException('Không tìm thấy quy chuẩn nào');
       }
 
-      const request = this.requestRepository.create({
-        ...createDto,
-        oldLecturerName: standard.lecturerName,
-      });
-      const newRequest = await this.requestRepository.save(request);
+      const requests = createDto.data.map((item) => {
+        const standard = standards.find((s) => s.id === item.standardId);
 
-      return newRequest;
+        if (!standard) {
+          throw new NotFoundException(`Không tìm thấy quy chuẩn`);
+        }
+
+        if (
+          standard?.lecturerName?.toLowerCase().trim() ===
+          item.newLecturerName.toLowerCase().trim()
+        ) {
+          throw new BadRequestException(
+            `Tên giảng viên mới ${item.newLecturerName} đã tồn tại trong quy chuẩn ${standard?.className}`,
+          );
+        }
+
+        return this.requestRepository.create({
+          ...item,
+          oldLecturerName: standard?.lecturerName || '',
+          notes: item?.notes || '',
+        });
+      });
+      const newRequests = await this.requestRepository.save(requests);
+
+      return newRequests;
     } catch (error) {
       if (
         error instanceof NotFoundException ||
@@ -75,7 +95,7 @@ export class RequestToChangeLecturerInfoInStandardService {
       this.logger.error('Lỗi tạo yêu cầu thay đổi thông tin giảng viên', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException(
-          'Yêu cầu thay đổi thông tin giảng viên đã tồn tại',
+          'Yêu cầu thay đổi thông tin giảng viên đã tồn tại vui lòng xoá bản ghi cũ để tạo mới',
         );
       }
       throw new BadRequestException(

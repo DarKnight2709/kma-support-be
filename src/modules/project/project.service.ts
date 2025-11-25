@@ -96,20 +96,45 @@ export class ProjectService {
     const { page = 1, limit = 20, ...filters } = query;
     const skip = (page - 1) * limit;
     const [data, total] = await this.projectRepository.findAndCount({
-      where: {
-        studentName: filters.studentName
-          ? ILike(`%${filters.studentName}%`)
-          : undefined,
-        studentCode: filters.studentCode
-          ? ILike(`%${filters.studentCode}%`)
-          : undefined,
-        educationalSystemId: filters.educationalSystemId || undefined,
-        projectBatch: filters.projectBatch || undefined,
-        academicYearId: filters.academicYearId || undefined,
-        facultyDepartmentId: filters.facultyDepartmentId || undefined,
-        isPublished:
-          filters.isPublished !== undefined ? filters.isPublished : false,
-      },
+      where: [
+        {
+          studentName: filters.search
+            ? ILike(`%${filters.search}%`)
+            : undefined,
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+        },
+        {
+          studentCode: filters.search
+            ? ILike(`%${filters.search}%`)
+            : undefined,
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+        },
+        {
+          topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+        },
+      ].filter((condition) => {
+        if (!filters.search) {
+          const { studentName, studentCode, topicName, ...rest } = condition;
+          return Object.keys(rest).length > 0 ? rest : {};
+        }
+        return condition;
+      }),
       relations: {
         academicYear: true,
         facultyDepartment: true,

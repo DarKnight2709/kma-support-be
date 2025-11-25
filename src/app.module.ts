@@ -24,6 +24,7 @@ import { FilesModule } from './modules/files/files.module';
 import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money/lecture-invitation-money.module';
 import { PermissionModule } from './modules/permission/permission.module';
 import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
+import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
 import { RoleModule } from './modules/role/role.module';
 import { StandardLectureHoursModule } from './modules/standard-lecture-hours/standard-lecture-hours.module';
 import { StandardModule } from './modules/standard/standard.module';
@@ -79,6 +80,7 @@ import { ProjectModule } from './modules/project/project.module';
     WebsocketModule,
     StandardModule,
     RequestToChangeLecturerInfoInStandardModule,
+    RequestToChangeLecturerInfoInProjectModule,
     ContractModule,
     ProjectModule,
   ],
