@@ -1,0 +1,17 @@
+/**
+ * Các giá trị mặc định cho cấu hình hệ thống
+ */
+export const SETTINGS_DEFAULT_VALUES = {
+  CROWDED_CLASS_COEFFICIENT: [
+    { min: 41, max: 50, coefficient: 1.1 },
+    { min: 51, max: 65, coefficient: 1.2 },
+    { min: 66, max: 80, coefficient: 1.3 },
+    { min: 81, max: 100, coefficient: 1.4 },
+    { min: 101, coefficient: 1.5 },
+  ],
+  STANDARD_NUMBER_OF_PERIODS: {
+    lectureHours: 300,
+    excessHours: 330,
+    researchHours: 170,
+  },
+} as const;

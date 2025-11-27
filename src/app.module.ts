@@ -16,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BackupModule } from './modules/backup/backup.module';
 import { BuildingModule } from './modules/building/building.module';
 import { ClassroomModule } from './modules/classroom/classroom.module';
+import { ContractModule } from './modules/contract/contract.module';
 import { CourseModule } from './modules/course/course.module';
 import { EducationalSystemModule } from './modules/educational-system/educational-system.module';
 import { ExemptionPercentageModule } from './modules/exemption-percentage/exemption-percentage.module';
@@ -23,10 +24,11 @@ import { FacultyDepartmentModule } from './modules/faculty-department/faculty-de
 import { FilesModule } from './modules/files/files.module';
 import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money/lecture-invitation-money.module';
 import { PermissionModule } from './modules/permission/permission.module';
-import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
+import { ProjectModule } from './modules/project/project.module';
 import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
+import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
 import { RoleModule } from './modules/role/role.module';
-import { StandardLectureHoursModule } from './modules/standard-lecture-hours/standard-lecture-hours.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { StandardModule } from './modules/standard/standard.module';
 import { SubjectModule } from './modules/subject/subject.module';
 import { TimeslotsModule } from './modules/timeslots/timeslots.module';
@@ -40,8 +42,6 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { ContractModule } from './modules/contract/contract.module';
-import { ProjectModule } from './modules/project/project.module';
 
 @Module({
   imports: [
@@ -67,7 +67,6 @@ import { ProjectModule } from './modules/project/project.module';
     CourseModule,
     EducationalSystemModule,
     LectureInvitationMoneyModule,
-    StandardLectureHoursModule,
     ExemptionPercentageModule,
     UserModule,
     VisitingLecturerModule,
@@ -83,6 +82,7 @@ import { ProjectModule } from './modules/project/project.module';
     RequestToChangeLecturerInfoInProjectModule,
     ContractModule,
     ProjectModule,
+    SettingsModule,
   ],
   controllers: [AppController],
   providers: [

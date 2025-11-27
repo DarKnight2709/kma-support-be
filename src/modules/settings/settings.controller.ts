@@ -1,0 +1,93 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Put,
+} from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { SettingsKey } from '../../database/entities/settings.entity';
+import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
+import { SettingsResponseDto } from './dto/settings-response.dto';
+import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
+import { SettingsHelperService } from './settings-helper.service';
+import { SettingsService } from './settings.service';
+
+@ApiTags('Settings')
+@Controller('settings')
+export class SettingsController {
+  constructor(
+    private readonly settingsService: SettingsService,
+    private readonly settingsHelperService: SettingsHelperService,
+  ) {}
+
+  @Get('standard-lecture-hours')
+  @ApiOperation({ summary: 'Lấy thông tin cấu hình số tiết định mức' })
+  findOne() {
+    return this.settingsHelperService.getStandardNumberOfPeriods();
+  }
+
+  @Put('standard-lecture-hours')
+  @ApiOperation({
+    summary: 'Cập nhật cấu hình số tiết định mức (tạo mới nếu chưa có)',
+  })
+  @HttpCode(HttpStatus.OK)
+  update(@Body() standardLectureHoursDto: StandardLectureHoursDto) {
+    this.settingsHelperService.setStandardNumberOfPeriods(
+      standardLectureHoursDto,
+    );
+  }
+
+  @Get('crowded-class-coefficient')
+  @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số lớp đông' })
+  findCrowdedClassCoefficient() {
+    return this.settingsHelperService.getCrowdedClassCoefficient();
+  }
+
+  @Put('crowded-class-coefficient')
+  @ApiOperation({
+    summary: 'Cập nhật cấu hình hệ số lớp đông (tạo mới nếu chưa có)',
+  })
+  @HttpCode(HttpStatus.OK)
+  updateCrowdedClassCoefficient(
+    @Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto,
+  ) {
+    this.settingsHelperService.setCrowdedClassCoefficient(
+      crowdedClassCoefficientDto.coefficients,
+    );
+    return crowdedClassCoefficientDto.coefficients;
+  }
+
+  /**
+   * Lấy tất cả cấu hình
+   */
+  @Get()
+  @ApiOperation({ summary: 'Lấy tất cả cấu hình hệ thống' })
+  @ApiResponse({
+    status: 200,
+    description: 'Danh sách tất cả cấu hình',
+    type: [SettingsResponseDto],
+  })
+  async getAllSettings(): Promise<SettingsResponseDto[]> {
+    return this.settingsService.getAllSettings();
+  }
+
+  /**
+   * Lấy cấu hình theo key (thằng này phải để cuối cùng vì nó dùng :key)
+   */
+  @Get(':key')
+  @ApiOperation({ summary: 'Lấy cấu hình theo key' })
+  @ApiResponse({
+    status: 200,
+    description: 'Thông tin cấu hình',
+    type: SettingsResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Cấu hình không tồn tại' })
+  async getSettingByKey(
+    @Param('key') key: SettingsKey,
+  ): Promise<SettingsResponseDto> {
+    return this.settingsService.getSettingByKey(key);
+  }
+}

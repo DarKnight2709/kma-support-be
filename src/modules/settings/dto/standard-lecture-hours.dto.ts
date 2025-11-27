@@ -1,7 +1,7 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsNumber } from 'class-validator';
 
-export class CreateStandardLectureHoursDto {
+export class StandardLectureHoursDto {
   @ApiProperty({
     description: 'Số tiết giảng dạy',
     example: 8,
@@ -26,7 +26,3 @@ export class CreateStandardLectureHoursDto {
   @IsNotEmpty()
   researchHours: number;
 }
-
-export class UpdateStandardLectureHoursDto extends PartialType(
-  CreateStandardLectureHoursDto,
-) {}
