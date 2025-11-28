@@ -31,6 +31,7 @@ export class BackupService {
   private readonly logger = new Logger(BackupService.name);
   private readonly backupBucketName: string;
   private readonly mainBucketName: string;
+  private readonly contractFormBucketName: string;
   private readonly backupFolderPath: string;
 
   constructor(
@@ -43,6 +44,9 @@ export class BackupService {
     this.backupBucketName = this.configService.get('MINIO_BACKUP_BUCKET_NAME');
     this.mainBucketName = this.configService.get('MINIO_BUCKET_NAME');
     this.backupFolderPath = this.configService.get('BACKUP_FOLDER_PATH');
+    this.contractFormBucketName = this.configService.get(
+      'MINIO_CONTRACT_FORM_BUCKET_NAME',
+    );
     this.initializeBackupSystem();
   }
 
@@ -556,19 +560,54 @@ export class BackupService {
     const filename = `files-backup-${timestamp}.zip`;
     const filepath = path.join(backupFolderPath, filename);
 
-    // Lấy danh sách tất cả objects trong bucket trước
-    const objectsList: any[] = [];
-    const objectsStream = this.minioClient.listObjects(
-      this.mainBucketName,
-      '',
-      true,
+    // Danh sách các bucket cần backup
+    const bucketsToBackup = [
+      { name: this.mainBucketName, label: 'main' },
+      { name: this.contractFormBucketName, label: 'contract-form' },
+    ];
+
+    // Lấy danh sách tất cả objects trong các bucket song song
+    const bucketsDataPromises = bucketsToBackup.map(async (bucket) => {
+      try {
+        const objectsList: any[] = [];
+        const objectsStream = this.minioClient.listObjects(
+          bucket.name,
+          '',
+          true,
+        );
+
+        for await (const obj of objectsStream) {
+          objectsList.push(obj);
+        }
+
+        this.logger.log(
+          `Found ${objectsList.length} files in bucket "${bucket.label}" (${bucket.name})`,
+        );
+
+        return {
+          bucketName: bucket.name,
+          label: bucket.label,
+          objects: objectsList,
+        };
+      } catch (error) {
+        this.logger.warn(
+          `Failed to list objects in bucket ${bucket.name}: ${error.message}`,
+        );
+        return {
+          bucketName: bucket.name,
+          label: bucket.label,
+          objects: [],
+        };
+      }
+    });
+
+    const bucketsData = await Promise.all(bucketsDataPromises);
+    const totalFiles = bucketsData.reduce(
+      (sum, bucket) => sum + bucket.objects.length,
+      0,
     );
 
-    for await (const obj of objectsStream) {
-      objectsList.push(obj);
-    }
-
-    this.logger.log(`Found ${objectsList.length} files to backup from MinIO`);
+    this.logger.log(`Total ${totalFiles} files to backup from all buckets`);
 
     return new Promise((resolve, reject) => {
       const output = createWriteStream(filepath);
@@ -578,33 +617,64 @@ export class BackupService {
       archive.on('error', reject);
       archive.pipe(output);
 
-      // Backup từng file
+      // Backup files từ tất cả các buckets với batch processing
       const processFiles = async () => {
         try {
-          for (const obj of objectsList) {
-            try {
-              const objectStream = await this.minioClient.getObject(
-                this.mainBucketName,
-                obj.name,
+          const BATCH_SIZE = 100; // Xử lý 100 files cùng lúc
+
+          for (const bucketData of bucketsData) {
+            // Chia objects thành các batch
+            for (let i = 0; i < bucketData.objects.length; i += BATCH_SIZE) {
+              const batch = bucketData.objects.slice(i, i + BATCH_SIZE);
+
+              // Tải batch files song song
+              const downloadPromises = batch.map(async (obj) => {
+                try {
+                  const objectStream = await this.minioClient.getObject(
+                    bucketData.bucketName,
+                    obj.name,
+                  );
+                  // Lưu file với prefix là bucket label để dễ phân biệt khi restore
+                  archive.append(objectStream, {
+                    name: `${bucketData.label}/${obj.name}`,
+                  });
+                  return { success: true, name: obj.name };
+                } catch (error) {
+                  this.logger.warn(
+                    `Failed to backup file ${obj.name} from bucket ${bucketData.bucketName}: ${error.message}`,
+                  );
+                  return { success: false, name: obj.name, error };
+                }
+              });
+
+              // Đợi batch hoàn thành trước khi tiếp tục batch tiếp theo
+              await Promise.all(downloadPromises);
+
+              // Log progress
+              const processedCount = Math.min(
+                i + BATCH_SIZE,
+                bucketData.objects.length,
               );
-              archive.append(objectStream, { name: obj.name });
-            } catch (error) {
-              this.logger.warn(
-                `Failed to backup file ${obj.name}: ${error.message}`,
+              this.logger.log(
+                `Processed ${processedCount}/${bucketData.objects.length} files from bucket "${bucketData.label}"`,
               );
             }
           }
 
-          // Thêm metadata về files
+          // Thêm metadata về files từ tất cả buckets
           const filesMetadata = {
-            totalFiles: objectsList.length,
+            totalFiles,
             backedUpAt: new Date(),
-            bucketName: this.mainBucketName,
-            files: objectsList.map((obj) => ({
-              name: obj.name,
-              size: obj.size,
-              etag: obj.etag,
-              lastModified: obj.lastModified,
+            buckets: bucketsData.map((bucketData) => ({
+              bucketName: bucketData.bucketName,
+              label: bucketData.label,
+              totalFiles: bucketData.objects.length,
+              files: bucketData.objects.map((obj) => ({
+                name: obj.name,
+                size: obj.size,
+                etag: obj.etag,
+                lastModified: obj.lastModified,
+              })),
             })),
           };
 
@@ -645,25 +715,112 @@ export class BackupService {
 
       this.logger.log(`Restoring ${metadata.totalFiles} files to MinIO`);
 
-      // Restore từng file
-      for (const fileInfo of metadata.files) {
-        try {
-          const localFilePath = path.join(filesExtractDir, fileInfo.name);
+      // Map bucket label to bucket name
+      const bucketMapping = {
+        main: this.mainBucketName,
+        'contract-form': this.contractFormBucketName,
+      };
 
-          // Kiểm tra file có tồn tại không
-          await fs.access(localFilePath);
+      const BATCH_SIZE = 100; // Upload 100 files cùng lúc
 
-          // Upload lại vào MinIO
-          await this.minioClient.fPutObject(
-            this.mainBucketName,
-            fileInfo.name,
-            localFilePath,
+      // Kiểm tra metadata có cấu trúc mới (nhiều buckets) hay cũ (1 bucket)
+      if (metadata.buckets && Array.isArray(metadata.buckets)) {
+        // Cấu trúc mới: có nhiều buckets
+        for (const bucketData of metadata.buckets) {
+          this.logger.log(
+            `Restoring ${bucketData.totalFiles} files to bucket "${bucketData.label}" (${bucketData.bucketName})`,
           );
 
-          this.logger.log(`Restored file: ${fileInfo.name}`);
-        } catch (error) {
-          this.logger.warn(
-            `Failed to restore file ${fileInfo.name}: ${error.message}`,
+          const targetBucketName =
+            bucketMapping[bucketData.label] || bucketData.bucketName;
+
+          // Chia files thành các batch và restore
+          for (let i = 0; i < bucketData.files.length; i += BATCH_SIZE) {
+            const batch = bucketData.files.slice(i, i + BATCH_SIZE);
+
+            // Upload batch files song song
+            const uploadPromises = batch.map(async (fileInfo) => {
+              try {
+                const localFilePath = path.join(
+                  filesExtractDir,
+                  bucketData.label,
+                  fileInfo.name,
+                );
+
+                // Kiểm tra file có tồn tại không
+                await fs.access(localFilePath);
+
+                // Upload lại vào MinIO bucket tương ứng
+                await this.minioClient.fPutObject(
+                  targetBucketName,
+                  fileInfo.name,
+                  localFilePath,
+                );
+
+                return { success: true, name: fileInfo.name };
+              } catch (error) {
+                this.logger.warn(
+                  `Failed to restore file ${fileInfo.name} to bucket ${targetBucketName}: ${error.message}`,
+                );
+                return { success: false, name: fileInfo.name, error };
+              }
+            });
+
+            // Đợi batch hoàn thành
+            await Promise.all(uploadPromises);
+
+            // Log progress
+            const processedCount = Math.min(
+              i + BATCH_SIZE,
+              bucketData.files.length,
+            );
+            this.logger.log(
+              `Uploaded ${processedCount}/${bucketData.files.length} files to bucket "${bucketData.label}"`,
+            );
+          }
+        }
+      } else {
+        // Cấu trúc cũ: backup từ 1 bucket (backward compatibility)
+        this.logger.log('Restoring files using legacy format (single bucket)');
+
+        // Chia files thành các batch
+        for (let i = 0; i < metadata.files.length; i += BATCH_SIZE) {
+          const batch = metadata.files.slice(i, i + BATCH_SIZE);
+
+          // Upload batch files song song
+          const uploadPromises = batch.map(async (fileInfo) => {
+            try {
+              const localFilePath = path.join(filesExtractDir, fileInfo.name);
+
+              // Kiểm tra file có tồn tại không
+              await fs.access(localFilePath);
+
+              // Upload lại vào MinIO (main bucket)
+              await this.minioClient.fPutObject(
+                this.mainBucketName,
+                fileInfo.name,
+                localFilePath,
+              );
+
+              return { success: true, name: fileInfo.name };
+            } catch (error) {
+              this.logger.warn(
+                `Failed to restore file ${fileInfo.name}: ${error.message}`,
+              );
+              return { success: false, name: fileInfo.name, error };
+            }
+          });
+
+          // Đợi batch hoàn thành
+          await Promise.all(uploadPromises);
+
+          // Log progress
+          const processedCount = Math.min(
+            i + BATCH_SIZE,
+            metadata.files.length,
+          );
+          this.logger.log(
+            `Uploaded ${processedCount}/${metadata.files.length} files to main bucket`,
           );
         }
       }
@@ -1130,30 +1287,115 @@ export class BackupService {
           `Restoring ${metadata.totalFiles || 'unknown number of'} files to MinIO`,
         );
 
-        // Nếu có metadata, restore theo metadata
-        if (metadata.files && Array.isArray(metadata.files)) {
-          for (const fileInfo of metadata.files) {
-            try {
-              const localFilePath = path.resolve(
-                path.join(filesExtractDir, fileInfo.name),
+        // Map bucket label to bucket name
+        const bucketMapping = {
+          main: this.mainBucketName,
+          'contract-form': this.contractFormBucketName,
+        };
+
+        const BATCH_SIZE = 100; // Upload 100 files cùng lúc
+
+        // Kiểm tra metadata có cấu trúc mới (nhiều buckets) hay cũ (1 bucket)
+        if (metadata.buckets && Array.isArray(metadata.buckets)) {
+          // Cấu trúc mới: có nhiều buckets
+          for (const bucketData of metadata.buckets) {
+            this.logger.log(
+              `Restoring ${bucketData.totalFiles} files to bucket "${bucketData.label}"`,
+            );
+
+            const targetBucketName =
+              bucketMapping[bucketData.label] || bucketData.bucketName;
+
+            // Chia files thành các batch và restore
+            for (let i = 0; i < bucketData.files.length; i += BATCH_SIZE) {
+              const batch = bucketData.files.slice(i, i + BATCH_SIZE);
+
+              // Upload batch files song song
+              const uploadPromises = batch.map(async (fileInfo) => {
+                try {
+                  const localFilePath = path.resolve(
+                    path.join(filesExtractDir, bucketData.label, fileInfo.name),
+                  );
+
+                  // Kiểm tra file có tồn tại không
+                  await fs.access(localFilePath);
+
+                  // Upload lại vào MinIO bucket tương ứng
+                  await this.minioClient.fPutObject(
+                    targetBucketName,
+                    fileInfo.name,
+                    localFilePath,
+                  );
+
+                  return { success: true, name: fileInfo.name };
+                } catch (error) {
+                  this.logger.warn(
+                    `Failed to restore file ${fileInfo.name}: ${error.message}`,
+                  );
+                  return { success: false, name: fileInfo.name, error };
+                }
+              });
+
+              // Đợi batch hoàn thành
+              await Promise.all(uploadPromises);
+
+              // Log progress
+              const processedCount = Math.min(
+                i + BATCH_SIZE,
+                bucketData.files.length,
               );
-
-              // Kiểm tra file có tồn tại không
-              await fs.access(localFilePath);
-
-              // Upload lại vào MinIO
-              await this.minioClient.fPutObject(
-                this.mainBucketName,
-                fileInfo.name,
-                localFilePath,
-              );
-
-              this.logger.log(`Restored file: ${fileInfo.name}`);
-            } catch (error) {
-              this.logger.warn(
-                `Failed to restore file ${fileInfo.name}: ${error.message}`,
+              this.logger.log(
+                `Uploaded ${processedCount}/${bucketData.files.length} files to bucket "${bucketData.label}"`,
               );
             }
+          }
+        } else if (metadata.files && Array.isArray(metadata.files)) {
+          // Cấu trúc cũ: backup từ 1 bucket (backward compatibility)
+          this.logger.log(
+            'Restoring files using legacy format (single bucket)',
+          );
+
+          // Chia files thành các batch
+          for (let i = 0; i < metadata.files.length; i += BATCH_SIZE) {
+            const batch = metadata.files.slice(i, i + BATCH_SIZE);
+
+            // Upload batch files song song
+            const uploadPromises = batch.map(async (fileInfo) => {
+              try {
+                const localFilePath = path.resolve(
+                  path.join(filesExtractDir, fileInfo.name),
+                );
+
+                // Kiểm tra file có tồn tại không
+                await fs.access(localFilePath);
+
+                // Upload lại vào MinIO (main bucket)
+                await this.minioClient.fPutObject(
+                  this.mainBucketName,
+                  fileInfo.name,
+                  localFilePath,
+                );
+
+                return { success: true, name: fileInfo.name };
+              } catch (error) {
+                this.logger.warn(
+                  `Failed to restore file ${fileInfo.name}: ${error.message}`,
+                );
+                return { success: false, name: fileInfo.name, error };
+              }
+            });
+
+            // Đợi batch hoàn thành
+            await Promise.all(uploadPromises);
+
+            // Log progress
+            const processedCount = Math.min(
+              i + BATCH_SIZE,
+              metadata.files.length,
+            );
+            this.logger.log(
+              `Uploaded ${processedCount}/${metadata.files.length} files to main bucket`,
+            );
           }
         } else {
           // Không có danh sách files cụ thể, restore tất cả
