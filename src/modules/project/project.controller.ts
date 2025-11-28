@@ -27,7 +27,6 @@ import {
 import { Response } from 'express';
 import { Readable } from 'node:stream';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { Public } from 'src/shared/decorators/public.decorator';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
 import { ProjectContractFormService } from './project-contract-form.service';
@@ -172,7 +171,6 @@ export class ProjectController {
   }
 
   @Get('preview-contract')
-  @Public()
   @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
   async previewContracts(@Query() queryDto: PreviewContractProjectDto) {
     const res =

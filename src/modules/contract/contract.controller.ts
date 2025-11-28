@@ -191,7 +191,6 @@ export class ContractController {
   }
 
   @Get('preview-contract')
-  @Public()
   @ApiOperation({ summary: 'Xem trước hợp đồng' })
   async previewContracts(@Query() queryDto: PreviewContractDto) {
     const response =
