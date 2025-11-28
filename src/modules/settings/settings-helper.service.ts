@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { SETTINGS_KEYS } from '../../database/entities/settings.entity';
 import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
+import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
 import { SettingsService } from './settings.service';
 
@@ -53,6 +54,26 @@ export class SettingsHelperService {
   ): Promise<void> {
     await this.settingsService.upsertSetting({
       key: SETTINGS_KEYS.STANDARD_NUMBER_OF_PERIODS,
+      value,
+    });
+  }
+
+  /**
+   * Lấy hệ số ngoài giờ giảng dạy
+   */
+  async getOvertimeCoefficient(): Promise<any> {
+    const value = await this.settingsService.getSettingValue(
+      SETTINGS_KEYS.OVERTIME_COEFFICIENT,
+    );
+    return value ?? SETTINGS_DEFAULT_VALUES.OVERTIME_COEFFICIENT;
+  }
+
+  /**
+   * Cập nhật hệ số ngoài giờ giảng dạy
+   */
+  async setOvertimeCoefficient(value: OvertimeCoefficientDto): Promise<void> {
+    await this.settingsService.upsertSetting({
+      key: SETTINGS_KEYS.OVERTIME_COEFFICIENT,
       value,
     });
   }

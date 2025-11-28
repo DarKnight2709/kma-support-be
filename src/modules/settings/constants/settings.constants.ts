@@ -1,3 +1,5 @@
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+
 /**
  * Các giá trị mặc định cho cấu hình hệ thống
  */
@@ -13,5 +15,19 @@ export const SETTINGS_DEFAULT_VALUES = {
     lectureHours: 300,
     excessHours: 330,
     researchHours: 170,
+  },
+  OVERTIME_COEFFICIENT: {
+    [EducationLevels.University]: {
+      officeHours: 1.0,
+      outsideOfficeHours: 1.5,
+    },
+    [EducationLevels.GraduateSchool]: {
+      officeHours: 1.5,
+      outsideOfficeHours: 2.25,
+    },
+    [EducationLevels.PhdStudent]: {
+      officeHours: 2.0,
+      outsideOfficeHours: 3.0,
+    },
   },
 } as const;
