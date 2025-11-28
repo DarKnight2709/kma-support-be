@@ -48,15 +48,6 @@ export class StandardEntity extends AuditableEntity {
   studentCount?: number;
 
   @Column({
-    name: 'theory_hours',
-    type: 'int',
-    default: 0,
-    comment: 'LL',
-    nullable: true,
-  })
-  theoryHours?: number;
-
-  @Column({
     name: 'crowd_class_coefficient',
     type: 'decimal',
     precision: 3,

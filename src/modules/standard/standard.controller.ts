@@ -46,12 +46,12 @@ export class StandardController {
     private readonly wordParserService: StandardWordParserService,
   ) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Tạo quy chuẩn mới' })
-  @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createStandardDto: CreateStandardDto) {
-    return await this.standardService.create(createStandardDto);
-  }
+  // @Post()
+  // @ApiOperation({ summary: 'Tạo quy chuẩn mới' })
+  // @HttpCode(HttpStatus.CREATED)
+  // async create(@Body() createStandardDto: CreateStandardDto) {
+  //   return await this.standardService.create(createStandardDto);
+  // }
 
   @Get()
   @ApiOperation({

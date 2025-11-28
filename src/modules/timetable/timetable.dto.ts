@@ -70,10 +70,6 @@ export class CreateTimetableDto {
   @Min(0)
   studentCount!: number;
 
-  @ApiProperty({ description: 'Số tiết lý thuyết' })
-  @IsInt()
-  @Min(0)
-  theoryHours!: number;
 
   @ApiProperty({ description: 'Hệ số lớp đông' })
   @IsNumber()
@@ -138,6 +134,8 @@ export class UpdateTimetableDto extends PartialType(
     'crowdClassCoefficient',
     'standardHours',
     'detailTimeSlots',
+    'overtimeCoefficient',
+    'lecturerName'
   ] as const),
 ) {}
 
@@ -251,26 +249,9 @@ export class TimetableUploadDataDto {
   @Min(0)
   studentCount!: number;
 
-  @ApiProperty({ description: 'Số tiết lý thuyết' })
-  @IsInt()
-  @Min(0)
-  theoryHours!: number;
-
-  @ApiProperty({ description: 'Hệ số lớp đông' })
-  @IsNumber()
-  crowdClassCoefficient!: number;
-
   @ApiProperty({ description: 'Số tiết thực' })
   @IsNumber()
   actualHours!: number;
-
-  @ApiProperty({ description: 'Hệ số ngoài giờ' })
-  @IsNumber()
-  overtimeCoefficient!: number;
-
-  @ApiProperty({ description: 'Số tiết quy chuẩn' })
-  @IsNumber()
-  standardHours!: number;
 
   @ApiProperty({ description: 'Tên lớp học phần' })
   @IsString()

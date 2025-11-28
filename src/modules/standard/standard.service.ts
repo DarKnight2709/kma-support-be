@@ -36,7 +36,9 @@ import {
   UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
-
+import { SettingsHelperService } from '../settings/settings-helper.service';
+import { extractEducationalSystem, getSemester } from 'src/shared/utils/utils';
+import { calculateCrowdClassCoefficientWithConvention } from 'src/shared/utils/utils';
 @Injectable()
 export class StandardService {
   constructor(
@@ -55,6 +57,7 @@ export class StandardService {
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
+    private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
   private async createWithManager(
@@ -100,11 +103,23 @@ export class StandardService {
       }
     }
 
+    // Calculate crowdClassCoefficient if not provided but studentCount is available
+    if (!standardData.crowdClassCoefficient && standardData.studentCount && standardData.studentCount > 0) {
+      const crowdClassCoefficientConvention =
+        await this.settingsHelperService.getCrowdedClassCoefficient();
+      standardData.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+        standardData.studentCount,
+        crowdClassCoefficientConvention,
+      );
+    }
+
     // Calculate standardHours if all required fields are present
     if (
       standardData.actualHours &&
+      standardData.actualHours > 0 &&
       standardData.crowdClassCoefficient &&
-      standardData.overtimeCoefficient
+      standardData.overtimeCoefficient &&
+      standardData.overtimeCoefficient > 0
     ) {
       standardData.standardHours =
         standardData.actualHours *
@@ -168,7 +183,6 @@ export class StandardService {
         className: true,
         semester: true,
         studentCount: true,
-        theoryHours: true,
         classType: true,
         crowdClassCoefficient: true,
         actualHours: true,
@@ -321,25 +335,12 @@ export class StandardService {
     if (studentCount !== undefined && studentCount !== standard.studentCount) {
       standard.studentCount = studentCount;
       // Update HSLĐ based on student count
-      switch (true) {
-        case studentCount >= 101:
-          standard.crowdClassCoefficient = 1.5;
-          break;
-        case studentCount >= 81:
-          standard.crowdClassCoefficient = 1.4;
-          break;
-        case studentCount >= 66:
-          standard.crowdClassCoefficient = 1.3;
-          break;
-        case studentCount >= 51:
-          standard.crowdClassCoefficient = 1.2;
-          break;
-        case studentCount >= 41:
-          standard.crowdClassCoefficient = 1.1;
-          break;
-        default:
-          standard.crowdClassCoefficient = 1.0;
-      }
+      const crowdClassCoefficientConvention =
+      await this.settingsHelperService.getCrowdedClassCoefficient();
+      standard.crowdClassCoefficient =  calculateCrowdClassCoefficientWithConvention(
+        studentCount,
+        crowdClassCoefficientConvention,
+      );
     }
 
     // Batch check for academic year and course if needed
@@ -395,10 +396,14 @@ export class StandardService {
     }
 
     // Recalculate standard hours if all required fields are available
+    // Kiểm tra cả giá trị 0 vì 0 có thể là giá trị hợp lệ
     if (
-      standard.actualHours &&
-      standard.crowdClassCoefficient &&
-      standard.overtimeCoefficient
+      standard.actualHours !== undefined &&
+      standard.actualHours !== null &&
+      standard.crowdClassCoefficient !== undefined &&
+      standard.crowdClassCoefficient !== null &&
+      standard.overtimeCoefficient !== undefined &&
+      standard.overtimeCoefficient !== null
     ) {
       standard.standardHours =
         standard.actualHours *
@@ -795,6 +800,10 @@ export class StandardService {
       });
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
 
+      // Load crowd class coefficient convention once (used for all rows)
+      const crowdClassCoefficientConvention =
+        await this.settingsHelperService.getCrowdedClassCoefficient();
+
       // Prepare entities to batch insert
       const coursesToInsert: CourseEntity[] = [];
       const yearsToInsert: AcademicYearEntity[] = [];
@@ -812,7 +821,7 @@ export class StandardService {
           if (item.semester) {
             semester = this.parseSemesterString(item.semester);
           } else if (item.startDate && item.endDate) {
-            semester = this.getSemester(item.startDate, item.endDate);
+            semester = getSemester(item.startDate, item.endDate);
           } else {
             throw new Error('Thiếu thông tin kỳ học');
           }
@@ -874,16 +883,38 @@ export class StandardService {
             academicYearId = year.id;
           }
 
+          // Calculate crowdClassCoefficient and standardHours
+          let crowdClassCoefficient: number | undefined;
+          let standardHours: number | undefined;
+
+          if (item.studentCount && item.studentCount > 0) {
+            crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+              item.studentCount,
+              crowdClassCoefficientConvention,
+            );
+          }
+
+          // Calculate standardHours if all required fields are present
+          if (
+            item.actualHours &&
+            item.actualHours > 0 &&
+            crowdClassCoefficient &&
+            item.overtimeCoefficient &&
+            item.overtimeCoefficient > 0
+          ) {
+            standardHours =
+              item.actualHours * crowdClassCoefficient * item.overtimeCoefficient;
+          }
+
           const createDto: CreateStandardDto = {
             className: item.className,
             semester,
             classType: item.classType,
             studentCount: item.studentCount,
-            theoryHours: item.theoryHours,
-            crowdClassCoefficient: item.crowdClassCoefficient,
+            crowdClassCoefficient,
             actualHours: item.actualHours,
             overtimeCoefficient: item.overtimeCoefficient,
-            standardHours: item.standardHours,
+            standardHours,
             lecturerName: item.lecturerName,
             startDate: item.startDate,
             endDate: item.endDate,
@@ -1037,27 +1068,6 @@ export class StandardService {
     return KyHoc.KI_1_1;
   }
 
-  private getSemester(startDateStr: string, endDateStr: string): KyHoc {
-    const startMonth = new Date(startDateStr).getMonth() + 1;
-    const endMonth = new Date(endDateStr).getMonth() + 1;
-
-    switch (true) {
-      case startMonth >= 8 && endMonth <= 10:
-        return KyHoc.KI_1_1;
-      case startMonth >= 10 && endMonth <= 12:
-        return KyHoc.KI_1_2;
-      case startMonth >= 1 && endMonth <= 4:
-        return KyHoc.KI_2_1;
-      case startMonth >= 4 && endMonth <= 7:
-        return KyHoc.KI_2_2;
-      case startMonth >= 8 && endMonth <= 12:
-        return KyHoc.KI_1_2;
-      case startMonth >= 1 && endMonth <= 7:
-        return KyHoc.KI_2_2;
-      default:
-        return KyHoc.KI_2_2;
-    }
-  }
 
   /**
    * Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức
@@ -1151,17 +1161,10 @@ export class StandardService {
       for (const standard of standards) {
         try {
           // 1. Parse educational system từ className trước
-          const educationalSystemId = this.extractEducationalSystemId(
+          const educationalSystem = extractEducationalSystem(
             standard.className,
             educationalSystemMap,
           );
-
-          let educationalSystem: EducationalSystemEntity | undefined;
-          if (educationalSystemId) {
-            educationalSystem = allEducationalSystems.find(
-              (sys) => sys.id === educationalSystemId,
-            );
-          }
 
           // 2. Xử lý giảng viên với educational system
           const lecturerInfo = this.assignLecturers(
@@ -1192,7 +1195,7 @@ export class StandardService {
           standard.isSecondVisitingLecturer =
             lecturerInfo.isSecondVisitingLecturer;
 
-          standard.educationalSystemId = educationalSystemId || null;
+          standard.educationalSystemId = educationalSystem?.id || null;
           standard.isOfficialStandard = true;
 
           standardsToUpdate.push(standard);
@@ -1521,64 +1524,7 @@ export class StandardService {
     return result;
   }
 
-  /**
-   * Trích xuất educational system ID từ className
-   * VD: "An toàn cho IoT-2-24 (CHAT1101)" => tìm hệ đào tạo có code "CHAT1101", "CHAT", "CH", hoặc "C"
-   *     "Khóa học (A20C8D701)_103" => tìm "A20C8D701"
-   *     "Môn học (Bồi dưỡng cho ATB01)" => tìm "ATB01"
-   *     "Giáo dục thể chất 5-1-25 (C8D701)-bóng đá" => tìm "C8D701"
-   * Ưu tiên khớp chính xác nhất (CHAT1101 > CHAT > CH > C)
-   */
-  private extractEducationalSystemId(
-    className: string,
-    educationalSystemMap: Map<string, EducationalSystemEntity>,
-  ): string | undefined {
-    // Extract TẤT CẢ các phần trong ngoặc, lấy phần cuối cùng
-    const allMatches = className.match(/\(([^)]+)\)/g);
-    if (!allMatches || allMatches.length === 0) {
-      return undefined;
-    }
-
-    // Lấy ngoặc cuối cùng và loại bỏ dấu ngoặc
-    const lastMatch = allMatches[allMatches.length - 1];
-    const contentInBracket = lastMatch
-      .replace(/[()]/g, '')
-      .trim()
-      .toUpperCase();
-
-    // Extract tất cả các mã code có thể có trong chuỗi
-    // Pattern: bắt đầu bằng CHỮ, theo sau bởi chữ/số (VD: CHAT1101, C8D701, ATB01, CH5L, C)
-    // Sử dụng word boundary hoặc tách theo các ký tự đặc biệt
-    const codePatterns = contentInBracket.match(/[A-Z][A-Z0-9]*/g);
-
-    if (!codePatterns || codePatterns.length === 0) {
-      return undefined;
-    }
-
-    // Thử match với từng code tìm được (ưu tiên code dài nhất)
-    // Sort theo độ dài giảm dần
-    const sortedCodes = [...new Set(codePatterns)].sort(
-      (a, b) => b.length - a.length,
-    );
-
-    for (const code of sortedCodes) {
-      // Thử khớp chính xác trước
-      if (educationalSystemMap.has(code)) {
-        return educationalSystemMap.get(code)!.id;
-      }
-
-      // Thử khớp theo độ dài giảm dần để tìm prefix dài nhất
-      // VD: CHAT1101 => thử CHAT110, CHAT11, CHAT1, CHAT, CHA, CH, C
-      for (let len = code.length - 1; len >= 1; len--) {
-        const prefix = code.substring(0, len);
-        if (educationalSystemMap.has(prefix)) {
-          return educationalSystemMap.get(prefix)!.id;
-        }
-      }
-    }
-
-    return undefined;
-  }
+ 
 
   /**
    * Parse danh sách giảng viên được phép từ lecturerName (TKB)

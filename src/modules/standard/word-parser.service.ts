@@ -136,16 +136,9 @@ export class StandardWordParserService {
 
         const credits = this.parseNumber(rowData[columnMap.credits]);
         const studentCount = this.parseNumber(rowData[columnMap.studentCount]);
-        const theoryHours = this.parseNumber(rowData[columnMap.theoryHours]);
         const actualHours = this.parseNumber(rowData[columnMap.actualHours]);
         const overtimeCoefficient = this.parseNumber(
           rowData[columnMap.overtimeCoefficient],
-        );
-        const crowdClassCoefficient = this.parseNumber(
-          rowData[columnMap.crowdClassCoefficient],
-        );
-        const standardHours = this.parseNumber(
-          rowData[columnMap.standardHours],
         );
 
         currentCourse = {
@@ -158,13 +151,10 @@ export class StandardWordParserService {
           // Only include numeric fields if they have values
           credits: credits > 0 ? credits : undefined,
           studentCount: studentCount > 0 ? studentCount : undefined,
-          theoryHours: theoryHours > 0 ? theoryHours : undefined,
           actualHours: actualHours > 0 ? actualHours : undefined,
           overtimeCoefficient:
             overtimeCoefficient > 0 ? overtimeCoefficient : undefined,
-          crowdClassCoefficient:
-            crowdClassCoefficient > 0 ? crowdClassCoefficient : undefined,
-          standardHours: standardHours > 0 ? standardHours : undefined,
+          // crowdClassCoefficient and standardHours will be calculated automatically
         };
       }
     }
@@ -208,13 +198,6 @@ export class StandardWordParserService {
       )
         columnMap.studentCount = i;
       else if (
-        header.includes('số tiết theo') ||
-        header.includes('so tiet theo') ||
-        header.includes('ctđt') ||
-        header.includes('ctdt')
-      )
-        columnMap.theoryHours = i;
-      else if (
         header.includes('số tiết lên') ||
         header.includes('so tiet len') ||
         (header.includes('tiết') && header.includes('lên lớp'))
@@ -226,19 +209,6 @@ export class StandardWordParserService {
         (header.includes('ngoài') && header.includes('giờ'))
       )
         columnMap.overtimeCoefficient = i;
-      else if (
-        header.includes('hệ số lớp') ||
-        header.includes('he so lop') ||
-        header.includes('lớp đông') ||
-        header.includes('lop dong')
-      )
-        columnMap.crowdClassCoefficient = i;
-      else if (
-        header.includes('quy chuẩn') ||
-        header.includes('quy chuan') ||
-        header === 'qc'
-      )
-        columnMap.standardHours = i;
       else if (
         header.includes('ghi chú') ||
         header.includes('ghi chu') ||

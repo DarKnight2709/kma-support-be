@@ -92,15 +92,7 @@ export class ExcelParserService {
           courseCode,
           credits: this.parseNumber(row[columnMap.credits]),
           studentCount: this.parseNumber(row[columnMap.studentCount]),
-          theoryHours: this.parseNumber(row[columnMap.theoryHours]),
-          crowdClassCoefficient: this.parseNumber(
-            row[columnMap.crowdClassCoefficient],
-          ),
           actualHours: this.parseNumber(row[columnMap.actualHours]),
-          overtimeCoefficient: this.parseNumber(
-            row[columnMap.overtimeCoefficient],
-          ),
-          standardHours: this.parseNumber(row[columnMap.standardHours]),
           className: pureClassName,
           classType: String(row[columnMap.classType] || '').trim(),
           lecturerName: String(row[columnMap.lecturerName] || '').trim(),
@@ -221,15 +213,8 @@ export class ExcelParserService {
         columnMap.credits = i;
       else if (header.includes('số') && header.includes('sv'))
         columnMap.studentCount = i;
-      else if (header === 'll' && !header.includes('thực'))
-        columnMap.theoryHours = i;
-      else if (header.includes('hs') || header.includes('lớp đông'))
-        columnMap.crowdClassCoefficient = i;
-      else if (header.includes('ll thực') || header.includes('ll thuc'))
+      else if (header === 'll')
         columnMap.actualHours = i;
-      else if (header.includes('ngoài giờ') || header.includes('ngoai gio'))
-        columnMap.overtimeCoefficient = i;
-      else if (header.includes('qc')) columnMap.standardHours = i;
       else if (
         header.includes('lớp học phần') ||
         header.includes('lop hoc phan')

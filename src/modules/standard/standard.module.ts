@@ -10,6 +10,7 @@ import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { SettingsModule } from '../settings/settings.module';
 import { StandardController } from './standard.controller';
 import { StandardService } from './standard.service';
 import { StandardWordParserService } from './word-parser.service';
@@ -28,6 +29,7 @@ import { StandardWordParserService } from './word-parser.service';
       VisitingLecturerEntity,
       EducationalSystemEntity,
     ]),
+    SettingsModule,
   ],
   controllers: [StandardController],
   providers: [StandardService, StandardWordParserService],

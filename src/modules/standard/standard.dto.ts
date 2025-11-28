@@ -42,11 +42,6 @@ export class CreateStandardDto {
   @Min(0)
   studentCount?: number;
 
-  @ApiPropertyOptional({ description: 'Số tiết lý thuyết' })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  theoryHours?: number;
 
   @ApiPropertyOptional({ description: 'Hệ số lớp đông' })
   @IsOptional()
@@ -117,6 +112,8 @@ export class UpdateStandardDto extends PartialType(
     'crowdClassCoefficient',
     'standardHours',
     'detailTimeSlots',
+    'overtimeCoefficient',
+    'lecturerName'
   ] as const),
 ) {}
 
@@ -221,17 +218,6 @@ export class StandardUploadDataDto {
   @Min(0)
   studentCount?: number;
 
-  @ApiPropertyOptional({ description: 'Số tiết lý thuyết' })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  theoryHours?: number;
-
-  @ApiPropertyOptional({ description: 'Hệ số lớp đông' })
-  @IsOptional()
-  @IsNumber()
-  crowdClassCoefficient?: number;
-
   @ApiPropertyOptional({ description: 'Số tiết thực' })
   @IsOptional()
   @IsNumber()
@@ -241,11 +227,6 @@ export class StandardUploadDataDto {
   @IsOptional()
   @IsNumber()
   overtimeCoefficient?: number;
-
-  @ApiPropertyOptional({ description: 'Số tiết quy chuẩn' })
-  @IsOptional()
-  @IsNumber()
-  standardHours?: number;
 
   @ApiProperty({ description: 'Tên lớp học phần' })
   @IsString()

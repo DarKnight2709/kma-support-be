@@ -48,13 +48,6 @@ export class TimetableEntity extends AuditableEntity {
   })
   studentCount!: number;
 
-  @Column({
-    name: 'theory_hours',
-    type: 'int',
-    default: 0,
-    comment: 'LL',
-  })
-  theoryHours!: number;
 
   @Column({
     name: 'crowd_class_coefficient',
@@ -124,6 +117,14 @@ export class TimetableEntity extends AuditableEntity {
     comment: 'Đã được thêm vào bảng quy chuẩn dự kiến',
   })
   isStandard!: boolean;
+
+
+  @Column({
+    type: 'text',
+    nullable: true,
+    comment: 'Ghi chú',
+  })
+  notes?: string;
 
   // Relations
   @OneToMany(() => TimeSlotEntity, (timeSlot) => timeSlot.timetable, {

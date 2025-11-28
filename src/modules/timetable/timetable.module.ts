@@ -12,6 +12,7 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { ExcelParserService } from './excel-parser.service';
 import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { TimetableService } from './timetable.service';
       UserEntity,
       StandardEntity,
     ]),
+    SettingsModule,
   ],
   controllers: [TimetableController],
   providers: [TimetableService, ExcelParserService],

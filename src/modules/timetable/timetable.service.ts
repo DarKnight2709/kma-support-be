@@ -32,6 +32,12 @@ import {
   TimetableUploadDto,
   UpdateTimetableDto,
 } from './timetable.dto';
+import { SettingsHelperService } from '../settings/settings-helper.service';
+import { CrowdedClassCoefficient } from '../settings/dto/crowded-class-coefficient.dto';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { calculateCrowdClassCoefficientWithConvention, extractEducationalSystem, getSemester } from 'src/shared/utils/utils';
+import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 
 @Injectable()
 export class TimetableService {
@@ -46,6 +52,7 @@ export class TimetableService {
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
   private async createWithManager(
@@ -326,7 +333,6 @@ export class TimetableService {
         className: true,
         semester: true,
         studentCount: true,
-        theoryHours: true,
         classType: true,
         crowdClassCoefficient: true,
         actualHours: true,
@@ -432,25 +438,12 @@ export class TimetableService {
     if (studentCount && studentCount !== timetable.studentCount) {
       timetable.studentCount = studentCount;
       // Update HSLĐ based on student count
-      switch (true) {
-        case studentCount >= 101:
-          timetable.crowdClassCoefficient = 1.5;
-          break;
-        case studentCount >= 81:
-          timetable.crowdClassCoefficient = 1.4;
-          break;
-        case studentCount >= 66:
-          timetable.crowdClassCoefficient = 1.3;
-          break;
-        case studentCount >= 51:
-          timetable.crowdClassCoefficient = 1.2;
-          break;
-        case studentCount >= 41:
-          timetable.crowdClassCoefficient = 1.1;
-          break;
-        default:
-          timetable.crowdClassCoefficient = 1;
-      }
+      const crowdClassCoefficientConvention =
+        await this.settingsHelperService.getCrowdedClassCoefficient();
+      timetable.crowdClassCoefficient =  calculateCrowdClassCoefficientWithConvention(
+        studentCount,
+        crowdClassCoefficientConvention,
+      );
     }
 
     // Batch check for academic year and course if needed
@@ -506,10 +499,17 @@ export class TimetableService {
       (studentCount && studentCount !== timetable.studentCount)
     ) {
       timetable.actualHours = actualHours || timetable.actualHours;
-      timetable.standardHours =
-        timetable.actualHours *
-        timetable.crowdClassCoefficient *
-        timetable.overtimeCoefficient;
+      // Kiểm tra null/undefined trước khi tính toán
+      if (
+        timetable.actualHours &&
+        timetable.crowdClassCoefficient &&
+        timetable.overtimeCoefficient
+      ) {
+        timetable.standardHours =
+          timetable.actualHours *
+          timetable.crowdClassCoefficient *
+          timetable.overtimeCoefficient;
+      }
     }
 
     // Update remaining fields
@@ -564,6 +564,21 @@ export class TimetableService {
       const courseMap = new Map(existingCourses.map((c) => [c.courseCode, c]));
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
 
+      // Pre-load educational systems và settings một lần (không load trong loop)
+      const [allEducationalSystems, overtimeCoefficientConvention, crowdClassCoefficientConvention] = await Promise.all([
+        manager.find(EducationalSystemEntity),
+        this.settingsHelperService.getOvertimeCoefficient(),
+        this.settingsHelperService.getCrowdedClassCoefficient(),
+      ]);
+
+      // Tạo map để tra cứu nhanh theo code
+      const educationalSystemMap = new Map<string, EducationalSystemEntity>();
+      allEducationalSystems.forEach((sys) => {
+        sys.code.forEach((code) => {
+          educationalSystemMap.set(code.toUpperCase(), sys);
+        });
+      });
+
       // Prepare entities to batch insert
       const coursesToInsert: CourseEntity[] = [];
       const yearsToInsert: AcademicYearEntity[] = [];
@@ -576,7 +591,7 @@ export class TimetableService {
       // Process each row
       for (const [index, item] of uploadDto.data.entries()) {
         try {
-          const semester = this.getSemester(item.startDate, item.endDate);
+          const semester = getSemester(item.startDate, item.endDate);
           const yearCode = this.extractSchoolYear(item.startDate);
           const classType = item.classType.toUpperCase();
 
@@ -603,16 +618,39 @@ export class TimetableService {
             yearMap.set(yearCode, year);
           }
 
+          const educationalSystem = extractEducationalSystem(item.className, educationalSystemMap);
+      
+          // Check detailTimeSlots có phần tử (đã có validation nhưng thêm check an toàn)
+          if (!item.detailTimeSlots || item.detailTimeSlots.length === 0) {
+            throw new Error('Chi tiết lịch học không được để trống');
+          }
+
+          const firstTimeSlot = item.detailTimeSlots[0];
+          const isWeekend = firstTimeSlot.dayOfWeek === DayOfWeek.SATURDAY || firstTimeSlot.dayOfWeek === DayOfWeek.SUNDAY;
+          const isOverTime = firstTimeSlot.timeSlot.includes('13');
+
+          // tính overtimeCoefficient
+          const overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(overtimeCoefficientConvention, educationalSystem?.educationLevels ?? EducationLevels.University, isWeekend, isOverTime);
+
+          // tính crowdClassCoefficient
+          const crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+            item.studentCount,
+            crowdClassCoefficientConvention,
+          );
+
+          // tính standardHours
+          const standardHours =
+            item.actualHours * crowdClassCoefficient * overtimeCoefficient;
+
           const createDto: CreateTimetableDto = {
             className: item.className,
             classType,
             semester,
             studentCount: item.studentCount,
-            theoryHours: item.theoryHours,
-            crowdClassCoefficient: item.crowdClassCoefficient,
+            crowdClassCoefficient,
             actualHours: item.actualHours,
-            overtimeCoefficient: item.overtimeCoefficient,
-            standardHours: item.standardHours,
+            overtimeCoefficient,
+            standardHours,
             lecturerName: item.lecturerName,
             startDate: item.startDate,
             endDate: item.endDate,
@@ -669,6 +707,27 @@ export class TimetableService {
     return results;
   }
 
+
+  private calculateOverTimeCoefficientWithConvention(
+    overTimeCoefficientConvention: any,
+    educationLevels: EducationLevels,
+    isWeekend: boolean,
+    isOverTime: boolean,
+  ): number {
+    let overtimeCoefficient = 0.0;
+    if(isWeekend || isOverTime) {
+      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
+    } else {
+      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].officeHours;
+    }
+
+    if(isWeekend && isOverTime) {
+      overtimeCoefficient *= overtimeCoefficient;
+    }
+    return overtimeCoefficient;
+  }
+
+
   private extractSchoolYear(startDate: string): string {
     const date = new Date(startDate);
     if (isNaN(date.getTime())) {
@@ -692,27 +751,7 @@ export class TimetableService {
     return `${startYear}-${endYear}`;
   }
 
-  private getSemester(startDateStr: string, endDateStr: string): KyHoc {
-    const startMonth = new Date(startDateStr).getMonth() + 1;
-    const endMonth = new Date(endDateStr).getMonth() + 1;
-
-    switch (true) {
-      case startMonth >= 8 && endMonth <= 10:
-        return KyHoc.KI_1_1;
-      case startMonth >= 10 && endMonth <= 12:
-        return KyHoc.KI_1_2;
-      case startMonth >= 1 && endMonth <= 4:
-        return KyHoc.KI_2_1;
-      case startMonth >= 4 && endMonth <= 7:
-        return KyHoc.KI_2_2;
-      case startMonth >= 8 && endMonth <= 12:
-        return KyHoc.KI_1_2;
-      case startMonth >= 1 && endMonth <= 7:
-        return KyHoc.KI_2_2;
-      default:
-        return KyHoc.KI_2_2;
-    }
-  }
+  
 
   async addToStandard(): Promise<{
     success: number;
@@ -768,7 +807,6 @@ export class TimetableService {
             semester: timetable.semester,
             classType: timetable.classType,
             studentCount: timetable.studentCount,
-            theoryHours: timetable.theoryHours,
             crowdClassCoefficient: timetable.crowdClassCoefficient,
             actualHours: timetable.actualHours,
             overtimeCoefficient: timetable.overtimeCoefficient,
