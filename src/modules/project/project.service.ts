@@ -2601,11 +2601,15 @@ export class ProjectService {
 
     // Nhóm theo educationalSystem.id
     const groupedMap = new Map<string, any>();
+    let projectBatch: number | null = null;
+    let academicYear: AcademicYearEntity | null | undefined = null;
 
     // Tính giờ cho first visiting lecturer (60% nếu có second lecturer, 100% nếu không)
     for (const project of lecturer.firstVisitingProjects || []) {
       if (!project.educationalSystem) continue;
 
+      projectBatch = project.projectBatch;
+      academicYear = project.academicYear;
       const eduSysId = project.educationalSystem.id;
       const baseHours = this.getProjectStandardHours(project.educationalSystem);
       const hours =
@@ -2630,6 +2634,8 @@ export class ProjectService {
     for (const project of lecturer.secondVisitingProjects || []) {
       if (!project.educationalSystem) continue;
 
+      projectBatch = project.projectBatch;
+      academicYear = project.academicYear;
       const eduSysId = project.educationalSystem.id;
       const baseHours = this.getProjectStandardHours(project.educationalSystem);
       const firstHours = Math.round(baseHours * 0.6 * 100) / 100;
@@ -2672,6 +2678,8 @@ export class ProjectService {
       code: lecturer.code,
       email: lecturer.email,
       phone: lecturer.phone,
+      projectBatch,
+      academicYear,
       position: lecturer.position,
       citizenId: lecturer.citizenId,
       citizenIdAddress: lecturer.citizenIdAddress,

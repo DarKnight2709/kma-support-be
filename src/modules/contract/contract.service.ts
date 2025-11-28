@@ -1,11 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import {
   ContractNumberEntity,
   ContractNumberType,
 } from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Repository } from 'typeorm';
 import {
   ContractToApproveDto,
@@ -818,11 +820,16 @@ export class ContractService {
 
     // Nhóm theo educationalSystem.id
     const groupedMap = new Map<string, any>();
+    // Thông tin kì học và năm học
+    let semester: KyHoc | null = null;
+    let academicYear: AcademicYearEntity | null | undefined = null;
 
     // Tính giờ cho first visiting lecturer (70% làm tròn 2 chữ số nếu có second lecturer, 100% nếu không)
     for (const standard of lecturer.firstVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
+      semester = standard.semester;
+      academicYear = standard.academicYear;
       const eduSysId = standard.educationalSystem.id;
       const hours = Number(standard.standardHours || 0);
       const adjustedHours =
@@ -847,6 +854,8 @@ export class ContractService {
     for (const standard of lecturer.secondVisitingStandards || []) {
       if (!standard.educationalSystem) continue;
 
+      semester = standard.semester;
+      academicYear = standard.academicYear;
       const eduSysId = standard.educationalSystem.id;
       const hours = Number(standard.standardHours || 0);
       // Second lecturer = Tổng - (First lecturer đã làm tròn)
@@ -893,6 +902,8 @@ export class ContractService {
       code: lecturer.code,
       email: lecturer.email,
       phone: lecturer.phone,
+      semester: semester,
+      academicYear: academicYear,
       position: lecturer.position,
       citizenId: lecturer.citizenId,
       citizenIdAddress: lecturer.citizenIdAddress,

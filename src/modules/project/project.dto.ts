@@ -813,6 +813,43 @@ export class ProjectContractNumberPreviewResponseDto {
   lecturers: LecturerProjectContractInfoDto[];
 }
 
+export class PreviewContractProjectDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsUUID()
+  visitingLecturerId: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  academicYearId: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+    required: true,
+  })
+  @IsUUID()
+  educationalSystemId: string;
+
+  @ApiProperty({
+    description: 'Đợt đồ án',
+    example: 1,
+    required: true,
+  })
+  @IsNotEmpty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectBatch: number;
+}
+
 export class ExportProjectContractsDto {
   @ApiProperty({
     description: 'Tại đâu xuất hợp đồng',

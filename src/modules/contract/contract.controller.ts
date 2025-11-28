@@ -23,6 +23,7 @@ import {
   ContractToApproveDto,
   ExpectedContractDto,
   ExportContractsDto,
+  PreviewContractDto,
 } from '../visiting-lecturer/visiting-lecturer.dto';
 import { ContractFormService } from './contract-form.service';
 import {
@@ -187,5 +188,16 @@ export class ContractController {
 
     archive.pipe(res);
     await archive.finalize();
+  }
+
+  @Get('preview-contract')
+  @Public()
+  @ApiOperation({ summary: 'Xem trước hợp đồng' })
+  async previewContracts(@Query() queryDto: PreviewContractDto) {
+    const response =
+      await this.contractFormService.generateAndUploadContractForLecturer(
+        queryDto,
+      );
+    return response;
   }
 }
