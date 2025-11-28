@@ -8,7 +8,6 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Public } from 'src/shared/decorators/public.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
@@ -63,14 +62,12 @@ export class SettingsController {
   }
 
   @Get('overtime-coefficient')
-  @Public()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số ngoài giờ giảng dạy' })
   findOvertimeCoefficient() {
     return this.settingsHelperService.getOvertimeCoefficient();
   }
 
   @Put('overtime-coefficient')
-  @Public()
   @ApiOperation({
     summary:
       'Cập nhật cấu hình hệ số ngoài giờ giảng dạy (tạo mới nếu chưa có)',
