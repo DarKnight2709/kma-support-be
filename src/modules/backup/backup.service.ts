@@ -224,6 +224,18 @@ export class BackupService {
         this.backupGateway.notifyBackupComplete(userId, backupId, {
           size: stats.size,
           backupId,
+          status: BackupStatus.COMPLETED,
+          fileSize: stats.size,
+          filePath: zipPath,
+          minioBucket: this.backupBucketName,
+          minioObjectKey: minioKey,
+          completedAt: new Date(),
+          metadata: {
+            ...backup.metadata,
+            backupFolderPath,
+            backupFolderName,
+            timestamp,
+          },
         });
       }
 
