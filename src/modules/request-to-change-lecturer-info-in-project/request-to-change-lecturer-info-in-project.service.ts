@@ -6,12 +6,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { RequestToChangeLecturerInfoInProjectEntity } from 'src/database/entities/request-to-change-lecturer-info-in-project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
 import { ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   ApprovalActionRequestToChangeLecturerInfoInProjectDto,
@@ -664,7 +663,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       const visitingLecturerByIdMap = new Map<string, VisitingLecturerEntity>();
 
       for (const user of users) {
-        const normalizedName = this.normalizeLecturerName(user.fullName);
+        const normalizedName = normalizeLecturerName(user.fullName);
         if (normalizedName) {
           userMap.set(normalizedName, user);
         }
@@ -672,7 +671,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       }
 
       for (const vl of visitingLecturers) {
-        const normalizedName = this.normalizeLecturerName(vl.fullName);
+        const normalizedName = normalizeLecturerName(vl.fullName);
         if (normalizedName) {
           visitingLecturerMap.set(normalizedName, vl);
         }
@@ -683,10 +682,10 @@ export class RequestToChangeLecturerInfoInProjectService {
         id: string;
         newLecturerName: string;
         lecturerAssignment: {
-          firstLecturerId?: string;
-          secondLecturerId?: string;
-          firstVisitingLecturerId?: string;
-          secondVisitingLecturerId?: string;
+          firstLecturerId: string | null;
+          secondLecturerId: string | null;
+          firstVisitingLecturerId: string | null;
+          secondVisitingLecturerId: string | null;
           isFirstVisitingLecturer: boolean;
           isSecondVisitingLecturer: boolean;
         };
@@ -703,11 +702,12 @@ export class RequestToChangeLecturerInfoInProjectService {
           continue;
         }
 
-        const lecturerAssignment = await this.assignLecturerIds(
+        const lecturerAssignment = assignLecturers(
           request.newLecturerName,
-          request.project.educationalSystem || null,
           userMap,
           visitingLecturerMap,
+          request.project.educationalSystem || undefined,
+          true,
         );
 
         const calculatedFacultyDepartmentId = this.resolveFacultyDepartmentId(
@@ -821,8 +821,8 @@ export class RequestToChangeLecturerInfoInProjectService {
 
   private resolveFacultyDepartmentId(
     assignment: {
-      firstLecturerId?: string;
-      firstVisitingLecturerId?: string;
+      firstLecturerId: string | null;
+      firstVisitingLecturerId: string | null;
     },
     userById: Map<string, UserEntity>,
     visitingById: Map<string, VisitingLecturerEntity>,
@@ -837,226 +837,5 @@ export class RequestToChangeLecturerInfoInProjectService {
     }
 
     return undefined;
-  }
-
-  private parseLecturerNames(lecturerName: string): string[] {
-    if (!lecturerName || lecturerName.trim() === '') {
-      return [];
-    }
-
-    const parts = lecturerName.split(/[;,+]/);
-    const result: string[] = [];
-
-    for (const part of parts) {
-      const trimmed = part.trim();
-      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
-        continue;
-      }
-
-      let name = trimmed.endsWith('(GVM)')
-        ? trimmed.substring(0, trimmed.length - 5).trim()
-        : trimmed;
-      name = this.removeNumberPrefix(name);
-      name = this.removeAcademicTitles(name);
-      name = this.normalizeLecturerName(name);
-
-      if (name) {
-        result.push(name);
-      }
-    }
-
-    return result;
-  }
-
-  private removeNumberPrefix(name: string): string {
-    if (!name) return name;
-    const numberPrefixPattern = /^\d+[.)]\s*/;
-    return name.replace(numberPrefixPattern, '').trim();
-  }
-
-  private removeAcademicTitles(name: string): string {
-    if (!name) return name;
-    const titlePattern =
-      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
-
-    let cleanedName = name;
-    let previousName = '';
-
-    while (cleanedName !== previousName) {
-      previousName = cleanedName;
-      cleanedName = cleanedName.replace(titlePattern, '').trim();
-    }
-
-    return cleanedName;
-  }
-
-  private normalizeLecturerName(name: string): string {
-    if (!name) return name;
-    let normalized = name.trim().replace(/^[,.\s]+|[,.\s]+$/g, '');
-    normalized = normalized.replace(/\s+/g, ' ');
-    return normalized;
-  }
-
-  private isNameMatch(abbreviatedName: string, fullName: string): boolean {
-    const abbr = abbreviatedName.toLowerCase().trim();
-    const full = fullName.toLowerCase().trim();
-
-    if (abbr === full) return true;
-
-    let abbrParts: string[];
-    if (abbr.includes('.')) {
-      const normalized = abbr
-        .replace(/\.\s*/g, '.')
-        .replace(/\./g, ' ')
-        .replace(/\s+/g, ' ');
-      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
-    } else {
-      abbrParts = abbr.split(/\s+/);
-    }
-
-    const fullParts = full.split(/\s+/);
-
-    if (abbrParts.length !== fullParts.length) return false;
-
-    for (let i = 0; i < abbrParts.length; i++) {
-      const abbrWord = abbrParts[i].toLowerCase();
-      const fullWord = fullParts[i].toLowerCase();
-
-      if (abbrWord.length === 1) {
-        if (fullWord[0] !== abbrWord[0]) {
-          return false;
-        }
-      } else {
-        if (abbrWord !== fullWord) {
-          return false;
-        }
-      }
-    }
-
-    return true;
-  }
-
-  private findLecturerByName(
-    name: string,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  ): {
-    user?: UserEntity;
-    visitingLecturer?: VisitingLecturerEntity;
-    isVisiting: boolean;
-  } {
-    const normalizedSearchName = this.normalizeLecturerName(name);
-
-    const visitingExactMatch = visitingLecturerMap.get(normalizedSearchName);
-    if (visitingExactMatch) {
-      return { visitingLecturer: visitingExactMatch, isVisiting: true };
-    }
-
-    const userExactMatch = userMap.get(normalizedSearchName);
-    if (userExactMatch) {
-      return { user: userExactMatch, isVisiting: false };
-    }
-
-    for (const [normalizedFullName, entity] of visitingLecturerMap.entries()) {
-      if (
-        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
-        this.isNameMatch(normalizedFullName, normalizedSearchName)
-      ) {
-        return { visitingLecturer: entity, isVisiting: true };
-      }
-    }
-
-    for (const [normalizedFullName, entity] of userMap.entries()) {
-      if (
-        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
-        this.isNameMatch(normalizedFullName, normalizedSearchName)
-      ) {
-        return { user: entity, isVisiting: false };
-      }
-    }
-
-    return { isVisiting: false };
-  }
-
-  private async assignLecturerIds(
-    lecturerName: string,
-    educationalSystem: EducationalSystemEntity | null,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  ): Promise<{
-    firstLecturerId?: string;
-    secondLecturerId?: string;
-    firstVisitingLecturerId?: string;
-    secondVisitingLecturerId?: string;
-    isFirstVisitingLecturer: boolean;
-    isSecondVisitingLecturer: boolean;
-  }> {
-    const result: {
-      firstLecturerId?: string;
-      secondLecturerId?: string;
-      firstVisitingLecturerId?: string;
-      secondVisitingLecturerId?: string;
-      isFirstVisitingLecturer: boolean;
-      isSecondVisitingLecturer: boolean;
-    } = {
-      isFirstVisitingLecturer: false,
-      isSecondVisitingLecturer: false,
-    };
-
-    if (
-      lecturerName &&
-      lecturerName.trim().toLowerCase() === 'giảng viên mời'
-    ) {
-      result.isFirstVisitingLecturer = true;
-      result.isSecondVisitingLecturer = true;
-      return result;
-    }
-
-    if (!lecturerName || lecturerName.trim() === '') {
-      return result;
-    }
-
-    const lecturers = this.parseLecturerNames(lecturerName);
-
-    const allowTwoLecturers =
-      educationalSystem &&
-      (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
-        educationalSystem.educationLevels === EducationLevels.PhdStudent);
-
-    if (lecturers.length > 0) {
-      const firstName = lecturers[0];
-      const found = this.findLecturerByName(
-        firstName,
-        userMap,
-        visitingLecturerMap,
-      );
-
-      if (found.isVisiting && found.visitingLecturer) {
-        result.firstVisitingLecturerId = found.visitingLecturer.id;
-        result.isFirstVisitingLecturer = true;
-      } else if (!found.isVisiting && found.user) {
-        result.firstLecturerId = found.user.id;
-        result.isFirstVisitingLecturer = false;
-      }
-    }
-
-    if (allowTwoLecturers && lecturers.length > 1) {
-      const secondName = lecturers[1];
-      const found = this.findLecturerByName(
-        secondName,
-        userMap,
-        visitingLecturerMap,
-      );
-
-      if (found.isVisiting && found.visitingLecturer) {
-        result.secondVisitingLecturerId = found.visitingLecturer.id;
-        result.isSecondVisitingLecturer = true;
-      } else if (!found.isVisiting && found.user) {
-        result.secondLecturerId = found.user.id;
-        result.isSecondVisitingLecturer = false;
-      }
-    }
-
-    return result;
   }
 }

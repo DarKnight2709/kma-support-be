@@ -1,11 +1,14 @@
 import { INestApplication, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { UserEntity } from 'src/database/entities/user.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
 import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { IRouteInfo } from '../types';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
+import { EducationLevels } from '../enums/education-levels.enum';
 import { KyHoc } from '../enums/semester.enum';
+import { IRouteInfo } from '../types';
 
 export function buildFullPath(...segments: string[]) {
   // 1. Lọc bỏ các segment không phải string hoặc rỗng
@@ -190,6 +193,368 @@ export function extractEducationalSystem(
   }
 
   return undefined;
+}
+
+/**
+ * Kiểm tra xem 2 tên có match không (xử lý viết tắt)
+ * VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
+ *     "H.T.Nam" match với "Hoàng Thanh Nam"
+ *     "Hoàng.T.Nam" match với "Hoàng Thanh Nam"
+ */
+export function isNameMatch(
+  abbreviatedName: string,
+  fullName: string,
+): boolean {
+  // Normalize cả 2 tên
+  const abbr = abbreviatedName.toLowerCase().trim();
+  const full = fullName.toLowerCase().trim();
+
+  // Nếu giống nhau hoàn toàn
+  if (abbr === full) return true;
+
+  // Split tên viết tắt - xử lý cả pattern có và không có khoảng trắng
+  // VD: "H.T.Nam" hoặc "H.T. Nam" hoặc "Hoàng.T.Nam"
+  let abbrParts: string[];
+  if (abbr.includes('.')) {
+    // Nếu có dấu chấm, split theo dấu chấm và khoảng trắng
+    // Replace multiple dots/spaces with single space, then split
+    const normalized = abbr
+      .replace(/\.\s*/g, '.') // Normalize ". " thành "."
+      .replace(/\./g, ' ') // Replace "." thành " "
+      .replace(/\s+/g, ' '); // Multiple spaces thành single space
+    abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
+  } else {
+    abbrParts = abbr.split(/\s+/);
+  }
+
+  // Split tên đầy đủ
+  const fullParts = full.split(/\s+/);
+
+  // Nếu số từ khác nhau thì không match
+  if (abbrParts.length !== fullParts.length) return false;
+
+  // Kiểm tra từng từ
+  for (let i = 0; i < abbrParts.length; i++) {
+    const abbrWord = abbrParts[i].toLowerCase();
+    const fullWord = fullParts[i].toLowerCase();
+
+    // Nếu là chữ viết tắt (1 ký tự) thì chỉ cần check ký tự đầu
+    if (abbrWord.length === 1) {
+      if (fullWord[0] !== abbrWord[0]) {
+        return false;
+      }
+    } else {
+      // Nếu không phải viết tắt thì phải giống nhau
+      if (abbrWord !== fullWord) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Normalize tên giảng viên: loại bỏ dấu thừa, khoảng trắng thừa
+ * VD: " Nguyễn Văn A, " => "Nguyễn Văn A"
+ */
+export function normalizeLecturerName(name: string): string {
+  if (!name) return name;
+
+  // Loại bỏ dấu phẩy, chấm, khoảng trắng ở đầu và cuối
+  let normalized = name.trim().replace(/^[,.\s]+|[,.\s]+$/g, '');
+
+  // Loại bỏ nhiều khoảng trắng liên tiếp thành 1 khoảng trắng
+  normalized = normalized.replace(/\s+/g, ' ');
+
+  return normalized;
+}
+
+/**
+ * Parse tên giảng viên từ chuỗi lecturerName
+ * Có thể có 1 hoặc 2 giảng viên, cách nhau bằng dấu ; hoặc ,
+ * Nếu kết thúc bằng "(GVM)" thì là giảng viên mời
+ * Loại bỏ học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
+ * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
+ */
+export function parseLecturerNames(
+  lecturerName: string,
+): Array<{ name: string; isVisiting: boolean }> {
+  if (!lecturerName || lecturerName.trim() === '') {
+    return [];
+  }
+
+  // Split by ; or ,
+  const parts = lecturerName.split(/[;,+]/);
+  const result: Array<{ name: string; isVisiting: boolean }> = [];
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
+      continue;
+    }
+
+    const isVisiting = trimmed.endsWith('(GVM)');
+    let name = isVisiting
+      ? trimmed.substring(0, trimmed.length - 5).trim()
+      : trimmed;
+
+    // Loại bỏ số thứ tự ở đầu tên
+    name = removeNumberPrefix(name);
+
+    // Loại bỏ học hàm/học vị
+    name = removeAcademicTitles(name);
+
+    // Normalize tên (loại bỏ dấu thừa)
+    name = normalizeLecturerName(name);
+
+    if (name) {
+      result.push({ name, isVisiting });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Loại bỏ số thứ tự ở đầu tên
+ * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
+ *     "10. Trần Thị B" => "Trần Thị B"
+ *     "1) Lê Văn C" => "Lê Văn C"
+ */
+export function removeNumberPrefix(name: string): string {
+  if (!name) return name;
+
+  // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
+  const numberPrefixPattern = /^\d+[.)]\s*/;
+
+  return name.replace(numberPrefixPattern, '').trim();
+}
+
+/**
+ * Loại bỏ học hàm/học vị khỏi tên giảng viên
+ * VD: "TS. Nguyễn Văn A" => "Nguyễn Văn A"
+ *     "GS.TS. Trần Thị B" => "Trần Thị B"
+ */
+export function removeAcademicTitles(name: string): string {
+  if (!name) return name;
+
+  // Danh sách các học hàm/học vị phổ biến
+  // Pattern: bắt đầu với học hàm/học vị, theo sau bởi dấu cách hoặc không có gì
+  const titlePattern =
+    /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+
+  // Loại bỏ tất cả các học hàm/học vị ở đầu (có thể có nhiều)
+  let cleanedName = name;
+  let previousName = '';
+
+  // Lặp cho đến khi không còn học hàm/học vị nào ở đầu
+  while (cleanedName !== previousName) {
+    previousName = cleanedName;
+    cleanedName = cleanedName.replace(titlePattern, '').trim();
+  }
+
+  return cleanedName;
+}
+
+/**
+ * Tìm giảng viên với tên có thể viết tắt
+ * VD: "Hoàng Thanh Nam" có thể match với "Hoàng.T. Nam", "H.T. Nam"
+ * Map key đã được normalize, nên cần so sánh cả chiều ngược lại
+ */
+export function findLecturerByName(
+  name: string,
+  userMap: Map<string, UserEntity>,
+  visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+  isVisiting: boolean,
+): { user?: UserEntity; visitingLecturer?: VisitingLecturerEntity } {
+  const targetMap = isVisiting ? visitingLecturerMap : userMap;
+
+  // Normalize tên tìm kiếm
+  const normalizedSearchName = normalizeLecturerName(name);
+
+  // 1. Thử exact match trước
+  const exactMatch = targetMap.get(normalizedSearchName);
+  if (exactMatch) {
+    return isVisiting
+      ? { visitingLecturer: exactMatch as VisitingLecturerEntity }
+      : { user: exactMatch as UserEntity };
+  }
+
+  // 2. Thử tìm với pattern viết tắt
+  // VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
+  // VD: "Hoàng Thanh Nam" match với "Hoàng.T. Nam" (reverse)
+  for (const [normalizedFullName, entity] of targetMap.entries()) {
+    // So sánh 2 chiều vì không biết tên nào viết tắt
+    if (
+      isNameMatch(normalizedSearchName, normalizedFullName) ||
+      isNameMatch(normalizedFullName, normalizedSearchName)
+    ) {
+      return isVisiting
+        ? { visitingLecturer: entity as VisitingLecturerEntity }
+        : { user: entity as UserEntity };
+    }
+  }
+
+  return {};
+}
+
+/**
+ * Gán giảng viên vào first và second
+ * Logic:
+ * - Nếu lecturerName = "Giảng viên mời" → isFirstVisitingLecturer = true
+ * - Nếu hệ đào tạo là Cao học hoặc Nghiên cứu sinh → Cho phép 2 giảng viên
+ * - Nếu hệ khác → Chỉ lấy giảng viên đầu tiên
+ */
+export function assignLecturers(
+  lecturerName: string | undefined,
+  userMap: Map<string, UserEntity>,
+  visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+  educationalSystem?: EducationalSystemEntity,
+  allowTwoLecturersOverride?: boolean,
+): {
+  firstLecturerId: string | null;
+  firstVisitingLecturerId: string | null;
+  isFirstVisitingLecturer: boolean;
+  secondLecturerId: string | null;
+  secondVisitingLecturerId: string | null;
+  isSecondVisitingLecturer: boolean;
+  firstFacultyDepartmentId: string | null;
+  secondFacultyDepartmentId: string | null;
+} {
+  const result = {
+    firstLecturerId: null as string | null,
+    firstVisitingLecturerId: null as string | null,
+    isFirstVisitingLecturer: false,
+    secondLecturerId: null as string | null,
+    secondVisitingLecturerId: null as string | null,
+    isSecondVisitingLecturer: false,
+    firstFacultyDepartmentId: null as string | null,
+    secondFacultyDepartmentId: null as string | null,
+  };
+
+  // Trường hợp đặc biệt: "Giảng viên mời"
+  if (lecturerName && lecturerName.trim().toLowerCase() === 'giảng viên mời') {
+    result.isFirstVisitingLecturer = true;
+    result.isSecondVisitingLecturer = true;
+    return result;
+  }
+
+  if (!lecturerName || lecturerName.trim() === '') {
+    return result;
+  }
+
+  const lecturers = parseLecturerNames(lecturerName);
+
+  // Kiểm tra xem có cho phép 2 giảng viên không
+  let allowTwoLecturers =
+    educationalSystem &&
+    (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
+      educationalSystem.educationLevels === EducationLevels.PhdStudent);
+
+  // Ghi đè nếu có tham số truyền vào
+  if (allowTwoLecturersOverride !== undefined) {
+    allowTwoLecturers = allowTwoLecturersOverride;
+  }
+
+  // Assign first lecturer
+  if (lecturers.length > 0) {
+    const first = lecturers[0];
+    const found = findLecturerByName(
+      first.name,
+      userMap,
+      visitingLecturerMap,
+      first.isVisiting,
+    );
+
+    if (first.isVisiting && found.visitingLecturer) {
+      result.firstVisitingLecturerId = found.visitingLecturer.id;
+      result.isFirstVisitingLecturer = true;
+      result.firstFacultyDepartmentId =
+        found.visitingLecturer.facultyDepartmentId || null;
+    } else if (!first.isVisiting && found.user) {
+      result.firstLecturerId = found.user.id;
+      result.isFirstVisitingLecturer = false;
+      result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
+    }
+  }
+
+  // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
+  if (allowTwoLecturers && lecturers.length > 1) {
+    const second = lecturers[1];
+    const found = findLecturerByName(
+      second.name,
+      userMap,
+      visitingLecturerMap,
+      second.isVisiting,
+    );
+
+    if (second.isVisiting && found.visitingLecturer) {
+      result.secondVisitingLecturerId = found.visitingLecturer.id;
+      result.isSecondVisitingLecturer = true;
+      result.secondFacultyDepartmentId =
+        found.visitingLecturer.facultyDepartmentId || null;
+    } else if (!second.isVisiting && found.user) {
+      result.secondLecturerId = found.user.id;
+      result.isSecondVisitingLecturer = false;
+      result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Parse danh sách giảng viên được phép từ lecturerName (TKB)
+ * Return: Danh sách tên giảng viên đã được normalize
+ */
+export function parseAllowedLecturers(
+  lecturerName: string | undefined,
+): Array<{ name: string; isVisiting: boolean }> {
+  if (
+    !lecturerName ||
+    lecturerName.trim() === '' ||
+    lecturerName.trim().toLowerCase() === 'giảng viên mời'
+  ) {
+    // Nếu là "Giảng viên mời" thì cho phép tất cả
+    return [];
+  }
+
+  return parseLecturerNames(lecturerName);
+}
+
+/**
+ * Kiểm tra xem giảng viên có trong danh sách allowed không
+ * Sử dụng fuzzy matching để so sánh tên
+ */
+export function isLecturerAllowed(
+  lecturerFullName: string,
+  allowedLecturers: Array<{ name: string; isVisiting: boolean }>,
+  isVisiting: boolean,
+): boolean {
+  // Nếu danh sách rỗng (TKB = "Giảng viên mời") thì cho phép tất cả
+  if (allowedLecturers.length === 0) {
+    return true;
+  }
+
+  const normalizedFullName = normalizeLecturerName(lecturerFullName);
+
+  for (const allowed of allowedLecturers) {
+    // Kiểm tra loại giảng viên phải match
+    if (allowed.isVisiting !== isVisiting) {
+      continue;
+    }
+
+    // So sánh tên với fuzzy matching (2 chiều)
+    if (
+      isNameMatch(normalizedFullName, allowed.name) ||
+      isNameMatch(allowed.name, normalizedFullName)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function calculateCrowdClassCoefficientWithConvention(

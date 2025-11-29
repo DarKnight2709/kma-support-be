@@ -19,6 +19,7 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
+import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, EntityManager, ILike, Repository } from 'typeorm';
 import {
   ApprovalActionProjectDto,
@@ -386,23 +387,22 @@ export class ProjectService {
 
       // Tạo map với key là fullName đã normalize để tìm kiếm nhanh hơn
       const userMap = new Map(
-        users.map((u) => [this.normalizeInstructorName(u.fullName), u]),
+        users.map((u) => [normalizeLecturerName(u.fullName), u]),
       );
       const visitingLecturerMap = new Map(
-        visitingLecturers.map((v) => [
-          this.normalizeInstructorName(v.fullName),
-          v,
-        ]),
+        visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]),
       );
 
       // Process each row
       for (const [index, item] of uploadDto.data.entries()) {
         try {
           // Parse và gán giảng viên tự động
-          const instructorInfo = this.assignInstructors(
+          const instructorInfo = assignLecturers(
             item.instructorName,
             userMap,
             visitingLecturerMap,
+            undefined,
+            true,
           );
 
           // Tự động lấy khoa từ GVHD 1 (giảng viên hướng dẫn chính)
@@ -581,13 +581,10 @@ export class ProjectService {
         ]);
 
         userMap = new Map(
-          users.map((u) => [this.normalizeInstructorName(u.fullName), u]),
+          users.map((u) => [normalizeLecturerName(u.fullName), u]),
         );
         visitingLecturerMap = new Map(
-          visitingLecturers.map((v) => [
-            this.normalizeInstructorName(v.fullName),
-            v,
-          ]),
+          visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]),
         );
       }
 
@@ -605,10 +602,12 @@ export class ProjectService {
             userMap &&
             visitingLecturerMap
           ) {
-            const instructorInfo = this.assignInstructors(
+            const instructorInfo = assignLecturers(
               project.instructorName,
               userMap,
               visitingLecturerMap,
+              undefined,
+              true,
             );
 
             project.firstLecturerId = instructorInfo.firstLecturerId;
@@ -747,272 +746,6 @@ export class ProjectService {
 
       return results;
     });
-  }
-
-  /**
-   * Parse tên giảng viên từ chuỗi instructorName
-   * Có thể có 1 hoặc 2 giảng viên, cách nhau bằng dấu ; hoặc ,
-   * Loại bỏ (GVM), số thứ tự, học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
-   * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
-   * Trả về chỉ tên đã chuẩn hóa để tìm trong cả giảng viên mời và cơ hữu
-   */
-  private parseInstructorNames(instructorName: string): Array<string> {
-    if (!instructorName || instructorName.trim() === '') {
-      return [];
-    }
-
-    // Split by ; or ,
-    const parts = instructorName.split(/[;,+]/);
-    const result: string[] = [];
-
-    for (const part of parts) {
-      const trimmed = part.trim();
-      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
-        continue;
-      }
-
-      // Loại bỏ (GVM) nếu có
-      let name = trimmed.endsWith('(GVM)')
-        ? trimmed.substring(0, trimmed.length - 5).trim()
-        : trimmed;
-
-      // Loại bỏ số thứ tự ở đầu (VD: "1. ", "2. ", "10. ")
-      name = this.removeNumberPrefix(name);
-
-      // Loại bỏ học hàm/học vị
-      name = this.removeAcademicTitles(name);
-
-      // Normalize tên (loại bỏ dấu thừa)
-      name = this.normalizeInstructorName(name);
-
-      if (name) {
-        result.push(name);
-      }
-    }
-
-    return result;
-  }
-
-  /**
-   * Loại bỏ số thứ tự ở đầu tên
-   * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
-   *     "10. Trần Thị B" => "Trần Thị B"
-   *     "1) Lê Văn C" => "Lê Văn C"
-   */
-  private removeNumberPrefix(name: string): string {
-    if (!name) return name;
-
-    // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
-    const numberPrefixPattern = /^\d+[.)]\s*/;
-
-    return name.replace(numberPrefixPattern, '').trim();
-  }
-
-  /**
-   * Loại bỏ học hàm/học vị khỏi tên giảng viên
-   */
-  private removeAcademicTitles(name: string): string {
-    if (!name) return name;
-
-    const titlePattern =
-      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
-
-    let cleanedName = name;
-    let previousName = '';
-
-    while (cleanedName !== previousName) {
-      previousName = cleanedName;
-      cleanedName = cleanedName.replace(titlePattern, '').trim();
-    }
-
-    return cleanedName;
-  }
-
-  /**
-   * Normalize tên giảng viên: loại bỏ dấu thừa, khoảng trắng thừa
-   */
-  private normalizeInstructorName(name: string): string {
-    if (!name) return name;
-
-    let normalized = name.trim().replace(/^[,.\s]+|[,.\s]+$/g, '');
-    normalized = normalized.replace(/\s+/g, ' ');
-
-    return normalized;
-  }
-
-  /**
-   * Tìm giảng viên với tên có thể viết tắt
-   * Tìm trong CẢ giảng viên mời VÀ giảng viên cơ hữu
-   * Ưu tiên tìm trong giảng viên mời trước
-   */
-  private findInstructorByName(
-    name: string,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  ): {
-    user?: UserEntity;
-    visitingLecturer?: VisitingLecturerEntity;
-    isVisiting: boolean;
-  } {
-    const normalizedSearchName = this.normalizeInstructorName(name);
-
-    // 1. Thử tìm trong giảng viên mời trước (exact match)
-    const visitingExactMatch = visitingLecturerMap.get(normalizedSearchName);
-    if (visitingExactMatch) {
-      return { visitingLecturer: visitingExactMatch, isVisiting: true };
-    }
-
-    // 2. Thử tìm trong giảng viên cơ hữu (exact match)
-    const userExactMatch = userMap.get(normalizedSearchName);
-    if (userExactMatch) {
-      return { user: userExactMatch, isVisiting: false };
-    }
-
-    // 3. Thử tìm với pattern viết tắt trong giảng viên mời
-    for (const [normalizedFullName, entity] of visitingLecturerMap.entries()) {
-      if (
-        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
-        this.isNameMatch(normalizedFullName, normalizedSearchName)
-      ) {
-        return { visitingLecturer: entity, isVisiting: true };
-      }
-    }
-
-    // 4. Thử tìm với pattern viết tắt trong giảng viên cơ hữu
-    for (const [normalizedFullName, entity] of userMap.entries()) {
-      if (
-        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
-        this.isNameMatch(normalizedFullName, normalizedSearchName)
-      ) {
-        return { user: entity, isVisiting: false };
-      }
-    }
-
-    // Không tìm thấy
-    return { isVisiting: false };
-  }
-
-  /**
-   * Kiểm tra xem 2 tên có match không (xử lý viết tắt)
-   */
-  private isNameMatch(abbreviatedName: string, fullName: string): boolean {
-    const abbr = abbreviatedName.toLowerCase().trim();
-    const full = fullName.toLowerCase().trim();
-
-    if (abbr === full) return true;
-
-    let abbrParts: string[];
-    if (abbr.includes('.')) {
-      const normalized = abbr
-        .replace(/\.\s*/g, '.')
-        .replace(/\./g, ' ')
-        .replace(/\s+/g, ' ');
-      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
-    } else {
-      abbrParts = abbr.split(/\s+/);
-    }
-
-    const fullParts = full.split(/\s+/);
-
-    if (abbrParts.length !== fullParts.length) return false;
-
-    for (let i = 0; i < abbrParts.length; i++) {
-      const abbrWord = abbrParts[i].toLowerCase();
-      const fullWord = fullParts[i].toLowerCase();
-
-      if (abbrWord.length === 1) {
-        if (fullWord[0] !== abbrWord[0]) {
-          return false;
-        }
-      } else {
-        if (abbrWord !== fullWord) {
-          return false;
-        }
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * Gán giảng viên vào first và second
-   * Cho phép tối đa 2 giảng viên
-   * Tìm trong CẢ giảng viên mời VÀ giảng viên cơ hữu
-   */
-  private assignInstructors(
-    instructorName: string | undefined,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  ): {
-    firstLecturerId: string | null;
-    firstVisitingLecturerId: string | null;
-    isFirstVisitingLecturer: boolean;
-    secondLecturerId: string | null;
-    secondVisitingLecturerId: string | null;
-    isSecondVisitingLecturer: boolean;
-  } {
-    const result = {
-      firstLecturerId: null as string | null,
-      firstVisitingLecturerId: null as string | null,
-      isFirstVisitingLecturer: false,
-      secondLecturerId: null as string | null,
-      secondVisitingLecturerId: null as string | null,
-      isSecondVisitingLecturer: false,
-    };
-
-    // Trường hợp đặc biệt: "Giảng viên mời"
-    if (
-      instructorName &&
-      instructorName.trim().toLowerCase() === 'giảng viên mời'
-    ) {
-      result.isFirstVisitingLecturer = true;
-      result.isSecondVisitingLecturer = true;
-      return result;
-    }
-
-    if (!instructorName || instructorName.trim() === '') {
-      return result;
-    }
-
-    const instructorNames = this.parseInstructorNames(instructorName);
-
-    // Assign first instructor
-    if (instructorNames.length > 0) {
-      const firstName = instructorNames[0];
-      const found = this.findInstructorByName(
-        firstName,
-        userMap,
-        visitingLecturerMap,
-      );
-
-      if (found.isVisiting && found.visitingLecturer) {
-        result.firstVisitingLecturerId = found.visitingLecturer.id;
-        result.isFirstVisitingLecturer = true;
-      } else if (!found.isVisiting && found.user) {
-        result.firstLecturerId = found.user.id;
-        result.isFirstVisitingLecturer = false;
-      }
-    }
-
-    // Assign second instructor
-    if (instructorNames.length > 1) {
-      const secondName = instructorNames[1];
-      const found = this.findInstructorByName(
-        secondName,
-        userMap,
-        visitingLecturerMap,
-      );
-
-      if (found.isVisiting && found.visitingLecturer) {
-        result.secondVisitingLecturerId = found.visitingLecturer.id;
-        result.isSecondVisitingLecturer = true;
-      } else if (!found.isVisiting && found.user) {
-        result.secondLecturerId = found.user.id;
-        result.isSecondVisitingLecturer = false;
-      }
-    }
-
-    return result;
   }
 
   // ============ APPROVAL WORKFLOW METHODS ============
