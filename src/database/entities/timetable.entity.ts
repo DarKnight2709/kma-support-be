@@ -48,7 +48,6 @@ export class TimetableEntity extends AuditableEntity {
   })
   studentCount!: number;
 
-
   @Column({
     name: 'crowd_class_coefficient',
     type: 'decimal',
@@ -117,7 +116,6 @@ export class TimetableEntity extends AuditableEntity {
     comment: 'Đã được thêm vào bảng quy chuẩn dự kiến',
   })
   isStandard!: boolean;
-
 
   @Column({
     type: 'text',

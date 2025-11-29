@@ -8,12 +8,19 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { CreateStandardDto } from 'src/modules/standard/standard.dto';
-import { KyHoc } from 'src/shared/enums/semester.enum';
+import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import {
+  calculateCrowdClassCoefficientWithConvention,
+  extractEducationalSystem,
+  getSemester,
+} from 'src/shared/utils/utils';
 import {
   DataSource,
   EntityManager,
@@ -24,6 +31,7 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
   CreateTimetableDto,
   TimetableConflictCheckDto,
@@ -32,12 +40,6 @@ import {
   TimetableUploadDto,
   UpdateTimetableDto,
 } from './timetable.dto';
-import { SettingsHelperService } from '../settings/settings-helper.service';
-import { CrowdedClassCoefficient } from '../settings/dto/crowded-class-coefficient.dto';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { calculateCrowdClassCoefficientWithConvention, extractEducationalSystem, getSemester } from 'src/shared/utils/utils';
-import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 
 @Injectable()
 export class TimetableService {
@@ -440,10 +442,11 @@ export class TimetableService {
       // Update HSLĐ based on student count
       const crowdClassCoefficientConvention =
         await this.settingsHelperService.getCrowdedClassCoefficient();
-      timetable.crowdClassCoefficient =  calculateCrowdClassCoefficientWithConvention(
-        studentCount,
-        crowdClassCoefficientConvention,
-      );
+      timetable.crowdClassCoefficient =
+        calculateCrowdClassCoefficientWithConvention(
+          studentCount,
+          crowdClassCoefficientConvention,
+        );
     }
 
     // Batch check for academic year and course if needed
@@ -565,7 +568,11 @@ export class TimetableService {
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
 
       // Pre-load educational systems và settings một lần (không load trong loop)
-      const [allEducationalSystems, overtimeCoefficientConvention, crowdClassCoefficientConvention] = await Promise.all([
+      const [
+        allEducationalSystems,
+        overtimeCoefficientConvention,
+        crowdClassCoefficientConvention,
+      ] = await Promise.all([
         manager.find(EducationalSystemEntity),
         this.settingsHelperService.getOvertimeCoefficient(),
         this.settingsHelperService.getCrowdedClassCoefficient(),
@@ -618,25 +625,41 @@ export class TimetableService {
             yearMap.set(yearCode, year);
           }
 
-          const educationalSystem = extractEducationalSystem(item.className, educationalSystemMap);
-      
+          const educationalSystem = extractEducationalSystem(
+            item.className,
+            educationalSystemMap,
+          );
+
           // Check detailTimeSlots có phần tử (đã có validation nhưng thêm check an toàn)
           if (!item.detailTimeSlots || item.detailTimeSlots.length === 0) {
             throw new Error('Chi tiết lịch học không được để trống');
           }
 
           const firstTimeSlot = item.detailTimeSlots[0];
-          const isWeekend = firstTimeSlot.dayOfWeek === DayOfWeek.SATURDAY || firstTimeSlot.dayOfWeek === DayOfWeek.SUNDAY;
-          const isOverTime = firstTimeSlot.timeSlot.includes('13');
+          const isWeekend =
+            firstTimeSlot.dayOfWeek === DayOfWeek.SATURDAY ||
+            firstTimeSlot.dayOfWeek === DayOfWeek.SUNDAY;
+
+          const arr = ['13', '14', '15', '16'];
+          const isOverTime = arr.some((t) =>
+            firstTimeSlot.timeSlot.includes(t),
+          );
 
           // tính overtimeCoefficient
-          const overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(overtimeCoefficientConvention, educationalSystem?.educationLevels ?? EducationLevels.University, isWeekend, isOverTime);
+          const overtimeCoefficient =
+            this.calculateOverTimeCoefficientWithConvention(
+              overtimeCoefficientConvention,
+              educationalSystem?.educationLevels ?? EducationLevels.University,
+              isWeekend,
+              isOverTime,
+            );
 
           // tính crowdClassCoefficient
-          const crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
-            item.studentCount,
-            crowdClassCoefficientConvention,
-          );
+          const crowdClassCoefficient =
+            calculateCrowdClassCoefficientWithConvention(
+              item.studentCount,
+              crowdClassCoefficientConvention,
+            );
 
           // tính standardHours
           const standardHours =
@@ -707,7 +730,6 @@ export class TimetableService {
     return results;
   }
 
-
   private calculateOverTimeCoefficientWithConvention(
     overTimeCoefficientConvention: any,
     educationLevels: EducationLevels,
@@ -715,18 +737,19 @@ export class TimetableService {
     isOverTime: boolean,
   ): number {
     let overtimeCoefficient = 0.0;
-    if(isWeekend || isOverTime) {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
+    if (isWeekend || isOverTime) {
+      overtimeCoefficient =
+        overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
     } else {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].officeHours;
+      overtimeCoefficient =
+        overTimeCoefficientConvention[educationLevels].officeHours;
     }
 
-    if(isWeekend && isOverTime) {
+    if (isWeekend && isOverTime) {
       overtimeCoefficient *= overtimeCoefficient;
     }
     return overtimeCoefficient;
   }
-
 
   private extractSchoolYear(startDate: string): string {
     const date = new Date(startDate);
@@ -750,8 +773,6 @@ export class TimetableService {
 
     return `${startYear}-${endYear}`;
   }
-
-  
 
   async addToStandard(): Promise<{
     success: number;

@@ -42,7 +42,6 @@ export class CreateStandardDto {
   @Min(0)
   studentCount?: number;
 
-
   @ApiPropertyOptional({ description: 'Hệ số lớp đông' })
   @IsOptional()
   @IsNumber()
@@ -113,7 +112,7 @@ export class UpdateStandardDto extends PartialType(
     'standardHours',
     'detailTimeSlots',
     'overtimeCoefficient',
-    'lecturerName'
+    'lecturerName',
   ] as const),
 ) {}
 

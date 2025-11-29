@@ -15,6 +15,11 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
+  calculateCrowdClassCoefficientWithConvention,
+  extractEducationalSystem,
+  getSemester,
+} from 'src/shared/utils/utils';
+import {
   DataSource,
   EntityManager,
   ILike,
@@ -24,6 +29,7 @@ import {
   Not,
   Repository,
 } from 'typeorm';
+import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
   ApprovalActionDto,
   CreateStandardDto,
@@ -36,9 +42,6 @@ import {
   UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
-import { SettingsHelperService } from '../settings/settings-helper.service';
-import { extractEducationalSystem, getSemester } from 'src/shared/utils/utils';
-import { calculateCrowdClassCoefficientWithConvention } from 'src/shared/utils/utils';
 @Injectable()
 export class StandardService {
   constructor(
@@ -104,13 +107,18 @@ export class StandardService {
     }
 
     // Calculate crowdClassCoefficient if not provided but studentCount is available
-    if (!standardData.crowdClassCoefficient && standardData.studentCount && standardData.studentCount > 0) {
+    if (
+      !standardData.crowdClassCoefficient &&
+      standardData.studentCount &&
+      standardData.studentCount > 0
+    ) {
       const crowdClassCoefficientConvention =
         await this.settingsHelperService.getCrowdedClassCoefficient();
-      standardData.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
-        standardData.studentCount,
-        crowdClassCoefficientConvention,
-      );
+      standardData.crowdClassCoefficient =
+        calculateCrowdClassCoefficientWithConvention(
+          standardData.studentCount,
+          crowdClassCoefficientConvention,
+        );
     }
 
     // Calculate standardHours if all required fields are present
@@ -336,11 +344,12 @@ export class StandardService {
       standard.studentCount = studentCount;
       // Update HSLĐ based on student count
       const crowdClassCoefficientConvention =
-      await this.settingsHelperService.getCrowdedClassCoefficient();
-      standard.crowdClassCoefficient =  calculateCrowdClassCoefficientWithConvention(
-        studentCount,
-        crowdClassCoefficientConvention,
-      );
+        await this.settingsHelperService.getCrowdedClassCoefficient();
+      standard.crowdClassCoefficient =
+        calculateCrowdClassCoefficientWithConvention(
+          studentCount,
+          crowdClassCoefficientConvention,
+        );
     }
 
     // Batch check for academic year and course if needed
@@ -888,10 +897,11 @@ export class StandardService {
           let standardHours: number | undefined;
 
           if (item.studentCount && item.studentCount > 0) {
-            crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
-              item.studentCount,
-              crowdClassCoefficientConvention,
-            );
+            crowdClassCoefficient =
+              calculateCrowdClassCoefficientWithConvention(
+                item.studentCount,
+                crowdClassCoefficientConvention,
+              );
           }
 
           // Calculate standardHours if all required fields are present
@@ -903,7 +913,9 @@ export class StandardService {
             item.overtimeCoefficient > 0
           ) {
             standardHours =
-              item.actualHours * crowdClassCoefficient * item.overtimeCoefficient;
+              item.actualHours *
+              crowdClassCoefficient *
+              item.overtimeCoefficient;
           }
 
           const createDto: CreateStandardDto = {
@@ -1067,7 +1079,6 @@ export class StandardService {
     // Default to KI_1_1 if cannot parse
     return KyHoc.KI_1_1;
   }
-
 
   /**
    * Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức
@@ -1523,8 +1534,6 @@ export class StandardService {
 
     return result;
   }
-
- 
 
   /**
    * Parse danh sách giảng viên được phép từ lecturerName (TKB)

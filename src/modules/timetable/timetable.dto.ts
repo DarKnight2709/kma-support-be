@@ -70,7 +70,6 @@ export class CreateTimetableDto {
   @Min(0)
   studentCount!: number;
 
-
   @ApiProperty({ description: 'Hệ số lớp đông' })
   @IsNumber()
   @Min(1)
@@ -135,7 +134,7 @@ export class UpdateTimetableDto extends PartialType(
     'standardHours',
     'detailTimeSlots',
     'overtimeCoefficient',
-    'lecturerName'
+    'lecturerName',
   ] as const),
 ) {}
 

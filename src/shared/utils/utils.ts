@@ -135,17 +135,16 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
   return routes;
 }
 
-
- /**
-   * Trích xuất educational system entity từ className
-   * VD: "An toàn cho IoT-2-24 (CHAT1101)" => tìm hệ đào tạo có code "CHAT1101", "CHAT", "CH", hoặc "C"
-   *     "Khóa học (A20C8D701)_103" => tìm "A20C8D701"
-   *     "Môn học (Bồi dưỡng cho ATB01)" => tìm "ATB01"
-   *     "Giáo dục thể chất 5-1-25 (C8D701)-bóng đá" => tìm "C8D701"
-   * Ưu tiên khớp chính xác nhất (CHAT1101 > CHAT > CH > C)
-   * @returns EducationalSystemEntity nếu tìm thấy, undefined nếu không tìm thấy
-   */
- export function extractEducationalSystem(
+/**
+ * Trích xuất educational system entity từ className
+ * VD: "An toàn cho IoT-2-24 (CHAT1101)" => tìm hệ đào tạo có code "CHAT1101", "CHAT", "CH", hoặc "C"
+ *     "Khóa học (A20C8D701)_103" => tìm "A20C8D701"
+ *     "Môn học (Bồi dưỡng cho ATB01)" => tìm "ATB01"
+ *     "Giáo dục thể chất 5-1-25 (C8D701)-bóng đá" => tìm "C8D701"
+ * Ưu tiên khớp chính xác nhất (CHAT1101 > CHAT > CH > C)
+ * @returns EducationalSystemEntity nếu tìm thấy, undefined nếu không tìm thấy
+ */
+export function extractEducationalSystem(
   className: string,
   educationalSystemMap: Map<string, EducationalSystemEntity>,
 ): EducationalSystemEntity | undefined {
@@ -157,10 +156,7 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
 
   // Lấy ngoặc cuối cùng và loại bỏ dấu ngoặc
   const lastMatch = allMatches[allMatches.length - 1];
-  const contentInBracket = lastMatch
-    .replace(/[()]/g, '')
-    .trim()
-    .toUpperCase();
+  const contentInBracket = lastMatch.replace(/[()]/g, '').trim().toUpperCase();
 
   // Extract tất cả các mã code có thể có trong chuỗi
   // Pattern: bắt đầu bằng CHỮ, theo sau bởi chữ/số (VD: CHAT1101, C8D701, ATB01, CH5L, C)
@@ -196,19 +192,20 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
   return undefined;
 }
 
-
 export function calculateCrowdClassCoefficientWithConvention(
   studentCount: number,
   crowdClassCoefficientConvention: CrowdedClassCoefficient[],
 ): number {
   for (const coefficient of crowdClassCoefficientConvention) {
-    if (studentCount >= coefficient.min && studentCount <= (coefficient.max ?? Infinity)) {
+    if (
+      studentCount >= coefficient.min &&
+      studentCount <= (coefficient.max ?? Infinity)
+    ) {
       return coefficient.coefficient;
     }
   }
   return 1.0;
 }
-
 
 export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
   const startMonth = new Date(startDateStr).getMonth() + 1;

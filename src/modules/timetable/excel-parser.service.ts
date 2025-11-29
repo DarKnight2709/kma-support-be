@@ -213,8 +213,7 @@ export class ExcelParserService {
         columnMap.credits = i;
       else if (header.includes('số') && header.includes('sv'))
         columnMap.studentCount = i;
-      else if (header === 'll')
-        columnMap.actualHours = i;
+      else if (header === 'll') columnMap.actualHours = i;
       else if (
         header.includes('lớp học phần') ||
         header.includes('lop hoc phan')
