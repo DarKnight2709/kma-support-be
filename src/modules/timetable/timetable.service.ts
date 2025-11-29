@@ -537,6 +537,83 @@ export class TimetableService {
     return await this.timetableRepository.save(timetable);
   }
 
+  async batchUpdateTimetables(dto: {
+    facultyDepartmentId?: string;
+    courseId?: string;
+    academicYearId?: string;
+    semester?: any;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<{
+    updatedCount: number;
+    message: string;
+  }> {
+    const {
+      facultyDepartmentId,
+      courseId,
+      academicYearId,
+      semester,
+      startDate,
+      endDate,
+    } = dto;
+
+    // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
+    if (!startDate && !endDate) {
+      throw new ConflictException(
+        'Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate',
+      );
+    }
+
+    // Build filter conditions
+    const whereConditions: any = {};
+
+    if (facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = facultyDepartmentId;
+    }
+
+    if (courseId) {
+      whereConditions.courseId = courseId;
+    }
+
+    if (academicYearId) {
+      whereConditions.academicYearId = academicYearId;
+    }
+
+    if (semester) {
+      whereConditions.semester = semester;
+    }
+
+    // Tìm tất cả thời khóa biểu phù hợp với filter
+    const timetables = await this.timetableRepository.find({
+      where: whereConditions,
+    });
+
+    if (timetables.length === 0) {
+      return {
+        updatedCount: 0,
+        message: 'Không tìm thấy thời khóa biểu nào phù hợp với điều kiện lọc',
+      };
+    }
+
+    // Cập nhật các trường cho tất cả timetables tìm được
+    for (const timetable of timetables) {
+      if (startDate) {
+        timetable.startDate = new Date(startDate);
+      }
+      if (endDate) {
+        timetable.endDate = new Date(endDate);
+      }
+    }
+
+    // Lưu tất cả thay đổi
+    await this.timetableRepository.save(timetables);
+
+    return {
+      updatedCount: timetables.length,
+      message: `Đã cập nhật thành công ${timetables.length} thời khóa biểu`,
+    };
+  }
+
   async remove(id: string): Promise<void> {
     const result = await this.timetableRepository.delete(id);
     if (result.affected === 0) {

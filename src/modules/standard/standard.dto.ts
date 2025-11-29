@@ -135,12 +135,10 @@ export class UpdateExpectedStandardsBatchDto {
   courseId?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học để lọc' })
-  @IsOptional()
   @IsUUID()
   academicYearId?: string;
 
   @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học để lọc' })
-  @IsOptional()
   @IsEnum(KyHoc)
   semester?: KyHoc;
 

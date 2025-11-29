@@ -30,6 +30,7 @@ import {
   TimetableUploadDto,
   UpdateTimetableDto,
   UpdateTimetableNotesDto,
+  UpdateTimetablesBatchDto,
 } from './timetable.dto';
 import { TimetableService } from './timetable.service';
 
@@ -141,6 +142,19 @@ export class TimetableController {
     @Body() updateNotesDto: UpdateTimetableNotesDto,
   ): Promise<TimetableEntity> {
     return await this.timetableService.updateNotes(id, updateNotesDto);
+  }
+
+  @Patch('batch-update')
+  @ApiOperation({
+    summary: 'Cập nhật hàng loạt thời khóa biểu',
+    description:
+      'Cập nhật ngày bắt đầu và/hoặc ngày kết thúc cho nhiều lớp học phần trong thời khóa biểu cùng lúc. ' +
+      'Có thể lọc theo khoa/phòng ban, học phần, năm học, kỳ học. ' +
+      'Nếu không truyền filter sẽ cập nhật tất cả thời khóa biểu.',
+  })
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateTimetables(@Body() dto: UpdateTimetablesBatchDto) {
+    return await this.timetableService.batchUpdateTimetables(dto);
   }
 
   @Delete(':id')

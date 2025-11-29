@@ -145,6 +145,42 @@ export class UpdateTimetableNotesDto {
   notes?: string;
 }
 
+export class UpdateTimetablesBatchDto {
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban để lọc' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID học phần để lọc' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học để lọc' })
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học để lọc' })
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({
+    description: 'Ngày bắt đầu mới',
+    example: '2025-09-15',
+  })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ngày kết thúc mới',
+    example: '2025-12-20',
+  })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+}
+
 export class TimetableQueryDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()
