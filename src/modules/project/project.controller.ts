@@ -48,6 +48,7 @@ import {
   QuerySupportingAppendixExportProjectDto,
   RejectionActionProjectDto,
   UpdateProjectDto,
+  UpdateProjectNotesDto,
   UpdateProjectsByFilterDto,
 } from './project.dto';
 import { ProjectService } from './project.service';
@@ -359,6 +360,17 @@ export class ProjectController {
     @Body() updateProjectDto: UpdateProjectDto,
   ): Promise<ProjectEntity> {
     return await this.projectService.update(id, updateProjectDto);
+  }
+
+  @Patch(':id/notes')
+  @ApiOperation({ summary: 'Cập nhật ghi chú cho đồ án' })
+  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @HttpCode(HttpStatus.OK)
+  async updateNotes(
+    @Param('id') id: string,
+    @Body() updateNotesDto: UpdateProjectNotesDto,
+  ): Promise<ProjectEntity> {
+    return await this.projectService.updateNotes(id, updateNotesDto);
   }
 
   @Get(':id')

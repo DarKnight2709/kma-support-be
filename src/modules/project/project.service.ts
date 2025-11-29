@@ -332,6 +332,24 @@ export class ProjectService {
     return await this.projectRepository.save(project);
   }
 
+  async updateNotes(
+    id: string,
+    updateNotesDto: { notes?: string },
+  ): Promise<ProjectEntity> {
+    const project = await this.projectRepository.findOne({
+      where: { id },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Không tìm thấy đồ án');
+    }
+
+    // Cập nhật ghi chú
+    project.notes = updateNotesDto.notes;
+
+    return await this.projectRepository.save(project);
+  }
+
   async uploadFromWord(uploadDto: ProjectUploadDto): Promise<{
     inserted: number;
     updated: number;
@@ -1024,7 +1042,6 @@ export class ProjectService {
 
       // Khoa có thể duyệt bất cứ lúc nào
       project.facultyApproved = true;
-      project.notes = '';
 
       await this.projectRepository.save(project);
 
@@ -1073,7 +1090,6 @@ export class ProjectService {
       }
 
       project.trainingApproved = true;
-      project.notes = '';
 
       await this.projectRepository.save(project);
 
@@ -1205,7 +1221,6 @@ export class ProjectService {
         // Cập nhật tất cả đồ án (batch update)
         projects.forEach((project) => {
           project.officeApproved = true;
-          project.notes = '';
         });
 
         // Batch save tất cả đồ án
@@ -1216,7 +1231,7 @@ export class ProjectService {
         for (const project of projects) {
           try {
             project.officeApproved = true;
-            project.notes = '';
+
             await manager.save(ProjectEntity, project);
             results.success++;
           } catch (itemError: any) {

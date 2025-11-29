@@ -343,6 +343,7 @@ export class TimetableService {
         lecturerName: true,
         startDate: true,
         endDate: true,
+        notes: true,
         facultyDepartment: {
           id: true,
           name: true,
@@ -520,6 +521,19 @@ export class TimetableService {
     if (semester) timetable.semester = semester;
 
     Object.assign(timetable, rest);
+    return await this.timetableRepository.save(timetable);
+  }
+
+  async updateNotes(
+    id: string,
+    updateNotesDto: { notes?: string },
+  ): Promise<TimetableEntity> {
+    const timetable = await this.findOne(id);
+
+    // Cập nhật ghi chú
+    timetable.notes =
+      updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
+
     return await this.timetableRepository.save(timetable);
   }
 

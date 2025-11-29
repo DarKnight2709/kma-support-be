@@ -138,6 +138,13 @@ export class UpdateTimetableDto extends PartialType(
   ] as const),
 ) {}
 
+export class UpdateTimetableNotesDto {
+  @ApiProperty({ description: 'Ghi chú', required: false })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
 export class TimetableQueryDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()

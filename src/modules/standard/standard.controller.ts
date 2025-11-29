@@ -25,14 +25,15 @@ import {
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import {
   ApprovalActionDto,
-  CreateStandardDto,
   PublishOfficialStandardsDto,
   RejectionActionDto,
   StandardBatchApprovalDto,
   StandardQueryDto,
   StandardUploadDto,
+  UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
+  UpdateStandardNotesDto,
 } from './standard.dto';
 import { StandardService } from './standard.service';
 import { WordFileValidator } from './word-file.validator';
@@ -139,6 +140,32 @@ export class StandardController {
     @Body() updateStandardDto: UpdateStandardDto,
   ): Promise<StandardEntity> {
     return await this.standardService.update(id, updateStandardDto);
+  }
+
+  @Patch(':id/notes')
+  @ApiOperation({ summary: 'Cập nhật ghi chú cho quy chuẩn' })
+  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
+  @HttpCode(HttpStatus.OK)
+  async updateNotes(
+    @Param('id') id: string,
+    @Body() updateNotesDto: UpdateStandardNotesDto,
+  ): Promise<StandardEntity> {
+    return await this.standardService.updateNotes(id, updateNotesDto);
+  }
+
+  @Patch('expected/batch-update')
+  @ApiOperation({
+    summary: 'Cập nhật hàng loạt quy chuẩn dự kiến',
+    description:
+      'Cập nhật ngày bắt đầu và/hoặc ngày kết thúc cho nhiều quy chuẩn dự kiến cùng lúc. ' +
+      'Có thể lọc theo khoa/phòng ban, học phần, năm học, kỳ học. ' +
+      'Nếu không truyền filter sẽ cập nhật tất cả quy chuẩn dự kiến.',
+  })
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateExpectedStandards(
+    @Body() dto: UpdateExpectedStandardsBatchDto,
+  ) {
+    return await this.standardService.batchUpdateExpectedStandards(dto);
   }
 
   @Patch('official/:id')

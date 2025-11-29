@@ -29,6 +29,7 @@ import {
   TimetableQueryDto,
   TimetableUploadDto,
   UpdateTimetableDto,
+  UpdateTimetableNotesDto,
 } from './timetable.dto';
 import { TimetableService } from './timetable.service';
 
@@ -127,6 +128,19 @@ export class TimetableController {
     @Body() updateTimetableDto: UpdateTimetableDto,
   ): Promise<TimetableEntity> {
     return await this.timetableService.update(id, updateTimetableDto);
+  }
+
+  @Patch(':id/notes')
+  @ApiOperation({
+    summary: 'Cập nhật ghi chú cho lớp học phần trong thời khóa biểu',
+  })
+  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
+  @HttpCode(HttpStatus.OK)
+  async updateNotes(
+    @Param('id') id: string,
+    @Body() updateNotesDto: UpdateTimetableNotesDto,
+  ): Promise<TimetableEntity> {
+    return await this.timetableService.updateNotes(id, updateNotesDto);
   }
 
   @Delete(':id')

@@ -134,6 +134,13 @@ export class CreateProjectDto {
 
 export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
 
+export class UpdateProjectNotesDto {
+  @ApiProperty({ description: 'Ghi chú', required: false })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
 export class ProjectQueryDto {
   @ApiPropertyOptional({ description: 'Số trang', default: 1 })
   @IsOptional()

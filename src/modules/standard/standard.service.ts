@@ -428,6 +428,105 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
+  async updateNotes(
+    id: string,
+    updateNotesDto: { notes?: string },
+  ): Promise<StandardEntity> {
+    const standard = await this.standardRepository.findOne({
+      where: { id },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy quy chuẩn');
+    }
+
+    // Cập nhật ghi chú
+    standard.notes =
+      updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
+
+    return await this.standardRepository.save(standard);
+  }
+
+  async batchUpdateExpectedStandards(dto: {
+    facultyDepartmentId?: string;
+    courseId?: string;
+    academicYearId?: string;
+    semester?: any;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<{
+    updatedCount: number;
+    message: string;
+  }> {
+    const {
+      facultyDepartmentId,
+      courseId,
+      academicYearId,
+      semester,
+      startDate,
+      endDate,
+    } = dto;
+
+    // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
+    if (!startDate && !endDate) {
+      throw new BadRequestException(
+        'Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate',
+      );
+    }
+
+    // Build filter conditions
+    const whereConditions: any = {
+      isOfficialStandard: false, // Chỉ cập nhật quy chuẩn dự kiến
+    };
+
+    if (facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = facultyDepartmentId;
+    }
+
+    if (courseId) {
+      whereConditions.courseId = courseId;
+    }
+
+    if (academicYearId) {
+      whereConditions.academicYearId = academicYearId;
+    }
+
+    if (semester) {
+      whereConditions.semester = semester;
+    }
+
+    // Tìm tất cả quy chuẩn dự kiến phù hợp với filter
+    const standards = await this.standardRepository.find({
+      where: whereConditions,
+    });
+
+    if (standards.length === 0) {
+      return {
+        updatedCount: 0,
+        message:
+          'Không tìm thấy quy chuẩn dự kiến nào phù hợp với điều kiện lọc',
+      };
+    }
+
+    // Cập nhật các trường cho tất cả standards tìm được
+    for (const standard of standards) {
+      if (startDate) {
+        standard.startDate = new Date(startDate);
+      }
+      if (endDate) {
+        standard.endDate = new Date(endDate);
+      }
+    }
+
+    // Lưu tất cả thay đổi
+    await this.standardRepository.save(standards);
+
+    return {
+      updatedCount: standards.length,
+      message: `Đã cập nhật thành công ${standards.length} quy chuẩn dự kiến`,
+    };
+  }
+
   async remove(id: string): Promise<void> {
     const standard = await this.standardRepository.findOne({
       where: { id, isOfficialStandard: false },
@@ -1616,7 +1715,6 @@ export class StandardService {
 
     // Khoa có thể duyệt bất cứ lúc nào
     standard.facultyApproved = true;
-    standard.notes = '';
 
     await this.standardRepository.save(standard);
 
@@ -1655,7 +1753,6 @@ export class StandardService {
     }
 
     standard.trainingApproved = true;
-    standard.notes = '';
 
     await this.standardRepository.save(standard);
 
@@ -1760,7 +1857,6 @@ export class StandardService {
         // Cập nhật tất cả quy chuẩn (batch update)
         standards.forEach((standard) => {
           standard.officeApproved = true;
-          standard.notes = '';
         });
 
         // Batch save tất cả quy chuẩn
@@ -1771,7 +1867,7 @@ export class StandardService {
         for (const standard of standards) {
           try {
             standard.officeApproved = true;
-            standard.notes = '';
+
             await manager.save(StandardEntity, standard);
             results.success++;
           } catch (itemError: any) {
