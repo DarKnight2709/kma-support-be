@@ -36,6 +36,7 @@ import {
   ExpectedProjectContractDto,
   ExportProjectAppendixDto,
   ExportProjectContractsDto,
+  PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
   ProjectBatchApprovalDto,
   ProjectContractToApproveDto,
@@ -167,6 +168,16 @@ export class ProjectController {
 
     archive.pipe(res);
     await archive.finalize();
+  }
+
+  @Get('preview-contract')
+  @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
+  async previewContracts(@Query() queryDto: PreviewContractProjectDto) {
+    const res =
+      await this.projectContractFormService.generateAndUploadContractForLecturer(
+        queryDto,
+      );
+    return res;
   }
 
   // ============ CONTRACT NUMBER ENDPOINTS ============

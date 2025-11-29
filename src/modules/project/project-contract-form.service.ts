@@ -17,19 +17,22 @@ import {
 } from 'src/database/entities/contract-number.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { ProjectEntity } from 'src/database/entities/project.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
 import { ConfigService } from 'src/shared/services/config.service';
 import Stream from 'stream';
 import { Repository } from 'typeorm';
-import { ExportProjectContractsDto } from './project.dto';
+import {
+  ExportProjectContractsDto,
+  PreviewContractProjectDto,
+} from './project.dto';
 
 @Injectable()
 export class ProjectContractFormService {
   private readonly logger = new Logger(ProjectContractFormService.name);
   private readonly bucketName: string;
+  private readonly bucketNameTemp: string;
 
   constructor(
     @InjectMinio()
@@ -45,10 +48,10 @@ export class ProjectContractFormService {
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     @InjectRepository(LectureInvitationMoneyEntity)
     private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
-    @InjectRepository(ProjectEntity)
-    private readonly projectRepository: Repository<ProjectEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
+    this.bucketNameTemp =
+      this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
   }
 
   sanitizeFilename(name: string): string {
@@ -736,6 +739,438 @@ export class ProjectContractFormService {
       }
       this.logger.error('Lỗi khi tạo xuất hợp đồng đồ án:', error);
       throw new BadRequestException('Không thể tạo xuất hợp đồng đồ án');
+    }
+  }
+
+  /**
+   * Tạo file đồ án của 1 giảng viên rồi upload lên MinIO
+   */
+  async generateAndUploadContractForLecturer(
+    filters: PreviewContractProjectDto,
+  ) {
+    try {
+      // Build base query
+      const baseQuery = this.visitingLecturerRepository
+        .createQueryBuilder('lecturer')
+        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment');
+
+      if (filters.visitingLecturerId) {
+        baseQuery.andWhere('lecturer.id = :visitingLecturerId', {
+          visitingLecturerId: filters.visitingLecturerId,
+        });
+      }
+
+      // Build WHERE conditions cho projects (sử dụng tên column database)
+      const whereParams: any = {};
+      const filterConditions: string[] = [];
+
+      if (filters.academicYearId) {
+        filterConditions.push('academic_year_id = :academicYearId');
+        whereParams.academicYearId = filters.academicYearId;
+      }
+      if (filters.projectBatch) {
+        filterConditions.push('project_batch = :projectBatch');
+        whereParams.projectBatch = filters.projectBatch;
+      }
+      if (filters.educationalSystemId) {
+        filterConditions.push('educational_system_id = :educationalSystemId');
+        whereParams.educationalSystemId = filters.educationalSystemId;
+      }
+      // Only get published projects
+      filterConditions.push('is_published = true');
+
+      const filterWhereClause =
+        filterConditions.length > 0
+          ? `AND ${filterConditions.join(' AND ')}`
+          : '';
+
+      // Điều kiện lecturer phải có ít nhất 1 project match filter
+      baseQuery.andWhere(
+        `(EXISTS (
+          SELECT 1 FROM tbl_projects p1 
+          WHERE p1.first_visiting_lecturer_id = lecturer.id 
+          AND p1.is_first_visiting_lecturer = true
+          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
+        ) OR EXISTS (
+          SELECT 1 FROM tbl_projects p2 
+          WHERE p2.second_visiting_lecturer_id = lecturer.id 
+          AND p2.is_second_visiting_lecturer = true
+          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
+        ))`,
+        whereParams,
+      );
+
+      // Subquery để tính tổng số tiết theo filter
+      // First lecturer: 60% nếu có second lecturer, 100% nếu không
+      // Second lecturer: 40%
+      const totalStandardHoursSubquery = `(
+        COALESCE((
+          SELECT SUM(
+            CASE 
+              WHEN es1.tuitions = '${Tuitions.GraduateSchool}' THEN
+                CASE 
+                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
+                  THEN 35 * 0.6
+                  ELSE 35
+                END
+              ELSE
+                CASE 
+                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
+                  THEN 25 * 0.6
+                  ELSE 25
+                END
+            END
+          )
+          FROM tbl_projects p1
+          LEFT JOIN tbl_educational_systems es1 ON es1.id = p1.educational_system_id
+          WHERE p1.first_visiting_lecturer_id = lecturer.id
+          AND p1.is_first_visiting_lecturer = true
+          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
+        ), 0) +
+        COALESCE((
+          SELECT SUM(
+            CASE 
+              WHEN es2.tuitions = '${Tuitions.GraduateSchool}' THEN 35 * 0.4
+              ELSE 25 * 0.4
+            END
+          )
+          FROM tbl_projects p2
+          LEFT JOIN tbl_educational_systems es2 ON es2.id = p2.educational_system_id
+          WHERE p2.second_visiting_lecturer_id = lecturer.id
+          AND p2.is_second_visiting_lecturer = true
+          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
+        ), 0)
+      )`;
+
+      // Add calculated fields
+      baseQuery.addSelect(totalStandardHoursSubquery, 'total_standard_hours');
+
+      // Get paginated IDs
+      const paginatedResults = await baseQuery.getRawAndEntities();
+
+      if (paginatedResults.entities.length === 0) {
+        throw new NotFoundException('Không tìm thấy giảng viên nào để xuất');
+      }
+
+      const lecturerIds = paginatedResults.entities.map((l) => l.id);
+
+      // Query để lấy chi tiết projects với LEFT JOIN và WHERE
+      const firstProjectsCondition =
+        filterConditions.length > 0
+          ? filterConditions
+              .map((c) =>
+                c
+                  .replace('academic_year_id', 'firstProjects.academicYearId')
+                  .replace('project_batch', 'firstProjects.projectBatch')
+                  .replace(
+                    'educational_system_id',
+                    'firstProjects.educationalSystemId',
+                  )
+                  .replace('is_published', 'firstProjects.isPublished')
+                  .replace(':academicYearId', ':academicYearId')
+                  .replace(':projectBatch', ':projectBatch')
+                  .replace(':educationalSystemId', ':educationalSystemId'),
+              )
+              .join(' AND ') +
+            ' AND firstProjects.isFirstVisitingLecturer = true'
+          : 'firstProjects.isFirstVisitingLecturer = true';
+
+      const secondProjectsCondition =
+        filterConditions.length > 0
+          ? filterConditions
+              .map((c) =>
+                c
+                  .replace('academic_year_id', 'secondProjects.academicYearId')
+                  .replace('project_batch', 'secondProjects.projectBatch')
+                  .replace(
+                    'educational_system_id',
+                    'secondProjects.educationalSystemId',
+                  )
+                  .replace('is_published', 'secondProjects.isPublished')
+                  .replace(':academicYearId', ':academicYearId')
+                  .replace(':projectBatch', ':projectBatch')
+                  .replace(':educationalSystemId', ':educationalSystemId'),
+              )
+              .join(' AND ') +
+            ' AND secondProjects.isSecondVisitingLecturer = true'
+          : 'secondProjects.isSecondVisitingLecturer = true';
+
+      const lecturersWithProjects = await this.visitingLecturerRepository
+        .createQueryBuilder('lecturer')
+        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment')
+        .leftJoinAndSelect(
+          'lecturer.firstVisitingProjects',
+          'firstProjects',
+          firstProjectsCondition,
+        )
+        .leftJoinAndSelect(
+          'firstProjects.educationalSystem',
+          'firstEducationalSystem',
+        )
+        .leftJoinAndSelect('firstProjects.academicYear', 'firstAcademicYear')
+        .leftJoinAndSelect(
+          'lecturer.secondVisitingProjects',
+          'secondProjects',
+          secondProjectsCondition,
+        )
+        .leftJoinAndSelect(
+          'secondProjects.educationalSystem',
+          'secondEducationalSystem',
+        )
+        .leftJoinAndSelect('secondProjects.academicYear', 'secondAcademicYear')
+        .leftJoinAndSelect('lecturer.academicCredential', 'academicCredential')
+        .where('lecturer.id IN (:...lecturerIds)', { lecturerIds })
+        .setParameters(whereParams)
+        .getMany();
+
+      // Query riêng để lấy LectureInvitationMoney
+      const lectureInvitationMoneys =
+        await this.lectureInvitationMoneyRepository
+          .createQueryBuilder('money')
+          .leftJoinAndSelect('money.educationalSystem', 'educationalSystem')
+          .leftJoinAndSelect('money.academicCredential', 'academicCredential')
+          .getMany();
+
+      // Query contract numbers với filter đầy đủ (projectBatch, academicYearId, educationalSystemId)
+      let contractNumbersQuery = this.contractNumberRepository
+        .createQueryBuilder('contract')
+        .where('contract.visiting_lecturer_id IN (:...lecturerIds)', {
+          lecturerIds,
+        })
+        .andWhere('contract.type = :type', {
+          type: ContractNumberType.PROJECT,
+        });
+
+      if (filters.academicYearId) {
+        contractNumbersQuery = contractNumbersQuery.andWhere(
+          'contract.academic_year_id = :academicYearId',
+          { academicYearId: filters.academicYearId },
+        );
+      }
+
+      if (filters.projectBatch) {
+        contractNumbersQuery = contractNumbersQuery.andWhere(
+          'contract.project_batch = :projectBatch',
+          { projectBatch: filters.projectBatch },
+        );
+      }
+
+      if (filters.educationalSystemId) {
+        contractNumbersQuery = contractNumbersQuery.andWhere(
+          'contract.educational_system_id = :educationalSystemId',
+          { educationalSystemId: filters.educationalSystemId },
+        );
+      }
+
+      const contractNumbers = await contractNumbersQuery.getMany();
+
+      // Tạo Map để lookup contract number theo lecturerId và educationalSystemId
+      const contractNumbersMap = new Map<string, ContractNumberEntity>();
+      for (const contractNumber of contractNumbers) {
+        const key = `${contractNumber.visitingLecturerId}|${contractNumber.educationalSystemId}`;
+        contractNumbersMap.set(key, contractNumber);
+      }
+
+      // Map với calculated fields và sort theo thứ tự ban đầu
+      const lecturersMap = new Map(lecturersWithProjects.map((l) => [l.id, l]));
+      const calculatedFieldsMap = new Map(
+        paginatedResults.raw.map((raw, idx) => [
+          paginatedResults.entities[idx].id,
+          {
+            totalStandardHours: Number(raw.total_standard_hours) || 0,
+          },
+        ]),
+      );
+
+      const contractsData = lecturerIds
+        .map((id) => {
+          const lecturer = lecturersMap.get(id);
+          const calculatedFields = calculatedFieldsMap.get(id);
+
+          if (!lecturer || !calculatedFields) return null;
+
+          return this.mapContractData(
+            lecturer,
+            calculatedFields,
+            lectureInvitationMoneys,
+            contractNumbersMap,
+          );
+        })
+        .filter((item) => item !== null);
+
+      if (
+        !contractsData ||
+        contractsData.length === 0 ||
+        !Array.isArray(contractsData)
+      ) {
+        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
+      }
+
+      const contractForms = new Map<string, Buffer>();
+
+      for (const contractData of contractsData) {
+        for (const eduSystem of contractData.educationalSystems || []) {
+          try {
+            // --- Lấy contract form từ cache hoặc MinIO ---
+            let templateBuffer = contractForms.get(
+              eduSystem.contractForm.fileName,
+            );
+
+            if (!templateBuffer) {
+              templateBuffer =
+                (await this.getContractFormFromMinio(
+                  eduSystem.contractForm.fileName,
+                )) || undefined;
+              if (!templateBuffer) {
+                this.logger.warn(
+                  `Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`,
+                );
+                continue;
+              }
+              contractForms.set(
+                eduSystem.contractForm.fileName,
+                templateBuffer,
+              );
+            }
+
+            // --- Tính toán ---
+            const totalMoney = eduSystem.totalMoney || 0;
+            const taxAmount = totalMoney * 0.1;
+            const netAmount = totalMoney - taxAmount;
+
+            const templateData = {
+              Tại_đâu_xuất_hợp_đồng: 'Học viện Kỹ thuật Mật mã',
+              Ngày_bắt_đầu: this.formatDate(contractData.startDate),
+              Số_hợp_đồng: this.formatContractNumber(
+                eduSystem.contractNumber,
+                eduSystem.firstCharacter,
+                eduSystem.lastCharacter,
+              ),
+              Đợt: filters.projectBatch?.toString() || '',
+              Danh_xưng: this.getTitle(contractData.gender),
+              Họ_và_tên: contractData.fullName || '',
+              Chức_vụ: contractData.position || '',
+              Địa_chỉ_theo_CCCD: contractData.citizenIdAddress || '',
+              CCCD: contractData.citizenId || '',
+              Ngày_cấp: this.formatDate(contractData.citizenIdIssueDate),
+              Nơi_cấp: contractData.citizenIdIssuePlace || '',
+              Nơi_công_tác: contractData.workPlace || '',
+              Mã_số_thuế: contractData.taxCode || '',
+              Số_tài_khoản: contractData.bankAccount || '',
+              Tại_ngân_hàng: this.formatBankInfo(
+                contractData.bankName,
+                contractData.bankBranch,
+              ),
+              Cấp_bậc: contractData.academicCredential?.name || '',
+              Hệ_số_lương: contractData.salaryCoefficient
+                ? Number(contractData.salaryCoefficient).toFixed(2)
+                : '0.00',
+              Điện_thoại: contractData.phone || '',
+              Email: contractData.email || '',
+              Thời_gian_thực_hiện: `${this.formatDate(contractData.startDate)} - ${this.formatDate(contractData.endDate)}`,
+              Số_tiết: eduSystem.totalStandardHours
+                ? Number(eduSystem.totalStandardHours).toFixed(2)
+                : '0.00',
+              Mức_tiền: this.formatMoney(eduSystem.money || 0),
+              Tiền_text: this.formatMoney(totalMoney),
+              Bằng_chữ_số_tiền: this.numberToVietnameseWords(totalMoney),
+              Tiền_thuế_Text: this.formatMoney(taxAmount),
+              Tiền_thực_nhận_Text: this.formatMoney(netAmount),
+              Bằng_chữ_của_thực_nhận: this.numberToVietnameseWords(netAmount),
+              Ngày_kết_thúc: this.formatDate(contractData.endDate),
+              Số_thanh_lý: this.formatContractNumber(
+                eduSystem.liquidationNumber,
+                eduSystem.firstCharacter,
+                eduSystem.lastCharacter,
+              ),
+              Ngành: contractData.facultyDepartment?.name || 'Không xác định',
+              Khóa: eduSystem.lockKey || 'Không xác định',
+              Khoá: eduSystem.lockKey || 'Không xác định',
+            };
+
+            // --- Tạo file docx ---
+            const zip = new PizZip(templateBuffer);
+            const doc = new Docxtemplater(zip, {
+              paragraphLoop: true,
+              linebreaks: true,
+              delimiters: { start: '«', end: '»' },
+            });
+
+            doc.render(templateData);
+
+            const buffer = doc.getZip().generate({
+              type: 'nodebuffer',
+              compression: 'DEFLATE',
+            });
+
+            // Tạo tên file
+            const fileName = `HopDong_DoAn_${new Date().toISOString()}_${contractData.citizenId}.docx`;
+
+            // Upload file lên MinIO
+            const uploadResponse = await this.uploadToMinio(
+              buffer,
+              fileName,
+              'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              fileName,
+              this.bucketNameTemp,
+            );
+
+            return {
+              fileName: uploadResponse,
+              url: uploadResponse,
+              fileType: 'document',
+              mimeType:
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+              originalName: fileName,
+              size: buffer.length,
+              uploadedAt: new Date(),
+            };
+          } catch (err) {
+            this.logger.error(
+              `Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`,
+              err,
+            );
+            continue;
+          }
+        }
+      }
+
+      throw new BadRequestException('Lỗi tạo hợp đồng');
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error('Lỗi khi tạo xuất hợp đồng đồ án:', error);
+      throw new BadRequestException('Không thể tạo xuất hợp đồng đồ án');
+    }
+  }
+
+  private async uploadToMinio(
+    buffer: Buffer,
+    fileName: string,
+    mimeType: string,
+    originalName: string,
+    bucketName: string = this.bucketName,
+  ): Promise<string> {
+    try {
+      await this.minioClient.putObject(
+        bucketName,
+        fileName,
+        buffer,
+        buffer.length,
+        {
+          'Content-Type': mimeType,
+          'original-name': originalName,
+        },
+      );
+
+      return fileName;
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi upload file lên MinIO:', error);
+      throw new Error('Không thể upload file lên MinIO');
     }
   }
 
