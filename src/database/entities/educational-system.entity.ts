@@ -11,6 +11,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'code',
     type: 'simple-array',
     nullable: true,
+    comment: 'Mã hệ đào tạo',
   })
   code!: string[];
 
@@ -18,6 +19,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'name_class',
     type: 'varchar',
     nullable: true,
+    comment: 'Tên lớp',
   })
   nameClass!: string;
 
@@ -26,6 +28,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     type: 'enum',
     enum: EducationLevels,
     nullable: false,
+    comment: 'Bậc đào tạo',
   })
   educationLevels!: EducationLevels;
 
@@ -34,6 +37,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     type: 'enum',
     enum: Tuitions,
     nullable: false,
+    comment: 'Học phí',
   })
   tuitions!: Tuitions;
 
@@ -41,6 +45,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'student_category',
     type: 'varchar',
     nullable: true,
+    comment: 'Loại sinh viên',
   })
   studentCategory!: string;
 
@@ -48,6 +53,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'contract_form',
     type: 'jsonb',
     nullable: true,
+    comment: 'Mẫu hợp đồng',
   })
   contractForm?: FileUploadResponseDto | null;
 }

@@ -58,7 +58,7 @@ export class ContractNumberEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'visiting_lecturer_id', nullable: true })
+  @Column({ name: 'visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời' })
   visitingLecturerId!: string;
 
   @Type(() => VisitingLecturerEntity)
@@ -79,7 +79,7 @@ export class ContractNumberEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'academic_year_id' })
+  @Column({ name: 'academic_year_id', comment: 'ID năm học' })
   academicYearId!: string;
 
   @Type(() => AcademicYearEntity)
@@ -91,7 +91,7 @@ export class ContractNumberEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'educational_system_id' })
+  @Column({ name: 'educational_system_id', comment: 'ID hệ đào tạo' })
   educationalSystemId!: string;
 
   @Type(() => EducationalSystemEntity)

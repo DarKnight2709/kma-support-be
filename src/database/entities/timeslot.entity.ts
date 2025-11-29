@@ -40,6 +40,7 @@ export class TimeSlotEntity extends AuditableEntity {
   @Column({
     name: 'classroom_id',
     type: 'varchar',
+    comment: 'ID phòng học',
   })
   classroomId!: string;
 

@@ -24,10 +24,11 @@ export class SettingsEntity {
     enum: SETTINGS_KEYS,
     unique: true,
     nullable: false,
+    comment: 'Khóa cài đặt',
   })
   key!: SettingsKey;
 
-  @Column({ type: 'jsonb', nullable: false })
+  @Column({ type: 'jsonb', nullable: false, comment: 'Giá trị cài đặt' })
   value!: any;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })

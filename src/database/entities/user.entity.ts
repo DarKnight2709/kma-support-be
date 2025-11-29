@@ -259,7 +259,7 @@ export class UserEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ type: 'varchar', name: 'faculty_department_id' })
+  @Column({ type: 'varchar', name: 'faculty_department_id', comment: 'ID khoa/phòng ban' })
   facultyDepartmentId: string;
 
   @ManyToOne(() => FacultyDepartmentEntity)

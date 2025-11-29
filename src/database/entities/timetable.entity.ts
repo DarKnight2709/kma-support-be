@@ -158,7 +158,7 @@ export class TimetableEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'faculty_department_id', nullable: true })
+  @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa/phòng ban' })
   facultyDepartmentId?: string | null;
 
   @Type(() => FacultyDepartmentEntity)

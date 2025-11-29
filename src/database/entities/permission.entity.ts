@@ -6,19 +6,19 @@ import { RoleEntity } from './role.entity';
 @Entity('tbl_permissions')
 @Index(['path', 'method'], { unique: true })
 export class PermissionEntity extends AuditableEntity {
-  @Column({ type: 'varchar' })
+  @Column({ type: 'varchar', comment: 'Tên quyền' })
   name: string;
 
-  @Column({ type: 'varchar', default: '' })
+  @Column({ type: 'varchar', default: '', comment: 'Mô tả' })
   description: string;
 
-  @Column({ type: 'varchar' })
+  @Column({ type: 'varchar', comment: 'Đường dẫn API' })
   path: string;
 
-  @Column({ type: 'enum', enum: HttpMethod })
+  @Column({ type: 'enum', enum: HttpMethod, comment: 'Phương thức HTTP' })
   method: HttpMethod;
 
-  @Column({ type: 'varchar' })
+  @Column({ type: 'varchar', comment: 'Module' })
   module: string;
 
   @ManyToMany(() => RoleEntity, (role) => role.permissions, {

@@ -10,12 +10,14 @@ export class LectureInvitationMoneyEntity extends AuditableEntity {
     name: 'money',
     type: 'decimal',
     nullable: false,
+    comment: 'Số tiền mời giảng',
   })
   money!: number;
 
   @Column({
     name: 'educational_system_id',
     nullable: true,
+    comment: 'ID hệ đào tạo',
   })
   educationalSystemId!: string;
 
@@ -26,6 +28,7 @@ export class LectureInvitationMoneyEntity extends AuditableEntity {
   @Column({
     name: 'academic_credential_id',
     nullable: true,
+    comment: 'ID học hàm/học vị',
   })
   academicCredentialId!: string;
 

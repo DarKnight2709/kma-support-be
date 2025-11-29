@@ -14,21 +14,21 @@ import { PermissionEntity } from './permission.entity';
 
 @Entity('tbl_roles')
 export class RoleEntity extends AuditableEntity {
-  @Column({ type: 'varchar', unique: true })
+  @Column({ type: 'varchar', unique: true, comment: 'Tên vai trò' })
   name: string;
 
-  @Column({ type: 'varchar', name: 'description', default: '' })
+  @Column({ type: 'varchar', name: 'description', default: '', comment: 'Mô tả' })
   description: string;
 
-  @Column({ type: 'boolean', name: 'is_active', default: true })
+  @Column({ type: 'boolean', name: 'is_active', default: true, comment: 'Trạng thái hoạt động' })
   isActive: boolean;
 
-  @Column({ type: 'boolean', name: 'is_system_role', default: false })
+  @Column({ type: 'boolean', name: 'is_system_role', default: false, comment: 'Là vai trò hệ thống' })
   isSystemRole: boolean;
 
   @ApiHideProperty()
   @Exclude()
-  @Column({ name: 'scope_faculty_department_id', nullable: true })
+  @Column({ name: 'scope_faculty_department_id', nullable: true, comment: 'ID khoa phạm vi áp dụng' })
   scopeFacultyDepartmentId: string;
 
   @ManyToOne(() => FacultyDepartmentEntity)

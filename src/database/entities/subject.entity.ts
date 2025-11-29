@@ -7,18 +7,18 @@ import { UserEntity } from './user.entity';
 
 @Entity('tbl_subjects')
 export class SubjectEntity extends AuditableEntity {
-  @Column({ type: 'varchar', unique: true })
+  @Column({ type: 'varchar', unique: true, comment: 'Mã bộ môn' })
   code: string;
 
-  @Column({ type: 'varchar' })
+  @Column({ type: 'varchar', comment: 'Tên bộ môn' })
   name: string;
 
-  @Column({ type: 'varchar', default: '' })
+  @Column({ type: 'varchar', default: '', comment: 'Mô tả' })
   description?: string;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'faculty_department_id' })
+  @Column({ name: 'faculty_department_id', comment: 'ID khoa/phòng ban' })
   facultyDepartmentId: string;
 
   @ManyToOne(() => FacultyDepartmentEntity)
@@ -27,7 +27,7 @@ export class SubjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'head_of_department_id', nullable: true })
+  @Column({ name: 'head_of_department_id', nullable: true, comment: 'ID trưởng khoa/phòng ban' })
   headOfDepartmentId?: string;
 
   @ManyToOne(() => UserEntity, { nullable: true })

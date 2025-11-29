@@ -8,13 +8,13 @@ export class AcademicCredentialsEntity extends AuditableEntity {
     description: 'Tên học hàm/học vị',
     example: 'Học hàm/học vị',
   })
-  @Column({ type: 'varchar', nullable: false, unique: true })
+  @Column({ type: 'varchar', nullable: false, unique: true, comment: 'Tên học hàm/học vị' })
   name: string;
 
   @ApiProperty({
     description: 'Mô tả',
     example: 'Mô tả',
   })
-  @Column({ type: 'varchar', nullable: true, default: '' })
+  @Column({ type: 'varchar', nullable: true, default: '', comment: 'Mô tả' })
   description: string;
 }

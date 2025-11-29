@@ -36,7 +36,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'educational_system_id', nullable: true })
+  @Column({ name: 'educational_system_id', nullable: true, comment: 'ID hệ đào tạo' })
   educationalSystemId?: string | null;
 
   @Type(() => EducationalSystemEntity)
@@ -171,7 +171,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'first_visiting_lecturer_id', nullable: true })
+  @Column({ name: 'first_visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời chính' })
   firstVisitingLecturerId?: string | null;
 
   @Type(() => VisitingLecturerEntity)
@@ -192,7 +192,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'second_visiting_lecturer_id', nullable: true })
+  @Column({ name: 'second_visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời phụ' })
   secondVisitingLecturerId?: string | null;
 
   @Type(() => VisitingLecturerEntity)
@@ -205,7 +205,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'first_lecturer_id', nullable: true })
+  @Column({ name: 'first_lecturer_id', nullable: true, comment: 'ID giảng viên chính' })
   firstLecturerId?: string | null;
 
   @Type(() => UserEntity)
@@ -218,7 +218,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'second_lecturer_id', nullable: true })
+  @Column({ name: 'second_lecturer_id', nullable: true, comment: 'ID giảng viên phụ' })
   secondLecturerId?: string | null;
 
   @Type(() => UserEntity)
@@ -231,7 +231,7 @@ export class ProjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'faculty_department_id', nullable: true })
+  @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa/phòng ban' })
   facultyDepartmentId?: string | null;
 
   @Type(() => FacultyDepartmentEntity)
