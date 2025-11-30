@@ -12,6 +12,11 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import {
   CourseParamDto,
   CreateCourseDto,
   QueryCourseDto,
@@ -27,14 +32,22 @@ export class CourseController {
   @Post()
   @ApiOperation({ summary: 'Tạo học phần mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createCourseDto: CreateCourseDto) {
-    return this.courseService.create(createCourseDto);
+  create(
+    @Body() createCourseDto: CreateCourseDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.courseService.create(createCourseDto, permission, isAdmin);
   }
 
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách học phần' })
-  findAll(@Query() queryDto: QueryCourseDto) {
-    return this.courseService.findAll(queryDto);
+  findAll(
+    @Query() queryDto: QueryCourseDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.courseService.findAll(queryDto, permission, isAdmin);
   }
 
   // @Get('deleted')
@@ -43,19 +56,26 @@ export class CourseController {
   //   return this.courseService.getDeletedRecords(queryDto);
   // }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết học phần' })
-  findOne(@Param() params: CourseParamDto) {
-    return this.courseService.findOne(params.id);
-  }
+  // @Get(':id')
+  // @ApiOperation({ summary: 'Lấy thông tin chi tiết học phần' })
+  // findOne(@Param() params: CourseParamDto) {
+  //   return this.courseService.findOne(params.id);
+  // }
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật học phần' })
   update(
     @Param() params: CourseParamDto,
     @Body() updateCourseDto: UpdateCourseDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.courseService.update(params.id, updateCourseDto);
+    return this.courseService.update(
+      params.id,
+      updateCourseDto,
+      permission,
+      isAdmin,
+    );
   }
 
   // @Delete(':id/soft')
@@ -68,8 +88,12 @@ export class CourseController {
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học phần' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: CourseParamDto) {
-    return this.courseService.hardRemove(params.id);
+  hardRemove(
+    @Param() params: CourseParamDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.courseService.hardRemove(params.id, permission, isAdmin);
   }
 
   // @Patch(':id/restore')

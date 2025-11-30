@@ -166,6 +166,9 @@ export class RoleService {
       }
 
       role.scopeFacultyDepartment = facultyDepartment;
+    } else {
+      role.scopeFacultyDepartmentId = null;
+      role.scopeFacultyDepartment = null;
     }
 
     Object.assign(role, {
@@ -178,8 +181,6 @@ export class RoleService {
         updateRoleDto.isActive !== undefined
           ? updateRoleDto.isActive
           : role.isActive,
-      scopeFacultyDepartmentId:
-        updateRoleDto.scopeFacultyDepartmentId || role.scopeFacultyDepartmentId,
     });
 
     const permissionIdsSet = new Set(updateRoleDto.permissionIds);

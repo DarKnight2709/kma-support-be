@@ -59,10 +59,22 @@ export class AccountService {
             description: true,
           },
         },
-        where: {
-          facultyDepartmentId: facultyDepartmentId || undefined,
-          fullName: search ? ILike(`%${search}%`) : undefined,
-        },
+        where: [
+          {
+            facultyDepartmentId: facultyDepartmentId || undefined,
+            fullName: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            facultyDepartmentId: facultyDepartmentId || undefined,
+            username: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            facultyDepartmentId: facultyDepartmentId || undefined,
+            code: search ? ILike(`%${search}%`) : undefined,
+          },
+        ].filter((condition) =>
+          Object.values(condition).some((value) => value !== undefined),
+        ),
         skip,
         take: limit,
         order: {

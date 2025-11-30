@@ -7,6 +7,8 @@
 /backup
 /backups
 /backup/*
+database-schema-report.docx
+~$database-schema-report.docx
 
 # Logs
 logs

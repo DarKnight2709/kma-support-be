@@ -10,10 +10,16 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import {
+  FindOptionsWhere,
+  ILike,
+  In,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import {
   CreateFacultyDepartmentDto,
-  QueryFacultyDepartmentDeletedDto,
   QueryFacultyDepartmentDto,
   UpdateFacultyDepartmentDto,
 } from './faculty-department.dto';
@@ -29,7 +35,15 @@ export class FacultyDepartmentService {
     private readonly subjectRepository: Repository<SubjectEntity>,
   ) {}
 
-  async create(createFacultyDepartmentDto: CreateFacultyDepartmentDto) {
+  async create(
+    createFacultyDepartmentDto: CreateFacultyDepartmentDto,
+    isAdmin: boolean,
+  ) {
+    if (!isAdmin) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
     try {
       const facultyDepartment = this.facultyDepartmentRepository.create(
         createFacultyDepartmentDto,
@@ -54,7 +68,10 @@ export class FacultyDepartmentService {
     }
   }
 
-  async findAll(queryDto: QueryFacultyDepartmentDto) {
+  async findAll(
+    queryDto: QueryFacultyDepartmentDto,
+    permission: CurrentPermissionType,
+  ) {
     try {
       const {
         page = 1,
@@ -64,8 +81,14 @@ export class FacultyDepartmentService {
         includeDeleted = false,
       } = queryDto;
       const skip = (page - 1) * limit;
-
-      const whereConditions: any = {};
+      const whereConditions:
+        | FindOptionsWhere<FacultyDepartmentEntity>
+        | FindOptionsWhere<FacultyDepartmentEntity>[]
+        | undefined = {
+        id: permission?.fullFacultyDepartmentIds
+          ? In(permission?.fullFacultyDepartmentIds)
+          : undefined,
+      };
 
       if (isFaculty !== undefined) {
         whereConditions.isFaculty = isFaculty;
@@ -140,7 +163,14 @@ export class FacultyDepartmentService {
   async update(
     id: string,
     updateFacultyDepartmentDto: UpdateFacultyDepartmentDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ) {
+    if (id && !isAdmin && !permission.scope.includes(id)) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
     try {
       const facultyDepartment = await this.findOne(id);
 
@@ -180,87 +210,6 @@ export class FacultyDepartmentService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const facultyDepartment = await this.findOne(id);
-
-      await this.checkSubjectRelationship(id);
-
-      await this.facultyDepartmentRepository.softRemove(facultyDepartment);
-
-      return { id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm khoa/phòng ban', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm khoa/phòng ban',
-      });
-    }
-  }
-
-  async hardRemove(id: string) {
-    try {
-      const facultyDepartment = await this.findOne(id, true);
-
-      await this.checkSubjectRelationship(id);
-
-      await this.facultyDepartmentRepository.remove(facultyDepartment);
-
-      return { id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa vĩnh viễn khoa/phòng ban', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa vĩnh viễn khoa/phòng ban',
-      });
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục khoa/phòng ban ${id}`);
-    try {
-      const facultyDepartment = await this.findOne(id, true);
-
-      await this.facultyDepartmentRepository.restore(id);
-
-      return facultyDepartment;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục khoa/phòng ban', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục khoa/phòng ban',
-      });
-    }
-  }
-
-  private async checkSubjectRelationship(facultyDepartmentId: string) {
-    const subjectsUsingDepartment = await this.subjectRepository.count({
-      where: { facultyDepartmentId },
-    });
-
-    if (subjectsUsingDepartment > 0) {
-      throw new ForbiddenException({
-        statusCode: HttpStatus.FORBIDDEN,
-        message: `Không thể xóa khoa/phòng ban này vì đang có ${subjectsUsingDepartment} bộ môn thuộc về khoa/phòng ban này`,
-      });
-    }
-  }
-
   private async checkSubjectRelationshipForUpdate(facultyDepartmentId: string) {
     const subjectsUsingDepartment = await this.subjectRepository.count({
       where: { facultyDepartmentId },
@@ -274,57 +223,147 @@ export class FacultyDepartmentService {
     }
   }
 
-  async getDeletedRecords(queryDto: QueryFacultyDepartmentDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search, isFaculty } = queryDto;
-      const skip = (page - 1) * limit;
+  // async hardRemove(
+  //   id: string,
+  //   permission: CurrentPermissionType,
+  //   isAdmin: boolean,
+  // ) {
+  //   if (id && !isAdmin && !permission.scope.includes(id)) {
+  //     throw new ForbiddenException(
+  //       'Bạn không có quyền thực hiện hành động này',
+  //     );
+  //   }
+  //   try {
+  //     const facultyDepartment = await this.findOne(id, true);
 
-      const whereConditions: any = {
-        deletedAt: Not(IsNull()),
-      };
+  //     await this.checkSubjectRelationship(id);
 
-      if (isFaculty !== undefined) {
-        whereConditions.isFaculty = isFaculty;
-      }
+  //     await this.facultyDepartmentRepository.remove(facultyDepartment);
 
-      const [data, total] = await this.facultyDepartmentRepository.findAndCount(
-        {
-          where: [
-            { ...whereConditions, name: ILike(`%${search || ''}%`) },
-            { ...whereConditions, code: ILike(`%${search || ''}%`) },
-          ].filter((condition) => {
-            if (!search) {
-              const { name, code, ...rest } = condition;
-              return Object.keys(rest).length > 0 ? rest : {};
-            }
-            return condition;
-          }),
-          skip,
-          take: limit,
-          order: {
-            deletedAt: 'DESC',
-          },
-          withDeleted: true,
-        },
-      );
+  //     return { id };
+  //   } catch (error) {
+  //     if (
+  //       error instanceof NotFoundException ||
+  //       error instanceof ForbiddenException
+  //     ) {
+  //       throw error;
+  //     }
+  //     this.logger.error('Lỗi xóa vĩnh viễn khoa/phòng ban', error);
+  //     throw new BadRequestException({
+  //       statusCode: HttpStatus.BAD_REQUEST,
+  //       message: 'Không thể xóa vĩnh viễn khoa/phòng ban',
+  //     });
+  //   }
+  // }
 
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách khoa/phòng ban đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách khoa/phòng ban đã xóa',
-      });
-    }
-  }
+  // private async checkSubjectRelationship(facultyDepartmentId: string) {
+  //   const subjectsUsingDepartment = await this.subjectRepository.count({
+  //     where: { facultyDepartmentId },
+  //   });
+
+  //   if (subjectsUsingDepartment > 0) {
+  //     throw new ForbiddenException({
+  //       statusCode: HttpStatus.FORBIDDEN,
+  //       message: `Không thể xóa khoa/phòng ban này vì đang có ${subjectsUsingDepartment} bộ môn thuộc về khoa/phòng ban này`,
+  //     });
+  //   }
+  // }
+
+  // async getDeletedRecords(queryDto: QueryFacultyDepartmentDeletedDto) {
+  //   try {
+  //     const { page = 1, limit = 10, search, isFaculty } = queryDto;
+  //     const skip = (page - 1) * limit;
+
+  //     const whereConditions: any = {
+  //       deletedAt: Not(IsNull()),
+  //     };
+
+  //     if (isFaculty !== undefined) {
+  //       whereConditions.isFaculty = isFaculty;
+  //     }
+
+  //     const [data, total] = await this.facultyDepartmentRepository.findAndCount(
+  //       {
+  //         where: [
+  //           { ...whereConditions, name: ILike(`%${search || ''}%`) },
+  //           { ...whereConditions, code: ILike(`%${search || ''}%`) },
+  //         ].filter((condition) => {
+  //           if (!search) {
+  //             const { name, code, ...rest } = condition;
+  //             return Object.keys(rest).length > 0 ? rest : {};
+  //           }
+  //           return condition;
+  //         }),
+  //         skip,
+  //         take: limit,
+  //         order: {
+  //           deletedAt: 'DESC',
+  //         },
+  //         withDeleted: true,
+  //       },
+  //     );
+
+  //     return {
+  //       data,
+  //       meta: {
+  //         page,
+  //         limit,
+  //         total,
+  //         totalPages: Math.ceil(total / limit),
+  //       },
+  //     };
+  //   } catch (error) {
+  //     this.logger.error('Lỗi lấy danh sách khoa/phòng ban đã xóa', error);
+  //     throw new BadRequestException({
+  //       statusCode: HttpStatus.BAD_REQUEST,
+  //       message: 'Không thể lấy danh sách khoa/phòng ban đã xóa',
+  //     });
+  //   }
+  // }
+
+  // async softRemove(id: string) {
+  //   try {
+  //     const facultyDepartment = await this.findOne(id);
+
+  //     await this.checkSubjectRelationship(id);
+
+  //     await this.facultyDepartmentRepository.softRemove(facultyDepartment);
+
+  //     return { id };
+  //   } catch (error) {
+  //     if (
+  //       error instanceof NotFoundException ||
+  //       error instanceof ForbiddenException
+  //     ) {
+  //       throw error;
+  //     }
+  //     this.logger.error('Lỗi xóa mềm khoa/phòng ban', error);
+  //     throw new BadRequestException({
+  //       statusCode: HttpStatus.BAD_REQUEST,
+  //       message: 'Không thể xóa mềm khoa/phòng ban',
+  //     });
+  //   }
+  // }
+
+  // async restore(id: string) {
+  //   this.logger.debug(`Khôi phục khoa/phòng ban ${id}`);
+  //   try {
+  //     const facultyDepartment = await this.findOne(id, true);
+
+  //     await this.facultyDepartmentRepository.restore(id);
+
+  //     return facultyDepartment;
+  //   } catch (error) {
+  //     if (error instanceof NotFoundException) {
+  //       throw error;
+  //     }
+  //     this.logger.error('Lỗi khôi phục khoa/phòng ban', error);
+  //     throw new BadRequestException({
+  //       statusCode: HttpStatus.BAD_REQUEST,
+  //       message: 'Không thể khôi phục khoa/phòng ban',
+  //     });
+  //   }
+  // }
 
   // async mergeFaculties(mergeFacultiesDto: MergeFacultiesDto) {
   //   this.logger.debug('Bắt đầu gộp khoa/phòng ban', mergeFacultiesDto);

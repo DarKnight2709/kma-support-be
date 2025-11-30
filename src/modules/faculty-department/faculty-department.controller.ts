@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -11,6 +10,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import {
   CreateFacultyDepartmentDto,
   FacultyDepartmentParamDto,
@@ -29,14 +33,23 @@ export class FacultyDepartmentController {
   @Post()
   @ApiOperation({ summary: 'Tạo khoa/phòng ban mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createFacultyDepartmentDto: CreateFacultyDepartmentDto) {
-    return this.facultyDepartmentService.create(createFacultyDepartmentDto);
+  create(
+    @Body() createFacultyDepartmentDto: CreateFacultyDepartmentDto,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.facultyDepartmentService.create(
+      createFacultyDepartmentDto,
+      isAdmin,
+    );
   }
 
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách khoa/phòng ban' })
-  findAll(@Query() queryDto: QueryFacultyDepartmentDto) {
-    return this.facultyDepartmentService.findAll(queryDto);
+  findAll(
+    @Query() queryDto: QueryFacultyDepartmentDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+  ) {
+    return this.facultyDepartmentService.findAll(queryDto, permission);
   }
 
   // @Get('deleted')
@@ -45,21 +58,25 @@ export class FacultyDepartmentController {
   //   return this.facultyDepartmentService.getDeletedRecords(queryDto);
   // }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết khoa/phòng ban' })
-  findOne(@Param() params: FacultyDepartmentParamDto) {
-    return this.facultyDepartmentService.findOne(params.id);
-  }
+  // @Get(':id')
+  // @ApiOperation({ summary: 'Lấy thông tin chi tiết khoa/phòng ban' })
+  // findOne(@Param() params: FacultyDepartmentParamDto) {
+  //   return this.facultyDepartmentService.findOne(params.id);
+  // }
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật khoa/phòng ban' })
   update(
     @Param() params: FacultyDepartmentParamDto,
     @Body() updateFacultyDepartmentDto: UpdateFacultyDepartmentDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     return this.facultyDepartmentService.update(
       params.id,
       updateFacultyDepartmentDto,
+      permission,
+      isAdmin,
     );
   }
 
@@ -70,12 +87,20 @@ export class FacultyDepartmentController {
   //   return this.facultyDepartmentService.softRemove(params.id);
   // }
 
-  @Delete(':id/hard')
-  @ApiOperation({ summary: 'Xóa vĩnh viễn khoa/phòng ban' })
-  @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: FacultyDepartmentParamDto) {
-    return this.facultyDepartmentService.hardRemove(params.id);
-  }
+  // @Delete(':id/hard')
+  // @ApiOperation({ summary: 'Xóa vĩnh viễn khoa/phòng ban' })
+  // @HttpCode(HttpStatus.OK)
+  // hardRemove(
+  //   @Param() params: FacultyDepartmentParamDto,
+  //   @CurrentPermission() permission: CurrentPermissionType,
+  //   @IsAdmin() isAdmin: boolean,
+  // ) {
+  //   return this.facultyDepartmentService.hardRemove(
+  //     params.id,
+  //     permission,
+  //     isAdmin,
+  //   );
+  // }
 
   // @Patch(':id/restore')
   // @ApiOperation({ summary: 'Khôi phục khoa/phòng ban đã xóa mềm' })

@@ -71,6 +71,7 @@ export class JwtGuard implements CanActivate {
             name: true,
             isActive: true,
             isSystemRole: true,
+            scopeFacultyDepartmentId: true,
             scopeFacultyDepartment: {
               id: true,
               name: true,

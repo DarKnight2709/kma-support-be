@@ -21,8 +21,6 @@ export class PermissionEntity extends AuditableEntity {
   @Column({ type: 'varchar', comment: 'Module' })
   module: string;
 
-  @ManyToMany(() => RoleEntity, (role) => role.permissions, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToMany(() => RoleEntity, (role) => role.permissions)
   roles: RoleEntity[];
 }

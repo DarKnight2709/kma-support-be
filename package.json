@@ -17,6 +17,7 @@
     "create-admin": "ts-node -r tsconfig-paths/register src/script/create-admin-user.ts",
     "migrate-files": "ts-node -r tsconfig-paths/register src/script/migrate-files-to-correct-folders.ts",
     "clean-orphaned-files": "ts-node -r tsconfig-paths/register src/script/clean-orphaned-files.ts",
+    "export-database-schema": "ts-node -r tsconfig-paths/register src/script/export-database-schema.ts",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/database/data-source.ts",
     "migration:create": "typeorm-ts-node-commonjs migration:create",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",

@@ -15,10 +15,14 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Readable } from 'node:stream';
+import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
-  ApprovalActionVisitingLecturerDto,
   CreateVisitingLecturerDto,
   ExportVisitingLecturerAppendixDto,
   QuerySupportingAppendixExportDto,
@@ -68,14 +72,26 @@ export class VisitingLecturerController {
   @Post()
   @ApiOperation({ summary: 'Tạo giảng viên mời mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createVisitingLecturerDto: CreateVisitingLecturerDto) {
-    return this.visitingLecturerService.create(createVisitingLecturerDto);
+  create(
+    @Body() createVisitingLecturerDto: CreateVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.create(
+      createVisitingLecturerDto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách giảng viên mời' })
-  findAll(@Query() queryDto: QueryVisitingLecturerDto) {
-    return this.visitingLecturerService.findAll(queryDto);
+  findAll(
+    @Query() queryDto: QueryVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.findAll(queryDto, permission, isAdmin);
   }
 
   @Get('supporting-appendix-export')
@@ -119,9 +135,13 @@ export class VisitingLecturerController {
   })
   getClassStatsByVisitingLecturer(
     @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     return this.visitingLecturerService.getClassStatsByVisitingLecturer(
       queryDto,
+      permission,
+      isAdmin,
     );
   }
 
@@ -133,8 +153,16 @@ export class VisitingLecturerController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết giảng viên mời' })
-  findOne(@Param() params: VisitingLecturerParamDto) {
-    return this.visitingLecturerService.findOne(params.id);
+  findOne(
+    @Param() params: VisitingLecturerParamDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.findOneWithPermission(
+      params.id,
+      permission,
+      isAdmin,
+    );
   }
 
   @Put(':id')
@@ -142,10 +170,14 @@ export class VisitingLecturerController {
   update(
     @Param() params: VisitingLecturerParamDto,
     @Body() updateVisitingLecturerDto: UpdateVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     return this.visitingLecturerService.update(
       params.id,
       updateVisitingLecturerDto,
+      permission,
+      isAdmin,
     );
   }
 
@@ -159,8 +191,16 @@ export class VisitingLecturerController {
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn giảng viên mời' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: VisitingLecturerParamDto) {
-    return this.visitingLecturerService.hardRemove(params.id);
+  hardRemove(
+    @Param() params: VisitingLecturerParamDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.hardRemove(
+      params.id,
+      permission,
+      isAdmin,
+    );
   }
 
   // @Patch(':id/restore')
@@ -177,9 +217,14 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   facultyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.facultyApprove(params.id, approvalDto);
+    return this.visitingLecturerService.facultyApprove(
+      params.id,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post(':id/training-approve')
@@ -187,9 +232,14 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   trainingApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.trainingApprove(params.id, approvalDto);
+    return this.visitingLecturerService.trainingApprove(
+      params.id,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post(':id/training-reject-faculty')
@@ -198,10 +248,14 @@ export class VisitingLecturerController {
   trainingRejectFaculty(
     @Param() params: VisitingLecturerParamDto,
     @Body() rejectionDto: RejectionActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     return this.visitingLecturerService.trainingRejectFaculty(
       params.id,
       rejectionDto,
+      permission,
+      isAdmin,
     );
   }
 
@@ -210,9 +264,14 @@ export class VisitingLecturerController {
   @HttpCode(HttpStatus.OK)
   academyApprove(
     @Param() params: VisitingLecturerParamDto,
-    @Body() approvalDto: ApprovalActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.academyApprove(params.id, approvalDto);
+    return this.visitingLecturerService.academyApprove(
+      params.id,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post(':id/academy-reject-training')
@@ -221,10 +280,14 @@ export class VisitingLecturerController {
   academyRejectTraining(
     @Param() params: VisitingLecturerParamDto,
     @Body() rejectionDto: RejectionActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     return this.visitingLecturerService.academyRejectTraining(
       params.id,
       rejectionDto,
+      permission,
+      isAdmin,
     );
   }
 
@@ -234,7 +297,14 @@ export class VisitingLecturerController {
   academyReject(
     @Param() params: VisitingLecturerParamDto,
     @Body() rejectionDto: RejectionActionVisitingLecturerDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.academyReject(params.id, rejectionDto);
+    return this.visitingLecturerService.academyReject(
+      params.id,
+      rejectionDto,
+      permission,
+      isAdmin,
+    );
   }
 }

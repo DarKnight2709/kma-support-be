@@ -139,7 +139,7 @@ export class TimetableEntity extends AuditableEntity {
   courseId!: string;
 
   @Type(() => CourseEntity)
-  @ManyToOne(() => CourseEntity, { onDelete: 'CASCADE' })
+  @ManyToOne(() => CourseEntity)
   @JoinColumn({ name: 'course_id' })
   course!: CourseEntity;
 
@@ -152,20 +152,23 @@ export class TimetableEntity extends AuditableEntity {
   academicYearId!: string;
 
   @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity, { eager: true, onDelete: 'CASCADE' })
+  @ManyToOne(() => AcademicYearEntity, { eager: true })
   @JoinColumn({ name: 'academic_year_id' })
   academicYear!: AcademicYearEntity;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa/phòng ban' })
+  @Column({
+    name: 'faculty_department_id',
+    nullable: true,
+    comment: 'ID khoa/phòng ban',
+  })
   facultyDepartmentId?: string | null;
 
   @Type(() => FacultyDepartmentEntity)
   @ManyToOne(() => FacultyDepartmentEntity, {
     nullable: true,
     eager: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment?: FacultyDepartmentEntity | null;

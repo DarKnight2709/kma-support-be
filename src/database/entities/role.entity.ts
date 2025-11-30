@@ -17,27 +17,44 @@ export class RoleEntity extends AuditableEntity {
   @Column({ type: 'varchar', unique: true, comment: 'Tên vai trò' })
   name: string;
 
-  @Column({ type: 'varchar', name: 'description', default: '', comment: 'Mô tả' })
+  @Column({
+    type: 'varchar',
+    name: 'description',
+    default: '',
+    comment: 'Mô tả',
+  })
   description: string;
 
-  @Column({ type: 'boolean', name: 'is_active', default: true, comment: 'Trạng thái hoạt động' })
+  @Column({
+    type: 'boolean',
+    name: 'is_active',
+    default: true,
+    comment: 'Trạng thái hoạt động',
+  })
   isActive: boolean;
 
-  @Column({ type: 'boolean', name: 'is_system_role', default: false, comment: 'Là vai trò hệ thống' })
+  @Column({
+    type: 'boolean',
+    name: 'is_system_role',
+    default: false,
+    comment: 'Là vai trò hệ thống',
+  })
   isSystemRole: boolean;
 
   @ApiHideProperty()
   @Exclude()
-  @Column({ name: 'scope_faculty_department_id', nullable: true, comment: 'ID khoa phạm vi áp dụng' })
-  scopeFacultyDepartmentId: string;
+  @Column({
+    name: 'scope_faculty_department_id',
+    nullable: true,
+    comment: 'ID khoa phạm vi áp dụng',
+  })
+  scopeFacultyDepartmentId: string | null;
 
   @ManyToOne(() => FacultyDepartmentEntity)
   @JoinColumn({ name: 'scope_faculty_department_id' })
-  scopeFacultyDepartment: FacultyDepartmentEntity;
+  scopeFacultyDepartment: FacultyDepartmentEntity | null;
 
-  @ManyToMany(() => PermissionEntity, (permission) => permission.roles, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToMany(() => PermissionEntity, (permission) => permission.roles)
   @JoinTable({ name: 'tbl_role_permissions' })
   permissions: PermissionEntity[];
 }
