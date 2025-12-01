@@ -835,13 +835,24 @@ export class VisitingLecturerService {
           visitingLecturerId: filters.visitingLecturerId,
         });
       }
-      if (filters.facultyDepartmentId) {
+      if (!isAdmin) {
         baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
+          'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
           {
-            facultyDepartmentId: filters.facultyDepartmentId,
+            facultyDepartmentIds: filters.facultyDepartmentId
+              ? [filters.facultyDepartmentId]
+              : permission.scope,
           },
         );
+      } else {
+        if (filters.facultyDepartmentId) {
+          baseQuery.andWhere(
+            'lecturer.faculty_department_id = :facultyDepartmentId',
+            {
+              facultyDepartmentId: filters.facultyDepartmentId,
+            },
+          );
+        }
       }
 
       // Build WHERE conditions cho visiting standards (sử dụng tên column database)

@@ -1,6 +1,7 @@
 import { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -18,6 +19,7 @@ import { ContractNumberEntity } from 'src/database/entities/contract-number.enti
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import Stream from 'stream';
@@ -438,7 +440,20 @@ export class ContractFormService {
   /**
    * Tạo file ZIP chứa các hợp đồng
    */
-  async generateContractsZip(filters: ExportContractsDto) {
+  async generateContractsZip(
+    filters: ExportContractsDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    if (
+      filters.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(filters.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
     try {
       // Build base query
       const baseQuery = this.visitingLecturerRepository
@@ -450,13 +465,24 @@ export class ContractFormService {
           visitingLecturerId: filters.visitingLecturerId,
         });
       }
-      if (filters.facultyDepartmentId) {
+      if (!isAdmin) {
         baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
+          'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
           {
-            facultyDepartmentId: filters.facultyDepartmentId,
+            facultyDepartmentIds: filters.facultyDepartmentId
+              ? [filters.facultyDepartmentId]
+              : permission.scope,
           },
         );
+      } else {
+        if (filters.facultyDepartmentId) {
+          baseQuery.andWhere(
+            'lecturer.faculty_department_id = :facultyDepartmentId',
+            {
+              facultyDepartmentId: filters.facultyDepartmentId,
+            },
+          );
+        }
       }
 
       // Build WHERE conditions cho visiting standards (sử dụng tên column database)
@@ -680,7 +706,9 @@ export class ContractFormService {
         contractsData.length === 0 ||
         !Array.isArray(contractsData)
       ) {
-        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
+        throw new BadRequestException(
+          'Không tìm thấy hợp đồng nào để xuất! Lỗi hoặc bạn không có quyền thực hiện hành động này.',
+        );
       }
 
       // Tạo stream zip để trả về
@@ -889,6 +917,8 @@ export class ContractFormService {
    */
   async generateAndUploadContractForLecturer(
     filters: PreviewContractDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<FileUploadResponseDto> {
     try {
       // Build base query
@@ -900,6 +930,15 @@ export class ContractFormService {
         baseQuery.andWhere('lecturer.id = :visitingLecturerId', {
           visitingLecturerId: filters.visitingLecturerId,
         });
+      }
+
+      if (!isAdmin) {
+        baseQuery.andWhere(
+          'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
+          {
+            facultyDepartmentIds: permission.scope,
+          },
+        );
       }
 
       // Build WHERE conditions cho visiting standards (sử dụng tên column database)
@@ -1242,7 +1281,9 @@ export class ContractFormService {
       }
 
       // Nếu không có hợp đồng nào được tạo hoặc upload, ném lỗi rõ ràng
-      throw new BadRequestException('Không thể tạo hợp đồng');
+      throw new BadRequestException(
+        'Không thể tạo hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
+      );
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
@@ -1251,7 +1292,9 @@ export class ContractFormService {
         throw error;
       }
       this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException('Không thể tạo xuất hợp đồng');
+      throw new BadRequestException(
+        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
+      );
     }
   }
 

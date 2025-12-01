@@ -49,10 +49,14 @@ export class VisitingLecturerController {
   async exportAppendix(
     @Query() dto: ExportVisitingLecturerAppendixDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     const { buffer, filename } =
       await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
         dto,
+        permission,
+        isAdmin,
       );
 
     const stream = Readable.from(buffer);
@@ -101,11 +105,15 @@ export class VisitingLecturerController {
   async exportSupportingAppendix(
     @Query() queryDto: QuerySupportingAppendixExportDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     try {
       const { archive, filename, metadata } =
         await this.supportingAppendixExportService.exportSupportingAppendix(
           queryDto,
+          permission,
+          isAdmin,
         );
 
       res.setHeader('Content-Type', 'application/zip');

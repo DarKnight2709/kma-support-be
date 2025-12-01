@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,6 +12,7 @@ import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { Repository } from 'typeorm';
@@ -51,10 +53,25 @@ export class SupportingAppendixExportService {
    * 3. Trả về stream để download
    */
   async exportSupportingAppendix(
-    queryDto?: QuerySupportingAppendixExportDto,
+    queryDto: QuerySupportingAppendixExportDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<SupportingAppendixExportResult> {
+    if (
+      queryDto.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(queryDto.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
     // 1. Lấy danh sách giảng viên có profileFile với filter theo logic getClassStatsByVisitingLecturer
-    const lecturers = await this.getLecturersWithFilters(queryDto);
+    const lecturers = await this.getLecturersWithFilters(
+      queryDto,
+      permission,
+      isAdmin,
+    );
 
     if (lecturers.length === 0) {
       throw new NotFoundException(
@@ -151,7 +168,9 @@ export class SupportingAppendixExportService {
    * Logic: Query VisitingLecturerEntity với join với StandardEntity thông qua firstVisitingLecturerId hoặc secondVisitingLecturerId
    */
   private async getLecturersWithFilters(
-    queryDto?: QuerySupportingAppendixExportDto,
+    queryDto: QuerySupportingAppendixExportDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<VisitingLecturerEntity[]> {
     const {
       visitingLecturerId,
@@ -172,14 +191,24 @@ export class SupportingAppendixExportService {
       ])
       .orderBy('lecturer.code', 'ASC');
 
-    // Filter theo facultyDepartmentId
-    if (facultyDepartmentId) {
+    if (!isAdmin) {
       queryBuilder.andWhere(
-        'lecturer.faculty_department_id = :facultyDepartmentId',
+        'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
         {
-          facultyDepartmentId,
+          facultyDepartmentIds: facultyDepartmentId
+            ? [facultyDepartmentId]
+            : permission.scope,
         },
       );
+    } else {
+      if (facultyDepartmentId) {
+        queryBuilder.andWhere(
+          'lecturer.faculty_department_id = :facultyDepartmentId',
+          {
+            facultyDepartmentId,
+          },
+        );
+      }
     }
 
     // Filter theo visitingLecturerId

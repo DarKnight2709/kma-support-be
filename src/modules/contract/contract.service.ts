@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import {
@@ -7,6 +12,7 @@ import {
 } from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Repository } from 'typeorm';
 import {
@@ -33,7 +39,21 @@ export class ContractService {
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
   ) {}
 
-  async getContractToApprove(queryDto: ContractToApproveDto) {
+  async getContractToApprove(
+    queryDto: ContractToApproveDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    if (
+      queryDto.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(queryDto.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
     try {
       const { page = 1, limit = 10, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
@@ -54,13 +74,24 @@ export class ContractService {
           visitingLecturerId: filters.visitingLecturerId,
         });
       }
-      if (filters.facultyDepartmentId) {
+      if (!isAdmin) {
         baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
+          'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
           {
-            facultyDepartmentId: filters.facultyDepartmentId,
+            facultyDepartmentIds: filters.facultyDepartmentId
+              ? [filters.facultyDepartmentId]
+              : permission.scope,
           },
         );
+      } else {
+        if (filters.facultyDepartmentId) {
+          baseQuery.andWhere(
+            'lecturer.faculty_department_id = :facultyDepartmentId',
+            {
+              facultyDepartmentId: filters.facultyDepartmentId,
+            },
+          );
+        }
       }
 
       // Build WHERE conditions cho visiting standards (sử dụng tên column database)
@@ -335,7 +366,20 @@ export class ContractService {
     }
   }
 
-  async getExpectedContract(queryDto: ExpectedContractDto) {
+  async getExpectedContract(
+    queryDto: ExpectedContractDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    if (
+      queryDto.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(queryDto.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
     try {
       const { page = 1, limit = 10, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
@@ -356,13 +400,25 @@ export class ContractService {
           visitingLecturerId: filters.visitingLecturerId,
         });
       }
-      if (filters.facultyDepartmentId) {
+
+      if (!isAdmin) {
         baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
+          'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
           {
-            facultyDepartmentId: filters.facultyDepartmentId,
+            facultyDepartmentIds: queryDto.facultyDepartmentId
+              ? [queryDto.facultyDepartmentId]
+              : permission.scope,
           },
         );
+      } else {
+        if (queryDto.facultyDepartmentId) {
+          baseQuery.andWhere(
+            'lecturer.faculty_department_id = :facultyDepartmentId',
+            {
+              facultyDepartmentId: queryDto.facultyDepartmentId,
+            },
+          );
+        }
       }
 
       // Build WHERE conditions cho visiting standards (sử dụng tên column database)
@@ -625,23 +681,38 @@ export class ContractService {
     }
   }
 
-  async previewContractNumbers(queryDto: PreviewContractNumberDto) {
-    try {
-      const {
-        startNumber,
-        firstCharacter,
-        lastCharacter,
-        academicYearId,
-        semester,
-        educationalSystemIds,
-        facultyDepartmentIds,
-      } = queryDto;
+  async previewContractNumbers(
+    queryDto: PreviewContractNumberDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    const {
+      startNumber,
+      firstCharacter,
+      lastCharacter,
+      academicYearId,
+      semester,
+      educationalSystemIds,
+      facultyDepartmentIds,
+    } = queryDto;
 
+    if (facultyDepartmentIds && !isAdmin) {
+      for (const facultyDepartmentId of facultyDepartmentIds) {
+        if (!permission.scope.includes(facultyDepartmentId)) {
+          throw new ForbiddenException(
+            'Bạn không có quyền thực hiện hành động này',
+          );
+        }
+      }
+    }
+    try {
       // Get all lecturer-educational system combinations
       const combinations =
         await this.getVisitingLecturerEducationalSystemCombinations(
           academicYearId,
           semester,
+          permission,
+          isAdmin,
           educationalSystemIds,
           facultyDepartmentIds,
         );
@@ -688,23 +759,37 @@ export class ContractService {
     }
   }
 
-  async createContractNumbers(createDto: CreateContractNumberDto) {
+  async createContractNumbers(
+    createDto: CreateContractNumberDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    const {
+      startNumber,
+      firstCharacter,
+      lastCharacter,
+      academicYearId,
+      semester,
+      educationalSystemIds,
+      facultyDepartmentIds,
+    } = createDto;
+    if (facultyDepartmentIds && !isAdmin) {
+      for (const facultyDepartmentId of facultyDepartmentIds) {
+        if (!permission.scope.includes(facultyDepartmentId)) {
+          throw new ForbiddenException(
+            'Bạn không có quyền thực hiện hành động này',
+          );
+        }
+      }
+    }
     try {
-      const {
-        startNumber,
-        firstCharacter,
-        lastCharacter,
-        academicYearId,
-        semester,
-        educationalSystemIds,
-        facultyDepartmentIds,
-      } = createDto;
-
       // Get all lecturer-educational system combinations
       const combinations =
         await this.getVisitingLecturerEducationalSystemCombinations(
           academicYearId,
           semester,
+          permission,
+          isAdmin,
           educationalSystemIds,
           facultyDepartmentIds,
         );
@@ -1323,6 +1408,8 @@ export class ContractService {
   private async getVisitingLecturerEducationalSystemCombinations(
     academicYearId: string,
     semester: string,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
     educationalSystemIds?: string[],
     facultyDepartmentIds?: string[],
   ): Promise<
@@ -1372,10 +1459,22 @@ export class ContractService {
       paramIndex++;
     }
 
-    if (facultyDepartmentIds && facultyDepartmentIds.length > 0) {
+    if (!isAdmin) {
       query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
-      params.push(facultyDepartmentIds);
+      params.push(
+        facultyDepartmentIds
+          ? facultyDepartmentIds.length > 0
+            ? facultyDepartmentIds
+            : permission.scope
+          : permission.scope,
+      );
       paramIndex++;
+    } else {
+      if (facultyDepartmentIds && facultyDepartmentIds.length > 0) {
+        query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
+        params.push(facultyDepartmentIds);
+        paramIndex++;
+      }
     }
 
     query += ` ORDER BY lecturer.code ASC, "educationalSystemId" ASC`;
