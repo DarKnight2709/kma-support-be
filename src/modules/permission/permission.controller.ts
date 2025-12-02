@@ -1,9 +1,16 @@
-import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import {
+  CurrentUser,
+  CurrentUserType,
+} from 'src/shared/decorators/current-user.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import {
   GetPermissionsByModuleDto,
-  GetPermissionsByRoleDto,
-  GetPermissionsQueryDto,
   PermissionParamDto,
   UpdatePermissionDto,
 } from './permission.dto';
@@ -14,35 +21,32 @@ import { PermissionService } from './permission.service';
 export class PermissionController {
   constructor(private readonly permissionService: PermissionService) {}
 
-  @Get()
-  @ApiOperation({ summary: 'Lấy tất cả quyền hạn với phân trang' })
-  async findAll(@Query() queryDto: GetPermissionsQueryDto) {
-    return await this.permissionService.findAll(queryDto);
-  }
   @Get('modules')
   @ApiOperation({ summary: 'Lấy danh sách các module (không phân trang)' })
-  async getModules() {
-    return await this.permissionService.getModules();
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy quyền hạn theo ID' })
-  async findOne(@Param() params: PermissionParamDto) {
-    return await this.permissionService.findOne(params.id);
-  }
-
-  @Get('role/:roleId')
-  @ApiOperation({ summary: 'Lấy quyền hạn theo ID vai trò' })
-  async findByRoleId(@Param() params: GetPermissionsByRoleDto) {
-    return await this.permissionService.findByRoleId(params.roleId);
+  async getModules(
+    @CurrentUser() user: CurrentUserType,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.permissionService.getModules(user, permission, isAdmin);
   }
 
   @Get('module/:module')
   @ApiOperation({
     summary: 'Lấy danh sách quyền hạn theo module (không phân trang)',
   })
-  async getPermissionsByModule(@Param() params: GetPermissionsByModuleDto) {
-    return await this.permissionService.getPermissionsByModule(params.module);
+  async getPermissionsByModule(
+    @Param() params: GetPermissionsByModuleDto,
+    @CurrentUser() user: CurrentUserType,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.permissionService.getPermissionsByModule(
+      params.module,
+      user,
+      permission,
+      isAdmin,
+    );
   }
 
   @Put(':id')

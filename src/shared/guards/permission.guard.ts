@@ -83,19 +83,19 @@ export class PermissionGuard implements CanActivate {
             module: permission.module,
             scope: new Set<string>(
               role.scopeFacultyDepartmentId
-                ? [
-                    role.scopeFacultyDepartmentId,
-                    request.user.facultyDepartmentId,
-                  ]
-                : [request.user.facultyDepartmentId],
+                ? [role.scopeFacultyDepartmentId]
+                : [user.facultyDepartmentId],
             ),
           });
-          if (role.scopeFacultyDepartmentId)
+          if (role.scopeFacultyDepartmentId) {
             fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
+          }
         } else {
           if (role.scopeFacultyDepartmentId) {
             permissionExists.scope.add(role.scopeFacultyDepartmentId);
             fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
+          } else {
+            permissionExists.scope.add(user.facultyDepartmentId);
           }
         }
       }

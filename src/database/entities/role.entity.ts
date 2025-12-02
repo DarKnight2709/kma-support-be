@@ -11,6 +11,7 @@ import {
 import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { PermissionEntity } from './permission.entity';
+import { UserEntity } from './user.entity';
 
 @Entity('tbl_roles')
 export class RoleEntity extends AuditableEntity {
@@ -57,4 +58,7 @@ export class RoleEntity extends AuditableEntity {
   @ManyToMany(() => PermissionEntity, (permission) => permission.roles)
   @JoinTable({ name: 'tbl_role_permissions' })
   permissions: PermissionEntity[];
+
+  @ManyToMany(() => UserEntity, (user) => user.roles)
+  users: UserEntity[];
 }

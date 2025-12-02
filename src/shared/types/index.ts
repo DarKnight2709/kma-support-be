@@ -6,6 +6,7 @@ export interface IRequest extends Request {
     username: string;
     fullName: string;
     facultyDepartmentId: string;
+    code: string;
     roles: {
       id: string;
       name: string;

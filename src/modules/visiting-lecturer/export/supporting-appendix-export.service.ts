@@ -91,6 +91,7 @@ export class SupportingAppendixExportService {
           originalName: file.originalName || `${lecturer.code}.pdf`,
           lecturerCode: lecturer.code,
           lecturerName: lecturer.fullName,
+          lecturerFacultyDepartmentCode: lecturer.facultyDepartment.code,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -183,11 +184,13 @@ export class SupportingAppendixExportService {
     const queryBuilder = this.visitingLecturerRepository
       .createQueryBuilder('lecturer')
       .where('lecturer.profileFile IS NOT NULL')
+      .leftJoin('lecturer.facultyDepartment', 'facultyDepartment')
       .select([
         'lecturer.id',
         'lecturer.code',
         'lecturer.fullName',
         'lecturer.profileFile',
+        'facultyDepartment.code',
       ])
       .orderBy('lecturer.code', 'ASC');
 
@@ -283,6 +286,7 @@ export class SupportingAppendixExportService {
       originalName: string;
       lecturerCode: string;
       lecturerName: string;
+      lecturerFacultyDepartmentCode: string;
     }>,
   ) {
     const archive = archiver('zip', { zlib: { level: 9 } });
@@ -290,54 +294,55 @@ export class SupportingAppendixExportService {
       throw new BadRequestException(`Không thể tạo zip: ${err.message}`);
     });
     try {
-      // Set để theo dõi tên file đã sử dụng và tránh trùng lặp
-      const usedFileNames = new Set<string>();
+      const BATCH_SIZE = 10;
 
-      for (const file of files) {
-        try {
-          // Download file từ MinIO
-          const objectStream = await this.minioClient.getObject(
-            this.bucketName,
-            file.objectKey,
-          );
+      for (let i = 0; i < files.length; i += BATCH_SIZE) {
+        const batch = files.slice(i, i + BATCH_SIZE);
 
-          // Tạo tên file trong zip (chỉ dùng originalName, không có folder)
-          // Làm sạch tên file để tránh ký tự không hợp lệ
-          const cleanedName = this.safeSegment(file.originalName);
-          const ext = path.extname(cleanedName);
-          const nameWithoutExt = path.basename(cleanedName, ext);
+        const results = await Promise.allSettled(
+          batch.map(async (file) => {
+            try {
+              // Download file từ MinIO
+              const objectStream = await this.minioClient.getObject(
+                this.bucketName,
+                file.objectKey,
+              );
 
-          // Xử lý trùng tên file:
-          // - Nếu tên file chưa được sử dụng, giữ nguyên
-          // - Nếu đã trùng, thêm mã giảng viên vào tên file
-          // - Nếu vẫn trùng (trường hợp hiếm), thêm số thứ tự
-          let finalZipEntryName = cleanedName;
+              const ext = path.extname(file.originalName);
+              const finalZipEntryName = `${file.lecturerFacultyDepartmentCode}_${file.lecturerName}_${file.lecturerCode}${ext}`;
 
-          // Nếu tên file đã được sử dụng, thêm mã giảng viên
-          if (usedFileNames.has(finalZipEntryName)) {
-            finalZipEntryName = `${nameWithoutExt}_${file.lecturerCode}${ext}`;
-          }
+              // Append file vào zip
+              archive.append(objectStream, { name: finalZipEntryName });
 
-          // Nếu tên file với mã giảng viên vẫn trùng (trường hợp hiếm), thêm số thứ tự
-          let counter = 1;
-          while (usedFileNames.has(finalZipEntryName)) {
-            finalZipEntryName = `${nameWithoutExt}_${file.lecturerCode}_${counter}${ext}`;
-            counter++;
-          }
+              this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
+              return { success: true, file: finalZipEntryName };
+            } catch (error: any) {
+              this.logger.warn(
+                `⚠️ Không thể download file ${file.objectKey}: ${error.message}`,
+              );
+              return {
+                success: false,
+                file: file.objectKey,
+                error: error.message,
+              };
+            }
+          }),
+        );
 
-          // Đánh dấu tên file đã sử dụng
-          usedFileNames.add(finalZipEntryName);
+        // Log kết quả batch
+        const succeeded = results.filter(
+          (r) => r.status === 'fulfilled' && r.value.success,
+        ).length;
+        const failed = results.filter(
+          (r) => r.status === 'fulfilled' && !r.value.success,
+        ).length;
 
-          // Append file vào zip (trực tiếp trong root, không có folder)
-          archive.append(objectStream, { name: finalZipEntryName });
-
-          this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
-        } catch (error: any) {
-          this.logger.warn(
-            `⚠️ Không thể download file ${file.objectKey}: ${error.message}`,
-          );
-        }
+        this.logger.log(
+          `📦 Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${succeeded} thành công, ${failed} thất bại`,
+        );
       }
+
+      this.logger.log(`✅ Hoàn thành xử lý ${files.length} files`);
     } catch (error: any) {
       throw new BadRequestException(`Không thể tạo zip: ${error.message}`);
     }

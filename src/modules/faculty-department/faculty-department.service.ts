@@ -11,13 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import {
-  FindOptionsWhere,
-  ILike,
-  In,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
+import { FindOptionsWhere, ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateFacultyDepartmentDto,
   QueryFacultyDepartmentDto,
@@ -85,9 +79,9 @@ export class FacultyDepartmentService {
         | FindOptionsWhere<FacultyDepartmentEntity>
         | FindOptionsWhere<FacultyDepartmentEntity>[]
         | undefined = {
-        id: permission?.fullFacultyDepartmentIds
-          ? In(permission?.fullFacultyDepartmentIds)
-          : undefined,
+        // id: permission?.fullFacultyDepartmentIds
+        //   ? In(permission?.fullFacultyDepartmentIds)
+        //   : undefined,
       };
 
       if (isFaculty !== undefined) {
