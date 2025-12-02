@@ -9,8 +9,15 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UserEntity } from 'src/database/entities/user.entity';
-import { CurrentUser } from 'src/shared/decorators/current-user.decorator';
+import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import {
+  CurrentUser,
+  CurrentUserType,
+} from 'src/shared/decorators/current-user.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import {
   CreateRoleDto,
   GetRolesQueryDto,
@@ -26,20 +33,39 @@ export class RoleController {
 
   @Post()
   @ApiOperation({ summary: 'Tạo mới vai trò' })
-  async create(@Body() createRoleDto: CreateRoleDto) {
-    return await this.roleService.create(createRoleDto);
+  async create(
+    @Body() createRoleDto: CreateRoleDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+    @CurrentUser() user: CurrentUserType,
+  ) {
+    return await this.roleService.create(
+      createRoleDto,
+      permission,
+      isAdmin,
+      user,
+    );
   }
 
   @Get()
   @ApiOperation({ summary: 'Lấy tất cả vai trò với phân trang và lọc' })
-  async findAll(@Query() queryDto: GetRolesQueryDto) {
-    return await this.roleService.findAll(queryDto);
+  async findAll(
+    @Query() queryDto: GetRolesQueryDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.roleService.findAll(queryDto, permission, isAdmin);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy vai trò theo ID' })
-  async findOne(@Param() params: RoleParamDto) {
-    return await this.roleService.findOne(params.id);
+  async findOne(
+    @Param() params: RoleParamDto,
+    @CurrentUser() user: CurrentUserType,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.roleService.findOne(params.id, user, permission, isAdmin);
   }
 
   @Put(':id')
@@ -47,18 +73,27 @@ export class RoleController {
   async update(
     @Param() params: RoleParamDto,
     @Body() updateRoleDto: UpdateRoleDto,
-    @CurrentUser() user: UserEntity,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+    @CurrentUser() user: CurrentUserType,
   ) {
     return await this.roleService.update(
       params.id,
       updateRoleDto,
-      user.roles.some((role) => role.name === 'admin'),
+      permission,
+      isAdmin,
+      user,
     );
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Xóa vai trò' })
-  async remove(@Param() params: RoleParamDto) {
-    return await this.roleService.remove(params.id, false);
+  async remove(
+    @Param() params: RoleParamDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+    @CurrentUser() user: CurrentUserType,
+  ) {
+    return await this.roleService.remove(params.id, user, permission, isAdmin);
   }
 }

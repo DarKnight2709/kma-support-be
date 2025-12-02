@@ -10,6 +10,11 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import {
   AccountParamDto,
   QueryAccountDto,
   UpdateAccountDto,
@@ -23,14 +28,12 @@ export class AccountController {
 
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách tài khoản' })
-  findAll(@Query() queryDto: QueryAccountDto) {
-    return this.accountService.findAll(queryDto);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết tài khoản' })
-  findOne(@Param() params: AccountParamDto) {
-    return this.accountService.findOne(params.id);
+  findAll(
+    @Query() queryDto: QueryAccountDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.accountService.findAll(queryDto, permission, isAdmin);
   }
 
   @Put(':id')
@@ -39,13 +42,14 @@ export class AccountController {
   update(
     @Param() params: AccountParamDto,
     @Body() updateAccountDto: UpdateAccountDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return this.accountService.update(params.id, updateAccountDto);
-  }
-
-  @Get(':id/permissions')
-  @ApiOperation({ summary: 'Lấy tất cả quyền của tài khoản' })
-  getAllPerrmissionOfAccount(@Param() params: AccountParamDto) {
-    return this.accountService.getAllPerrmissionOfAccount(params.id);
+    return this.accountService.update(
+      params.id,
+      updateAccountDto,
+      permission,
+      isAdmin,
+    );
   }
 }

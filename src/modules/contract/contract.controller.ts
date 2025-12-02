@@ -17,6 +17,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { WordFileValidator } from '../standard/word-file.validator';
 import {
@@ -43,26 +48,58 @@ export class ContractController {
 
   @Get('expected')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
-  getExpectedContract(@Query() queryDto: ExpectedContractDto) {
-    return this.contractService.getExpectedContract(queryDto);
+  getExpectedContract(
+    @Query() queryDto: ExpectedContractDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.contractService.getExpectedContract(
+      queryDto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Get('to-approve')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng cần phê duyệt' })
-  getContractToApprove(@Query() queryDto: ContractToApproveDto) {
-    return this.contractService.getContractToApprove(queryDto);
+  getContractToApprove(
+    @Query() queryDto: ContractToApproveDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.contractService.getContractToApprove(
+      queryDto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Get('preview-contract-numbers')
   @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý' })
-  previewContractNumbers(@Query() queryDto: PreviewContractNumberDto) {
-    return this.contractService.previewContractNumbers(queryDto);
+  previewContractNumbers(
+    @Query() queryDto: PreviewContractNumberDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.contractService.previewContractNumbers(
+      queryDto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post('create-contract-numbers')
   @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý' })
-  createContractNumbers(@Body() createDto: CreateContractNumberDto) {
-    return this.contractService.createContractNumbers(createDto);
+  createContractNumbers(
+    @Body() createDto: CreateContractNumberDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.contractService.createContractNumbers(
+      createDto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Get('contract-form')
@@ -162,6 +199,8 @@ export class ContractController {
   async exportContracts(
     @Query() queryDto: ExportContractsDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     const {
       archive,
@@ -169,7 +208,11 @@ export class ContractController {
       semester,
       facultyDepartment,
       educationalSystem,
-    } = await this.contractFormService.generateContractsZip(queryDto);
+    } = await this.contractFormService.generateContractsZip(
+      queryDto,
+      permission,
+      isAdmin,
+    );
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng');
@@ -192,10 +235,16 @@ export class ContractController {
 
   @Get('preview-contract')
   @ApiOperation({ summary: 'Xem trước hợp đồng' })
-  async previewContracts(@Query() queryDto: PreviewContractDto) {
+  async previewContracts(
+    @Query() queryDto: PreviewContractDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
     const response =
       await this.contractFormService.generateAndUploadContractForLecturer(
         queryDto,
+        permission,
+        isAdmin,
       );
     return response;
   }

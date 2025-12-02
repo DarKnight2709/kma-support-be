@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpStatus,
   Injectable,
   Logger,
@@ -10,8 +11,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { HashingService } from 'src/shared/services/hashing.service';
-import { ILike, In, QueryFailedError, Repository } from 'typeorm';
+import {
+  FindOptionsWhere,
+  ILike,
+  In,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 import { QueryAccountDto, UpdateAccountDto } from './account.dto';
 
 @Injectable()
@@ -28,16 +36,38 @@ export class AccountService {
     private readonly hashingService: HashingService,
   ) {}
 
-  async findAll(queryDto: QueryAccountDto) {
+  async findAll(
+    queryDto: QueryAccountDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      facultyDepartmentId,
+      includeDeleted = false,
+    } = queryDto;
+    const skip = (page - 1) * limit;
+
+    if (
+      facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
     try {
-      const {
-        page = 1,
-        limit = 10,
-        search,
-        facultyDepartmentId,
-        includeDeleted = false,
-      } = queryDto;
-      const skip = (page - 1) * limit;
+      const whereConditions: FindOptionsWhere<UserEntity> = {
+        facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
+      };
+
+      if (facultyDepartmentId) {
+        whereConditions.facultyDepartmentId = facultyDepartmentId;
+      }
 
       // Chỉ select các thông tin cơ bản liên quan đến tài khoản
       const [data, total] = await this.userRepository.findAndCount({
@@ -59,10 +89,22 @@ export class AccountService {
             description: true,
           },
         },
-        where: {
-          facultyDepartmentId: facultyDepartmentId || undefined,
-          fullName: search ? ILike(`%${search}%`) : undefined,
-        },
+        where: [
+          {
+            ...whereConditions,
+            fullName: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            ...whereConditions,
+            username: search ? ILike(`%${search}%`) : undefined,
+          },
+          {
+            ...whereConditions,
+            code: search ? ILike(`%${search}%`) : undefined,
+          },
+        ].filter((condition) =>
+          Object.values(condition).some((value) => value !== undefined),
+        ),
         skip,
         take: limit,
         order: {
@@ -145,7 +187,12 @@ export class AccountService {
     }
   }
 
-  async update(id: string, updateAccountDto: UpdateAccountDto) {
+  async update(
+    id: string,
+    updateAccountDto: UpdateAccountDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
     try {
       const user = await this.userRepository.findOne({
         where: { id },
@@ -160,6 +207,12 @@ export class AccountService {
           statusCode: HttpStatus.NOT_FOUND,
           message: 'Không tìm thấy tài khoản',
         });
+      }
+
+      if (!isAdmin && !permission.scope.includes(user.facultyDepartmentId)) {
+        throw new ForbiddenException(
+          'Bạn không có quyền cập nhật tài khoản này',
+        );
       }
 
       // Kiểm tra roleIds có tồn tại không (nếu có cập nhật)
@@ -226,7 +279,7 @@ export class AccountService {
     }
   }
 
-  async getAllPerrmissionOfAccount(id: string) {
+  async getAllPerrmissionOfAccount(id: string, roles: RoleEntity[]) {
     const user = await this.userRepository.findOne({
       where: { id },
       relations: {

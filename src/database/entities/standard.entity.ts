@@ -172,7 +172,6 @@ export class StandardEntity extends AuditableEntity {
   @ManyToOne(() => CourseEntity, {
     eager: true,
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'course_id' })
   course?: CourseEntity | null;
@@ -187,13 +186,16 @@ export class StandardEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'first_visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời chính' })
+  @Column({
+    name: 'first_visiting_lecturer_id',
+    nullable: true,
+    comment: 'ID giảng viên mời chính',
+  })
   firstVisitingLecturerId?: string | null;
 
   @Type(() => VisitingLecturerEntity)
   @ManyToOne(() => VisitingLecturerEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'first_visiting_lecturer_id' })
   firstVisitingLecturer?: VisitingLecturerEntity | null;
@@ -208,39 +210,48 @@ export class StandardEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'second_visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời phụ' })
+  @Column({
+    name: 'second_visiting_lecturer_id',
+    nullable: true,
+    comment: 'ID giảng viên mời phụ',
+  })
   secondVisitingLecturerId?: string | null;
 
   @Type(() => VisitingLecturerEntity)
   @ManyToOne(() => VisitingLecturerEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'second_visiting_lecturer_id' })
   secondVisitingLecturer?: VisitingLecturerEntity | null;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'first_lecturer_id', nullable: true, comment: 'ID giảng viên chính' })
+  @Column({
+    name: 'first_lecturer_id',
+    nullable: true,
+    comment: 'ID giảng viên chính',
+  })
   firstLecturerId?: string | null;
 
   @Type(() => UserEntity)
   @ManyToOne(() => UserEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'first_lecturer_id' })
   firstLecturer?: UserEntity | null;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'second_lecturer_id', nullable: true, comment: 'ID giảng viên phụ' })
+  @Column({
+    name: 'second_lecturer_id',
+    nullable: true,
+    comment: 'ID giảng viên phụ',
+  })
   secondLecturerId?: string | null;
 
   @Type(() => UserEntity)
   @ManyToOne(() => UserEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'second_lecturer_id' })
   secondLecturer?: UserEntity | null;
@@ -248,12 +259,15 @@ export class StandardEntity extends AuditableEntity {
   // Educational System
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'educational_system_id', nullable: true, comment: 'ID hệ đào tạo' })
+  @Column({
+    name: 'educational_system_id',
+    nullable: true,
+    comment: 'ID hệ đào tạo',
+  })
   educationalSystemId?: string | null;
 
   @ManyToOne(() => EducationalSystemEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'educational_system_id' })
   educationalSystem?: EducationalSystemEntity | null;
@@ -270,7 +284,6 @@ export class StandardEntity extends AuditableEntity {
   @Type(() => AcademicYearEntity)
   @ManyToOne(() => AcademicYearEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'academic_year_id' })
   academicYear?: AcademicYearEntity | null;
@@ -283,7 +296,6 @@ export class StandardEntity extends AuditableEntity {
   @Type(() => FacultyDepartmentEntity)
   @ManyToOne(() => FacultyDepartmentEntity, {
     nullable: true,
-    onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment?: FacultyDepartmentEntity | null;

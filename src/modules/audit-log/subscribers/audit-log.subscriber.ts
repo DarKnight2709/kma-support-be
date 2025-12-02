@@ -228,8 +228,7 @@ export const FIELD_NAME_MAPPING = Object.freeze({
   // Thời khóa biểu
   classType: 'Hình thức học',
   studentCount: 'Số sinh viên',
-  theoryHours: 'LL',
-  actualHours: 'LL thực',
+  actualHours: 'LL',
   standardHours: 'QC',
   crowdClassCoefficient: 'Hệ số lớp đông',
   overtimeCoefficient: 'Hệ số ngoài giờ (T7/CN)',

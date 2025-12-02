@@ -26,7 +26,7 @@ export class PermissionGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    // Endpoint protected thì cần kiểm tra permission (protected là có jwt nhưng không cần permission guard)
+    // Endpoint protected thì không cần kiểm tra permission (protected là có jwt nhưng không cần permission guard)
     const isProtected = this.reflector.getAllAndOverride<boolean>(
       IS_PROTECTED_KEY,
       [context.getHandler(), context.getClass()],
@@ -42,6 +42,7 @@ export class PermissionGuard implements CanActivate {
     // Nếu có role hệ thống thì không cần kiểm tra permission (role hệ thống có quyền truy cập tất cả)
     const hasSystemRole = user.roles.some((role) => role.isSystemRole);
     if (hasSystemRole) {
+      request.isAdmin = true;
       return true;
     }
 
@@ -52,17 +53,60 @@ export class PermissionGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    // Kiểm tra user có quyền truy cập endpoint này không
-    const permissions = user.roles.flatMap((role) => role.permissions);
+    // Danh sách permission (bao gồm scope)
+    const permissionsSetWithScope = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        path: string;
+        method: string;
+        module: string;
+        scope: Set<string>;
+      }
+    >();
+
+    const fullFacultyDepartmentIds = new Set<string>(
+      user.facultyDepartmentId ? [user.facultyDepartmentId] : [],
+    );
+
+    for (const role of user.roles) {
+      for (const permission of role.permissions) {
+        const permissionKey = `${permission.path}-${permission.method}`;
+        const permissionExists = permissionsSetWithScope.get(permissionKey);
+        if (!permissionExists) {
+          permissionsSetWithScope.set(permissionKey, {
+            id: permission.id,
+            name: permission.name,
+            path: permission.path,
+            method: permission.method,
+            module: permission.module,
+            scope: new Set<string>(
+              role.scopeFacultyDepartmentId
+                ? [role.scopeFacultyDepartmentId]
+                : [user.facultyDepartmentId],
+            ),
+          });
+          if (role.scopeFacultyDepartmentId) {
+            fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
+          }
+        } else {
+          if (role.scopeFacultyDepartmentId) {
+            permissionExists.scope.add(role.scopeFacultyDepartmentId);
+            fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
+          } else {
+            permissionExists.scope.add(user.facultyDepartmentId);
+          }
+        }
+      }
+    }
 
     const version = apiVersion || defaultApiVersion;
     const defaultPath = buildFullPath(apiPrefix, `v${String(version)}`);
     const pathSerialized = request.route.path.replace(defaultPath, '');
 
-    const hasPermission = permissions.some(
-      (permission) =>
-        permission.method === request.method &&
-        permission.path === pathSerialized,
+    const hasPermission = permissionsSetWithScope.get(
+      `${pathSerialized}-${request.method}`,
     );
 
     if (!hasPermission) {
@@ -70,6 +114,13 @@ export class PermissionGuard implements CanActivate {
         'Bạn không có quyền thực hiện hành động này',
       );
     }
+
+    // Gán permission vào request để sử dụng trong controller nếu cần
+    request.permission = {
+      ...hasPermission,
+      scope: Array.from(hasPermission.scope) || [],
+      fullFacultyDepartmentIds: Array.from(fullFacultyDepartmentIds) || [],
+    };
 
     return true;
   }

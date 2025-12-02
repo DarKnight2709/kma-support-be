@@ -33,6 +33,11 @@ export class CreateRoleDto {
   @IsArray()
   @IsUUID('4', { each: true })
   permissionIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  userIds?: string[];
 }
 
 export class UpdateRoleDto {
@@ -56,6 +61,11 @@ export class UpdateRoleDto {
   @IsArray()
   @IsUUID('4', { each: true })
   permissionIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  userIds?: string[];
 }
 
 export class AssignPermissionsDto {

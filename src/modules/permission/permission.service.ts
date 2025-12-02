@@ -1,10 +1,17 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PermissionEntity } from 'src/database/entities/permission.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { HttpMethod } from 'src/shared/enums/http-method.enum';
 import { IRouteInfo } from 'src/shared/types';
-import { ILike, Repository } from 'typeorm';
-import { GetPermissionsQueryDto, UpdatePermissionDto } from './permission.dto';
+import { Repository } from 'typeorm';
+import { UpdatePermissionDto } from './permission.dto';
 
 @Injectable()
 export class PermissionService {
@@ -15,34 +22,7 @@ export class PermissionService {
     private readonly permissionRepository: Repository<PermissionEntity>,
   ) {}
 
-  async findAll(queryDto: GetPermissionsQueryDto) {
-    const { page = 1, limit = 10, search } = queryDto;
-    const skip = (page - 1) * limit;
-
-    const [data, total] = await this.permissionRepository.findAndCount({
-      where: {
-        name: search ? ILike(`%${search}%`) : undefined,
-        description: search ? ILike(`%${search}%`) : undefined,
-      },
-      skip,
-      take: limit,
-      order: {
-        createdAt: 'DESC',
-      },
-    });
-
-    return {
-      data,
-      meta: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
-  }
-
-  async findOne(id: string) {
+  async update(id: string, updatePermissionDto: UpdatePermissionDto) {
     const permission = await this.permissionRepository.findOne({
       where: { id },
     });
@@ -51,33 +31,32 @@ export class PermissionService {
       throw new NotFoundException('Quyền hạn không tồn tại');
     }
 
-    return permission;
-  }
-
-  async findByRoleId(roleId: string) {
-    const permissions = await this.permissionRepository
-      .createQueryBuilder('permission')
-      .innerJoin('permission.roles', 'role')
-      .where('role.id = :roleId', { roleId })
-      .orderBy('permission.module', 'ASC')
-      .addOrderBy('permission.path', 'ASC')
-      .getMany();
-
-    return permissions;
-  }
-
-  async update(id: string, updatePermissionDto: UpdatePermissionDto) {
-    const permission = await this.findOne(id);
-
     permission.name = updatePermissionDto.name;
-    if (updatePermissionDto.description !== undefined) {
-      permission.description = updatePermissionDto.description;
-    }
+    permission.description = updatePermissionDto.description || '';
 
     return await this.permissionRepository.save(permission);
   }
 
-  async getModules() {
+  async getModules(
+    user: CurrentUserType,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    if (!isAdmin) {
+      const moduleSet = new Set<string>();
+      for (const role of user.roles) {
+        if (
+          !role.scopeFacultyDepartmentId ||
+          permission.scope.includes(role.scopeFacultyDepartmentId)
+        ) {
+          for (const permission of role.permissions) {
+            moduleSet.add(permission.module);
+          }
+        }
+      }
+      return Array.from(moduleSet);
+    }
+
     const modules = await this.permissionRepository
       .createQueryBuilder('permission')
       .select('DISTINCT permission.module', 'module')
@@ -87,7 +66,35 @@ export class PermissionService {
     return modules.map((item) => item.module);
   }
 
-  async getPermissionsByModule(module: string) {
+  async getPermissionsByModule(
+    module: string,
+    user: CurrentUserType,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    const modules = await this.getModules(user, permission, isAdmin);
+
+    if (!modules.includes(module)) {
+      throw new ForbiddenException('Bạn không có quyền truy cập module này');
+    }
+
+    if (!isAdmin) {
+      const permissionSet = new Set<PermissionEntity>();
+      for (const role of user.roles) {
+        if (
+          !role.scopeFacultyDepartmentId ||
+          permission.scope.includes(role.scopeFacultyDepartmentId)
+        ) {
+          for (const permission of role.permissions) {
+            if (permission.module === module) {
+              permissionSet.add(permission);
+            }
+          }
+        }
+      }
+      return Array.from(permissionSet);
+    }
+
     const permissions = await this.permissionRepository.find({
       where: { module },
       order: {

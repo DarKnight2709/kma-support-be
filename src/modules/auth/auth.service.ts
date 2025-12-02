@@ -2,8 +2,10 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { RefreshTokenEntity } from 'src/database/entities/refresh-token.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { RsaKeyManager } from 'src/shared/utils/RsaKeyManager';
@@ -19,10 +21,29 @@ export class AuthService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(RefreshTokenEntity)
     private readonly refreshTokenRepository: Repository<RefreshTokenEntity>,
+    @InjectRepository(FacultyDepartmentEntity)
+    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     private readonly keyManager: RsaKeyManager,
     private readonly hashingService: HashingService,
     private readonly configService: ConfigService,
   ) {}
+
+  async getMe(user: CurrentUserType) {
+    const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+      where: { id: user.facultyDepartmentId },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        isFaculty: true,
+      },
+    });
+
+    return {
+      ...user,
+      facultyDepartment,
+    };
+  }
 
   async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string) {
     const { username, password } = loginDto;

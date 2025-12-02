@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from 'src/shared/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  CurrentUserType,
+} from 'src/shared/decorators/current-user.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
@@ -64,7 +67,7 @@ export class FilesController {
     )
     files: Express.Multer.File[],
     @CurrentUser()
-    currentUser: { id: string; username: string; roles: string[] },
+    currentUser: CurrentUserType,
   ): Promise<MultipleFileUploadResponseDto> {
     if (!files || files.length === 0) {
       throw new BadRequestException('Không có file nào được upload');

@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -10,7 +11,8 @@ import {
 } from 'src/database/entities/contract-number.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { DataSource, In, IsNull, Not } from 'typeorm';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { DataSource, FindOptionsWhere, In, IsNull, Not } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
 interface LecturerContractData {
@@ -71,9 +73,21 @@ export class ExportVisitingLecturerAppendixService {
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<{ buffer: Buffer; filename: string }> {
+    if (
+      dto.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(dto.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
     try {
-      const standards = await this.getStandardsData(dto);
+      const standards = await this.getStandardsData(dto, permission, isAdmin);
       this.validateStandards(standards);
 
       const lecturerGroups = this.groupByLecturer(standards);
@@ -187,9 +201,15 @@ export class ExportVisitingLecturerAppendixService {
 
   private async getStandardsData(
     dto: ExportVisitingLecturerAppendixDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<StandardEntity[]> {
     try {
-      const whereConditions = this.buildWhereConditions(dto);
+      const whereConditions = this.buildWhereConditions(
+        dto,
+        permission,
+        isAdmin,
+      );
       const standards = await this.fetchStandards(whereConditions);
 
       if (!standards?.length) return [];
@@ -295,7 +315,11 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private buildWhereConditions(dto: ExportVisitingLecturerAppendixDto): any[] {
+  private buildWhereConditions(
+    dto: ExportVisitingLecturerAppendixDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): FindOptionsWhere<StandardEntity>[] {
     const semesterValue = dto.semester;
     const baseConditions = {
       isOfficialStandard: true,
@@ -303,7 +327,7 @@ export class ExportVisitingLecturerAppendixService {
       academicYearId: dto.academicYearId,
     };
 
-    const firstLecturerCondition = {
+    const firstLecturerCondition: FindOptionsWhere<StandardEntity> = {
       ...baseConditions,
       isFirstVisitingLecturer: true,
       firstVisitingLecturer: { id: Not(IsNull()) },
@@ -323,7 +347,7 @@ export class ExportVisitingLecturerAppendixService {
       }),
     };
 
-    const secondLecturerCondition = {
+    const secondLecturerCondition: FindOptionsWhere<StandardEntity> = {
       ...baseConditions,
       isSecondVisitingLecturer: true,
       secondVisitingLecturer: { id: Not(IsNull()) },
@@ -343,11 +367,19 @@ export class ExportVisitingLecturerAppendixService {
       }),
     };
 
+    if (!isAdmin) {
+      firstLecturerCondition.facultyDepartmentId = !dto.facultyDepartmentId
+        ? In(permission.scope)
+        : dto.facultyDepartmentId;
+      secondLecturerCondition.facultyDepartmentId = !dto.facultyDepartmentId
+        ? In(permission.scope)
+        : dto.facultyDepartmentId;
+    }
     return [firstLecturerCondition, secondLecturerCondition];
   }
 
   private async fetchStandards(
-    whereConditions: any[],
+    whereConditions: FindOptionsWhere<StandardEntity>[],
   ): Promise<StandardEntity[]> {
     return this.dataSource.getRepository(StandardEntity).find({
       where: whereConditions,
@@ -374,7 +406,7 @@ export class ExportVisitingLecturerAppendixService {
       id: true,
       className: true,
       semester: true,
-      theoryHours: true,
+      actualHours: true,
       standardHours: true,
       crowdClassCoefficient: true,
       overtimeCoefficient: true,
@@ -576,7 +608,7 @@ export class ExportVisitingLecturerAppendixService {
       lecturerName: lecturer.fullName,
       subject: this.extractSubjectName(standard.className),
       className: standard.className,
-      hours: standard.theoryHours || 0,
+      hours: standard.actualHours || 0,
       startDate: this.formatDate(standard.startDate),
       endDate: this.formatDate(standard.endDate),
       studentCount: standard.studentCount || 0,

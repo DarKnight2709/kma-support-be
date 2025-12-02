@@ -65,12 +65,14 @@ export class JwtGuard implements CanActivate {
           id: true,
           fullName: true,
           username: true,
+          code: true,
           facultyDepartmentId: true,
           roles: {
             id: true,
             name: true,
             isActive: true,
             isSystemRole: true,
+            scopeFacultyDepartmentId: true,
             scopeFacultyDepartment: {
               id: true,
               name: true,
@@ -106,6 +108,7 @@ export class JwtGuard implements CanActivate {
         username: payload.username,
         fullName: user.fullName,
         facultyDepartmentId: user.facultyDepartmentId,
+        code: user.code,
         roles: user.roles,
       };
 
@@ -116,6 +119,7 @@ export class JwtGuard implements CanActivate {
           fullName: user.fullName,
           facultyDepartmentId: user.facultyDepartmentId,
           roles: user.roles,
+          code: user.code,
         },
         ipAddress: request.ip,
         userAgent: request.get('user-agent'),

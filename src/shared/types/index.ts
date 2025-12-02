@@ -6,15 +6,17 @@ export interface IRequest extends Request {
     username: string;
     fullName: string;
     facultyDepartmentId: string;
+    code: string;
     roles: {
       id: string;
       name: string;
       isActive: boolean;
       isSystemRole: boolean;
+      scopeFacultyDepartmentId: string | null;
       scopeFacultyDepartment: {
         id: string;
         name: string;
-      };
+      } | null;
       permissions: {
         id: string;
         name: string;
@@ -24,6 +26,16 @@ export interface IRequest extends Request {
       }[];
     }[];
   };
+  permission: {
+    id: string;
+    name: string;
+    path: string;
+    method: string;
+    module: string;
+    scope: string[];
+    fullFacultyDepartmentIds: string[];
+  };
+  isAdmin: boolean;
 }
 
 export interface IRouteInfo {

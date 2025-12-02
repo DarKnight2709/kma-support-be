@@ -9,7 +9,10 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
-import { CurrentUser } from 'src/shared/decorators/current-user.decorator';
+import {
+  CurrentUser,
+  CurrentUserType,
+} from 'src/shared/decorators/current-user.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import {
@@ -80,7 +83,7 @@ export class AuthController {
     summary: 'Lấy thông tin user hiện tại',
     description: 'Lấy thông tin user từ access token',
   })
-  async getCurrentUser(@CurrentUser() user: any) {
-    return user;
+  async getCurrentUser(@CurrentUser() user: CurrentUserType) {
+    return await this.authService.getMe(user);
   }
 }

@@ -58,13 +58,15 @@ export class ContractNumberEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'visiting_lecturer_id', nullable: true, comment: 'ID giảng viên mời' })
+  @Column({
+    name: 'visiting_lecturer_id',
+    nullable: true,
+    comment: 'ID giảng viên mời',
+  })
   visitingLecturerId!: string;
 
   @Type(() => VisitingLecturerEntity)
-  @ManyToOne(() => VisitingLecturerEntity, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(() => VisitingLecturerEntity)
   @JoinColumn({ name: 'visiting_lecturer_id' })
   visitingLecturer!: VisitingLecturerEntity;
 
@@ -83,9 +85,7 @@ export class ContractNumberEntity extends AuditableEntity {
   academicYearId!: string;
 
   @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(() => AcademicYearEntity)
   @JoinColumn({ name: 'academic_year_id' })
   academicYear!: AcademicYearEntity;
 
@@ -95,9 +95,7 @@ export class ContractNumberEntity extends AuditableEntity {
   educationalSystemId!: string;
 
   @Type(() => EducationalSystemEntity)
-  @ManyToOne(() => EducationalSystemEntity, {
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(() => EducationalSystemEntity)
   @JoinColumn({ name: 'educational_system_id' })
   educationalSystem!: EducationalSystemEntity;
 }
