@@ -451,7 +451,7 @@ export class ContractFormService {
       !permission.scope.includes(filters.facultyDepartmentId)
     ) {
       throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
+        'Bạn không có quyền xuất hợp đồng giảng viên mời ở khoa này',
       );
     }
     try {

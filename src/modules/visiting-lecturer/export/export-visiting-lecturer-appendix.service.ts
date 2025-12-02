@@ -82,7 +82,7 @@ export class ExportVisitingLecturerAppendixService {
       !permission.scope.includes(dto.facultyDepartmentId)
     ) {
       throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
+        'Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này',
       );
     }
 

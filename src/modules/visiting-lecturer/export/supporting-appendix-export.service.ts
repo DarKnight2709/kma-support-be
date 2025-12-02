@@ -63,7 +63,7 @@ export class SupportingAppendixExportService {
       !permission.scope.includes(queryDto.facultyDepartmentId)
     ) {
       throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
+        'Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này',
       );
     }
     // 1. Lấy danh sách giảng viên có profileFile với filter theo logic getClassStatsByVisitingLecturer
