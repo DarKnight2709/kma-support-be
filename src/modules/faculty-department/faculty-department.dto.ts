@@ -22,6 +22,14 @@ export class CreateFacultyDepartmentDto {
   code: string;
 
   @ApiProperty({
+    description: 'Ký hiệu khoa/phòng ban',
+    example: 'KH',
+  })
+  @IsOptional()
+  @IsString()
+  symbol: string;
+
+  @ApiProperty({
     description: 'Tên khoa/phòng ban',
     example: 'Công nghệ thông tin',
   })

@@ -38,6 +38,19 @@ export class FacultyDepartmentService {
         'Bạn không có quyền thực hiện hành động này',
       );
     }
+
+    if (createFacultyDepartmentDto.symbol) {
+      // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
+      const existingFacultyDepartment =
+        await this.facultyDepartmentRepository.findOne({
+          where: { symbol: createFacultyDepartmentDto.symbol },
+        });
+
+      if (existingFacultyDepartment) {
+        throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
+      }
+    }
+
     try {
       const facultyDepartment = this.facultyDepartmentRepository.create(
         createFacultyDepartmentDto,
@@ -165,6 +178,18 @@ export class FacultyDepartmentService {
         'Bạn không có quyền thực hiện hành động này',
       );
     }
+
+    if (updateFacultyDepartmentDto.symbol) {
+      // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
+      const existingFacultyDepartment =
+        await this.facultyDepartmentRepository.findOne({
+          where: { symbol: updateFacultyDepartmentDto.symbol },
+        });
+      if (existingFacultyDepartment && existingFacultyDepartment.id !== id) {
+        throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
+      }
+    }
+
     try {
       const facultyDepartment = await this.findOne(id);
 
