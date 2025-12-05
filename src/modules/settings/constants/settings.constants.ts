@@ -34,5 +34,6 @@ export const SETTINGS_DEFAULT_VALUES = {
   DEFAULT_SETTING: {
     academicYearId: '',
     semester: KyHoc.KI_1_1,
+    limit: 50,
   },
 } as const;

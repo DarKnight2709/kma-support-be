@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsUUID } from 'class-validator';
+import { IsEnum, IsNumber, IsUUID } from 'class-validator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class DefaultSettingDto {
@@ -11,4 +11,8 @@ export class DefaultSettingDto {
   @ApiProperty({ description: 'Kỳ học mặc định' })
   @IsEnum(KyHoc)
   semester: KyHoc;
+
+  @ApiProperty({ description: 'Giới hạn mặc định' })
+  @IsNumber()
+  limit: number;
 }
