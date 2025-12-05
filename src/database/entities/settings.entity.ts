@@ -10,6 +10,7 @@ export const SETTINGS_KEYS = {
   CROWDED_CLASS_COEFFICIENT: 'crowded_class_coefficient',
   STANDARD_NUMBER_OF_PERIODS: 'standard_number_of_periods',
   OVERTIME_COEFFICIENT: 'overtime_coefficient',
+  DEFAULT_SETTING: 'default_setting',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

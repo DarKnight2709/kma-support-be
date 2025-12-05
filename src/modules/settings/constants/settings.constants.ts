@@ -1,4 +1,5 @@
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 
 /**
  * Các giá trị mặc định cho cấu hình hệ thống
@@ -29,5 +30,9 @@ export const SETTINGS_DEFAULT_VALUES = {
       officeHours: 2.0,
       outsideOfficeHours: 3.0,
     },
+  },
+  DEFAULT_SETTING: {
+    academicYearId: '',
+    semester: KyHoc.KI_1_1,
   },
 } as const;

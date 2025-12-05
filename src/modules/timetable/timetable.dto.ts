@@ -52,6 +52,28 @@ export class DetailTimeSlotsDto {
   endDate!: string;
 }
 
+export class AddToStandardTimetableDto {
+  @ApiProperty({ description: 'Id năm học' })
+  @IsUUID()
+  @IsOptional()
+  academicYearId?: string;
+
+  @ApiProperty({ description: 'Id kỳ học' })
+  @IsEnum(KyHoc)
+  @IsOptional()
+  semester?: KyHoc;
+
+  @ApiProperty({ description: 'Id khoa/phòng ban' })
+  @IsUUID()
+  @IsOptional()
+  facultyDepartmentId?: string;
+
+  @ApiProperty({ description: 'Id Hệ đào tạo' })
+  @IsUUID()
+  @IsOptional()
+  educationalSystemId?: string;
+}
+
 export class CreateTimetableDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
   @IsString()
@@ -216,6 +238,11 @@ export class TimetableQueryDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
   @IsOptional()

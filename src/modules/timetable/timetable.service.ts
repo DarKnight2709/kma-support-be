@@ -24,6 +24,7 @@ import {
 import {
   DataSource,
   EntityManager,
+  FindOptionsWhere,
   ILike,
   In,
   LessThanOrEqual,
@@ -33,6 +34,7 @@ import {
 } from 'typeorm';
 import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
+  AddToStandardTimetableDto,
   CreateTimetableDto,
   TimetableConflictCheckDto,
   TimetableQueryDto,
@@ -309,6 +311,7 @@ export class TimetableService {
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
+        educationalSystemId: filters.educationalSystemId || undefined,
         lecturerName: filters.lecturerName
           ? ILike(`%${filters.lecturerName}%`)
           : undefined,
@@ -324,6 +327,8 @@ export class TimetableService {
           facultyDepartment: true,
         },
         academicYear: true,
+        facultyDepartment: true,
+        educationalSystem: true,
       },
       skip,
       take: limit,
@@ -344,6 +349,8 @@ export class TimetableService {
         startDate: true,
         endDate: true,
         notes: true,
+        facultyDepartmentId: true,
+        educationalSystemId: true,
         facultyDepartment: {
           id: true,
           name: true,
@@ -362,6 +369,11 @@ export class TimetableService {
             name: true,
             code: true,
           },
+        },
+        educationalSystem: {
+          id: true,
+          educationLevels: true,
+          tuitions: true,
         },
       },
     });
@@ -865,7 +877,7 @@ export class TimetableService {
     return `${startYear}-${endYear}`;
   }
 
-  async addToStandard(): Promise<{
+  async addToStandard(addToStandardDto: AddToStandardTimetableDto): Promise<{
     success: number;
     skipped: number;
     errors: Array<{ timetableId: string; className: string; error: string }>;
@@ -881,11 +893,36 @@ export class TimetableService {
     };
 
     return await this.dataSource.transaction(async (manager) => {
+      const {
+        academicYearId,
+        semester,
+        facultyDepartmentId,
+        educationalSystemId,
+      } = addToStandardDto;
+
+      const whereConditions: FindOptionsWhere<TimetableEntity> = {
+        isStandard: false,
+      };
+
+      if (academicYearId) {
+        whereConditions.academicYearId = academicYearId;
+      }
+
+      if (semester) {
+        whereConditions.semester = semester;
+      }
+
+      if (facultyDepartmentId) {
+        whereConditions.facultyDepartmentId = facultyDepartmentId;
+      }
+
+      if (educationalSystemId) {
+        whereConditions.educationalSystemId = educationalSystemId;
+      }
+
       // Tìm tất cả timetables chưa được thêm vào standard
       const timetables = await manager.find(TimetableEntity, {
-        where: {
-          isStandard: false,
-        },
+        where: whereConditions,
         relations: {
           facultyDepartment: true,
           course: {

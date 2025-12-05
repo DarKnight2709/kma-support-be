@@ -267,7 +267,11 @@ export class VisitingLecturerEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ type: 'varchar', name: 'faculty_department_id', comment: 'ID khoa/phòng ban' })
+  @Column({
+    type: 'varchar',
+    name: 'faculty_department_id',
+    comment: 'ID khoa/phòng ban',
+  })
   facultyDepartmentId: string;
 
   @ManyToOne(() => FacultyDepartmentEntity)

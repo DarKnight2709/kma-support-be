@@ -26,6 +26,7 @@ import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
 import {
+  AddToStandardTimetableDto,
   TimetableQueryDto,
   TimetableUploadDto,
   UpdateTimetableDto,
@@ -105,8 +106,8 @@ export class TimetableController {
       'Lấy tất cả các bản ghi trong timetable có isStandard = false và thêm vào bảng standard, sau đó đánh dấu isStandard = true',
   })
   @HttpCode(HttpStatus.CREATED)
-  async addToStandard() {
-    return await this.timetableService.addToStandard();
+  async addToStandard(@Body() addToStandardDto: AddToStandardTimetableDto) {
+    return await this.timetableService.addToStandard(addToStandardDto);
   }
 
   @Get(':id')

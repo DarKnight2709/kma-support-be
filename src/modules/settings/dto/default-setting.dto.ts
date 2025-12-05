@@ -1,0 +1,14 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsUUID } from 'class-validator';
+import { KyHoc } from 'src/shared/enums/semester.enum';
+
+export class DefaultSettingDto {
+  // Default chung cho năm học và kỳ học
+  @ApiProperty({ description: 'ID năm học mặc định' })
+  @IsUUID()
+  academicYearId: string;
+
+  @ApiProperty({ description: 'Kỳ học mặc định' })
+  @IsEnum(KyHoc)
+  semester: KyHoc;
+}

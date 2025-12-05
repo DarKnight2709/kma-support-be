@@ -12,6 +12,7 @@ import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { CourseEntity } from './course.entity';
+import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TimeSlotEntity } from './timeslot.entity';
 
@@ -172,4 +173,20 @@ export class TimetableEntity extends AuditableEntity {
   })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment?: FacultyDepartmentEntity | null;
+
+  // Educational System
+  @Exclude()
+  @ApiHideProperty()
+  @Column({
+    name: 'educational_system_id',
+    nullable: true,
+    comment: 'ID hệ đào tạo',
+  })
+  educationalSystemId?: string | null;
+
+  @ManyToOne(() => EducationalSystemEntity, {
+    nullable: true,
+  })
+  @JoinColumn({ name: 'educational_system_id' })
+  educationalSystem?: EducationalSystemEntity | null;
 }

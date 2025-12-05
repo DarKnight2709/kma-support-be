@@ -10,6 +10,7 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
+import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
@@ -78,6 +79,28 @@ export class SettingsController {
   ) {
     this.settingsHelperService.setOvertimeCoefficient(overtimeCoefficientDto);
     return overtimeCoefficientDto;
+  }
+
+  /**
+   * Lấy cấu hình mặc định cho năm học và kỳ học
+   */
+  @Get('default-setting')
+  @ApiOperation({ summary: 'Lấy cấu hình mặc định cho năm học và kỳ học' })
+  getDefaultSetting() {
+    return this.settingsHelperService.getDefaultSetting();
+  }
+
+  /**
+   * Cập nhật cấu hình mặc định cho năm học và kỳ học
+   */
+  @Put('default-setting')
+  @ApiOperation({
+    summary: 'Cập nhật cấu hình mặc định cho năm học và kỳ học',
+  })
+  @HttpCode(HttpStatus.OK)
+  updateDefaultSetting(@Body() defaultSettingDto: DefaultSettingDto) {
+    this.settingsHelperService.setDefaultSetting(defaultSettingDto);
+    return defaultSettingDto;
   }
 
   /**

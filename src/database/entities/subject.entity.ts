@@ -27,7 +27,11 @@ export class SubjectEntity extends AuditableEntity {
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ name: 'head_of_department_id', nullable: true, comment: 'ID trưởng khoa/phòng ban' })
+  @Column({
+    name: 'head_of_department_id',
+    nullable: true,
+    comment: 'ID trưởng khoa/phòng ban',
+  })
   headOfDepartmentId?: string;
 
   @ManyToOne(() => UserEntity, { nullable: true })
