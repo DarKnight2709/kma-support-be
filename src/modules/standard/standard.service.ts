@@ -1527,6 +1527,7 @@ export class StandardService {
           facultyApproved: true,
           trainingApproved: true,
           officeApproved: true,
+          className: true,
           notes: true,
         },
       });
@@ -1600,6 +1601,7 @@ export class StandardService {
           facultyApproved: true,
           trainingApproved: true,
           officeApproved: true,
+          className: true,
           notes: true,
         },
       });
