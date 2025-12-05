@@ -8,6 +8,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
@@ -84,6 +85,7 @@ export class SettingsController {
   /**
    * Lấy cấu hình mặc định cho năm học và kỳ học
    */
+  @IsProtected()
   @Get('default-setting')
   @ApiOperation({ summary: 'Lấy cấu hình mặc định cho năm học và kỳ học' })
   getDefaultSetting() {

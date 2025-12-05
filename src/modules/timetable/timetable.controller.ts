@@ -27,6 +27,7 @@ import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
 import {
   AddToStandardTimetableDto,
+  DeleteTimetableByFiltersDto,
   TimetableQueryDto,
   TimetableUploadDto,
   UpdateTimetableDto,
@@ -97,6 +98,14 @@ export class TimetableController {
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Xóa thời khóa biểu theo các filter' })
+  @HttpCode(HttpStatus.OK)
+  async deleteByFilters(@Query() query: DeleteTimetableByFiltersDto) {
+    await this.timetableService.deleteByFilters(query);
+    return { message: 'Xóa thời khóa biểu thành công' };
   }
 
   @Post('add-to-standard')

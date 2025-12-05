@@ -448,6 +448,64 @@ export class RejectionActionDto {
   notes!: string;
 }
 
+export class BatchApprovalActionDto {
+  @ApiProperty({
+    description: 'Danh sách quy chuẩn cần duyệt',
+    example: [
+      {
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        notes: 'Đã kiểm tra và phù hợp',
+        facultyApproved: false,
+        trainingApproved: false,
+        officeApproved: false,
+      },
+      {
+        id: '123e4567-e89b-12d3-a456-426614174001',
+        notes: 'Đã kiểm tra và phù hợp',
+        facultyApproved: true,
+        trainingApproved: false,
+        officeApproved: false,
+      },
+    ],
+  })
+  @IsArray()
+  @ValidateNested({ each: true })
+  standards: StandardBatchApprovalItemDto[];
+}
+
+export class StandardBatchApprovalItemDto {
+  @ApiProperty({
+    description: 'ID quy chuẩn cần duyệt',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  id: string;
+
+  @ApiPropertyOptional({
+    description: 'Ghi chú khi duyệt',
+    example: 'Đã kiểm tra và phù hợp',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'trạng thái duyệt của khoa',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  facultyApproved?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'trạng thái duyệt của đào tạo',
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  trainingApproved?: boolean;
+}
+
 export class StandardBatchApprovalDto {
   @ApiPropertyOptional({
     description: 'ID năm học để lọc quy chuẩn cần duyệt',
@@ -472,4 +530,31 @@ export class StandardBatchApprovalDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+}
+
+export class DeleteStandardByFiltersDto {
+  @ApiPropertyOptional({ description: 'ID học phần' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
 }

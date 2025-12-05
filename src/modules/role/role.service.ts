@@ -408,6 +408,10 @@ export class RoleService {
         where: { name: SystemRole.ADMIN, isSystemRole: true },
       });
 
+      let subAdminRole = await this.roleRepository.findOne({
+        where: { name: SystemRole.SUB_ADMIN, isSystemRole: true },
+      });
+
       const permissions = await this.permissionRepository.find();
 
       if (systemRole) {
@@ -422,6 +426,17 @@ export class RoleService {
           isSystemRole: true,
           permissions,
         });
+      }
+
+      if (!subAdminRole) {
+        subAdminRole = this.roleRepository.create({
+          name: SystemRole.SUB_ADMIN,
+          description: 'Sub admin role',
+          isActive: true,
+          isSystemRole: true,
+          permissions: [],
+        });
+        await this.roleRepository.save(subAdminRole);
       }
 
       await this.roleRepository.save(systemRole);

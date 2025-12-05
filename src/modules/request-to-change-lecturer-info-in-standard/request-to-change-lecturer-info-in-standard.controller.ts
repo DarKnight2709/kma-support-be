@@ -109,7 +109,7 @@ export class RequestToChangeLecturerInfoInStandardController {
     return await this.requestService.hardRemove(params.id);
   }
 
-  // === APPROVAL WORKFLOW ENDPOINTS ===
+  // === APPROVAL ENDPOINTS ===
 
   @Post(':id/faculty-approve')
   @ApiOperation({ summary: 'Khoa duyệt yêu cầu thay đổi thông tin giảng viên' })
