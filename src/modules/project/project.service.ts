@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -17,18 +18,17 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
-import { DataSource, EntityManager, ILike, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
-  ApprovalActionProjectDto,
   CreateProjectContractNumberDto,
-  CreateProjectDto,
   ExpectedProjectContractDto,
   LecturerProjectContractInfoDto,
   PreviewProjectContractNumberDto,
-  ProjectBatchApprovalDto,
   ProjectContractNumberPreviewResponseDto,
   ProjectContractToApproveDto,
   ProjectQueryDto,
@@ -36,7 +36,6 @@ import {
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
-  RejectionActionProjectDto,
   UpdateProjectDto,
   UpdateProjectsByFilterDto,
 } from './project.dto';
@@ -64,34 +63,6 @@ export class ProjectService {
     private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
     private readonly dataSource: DataSource,
   ) {}
-
-  private async createWithManager(
-    createProjectDto: CreateProjectDto,
-    manager: EntityManager,
-  ): Promise<ProjectEntity> {
-    // Validate relationships if IDs are provided
-    if (createProjectDto.academicYearId) {
-      const academicYear = await manager.findOne(AcademicYearEntity, {
-        where: { id: createProjectDto.academicYearId },
-      });
-      if (!academicYear) {
-        throw new NotFoundException('Năm học không tồn tại');
-      }
-    }
-
-    if (createProjectDto.facultyDepartmentId) {
-      const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
-        where: { id: createProjectDto.facultyDepartmentId },
-      });
-      if (!facultyDepartment) {
-        throw new NotFoundException('Khoa/phòng ban không tồn tại');
-      }
-    }
-
-    // Create and save project
-    const project = manager.create(ProjectEntity, createProjectDto);
-    return await manager.save(ProjectEntity, project);
-  }
 
   async findAll(query: ProjectQueryDto) {
     const { page = 1, limit = 20, ...filters } = query;
@@ -212,7 +183,442 @@ export class ProjectService {
     };
   }
 
-  async findOne(id: string): Promise<ProjectEntity> {
+  async findAllWithPermission(
+    query: Omit<ProjectQueryDto, 'isPublished'>,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    const { page = 1, limit = 20, ...filters } = query;
+    const skip = (page - 1) * limit;
+
+    if (
+      filters.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(filters.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
+    const whereConditions: FindOptionsWhere<ProjectEntity> = {
+      educationalSystemId: filters.educationalSystemId || undefined,
+      projectBatch: filters.projectBatch || undefined,
+      academicYearId: filters.academicYearId || undefined,
+      facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
+      isPublished: true,
+    };
+
+    if (filters.facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = filters.facultyDepartmentId;
+    }
+
+    const [data, total] = await this.projectRepository.findAndCount({
+      where: [
+        {
+          ...whereConditions,
+          studentName: filters.search
+            ? ILike(`%${filters.search}%`)
+            : undefined,
+        },
+        {
+          ...whereConditions,
+          studentCode: filters.search
+            ? ILike(`%${filters.search}%`)
+            : undefined,
+        },
+        {
+          ...whereConditions,
+          topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+        },
+      ].filter((condition) => {
+        if (!filters.search) {
+          const { studentName, studentCode, topicName, ...rest } = condition;
+          return Object.keys(rest).length > 0 ? rest : {};
+        }
+        return condition;
+      }),
+      relations: {
+        academicYear: true,
+        facultyDepartment: true,
+        firstLecturer: true,
+        secondLecturer: true,
+        firstVisitingLecturer: true,
+        secondVisitingLecturer: true,
+        educationalSystem: true,
+      },
+      select: {
+        id: true,
+        studentName: true,
+        studentCode: true,
+        educationalSystem: {
+          id: true,
+          educationLevels: true,
+          tuitions: true,
+        },
+        topicName: true,
+        instructorName: true,
+        workUnit: true,
+        projectBatch: true,
+        decisionNumber: true,
+        startDate: true,
+        endDate: true,
+        notes: true,
+        isPublished: true,
+        facultyApproved: true,
+        trainingApproved: true,
+        officeApproved: true,
+        isFirstVisitingLecturer: true,
+        isSecondVisitingLecturer: true,
+        academicYear: {
+          id: true,
+          yearCode: true,
+        },
+        facultyDepartment: {
+          id: true,
+          name: true,
+          code: true,
+        },
+        firstLecturer: {
+          id: true,
+          fullName: true,
+        },
+        secondLecturer: {
+          id: true,
+          fullName: true,
+        },
+        firstVisitingLecturer: {
+          id: true,
+          fullName: true,
+        },
+        secondVisitingLecturer: {
+          id: true,
+          fullName: true,
+        },
+      },
+      skip,
+      take: limit,
+      order: {
+        studentCode: 'ASC',
+      },
+    });
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
+  async batchFacultyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{ projectId: string; studentName: string; error: string }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const projects = await manager.find(ProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: true,
+          facultyApproved: false,
+          trainingApproved: false,
+          officeApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          studentName: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+      });
+
+      if (projects.length === 0) {
+        throw new NotFoundException('Không tìm thấy đồ án nào');
+      }
+
+      if (projects.length !== ids.size) {
+        throw new BadRequestException('Danh sách ID đồ án không hợp lệ');
+      }
+
+      const projectsToUpdate: ProjectEntity[] = [];
+      for (const project of projects) {
+        const projectDto = dto.data.find((s) => s.id === project.id);
+        if (
+          !isAdmin &&
+          project.facultyDepartmentId &&
+          !permission.scope.includes(project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: 'Không có quyền truy cập đồ án này',
+          });
+          continue;
+        }
+        try {
+          project.facultyApproved = projectDto?.facultyApproved === true;
+          project.notes = projectDto?.notes || project.notes;
+          projectsToUpdate.push(project);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (projectsToUpdate.length > 0) {
+        await manager.save(ProjectEntity, projectsToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
+  async batchTrainingApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{ projectId: string; studentName: string; error: string }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const projects = await manager.find(ProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: false,
+          officeApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          studentName: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+      });
+
+      if (projects.length === 0) {
+        throw new NotFoundException(
+          'Không tìm thấy đồ án nào hoặc đồ án chưa được khoa duyệt trước đó',
+        );
+      }
+
+      if (projects.length !== ids.size) {
+        throw new BadRequestException(
+          'Danh sách đồ án không hợp lệ. Đào tạo chỉ có thể duyệt khi khoa đã duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
+        );
+      }
+
+      const projectsToUpdate: ProjectEntity[] = [];
+      for (const project of projects) {
+        const projectDto = dto.data.find((s) => s.id === project.id);
+        if (
+          projectDto?.facultyApproved === false &&
+          projectDto?.trainingApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error:
+              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          project.facultyDepartmentId &&
+          !permission.scope.includes(project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: 'Không có quyền truy cập đồ án này',
+          });
+          continue;
+        }
+        try {
+          project.facultyApproved = projectDto?.facultyApproved === true;
+          project.trainingApproved = projectDto?.trainingApproved === true;
+          project.notes = projectDto?.notes || project.notes;
+          projectsToUpdate.push(project);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (projectsToUpdate.length > 0) {
+        await manager.save(ProjectEntity, projectsToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
+  async batchOfficeReject(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{ projectId: string; studentName: string; error: string }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const projects = await manager.find(ProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          studentName: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+      });
+
+      if (projects.length === 0) {
+        throw new NotFoundException(
+          'Không tìm thấy đồ án nào hoặc đồ án chưa được đào tạo duyệt trước đó',
+        );
+      }
+
+      if (projects.length !== ids.size) {
+        throw new BadRequestException(
+          'Danh sách đồ án không hợp lệ. Chỉ có thể bỏ duyệt khi đào tạo đã duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
+        );
+      }
+
+      const projectsToUpdate: ProjectEntity[] = [];
+      for (const project of projects) {
+        const projectDto = dto.data.find((s) => s.id === project.id);
+        if (
+          projectDto?.trainingApproved === false &&
+          projectDto?.officeApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error:
+              'Không thể bỏ duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          project.facultyDepartmentId &&
+          !permission.scope.includes(project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: 'Không có quyền truy cập đồ án này',
+          });
+          continue;
+        }
+        try {
+          project.facultyApproved = true;
+          project.trainingApproved = false;
+          project.officeApproved = false;
+          project.notes = projectDto?.notes || project.notes;
+          projectsToUpdate.push(project);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: project.id,
+            studentName: project.studentName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (projectsToUpdate.length > 0) {
+        await manager.save(ProjectEntity, projectsToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  private async findOne(id: string): Promise<ProjectEntity> {
     const project = await this.projectRepository.findOne({
       where: { id },
       relations: {
@@ -746,290 +1152,6 @@ export class ProjectService {
 
       return results;
     });
-  }
-
-  // ============ APPROVAL WORKFLOW METHODS ============
-
-  /**
-   * Khoa duyệt đồ án
-   * Có thể duyệt bất cứ lúc nào
-   */
-  async facultyApprove(
-    id: string,
-    approvalDto: ApprovalActionProjectDto,
-  ): Promise<{ message: string; id: string }> {
-    try {
-      const project = await this.projectRepository.findOne({
-        where: { id, isPublished: true },
-      });
-
-      if (!project) {
-        throw new NotFoundException(
-          'Không tìm thấy đồ án hoặc đồ án chưa được ban hành',
-        );
-      }
-
-      if (project.officeApproved) {
-        throw new BadRequestException('Đồ án đã được văn phòng duyệt trước đó');
-      }
-
-      // Khoa có thể duyệt bất cứ lúc nào
-      project.facultyApproved = true;
-
-      await this.projectRepository.save(project);
-
-      this.logger.log(`Khoa đã duyệt đồ án ${id}`);
-      return { message: 'Khoa đã duyệt đồ án thành công', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi khoa duyệt đồ án', error);
-      throw new BadRequestException('Không thể thực hiện duyệt');
-    }
-  }
-
-  /**
-   * Đào tạo duyệt đồ án
-   * Phải sau khi khoa đã duyệt
-   */
-  async trainingApprove(
-    id: string,
-    approvalDto: ApprovalActionProjectDto,
-  ): Promise<{ message: string; id: string }> {
-    try {
-      const project = await this.projectRepository.findOne({
-        where: { id, isPublished: true },
-      });
-
-      if (!project) {
-        throw new NotFoundException(
-          'Không tìm thấy đồ án hoặc đồ án chưa được ban hành',
-        );
-      }
-
-      if (project.officeApproved) {
-        throw new BadRequestException('Đồ án đã được văn phòng duyệt trước đó');
-      }
-
-      // Chỉ được duyệt khi khoa đã duyệt
-      if (!project.facultyApproved) {
-        throw new BadRequestException(
-          'Chỉ có thể duyệt khi khoa đã duyệt trước đó',
-        );
-      }
-
-      project.trainingApproved = true;
-
-      await this.projectRepository.save(project);
-
-      this.logger.log(`Đào tạo đã duyệt đồ án ${id}`);
-      return { message: 'Đào tạo đã duyệt đồ án thành công', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi đào tạo duyệt đồ án', error);
-      throw new BadRequestException('Không thể thực hiện duyệt');
-    }
-  }
-
-  /**
-   * Đào tạo bỏ duyệt của Khoa
-   * Reset cả trạng thái duyệt của Đào tạo
-   */
-  async trainingRejectFaculty(
-    id: string,
-    rejectionDto: RejectionActionProjectDto,
-  ): Promise<{ message: string; id: string }> {
-    try {
-      const project = await this.projectRepository.findOne({
-        where: { id, isPublished: true },
-      });
-
-      if (!project) {
-        throw new NotFoundException(
-          'Không tìm thấy đồ án hoặc đồ án chưa được ban hành',
-        );
-      }
-
-      if (project.officeApproved) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt vì đồ án đã được văn phòng duyệt trước đó',
-        );
-      }
-
-      // Chỉ có thể bỏ duyệt khi Khoa đã được duyệt
-      if (!project.facultyApproved) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt vì Khoa chưa được duyệt',
-        );
-      }
-
-      // Đào tạo bỏ duyệt của Khoa
-      project.facultyApproved = false;
-      // Khi bỏ duyệt Khoa thì reset tất cả các cấp sau
-      project.trainingApproved = false;
-      project.officeApproved = false;
-
-      // Update notes with rejection reason
-      project.notes = rejectionDto.notes;
-
-      await this.projectRepository.save(project);
-
-      this.logger.log(`Đào tạo đã bỏ duyệt Khoa cho đồ án ${id}`);
-      return { message: 'Đào tạo đã bỏ duyệt Khoa', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi đào tạo bỏ duyệt Khoa', error);
-      throw new BadRequestException('Không thể thực hiện bỏ duyệt');
-    }
-  }
-
-  /**
-   * Văn phòng duyệt hàng loạt đồ án
-   * Duyệt tất cả đồ án đã được đào tạo duyệt theo filter
-   */
-  async officeApprove(dto: ProjectBatchApprovalDto): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        projectId: string;
-        studentName: string;
-        error: string;
-      }>,
-    };
-
-    return await this.dataSource.transaction(async (manager) => {
-      // Build where conditions
-      const whereConditions: any = {
-        isPublished: true,
-        facultyApproved: true,
-        trainingApproved: true,
-        officeApproved: false, // Chỉ duyệt những đồ án chưa được văn phòng duyệt
-      };
-
-      if (dto.academicYearId) {
-        whereConditions.academicYearId = dto.academicYearId;
-      }
-
-      if (dto.projectBatch) {
-        whereConditions.projectBatch = dto.projectBatch;
-      }
-
-      if (dto.facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
-      }
-
-      if (dto.educationalSystemId) {
-        whereConditions.educationalSystemId = dto.educationalSystemId;
-      }
-
-      // Tìm tất cả đồ án đáp ứng điều kiện
-      const projects = await manager.find(ProjectEntity, {
-        where: whereConditions,
-      });
-
-      if (projects.length === 0) {
-        return results;
-      }
-
-      try {
-        // Cập nhật tất cả đồ án (batch update)
-        projects.forEach((project) => {
-          project.officeApproved = true;
-        });
-
-        // Batch save tất cả đồ án
-        await manager.save(ProjectEntity, projects);
-        results.success = projects.length;
-      } catch (error: any) {
-        // Nếu batch update fail, fallback về save từng cái
-        for (const project of projects) {
-          try {
-            project.officeApproved = true;
-
-            await manager.save(ProjectEntity, project);
-            results.success++;
-          } catch (itemError: any) {
-            results.failed++;
-            results.errors.push({
-              projectId: project.id,
-              studentName: project.studentName,
-              error: itemError.message,
-            });
-          }
-        }
-      }
-
-      return results;
-    });
-  }
-
-  /**
-   * Văn phòng bỏ duyệt của Đào tạo
-   * Reset cả trạng thái duyệt của Văn phòng
-   */
-  async officeRejectTraining(
-    id: string,
-    rejectionDto: RejectionActionProjectDto,
-  ): Promise<{ message: string; id: string }> {
-    try {
-      const project = await this.projectRepository.findOne({
-        where: { id, isPublished: true },
-      });
-
-      if (!project) {
-        throw new NotFoundException(
-          'Không tìm thấy đồ án hoặc đồ án chưa được ban hành',
-        );
-      }
-
-      // Chỉ có thể bỏ duyệt khi Đào tạo đã được duyệt
-      if (!project.trainingApproved) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt vì Đào tạo chưa được duyệt',
-        );
-      }
-
-      // Văn phòng bỏ duyệt của Đào tạo
-      project.trainingApproved = false;
-      // Khi bỏ duyệt Đào tạo thì cũng reset duyệt của Văn phòng
-      project.officeApproved = false;
-
-      // Update notes with rejection reason
-      project.notes = rejectionDto.notes;
-
-      await this.projectRepository.save(project);
-
-      this.logger.log(`Văn phòng đã bỏ duyệt Đào tạo cho đồ án ${id}`);
-      return { message: 'Văn phòng đã bỏ duyệt Đào tạo', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi văn phòng bỏ duyệt Đào tạo', error);
-      throw new BadRequestException('Không thể thực hiện bỏ duyệt');
-    }
   }
 
   // ============ STATISTICS METHODS ============

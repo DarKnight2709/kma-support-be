@@ -8,10 +8,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateAcademicYearDto,
-  QueryAcademicYearDeletedDto,
   QueryAcademicYearDto,
   UpdateAcademicYearDto,
 } from './academic-years.dto';
@@ -85,7 +84,7 @@ export class AcademicYearsService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const academicYear = await this.academicYearRepository.findOne({
         where: {
@@ -142,25 +141,6 @@ export class AcademicYearsService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const academicYear = await this.findOne(id);
-
-      await this.academicYearRepository.softRemove(academicYear);
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm năm học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm năm học',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const academicYear = await this.findOne(id, true);
@@ -176,62 +156,6 @@ export class AcademicYearsService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn năm học',
-      });
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục năm học ${id}`);
-    try {
-      const academicYear = await this.findOne(id, true);
-
-      await this.academicYearRepository.restore(id);
-
-      return academicYear;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục năm học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục năm học',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryAcademicYearDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const [data, total] = await this.academicYearRepository.findAndCount({
-        where: {
-          yearCode: search ? ILike(`%${search}%`) : undefined,
-          deletedAt: Not(IsNull()),
-        },
-        skip,
-        take: limit,
-        order: {
-          deletedAt: 'DESC',
-        },
-        withDeleted: true,
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách năm học đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách năm học đã xóa',
       });
     }
   }

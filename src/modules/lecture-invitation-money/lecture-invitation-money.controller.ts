@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   CreateLectureInvitationMoneyDto,
   LectureInvitationMoneyParamDto,
@@ -38,21 +39,10 @@ export class LectureInvitationMoneyController {
   }
 
   @Get()
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy danh sách tiền mời giảng' })
   findAll(@Query() queryDto: QueryLectureInvitationMoneyDto) {
     return this.lectureInvitationMoneyService.findAll(queryDto);
-  }
-
-  // @Get('deleted')
-  // @ApiOperation({ summary: 'Lấy danh sách tiền mời giảng đã xóa mềm' })
-  // getDeletedRecords(@Query() queryDto: QueryLectureInvitationMoneyDeletedDto) {
-  //   return this.lectureInvitationMoneyService.getDeletedRecords(queryDto);
-  // }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết tiền mời giảng' })
-  findOne(@Param() params: LectureInvitationMoneyParamDto) {
-    return this.lectureInvitationMoneyService.findOne(params.id);
   }
 
   @Put(':id')
@@ -67,24 +57,10 @@ export class LectureInvitationMoneyController {
     );
   }
 
-  // @Delete(':id/soft')
-  // @ApiOperation({ summary: 'Xóa mềm tiền mời giảng' })
-  // @HttpCode(HttpStatus.OK)
-  // softDelete(@Param() params: LectureInvitationMoneyParamDto) {
-  //   return this.lectureInvitationMoneyService.softRemove(params.id);
-  // }
-
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn tiền mời giảng' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: LectureInvitationMoneyParamDto) {
     return this.lectureInvitationMoneyService.hardRemove(params.id);
   }
-
-  // @Patch(':id/restore')
-  // @ApiOperation({ summary: 'Khôi phục tiền mời giảng đã xóa mềm' })
-  // @HttpCode(HttpStatus.OK)
-  // restore(@Param() params: LectureInvitationMoneyParamDto) {
-  //   return this.lectureInvitationMoneyService.restore(params.id);
-  // }
 }

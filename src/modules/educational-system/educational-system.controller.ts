@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   CreateEducationalSystemDto,
   EducationalSystemParamDto,
@@ -34,29 +35,10 @@ export class EducationalSystemController {
   }
 
   @Get()
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy danh sách hệ đào tạo' })
   findAll(@Query() queryDto: QueryEducationalSystemDto) {
     return this.educationalSystemService.findAll(queryDto);
-  }
-
-  // @Get('deleted')
-  // @ApiOperation({ summary: 'Lấy danh sách hệ đào tạo đã xóa mềm' })
-  // getDeletedRecords(@Query() queryDto: QueryEducationalSystemDeletedDto) {
-  //   return this.educationalSystemService.getDeletedRecords(queryDto);
-  // }
-
-  // @Get('options')
-  // @ApiOperation({
-  //   summary: 'Lấy danh sách options hệ đào tạo (educationLevels và tuitions)',
-  // })
-  // getOptions(@Query() queryDto: QueryEducationalSystemOptionsDto) {
-  //   return this.educationalSystemService.getOptions(queryDto);
-  // }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết hệ đào tạo' })
-  findOne(@Param() params: EducationalSystemParamDto) {
-    return this.educationalSystemService.findOne(params.id);
   }
 
   @Put(':id')
@@ -71,24 +53,10 @@ export class EducationalSystemController {
     );
   }
 
-  // @Delete(':id/soft')
-  // @ApiOperation({ summary: 'Xóa mềm hệ đào tạo' })
-  // @HttpCode(HttpStatus.OK)
-  // softDelete(@Param() params: EducationalSystemParamDto) {
-  //   return this.educationalSystemService.softRemove(params.id);
-  // }
-
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn hệ đào tạo' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: EducationalSystemParamDto) {
     return this.educationalSystemService.hardRemove(params.id);
   }
-
-  // @Patch(':id/restore')
-  // @ApiOperation({ summary: 'Khôi phục hệ đào tạo đã xóa mềm' })
-  // @HttpCode(HttpStatus.OK)
-  // restore(@Param() params: EducationalSystemParamDto) {
-  //   return this.educationalSystemService.restore(params.id);
-  // }
 }

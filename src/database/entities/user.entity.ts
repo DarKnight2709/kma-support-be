@@ -270,7 +270,9 @@ export class UserEntity extends AuditableEntity {
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment: FacultyDepartmentEntity;
 
-  @ManyToMany(() => RoleEntity, (role) => role.users)
+  @ManyToMany(() => RoleEntity, (role) => role.users, {
+    onDelete: 'CASCADE',
+  })
   @JoinTable({ name: 'tbl_user_roles' })
   roles: RoleEntity[];
 

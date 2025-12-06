@@ -27,6 +27,7 @@ export class SettingsController {
   ) {}
 
   @Get('standard-lecture-hours')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình số tiết định mức' })
   findOne() {
     return this.settingsHelperService.getStandardNumberOfPeriods();
@@ -44,6 +45,7 @@ export class SettingsController {
   }
 
   @Get('crowded-class-coefficient')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số lớp đông' })
   findCrowdedClassCoefficient() {
     return this.settingsHelperService.getCrowdedClassCoefficient();
@@ -64,6 +66,7 @@ export class SettingsController {
   }
 
   @Get('overtime-coefficient')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số ngoài giờ giảng dạy' })
   findOvertimeCoefficient() {
     return this.settingsHelperService.getOvertimeCoefficient();

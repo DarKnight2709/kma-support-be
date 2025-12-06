@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   BuildingClassroomAvailabilityResponseDto,
   ClassroomParamDto,
@@ -34,16 +35,11 @@ export class ClassroomController {
   }
 
   @Get()
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy danh sách phòng học' })
   findAll(@Query() queryDto: QueryClassroomDto) {
     return this.classroomService.findAll(queryDto);
   }
-
-  // @Get('deleted')
-  // @ApiOperation({ summary: 'Lấy danh sách phòng học đã xóa mềm' })
-  // getDeletedRecords(@Query() queryDto: QueryClassroomDeletedDto) {
-  //   return this.classroomService.getDeletedRecords(queryDto);
-  // }
 
   @Get('availability')
   @ApiOperation({
@@ -62,12 +58,6 @@ export class ClassroomController {
     return this.classroomService.getClassroomAvailability(queryDto);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết phòng học' })
-  findOne(@Param() params: ClassroomParamDto) {
-    return this.classroomService.findOne(params.id);
-  }
-
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật phòng học' })
   update(
@@ -77,24 +67,10 @@ export class ClassroomController {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 
-  // @Delete(':id/soft')
-  // @ApiOperation({ summary: 'Xóa mềm phòng học' })
-  // @HttpCode(HttpStatus.OK)
-  // softDelete(@Param() params: ClassroomParamDto) {
-  //   return this.classroomService.softRemove(params.id);
-  // }
-
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phòng học' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: ClassroomParamDto) {
     return this.classroomService.hardRemove(params.id);
   }
-
-  // @Patch(':id/restore')
-  // @ApiOperation({ summary: 'Khôi phục phòng học đã xóa mềm' })
-  // @HttpCode(HttpStatus.OK)
-  // restore(@Param() params: ClassroomParamDto) {
-  //   return this.classroomService.restore(params.id);
-  // }
 }

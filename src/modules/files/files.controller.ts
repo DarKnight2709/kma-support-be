@@ -15,6 +15,7 @@ import {
   CurrentUser,
   CurrentUserType,
 } from 'src/shared/decorators/current-user.decorator';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
@@ -27,6 +28,7 @@ export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
   @Post('upload')
+  @IsProtected()
   @UseInterceptors(
     FilesInterceptor('files', 10, {
       fileFilter: (req, file, callback) => {

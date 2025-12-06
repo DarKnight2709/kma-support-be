@@ -8,10 +8,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateExemptionPercentageDto,
-  QueryExemptionPercentageDeletedDto,
   QueryExemptionPercentageDto,
   UpdateExemptionPercentageDto,
 } from './exemption-percentage.dto';
@@ -104,7 +103,7 @@ export class ExemptionPercentageService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const exemptionPercentage =
         await this.exemptionPercentageRepository.findOne({
@@ -165,25 +164,6 @@ export class ExemptionPercentageService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const exemptionPercentage = await this.findOne(id);
-
-      await this.exemptionPercentageRepository.softRemove(exemptionPercentage);
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm phần trăm miễn giảm', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm phần trăm miễn giảm',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const exemptionPercentage = await this.findOne(id, true);
@@ -199,75 +179,6 @@ export class ExemptionPercentageService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn phần trăm miễn giảm',
-      });
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục phần trăm miễn giảm ${id}`);
-    try {
-      const exemptionPercentage = await this.findOne(id, true);
-
-      await this.exemptionPercentageRepository.restore(id);
-
-      return exemptionPercentage;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục phần trăm miễn giảm', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục phần trăm miễn giảm',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryExemptionPercentageDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search, percentage } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const whereCondition: any = {
-        percentage: percentage || undefined,
-        deletedAt: Not(IsNull()),
-      };
-
-      if (search) {
-        whereCondition.reason = ILike(`%${search}%`);
-      }
-
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
-      const [data, total] =
-        await this.exemptionPercentageRepository.findAndCount({
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            deletedAt: 'DESC',
-          },
-          withDeleted: true,
-        });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách phần trăm miễn giảm đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách phần trăm miễn giảm đã xóa',
       });
     }
   }

@@ -12,7 +12,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Readable } from 'node:stream';
 import {
@@ -20,6 +20,7 @@ import {
   CurrentPermissionType,
 } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
@@ -28,7 +29,6 @@ import {
   QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatsWithPaginationDto,
-  RejectionActionVisitingLecturerDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
@@ -153,12 +153,6 @@ export class VisitingLecturerController {
     );
   }
 
-  // @Get('deleted')
-  // @ApiOperation({ summary: 'Lấy danh sách giảng viên mời đã xóa mềm' })
-  // getDeletedRecords(@Query() queryDto: QueryVisitingLecturerDeletedDto) {
-  //   return this.visitingLecturerService.getDeletedRecords(queryDto);
-  // }
-
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết giảng viên mời' })
   findOne(
@@ -189,13 +183,6 @@ export class VisitingLecturerController {
     );
   }
 
-  // @Delete(':id/soft')
-  // @ApiOperation({ summary: 'Xóa mềm giảng viên mời' })
-  // @HttpCode(HttpStatus.OK)
-  // softDelete(@Param() params: VisitingLecturerParamDto) {
-  //   return this.visitingLecturerService.softRemove(params.id);
-  // }
-
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn giảng viên mời' })
   @HttpCode(HttpStatus.OK)
@@ -211,106 +198,54 @@ export class VisitingLecturerController {
     );
   }
 
-  // @Patch(':id/restore')
-  // @ApiOperation({ summary: 'Khôi phục giảng viên mời đã xóa mềm' })
-  // @HttpCode(HttpStatus.OK)
-  // restore(@Param() params: VisitingLecturerParamDto) {
-  //   return this.visitingLecturerService.restore(params.id);
-  // }
-
   // === APPROVAL ENDPOINTS ===
 
-  @Post(':id/faculty-approve')
-  @ApiOperation({ summary: 'Khoa duyệt giảng viên mời' })
-  @HttpCode(HttpStatus.OK)
-  facultyApprove(
-    @Param() params: VisitingLecturerParamDto,
+  @Post('batch-faculty-approve')
+  @ApiOperation({
+    summary: 'Duyệt batch giảng viên mời của khoa',
+  })
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.facultyApprove(
-      params.id,
+    return await this.visitingLecturerService.batchFacultyApprove(
+      dto,
       permission,
       isAdmin,
     );
   }
 
-  @Post(':id/training-approve')
-  @ApiOperation({ summary: 'Đào tạo duyệt giảng viên mời' })
-  @HttpCode(HttpStatus.OK)
-  trainingApprove(
-    @Param() params: VisitingLecturerParamDto,
+  @Post('batch-training-approve')
+  @ApiOperation({
+    summary: 'Duyệt batch giảng viên mời của đào tạo',
+  })
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchTrainingApprove(
+    @Body() dto: BatchApprovalActionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.trainingApprove(
-      params.id,
+    return await this.visitingLecturerService.batchTrainingApprove(
+      dto,
       permission,
       isAdmin,
     );
   }
 
-  @Post(':id/training-reject-faculty')
-  @ApiOperation({ summary: 'Đào tạo bỏ duyệt của Khoa' })
-  @HttpCode(HttpStatus.OK)
-  trainingRejectFaculty(
-    @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
+  @Post('batch-academy-approve')
+  @ApiOperation({
+    summary: 'Duyệt batch giảng viên mời của học viện',
+  })
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchAcademyApprove(
+    @Body() dto: BatchApprovalActionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.trainingRejectFaculty(
-      params.id,
-      rejectionDto,
-      permission,
-      isAdmin,
-    );
-  }
-
-  @Post(':id/academy-approve')
-  @ApiOperation({ summary: 'Học viện duyệt giảng viên mời' })
-  @HttpCode(HttpStatus.OK)
-  academyApprove(
-    @Param() params: VisitingLecturerParamDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.visitingLecturerService.academyApprove(
-      params.id,
-      permission,
-      isAdmin,
-    );
-  }
-
-  @Post(':id/academy-reject-training')
-  @ApiOperation({ summary: 'Học viện bỏ duyệt của Đào tạo' })
-  @HttpCode(HttpStatus.OK)
-  academyRejectTraining(
-    @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.visitingLecturerService.academyRejectTraining(
-      params.id,
-      rejectionDto,
-      permission,
-      isAdmin,
-    );
-  }
-
-  @Post(':id/academy-reject')
-  @ApiOperation({ summary: 'Học viện bỏ duyệt giảng viên mời' })
-  @HttpCode(HttpStatus.OK)
-  academyReject(
-    @Param() params: VisitingLecturerParamDto,
-    @Body() rejectionDto: RejectionActionVisitingLecturerDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.visitingLecturerService.academyReject(
-      params.id,
-      rejectionDto,
+    return await this.visitingLecturerService.batchAcademyApprove(
+      dto,
       permission,
       isAdmin,
     );

@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   AcademicCredentialParamDto,
   CreateAcademicCredentialDto,
@@ -34,21 +35,10 @@ export class AcademicCredentialController {
   }
 
   @Get()
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy danh sách học hàm/học vị' })
   findAll(@Query() queryDto: QueryAcademicCredentialDto) {
     return this.academicCredentialService.findAll(queryDto);
-  }
-
-  // @Get('deleted')
-  // @ApiOperation({ summary: 'Lấy danh sách học hàm/học vị đã xóa mềm' })
-  // getDeletedRecords(@Query() queryDto: QueryAcademicCredentialDeletedDto) {
-  //   return this.academicCredentialService.getDeletedRecords(queryDto);
-  // }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết học hàm/học vị' })
-  findOne(@Param() params: AcademicCredentialParamDto) {
-    return this.academicCredentialService.findOne(params.id);
   }
 
   @Put(':id')
@@ -63,24 +53,10 @@ export class AcademicCredentialController {
     );
   }
 
-  // @Delete(':id/soft')
-  // @ApiOperation({ summary: 'Xóa mềm học hàm/học vị' })
-  // @HttpCode(HttpStatus.OK)
-  // softDelete(@Param() params: AcademicCredentialParamDto) {
-  //   return this.academicCredentialService.softRemove(params.id);
-  // }
-
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học hàm/học vị' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: AcademicCredentialParamDto) {
     return this.academicCredentialService.hardRemove(params.id);
   }
-
-  // @Patch(':id/restore')
-  // @ApiOperation({ summary: 'Khôi phục học hàm/học vị đã xóa mềm' })
-  // @HttpCode(HttpStatus.OK)
-  // restore(@Param() params: AcademicCredentialParamDto) {
-  //   return this.academicCredentialService.restore(params.id);
-  // }
 }

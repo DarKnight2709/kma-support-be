@@ -12,12 +12,13 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   isNameMatch,
   normalizeLecturerName,
   parseLecturerNames,
 } from 'src/shared/utils/utils';
-import { ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
@@ -39,6 +40,7 @@ export class VisitingLecturerService {
     private readonly subjectRepository: Repository<SubjectEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(
@@ -490,6 +492,325 @@ export class VisitingLecturerService {
   }
 
   // === APPROVAL WORKFLOW METHODS ===
+
+  // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
+  async batchFacultyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      visitingLecturerId: string;
+      fullName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        visitingLecturerId: string;
+        fullName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          facultyApproved: false,
+          trainingApproved: false,
+          academyApproved: false,
+        },
+        select: {
+          id: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          academyApproved: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+      });
+
+      if (visitingLecturers.length === 0) {
+        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
+      }
+
+      if (visitingLecturers.length !== ids.size) {
+        throw new BadRequestException(
+          'Danh sách ID giảng viên mời không hợp lệ',
+        );
+      }
+
+      const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
+      for (const visitingLecturer of visitingLecturers) {
+        const visitingLecturerDto = dto.data.find(
+          (s) => s.id === visitingLecturer.id,
+        );
+        if (
+          !isAdmin &&
+          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: 'Không có quyền truy cập giảng viên mời này',
+          });
+          continue;
+        }
+        try {
+          visitingLecturer.facultyApproved = true;
+          visitingLecturer.notes = '';
+          visitingLecturersToUpdate.push(visitingLecturer);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (visitingLecturersToUpdate.length > 0) {
+        await manager.save(VisitingLecturerEntity, visitingLecturersToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
+  async batchTrainingApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      visitingLecturerId: string;
+      fullName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        visitingLecturerId: string;
+        fullName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          facultyApproved: true,
+          trainingApproved: false,
+        },
+        select: {
+          id: true,
+          facultyApproved: true,
+          facultyDepartmentId: true,
+          trainingApproved: true,
+          academyApproved: true,
+          notes: true,
+        },
+      });
+
+      if (visitingLecturers.length === 0) {
+        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
+      }
+
+      if (visitingLecturers.length !== ids.size) {
+        throw new BadRequestException(
+          'Danh sách ID giảng viên mời không hợp lệ',
+        );
+      }
+
+      const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
+      for (const visitingLecturer of visitingLecturers) {
+        const visitingLecturerDto = dto.data.find(
+          (s) => s.id === visitingLecturer.id,
+        );
+        if (
+          visitingLecturerDto?.facultyApproved === false &&
+          visitingLecturerDto?.trainingApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error:
+              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: 'Không có quyền truy cập giảng viên mời này',
+          });
+          continue;
+        }
+        try {
+          visitingLecturer.facultyApproved =
+            visitingLecturerDto?.facultyApproved === true;
+          visitingLecturer.trainingApproved =
+            visitingLecturerDto?.trainingApproved === true;
+          visitingLecturer.notes =
+            visitingLecturerDto?.trainingApproved === true
+              ? ''
+              : visitingLecturerDto?.notes || '';
+          visitingLecturersToUpdate.push(visitingLecturer);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (visitingLecturersToUpdate.length > 0) {
+        await manager.save(VisitingLecturerEntity, visitingLecturersToUpdate);
+      }
+
+      return results;
+    });
+  }
+
+  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
+  async batchAcademyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      visitingLecturerId: string;
+      fullName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        visitingLecturerId: string;
+        fullName: string;
+        error: string;
+      }>,
+    };
+
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          facultyApproved: true,
+          trainingApproved: true,
+          academyApproved: false,
+        },
+        select: {
+          id: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          academyApproved: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+      });
+
+      if (visitingLecturers.length === 0) {
+        throw new NotFoundException(
+          'Không tìm thấy giảng viên mời nào hoặc giảng viên mời chưa được đào tạo duyệt trước đó',
+        );
+      }
+
+      if (visitingLecturers.length !== ids.size) {
+        throw new BadRequestException(
+          'Danh sách giảng viên mời không hợp lệ. Chỉ có thể bỏ duyệt khi đào tạo đã duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
+        );
+      }
+
+      const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
+      for (const visitingLecturer of visitingLecturers) {
+        const visitingLecturerDto = dto.data.find(
+          (s) => s.id === visitingLecturer.id,
+        );
+        if (
+          visitingLecturerDto?.trainingApproved === false &&
+          visitingLecturerDto?.academyApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error:
+              'Không thể duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: 'Không có quyền truy cập giảng viên mời này',
+          });
+          continue;
+        }
+        try {
+          visitingLecturer.facultyApproved = true;
+          visitingLecturer.trainingApproved =
+            visitingLecturerDto?.trainingApproved === true;
+          visitingLecturer.academyApproved =
+            visitingLecturerDto?.academyApproved === true;
+          visitingLecturer.notes =
+            visitingLecturerDto?.academyApproved === true
+              ? ''
+              : visitingLecturerDto?.notes || '';
+          visitingLecturersToUpdate.push(visitingLecturer);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            visitingLecturerId: visitingLecturer.id,
+            fullName: visitingLecturer.fullName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (visitingLecturersToUpdate.length > 0) {
+        await manager.save(VisitingLecturerEntity, visitingLecturersToUpdate);
+      }
+
+      return results;
+    });
+  }
 
   async facultyApprove(
     id: string,
@@ -1256,100 +1577,4 @@ export class VisitingLecturerService {
       totalStandardHoursInYear: calculatedFields.totalStandardHoursInYear,
     };
   }
-
-  // async softRemove(id: string) {
-  //   try {
-  //     const visitingLecturer = await this.findOne(id);
-
-  //     await this.visitingLecturerRepository.softRemove(visitingLecturer);
-
-  //     return { id };
-  //   } catch (error) {
-  //     if (error instanceof NotFoundException) {
-  //       throw error;
-  //     }
-  //     this.logger.error('Lỗi xóa mềm giảng viên mời', error);
-  //     throw new BadRequestException('Không thể xóa mềm giảng viên mời');
-  //   }
-  // }
-
-  // async restore(id: string) {
-  //   this.logger.debug(`Khôi phục giảng viên mời ${id}`);
-  //   try {
-  //     const visitingLecturer = await this.findOne(id, true);
-
-  //     await this.visitingLecturerRepository.restore(id);
-
-  //     return visitingLecturer;
-  //   } catch (error) {
-  //     if (error instanceof NotFoundException) {
-  //       throw error;
-  //     }
-  //     this.logger.error('Lỗi khôi phục giảng viên mời', error);
-  //     throw new BadRequestException('Không thể khôi phục giảng viên mời');
-  //   }
-  // }
-
-  // async getDeletedRecords(queryDto: QueryVisitingLecturerDeletedDto) {
-  //   try {
-  //     const {
-  //       page = 1,
-  //       limit = 10,
-  //       search,
-  //       facultyDepartmentId,
-  //       subjectId,
-  //       academicCredentialId,
-  //       gender,
-  //       areTeaching,
-  //       trainingApproved,
-  //       facultyApproved,
-  //       academyApproved,
-  //     } = queryDto;
-  //     const skip = (page - 1) * limit;
-
-  //     const [data, total] = await this.visitingLecturerRepository.findAndCount({
-  //       where: {
-  //         facultyDepartmentId: facultyDepartmentId || undefined,
-  //         subjectId: subjectId || undefined,
-  //         academicCredentialId: academicCredentialId || undefined,
-  //         gender: gender || undefined,
-  //         areTeaching: areTeaching !== undefined ? areTeaching : undefined,
-  //         trainingApproved:
-  //           trainingApproved !== undefined ? trainingApproved : undefined,
-  //         facultyApproved:
-  //           facultyApproved !== undefined ? facultyApproved : undefined,
-  //         academyApproved:
-  //           academyApproved !== undefined ? academyApproved : undefined,
-  //         deletedAt: Not(IsNull()),
-  //         fullName: search ? ILike(`%${search}%`) : undefined,
-  //       },
-  //       skip,
-  //       take: limit,
-  //       order: {
-  //         deletedAt: 'DESC',
-  //       },
-  //       withDeleted: true,
-  //       relations: {
-  //         facultyDepartment: true,
-  //         subject: true,
-  //         academicCredential: true,
-  //       },
-  //     });
-
-  //     return {
-  //       data,
-  //       meta: {
-  //         page,
-  //         limit,
-  //         total,
-  //         totalPages: Math.ceil(total / limit),
-  //       },
-  //     };
-  //   } catch (error) {
-  //     this.logger.error('Lỗi lấy danh sách giảng viên mời đã xóa', error);
-  //     throw new BadRequestException(
-  //       'Không thể lấy danh sách giảng viên mời đã xóa',
-  //     );
-  //   }
-  // }
 }

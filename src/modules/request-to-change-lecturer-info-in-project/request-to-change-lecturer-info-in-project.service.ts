@@ -10,13 +10,13 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
 import { RequestToChangeLecturerInfoInProjectEntity } from 'src/database/entities/request-to-change-lecturer-info-in-project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
-import { ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
-  ApprovalActionRequestToChangeLecturerInfoInProjectDto,
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
-  RejectionActionRequestToChangeLecturerInfoInProjectDto,
   UpdateRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
 
@@ -35,6 +35,7 @@ export class RequestToChangeLecturerInfoInProjectService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInProjectDto) {
@@ -132,7 +133,9 @@ export class RequestToChangeLecturerInfoInProjectService {
         skip,
         take: limit,
         order: {
-          createdAt: 'DESC',
+          project: {
+            studentName: 'ASC',
+          },
         },
         withDeleted: includeDeleted,
         relations: {
@@ -316,302 +319,376 @@ export class RequestToChangeLecturerInfoInProjectService {
     }
   }
 
-  async facultyApprove(
-    id: string,
-    approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
+  // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
+  async batchFacultyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      projectId: string;
+      requestId: string;
+      studentName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        requestId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
 
-      if (!request) {
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const requests = await manager.find(
+        RequestToChangeLecturerInfoInProjectEntity,
+        {
+          where: {
+            id: In(Array.from(ids)),
+            isPublished: false,
+            facultyApproved: false,
+            trainingApproved: false,
+            officeApproved: false,
+          },
+          select: {
+            id: true,
+            isPublished: true,
+            facultyApproved: true,
+            trainingApproved: true,
+            officeApproved: true,
+            notes: true,
+            project: {
+              id: true,
+              studentName: true,
+              facultyDepartmentId: true,
+            },
+          },
+          relations: {
+            project: true,
+          },
+        },
+      );
+
+      if (requests.length === 0) {
         throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
+          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào',
         );
       }
 
-      if (request.isPublished) {
+      if (requests.length !== ids.size) {
         throw new BadRequestException(
-          'Không thể duyệt yêu cầu đã được ban hành',
+          'Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ',
         );
       }
 
-      request.facultyApproved = true;
-      request.notes = approvalDto.notes || '';
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Khoa đã duyệt yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return { message: 'Khoa đã duyệt thành công', id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
+      const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
+      for (const request of requests) {
+        const requestDto = dto.data.find((s) => s.id === request.id);
+        if (
+          !isAdmin &&
+          request.project?.facultyDepartmentId &&
+          !permission.scope.includes(request.project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error:
+              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+          });
+          continue;
+        }
+        try {
+          request.facultyApproved = requestDto?.facultyApproved === true;
+          request.notes = requestDto?.notes || request.notes;
+          requestsToUpdate.push(request);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error: error.message,
+          });
+        }
       }
-      this.logger.error(
-        'Lỗi khi khoa duyệt yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException('Không thể thực hiện duyệt');
-    }
+
+      if (requestsToUpdate.length > 0) {
+        await manager.save(
+          RequestToChangeLecturerInfoInProjectEntity,
+          requestsToUpdate,
+        );
+      }
+
+      return results;
+    });
   }
 
-  async trainingApprove(
-    id: string,
-    approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
+  // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
+  async batchTrainingApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      projectId: string;
+      requestId: string;
+      studentName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        requestId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
 
-      if (!request) {
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const requests = await manager.find(
+        RequestToChangeLecturerInfoInProjectEntity,
+        {
+          where: {
+            id: In(Array.from(ids)),
+            isPublished: false,
+            facultyApproved: true,
+            trainingApproved: false,
+          },
+          select: {
+            id: true,
+            isPublished: true,
+            facultyApproved: true,
+            trainingApproved: true,
+            officeApproved: true,
+            notes: true,
+            project: {
+              id: true,
+              studentName: true,
+              facultyDepartmentId: true,
+            },
+          },
+          relations: {
+            project: true,
+          },
+        },
+      );
+
+      if (requests.length === 0) {
         throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
+          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào hoặc yêu cầu thay đổi thông tin giảng viên chưa được khoa duyệt trước đó',
         );
       }
 
-      if (request.isPublished) {
+      if (requests.length !== ids.size) {
         throw new BadRequestException(
-          'Không thể duyệt yêu cầu đã được ban hành',
+          'Danh sách yêu cầu thay đổi thông tin giảng viên không hợp lệ. Đào tạo chỉ có thể duyệt khi khoa đã duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
         );
       }
 
-      if (!request.facultyApproved) {
-        throw new BadRequestException(
-          'Chỉ có thể duyệt khi khoa đã duyệt trước đó',
+      const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
+      for (const request of requests) {
+        const requestDto = dto.data.find((s) => s.id === request.id);
+        if (
+          requestDto?.facultyApproved === false &&
+          requestDto?.trainingApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error:
+              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          request.project?.facultyDepartmentId &&
+          !permission.scope.includes(request.project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error:
+              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+          });
+          continue;
+        }
+        try {
+          request.facultyApproved = requestDto?.facultyApproved === true;
+          request.trainingApproved = requestDto?.trainingApproved === true;
+          request.notes = requestDto?.notes || request.notes;
+          requestsToUpdate.push(request);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (requestsToUpdate.length > 0) {
+        await manager.save(
+          RequestToChangeLecturerInfoInProjectEntity,
+          requestsToUpdate,
         );
       }
 
-      request.trainingApproved = true;
-      request.notes = approvalDto.notes || '';
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Đào tạo đã duyệt yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return { message: 'Đào tạo đã duyệt thành công', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error(
-        'Lỗi khi đào tạo duyệt yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException('Không thể thực hiện duyệt');
-    }
+      return results;
+    });
   }
 
-  async trainingRejectFaculty(
-    id: string,
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
+  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
+  async batchOfficeApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
+    success: number;
+    failed: number;
+    errors: Array<{
+      projectId: string;
+      requestId: string;
+      studentName: string;
+      error: string;
+    }>;
+  }> {
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as Array<{
+        projectId: string;
+        requestId: string;
+        studentName: string;
+        error: string;
+      }>,
+    };
 
-      if (!request) {
+    return await this.dataSource.transaction(async (manager) => {
+      const ids = new Set(dto.data.map((s) => s.id));
+      const requests = await manager.find(
+        RequestToChangeLecturerInfoInProjectEntity,
+        {
+          where: {
+            id: In(Array.from(ids)),
+            isPublished: false,
+            facultyApproved: true,
+            trainingApproved: true,
+            officeApproved: false,
+          },
+          select: {
+            id: true,
+            isPublished: true,
+            facultyApproved: true,
+            trainingApproved: true,
+            officeApproved: true,
+            notes: true,
+            project: {
+              id: true,
+              studentName: true,
+              facultyDepartmentId: true,
+            },
+          },
+          relations: {
+            project: true,
+          },
+        },
+      );
+
+      if (requests.length === 0) {
         throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
+          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào hoặc yêu cầu thay đổi thông tin giảng viên chưa được đào tạo duyệt trước đó',
         );
       }
 
-      if (request.isPublished) {
+      if (requests.length !== ids.size) {
         throw new BadRequestException(
-          'Không thể bỏ duyệt yêu cầu đã được ban hành',
+          'Danh sách yêu cầu thay đổi thông tin giảng viên không hợp lệ. Chỉ có thể bỏ duyệt khi đào tạo đã duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
         );
       }
 
-      if (!request.facultyApproved) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt vì Khoa chưa được duyệt',
+      const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
+      for (const request of requests) {
+        const requestDto = dto.data.find((s) => s.id === request.id);
+        if (
+          requestDto?.trainingApproved === false &&
+          requestDto?.officeApproved === true
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error:
+              'Không thể bỏ duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
+          });
+          continue;
+        }
+        if (
+          !isAdmin &&
+          request.project?.facultyDepartmentId &&
+          !permission.scope.includes(request.project.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error:
+              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+          });
+          continue;
+        }
+        try {
+          request.facultyApproved = true;
+          request.trainingApproved = requestDto?.trainingApproved === true;
+          request.officeApproved = requestDto?.officeApproved === true;
+          request.notes = requestDto?.notes || request.notes;
+          requestsToUpdate.push(request);
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            projectId: request.projectId,
+            requestId: request.id,
+            studentName: request.project.studentName,
+            error: error.message,
+          });
+        }
+      }
+
+      if (requestsToUpdate.length > 0) {
+        await manager.save(
+          RequestToChangeLecturerInfoInProjectEntity,
+          requestsToUpdate,
         );
       }
 
-      request.facultyApproved = false;
-      request.trainingApproved = false;
-      request.officeApproved = false;
-      request.notes = rejectionDto.notes;
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Đào tạo đã bỏ duyệt Khoa cho yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return { message: 'Đào tạo đã bỏ duyệt Khoa', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi đào tạo bỏ duyệt Khoa', error);
-      throw new BadRequestException('Không thể thực hiện bỏ duyệt');
-    }
-  }
-
-  async officeApprove(
-    id: string,
-    approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
-
-      if (!request) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-        );
-      }
-
-      if (request.isPublished) {
-        throw new BadRequestException(
-          'Không thể duyệt yêu cầu đã được ban hành',
-        );
-      }
-
-      if (!request.facultyApproved) {
-        throw new BadRequestException(
-          'Chỉ có thể duyệt khi khoa đã duyệt trước đó',
-        );
-      }
-      if (!request.trainingApproved) {
-        throw new BadRequestException(
-          'Chỉ có thể duyệt khi đào tạo đã duyệt trước đó',
-        );
-      }
-
-      request.officeApproved = true;
-      request.notes = approvalDto.notes || '';
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Văn phòng đã duyệt yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return { message: 'Văn phòng đã duyệt thành công', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error(
-        'Lỗi khi văn phòng duyệt yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException('Không thể thực hiện duyệt');
-    }
-  }
-
-  async officeRejectTraining(
-    id: string,
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
-
-      if (!request) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-        );
-      }
-
-      if (request.isPublished) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt yêu cầu đã được ban hành',
-        );
-      }
-
-      if (!request.trainingApproved) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt vì Đào tạo chưa được duyệt',
-        );
-      }
-
-      request.trainingApproved = false;
-      request.officeApproved = false;
-      request.notes = rejectionDto.notes;
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Văn phòng đã bỏ duyệt Đào tạo cho yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return { message: 'Văn phòng đã bỏ duyệt Đào tạo', id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi văn phòng bỏ duyệt Đào tạo', error);
-      throw new BadRequestException('Không thể thực hiện bỏ duyệt');
-    }
-  }
-
-  async officeReject(
-    id: string,
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
-
-      if (!request) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-        );
-      }
-
-      if (request.isPublished) {
-        throw new BadRequestException(
-          'Không thể bỏ duyệt yêu cầu đã được ban hành',
-        );
-      }
-
-      request.facultyApproved = false;
-      request.trainingApproved = false;
-      request.officeApproved = false;
-      request.notes = rejectionDto.notes;
-
-      await this.requestRepository.save(request);
-
-      this.logger.log(
-        `Văn phòng đã bỏ duyệt yêu cầu thay đổi thông tin giảng viên đồ án ${id}`,
-      );
-      return {
-        message: 'Văn phòng đã bỏ duyệt yêu cầu thay đổi thông tin giảng viên',
-        id,
-      };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
-        throw error;
-      }
-      this.logger.error(
-        'Lỗi khi văn phòng bỏ duyệt yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException('Không thể thực hiện bỏ duyệt');
-    }
+      return results;
+    });
   }
 
   async publish() {

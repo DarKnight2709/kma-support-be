@@ -10,10 +10,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateAcademicCredentialDto,
-  QueryAcademicCredentialDeletedDto,
   QueryAcademicCredentialDto,
   UpdateAcademicCredentialDto,
 } from './academic-credential.dto';
@@ -90,7 +89,7 @@ export class AcademicCredentialService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const academicCredential =
         await this.academicCredentialRepository.findOne({
@@ -151,30 +150,6 @@ export class AcademicCredentialService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const academicCredential = await this.findOne(id);
-
-      await this.checkUserRelationship(id);
-
-      await this.academicCredentialRepository.softRemove(academicCredential);
-
-      return { id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm học hàm/học vị', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm học hàm/học vị',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const academicCredential = await this.findOne(id, true);
@@ -199,26 +174,6 @@ export class AcademicCredentialService {
     }
   }
 
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục học hàm/học vị ${id}`);
-    try {
-      const academicCredential = await this.findOne(id, true);
-
-      await this.academicCredentialRepository.restore(id);
-
-      return academicCredential;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục học hàm/học vị', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục học hàm/học vị',
-      });
-    }
-  }
-
   private async checkUserRelationship(academicCredentialId: string) {
     try {
       const usersUsingCredential = await this.userRepository.count({
@@ -239,43 +194,6 @@ export class AcademicCredentialService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể kiểm tra quan hệ với người dùng',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryAcademicCredentialDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const [data, total] =
-        await this.academicCredentialRepository.findAndCount({
-          where: {
-            name: search ? ILike(`%${search}%`) : undefined,
-            deletedAt: Not(IsNull()),
-          },
-          skip,
-          take: limit,
-          order: {
-            deletedAt: 'DESC',
-          },
-          withDeleted: true,
-        });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách học hàm/học vị đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách học hàm/học vị đã xóa',
       });
     }
   }

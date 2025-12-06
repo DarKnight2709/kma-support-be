@@ -10,13 +10,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   BuildingClassroomAvailabilityResponseDto,
   ClassroomAvailabilityResponseDto,
   CreateClassroomDto,
   QueryClassroomAvailabilityDto,
-  QueryClassroomDeletedDto,
   QueryClassroomDto,
   UpdateClassroomDto,
 } from './classroom.dto';
@@ -123,7 +122,7 @@ export class ClassroomService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const classroom = await this.classroomRepository.findOne({
         where: {
@@ -206,25 +205,6 @@ export class ClassroomService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const classroom = await this.findOne(id);
-
-      await this.classroomRepository.softRemove(classroom);
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm phòng học',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const classroom = await this.findOne(id, true);
@@ -240,73 +220,6 @@ export class ClassroomService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn phòng học',
-      });
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục phòng học ${id}`);
-    try {
-      const classroom = await this.findOne(id, true);
-
-      await this.classroomRepository.restore(id);
-
-      return classroom;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục phòng học',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryClassroomDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search, buildingId } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const whereCondition: any = {
-        name: search ? ILike(`%${search}%`) : undefined,
-        buildingId: buildingId || undefined,
-        deletedAt: Not(IsNull()),
-      };
-
-      // Loại bỏ các điều kiện undefined
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
-      const [data, total] = await this.classroomRepository.findAndCount({
-        where: whereCondition,
-        relations: ['building'],
-        skip,
-        take: limit,
-        order: {
-          deletedAt: 'DESC',
-        },
-        withDeleted: true,
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách phòng học đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách phòng học đã xóa',
       });
     }
   }

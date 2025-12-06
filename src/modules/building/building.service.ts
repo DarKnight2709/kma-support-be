@@ -10,10 +10,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateBuildingDto,
-  QueryBuildingDeletedDto,
   QueryBuildingDto,
   UpdateBuildingDto,
 } from './building.dto';
@@ -86,7 +85,7 @@ export class BuildingService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const building = await this.buildingRepository.findOne({
         where: {
@@ -142,30 +141,6 @@ export class BuildingService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const building = await this.findOne(id);
-
-      await this.checkClassroomRelationship(id);
-
-      await this.buildingRepository.softRemove(building);
-
-      return { id };
-    } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm tòa nhà', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm tòa nhà',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const building = await this.findOne(id, true);
@@ -190,26 +165,6 @@ export class BuildingService {
     }
   }
 
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục tòa nhà ${id}`);
-    try {
-      const building = await this.findOne(id, true);
-
-      await this.buildingRepository.restore(id);
-
-      return building;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục tòa nhà', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục tòa nhà',
-      });
-    }
-  }
-
   private async checkClassroomRelationship(buildingId: string) {
     try {
       const classroomsInBuilding = await this.classroomRepository.count({
@@ -230,42 +185,6 @@ export class BuildingService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể kiểm tra quan hệ với phòng học',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryBuildingDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const [data, total] = await this.buildingRepository.findAndCount({
-        where: {
-          name: search ? ILike(`%${search}%`) : undefined,
-          deletedAt: Not(IsNull()),
-        },
-        skip,
-        take: limit,
-        order: {
-          deletedAt: 'DESC',
-        },
-        withDeleted: true,
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách tòa nhà đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách tòa nhà đã xóa',
       });
     }
   }
