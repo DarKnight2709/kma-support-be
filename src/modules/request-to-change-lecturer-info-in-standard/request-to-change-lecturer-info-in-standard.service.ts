@@ -137,9 +137,7 @@ export class RequestToChangeLecturerInfoInStandardService {
         skip,
         take: limit,
         order: {
-          standard: {
-            className: 'ASC',
-          },
+          oldLecturerName: 'ASC',
         },
         withDeleted: includeDeleted,
         relations: {

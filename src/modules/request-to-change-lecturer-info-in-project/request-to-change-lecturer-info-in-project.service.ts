@@ -133,9 +133,7 @@ export class RequestToChangeLecturerInfoInProjectService {
         skip,
         take: limit,
         order: {
-          project: {
-            studentName: 'ASC',
-          },
+          newLecturerName: 'ASC',
         },
         withDeleted: includeDeleted,
         relations: {
