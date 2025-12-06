@@ -16,6 +16,7 @@ import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { CreateStandardDto } from 'src/modules/standard/standard.dto';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import { Location } from 'src/shared/enums/location.enum';
 import {
   calculateCrowdClassCoefficientWithConvention,
   extractEducationalSystem,
@@ -54,6 +55,8 @@ export class TimetableService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(FacultyDepartmentEntity)
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
+    @InjectRepository(EducationalSystemEntity)
+    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
@@ -415,6 +418,7 @@ export class TimetableService {
       courseId,
       academicYearId,
       facultyDepartmentId,
+      educationalSystemId,
       actualHours,
       studentCount,
       className,
@@ -505,6 +509,22 @@ export class TimetableService {
       );
     }
 
+    if (
+      educationalSystemId &&
+      educationalSystemId !== timetable.educationalSystemId
+    ) {
+      entitiesToCheck.push(
+        this.educationalSystemRepository
+          .findOne({ where: { id: educationalSystemId } })
+          .then((educationalSystem) => {
+            if (!educationalSystem)
+              throw new NotFoundException('Khoa/phòng ban không tồn tại');
+            timetable.educationalSystemId = educationalSystem.id;
+            timetable.educationalSystem = educationalSystem;
+          }),
+      );
+    }
+
     if (entitiesToCheck.length > 0) {
       await Promise.all(entitiesToCheck);
     }
@@ -551,6 +571,7 @@ export class TimetableService {
 
   async batchUpdateTimetables(dto: {
     facultyDepartmentId?: string;
+    educationalSystemId?: string;
     courseId?: string;
     academicYearId?: string;
     semester?: any;
@@ -562,6 +583,7 @@ export class TimetableService {
   }> {
     const {
       facultyDepartmentId,
+      educationalSystemId,
       courseId,
       academicYearId,
       semester,
@@ -581,6 +603,10 @@ export class TimetableService {
 
     if (facultyDepartmentId) {
       whereConditions.facultyDepartmentId = facultyDepartmentId;
+    }
+
+    if (educationalSystemId) {
+      whereConditions.educationalSystemId = educationalSystemId;
     }
 
     if (courseId) {
@@ -670,13 +696,15 @@ export class TimetableService {
       const courseMap = new Map(existingCourses.map((c) => [c.courseCode, c]));
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
 
-      // Pre-load educational systems và settings một lần (không load trong loop)
+      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
       const [
         allEducationalSystems,
+        allFacultyDepartments,
         overtimeCoefficientConvention,
         crowdClassCoefficientConvention,
       ] = await Promise.all([
         manager.find(EducationalSystemEntity),
+        manager.find(FacultyDepartmentEntity),
         this.settingsHelperService.getOvertimeCoefficient(),
         this.settingsHelperService.getCrowdedClassCoefficient(),
       ]);
@@ -705,9 +733,28 @@ export class TimetableService {
           const yearCode = this.extractSchoolYear(item.startDate);
           const classType = item.classType.toUpperCase();
 
+          // lấy faculty department id dựa trên location
+          let facultyDepartmentId: string | undefined;
+          if (uploadDto.location === Location.BRANCH) {
+            // Phân hiệu học viện: tìm khoa có symbol = "P"
+            const branchDepartment = allFacultyDepartments.find(
+              (fd) => fd.symbol?.toUpperCase() === 'P',
+            );
+            if (!branchDepartment) {
+              throw new Error(
+                'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có symbol = "P"',
+              );
+            }
+            facultyDepartmentId = branchDepartment.id;
+          } else {
+            // Nếu là Học viện Kỹ thuật mật mã: tính theo Mã HP như cũ
+            facultyDepartmentId = this.getFacultyDepartmentIdFromCourseCode(item.courseCode, allFacultyDepartments) || undefined;
+          }
+
           // Get or prepare course
           let course = courseMap.get(item.courseCode);
           if (!course) {
+            
             course = manager.create(CourseEntity, {
               courseCode: item.courseCode,
               courseName: item.className
@@ -715,6 +762,7 @@ export class TimetableService {
                 .trim(),
               credits: item.credits,
               semester,
+              facultyDepartmentId: facultyDepartmentId,
             });
             coursesToInsert.push(course);
             courseMap.set(item.courseCode, course);
@@ -783,7 +831,8 @@ export class TimetableService {
             detailTimeSlots: item.detailTimeSlots,
             courseId: course.id,
             academicYearId: year.id,
-            facultyDepartmentId: course.facultyDepartmentId || undefined,
+            facultyDepartmentId: facultyDepartmentId,
+            educationalSystemId: educationalSystem?.id || undefined,
           };
 
           timetablesToProcess.push({ index, data: item, dto: createDto });
@@ -831,6 +880,17 @@ export class TimetableService {
     });
 
     return results;
+  }
+
+
+  private getFacultyDepartmentIdFromCourseCode(courseCode: string, facultyDepartments: FacultyDepartmentEntity[]): string {
+    // lấy chữ cái đầu của course code
+    const firstLetter = courseCode.charAt(0);
+
+    // tìm faculty department có symbol bằng firstLetter
+    const facultyDepartment = facultyDepartments.find((fd) => fd.symbol === firstLetter);
+
+    return facultyDepartment?.id || '';
   }
 
   private calculateOverTimeCoefficientWithConvention(
@@ -969,6 +1029,7 @@ export class TimetableService {
               timetable.facultyDepartmentId ||
               timetable.course.facultyDepartmentId ||
               undefined,
+            educationalSystemId: timetable.educationalSystemId || undefined
           };
 
           // Tạo standard entity

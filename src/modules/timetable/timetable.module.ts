@@ -13,6 +13,7 @@ import { ExcelParserService } from './excel-parser.service';
 import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
 import { SettingsModule } from '../settings/settings.module';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { SettingsModule } from '../settings/settings.module';
       FacultyDepartmentEntity,
       UserEntity,
       StandardEntity,
+      EducationalSystemEntity
     ]),
     SettingsModule,
   ],

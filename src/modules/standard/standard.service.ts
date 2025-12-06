@@ -309,6 +309,7 @@ export class StandardService {
       courseId,
       academicYearId,
       facultyDepartmentId,
+      educationalSystemId,
       actualHours,
       studentCount,
       className,
@@ -399,6 +400,22 @@ export class StandardService {
       );
     }
 
+    if (
+      educationalSystemId &&
+      educationalSystemId !== standard.educationalSystemId
+    ) {
+      entitiesToCheck.push(
+        this.educationalSystemRepository
+          .findOne({ where: { id: educationalSystemId } })
+          .then((educationalSystem) => {
+            if (!educationalSystem)
+              throw new NotFoundException('Hệ đào tạo không tồn tại');
+            standard.educationalSystemId = educationalSystem.id;
+            standard.educationalSystem = educationalSystem;
+          }),
+      );
+    }
+
     if (entitiesToCheck.length > 0) {
       await Promise.all(entitiesToCheck);
     }
@@ -453,6 +470,7 @@ export class StandardService {
 
   async batchUpdateExpectedStandards(dto: {
     facultyDepartmentId?: string;
+    educationalSystemId?: string;
     courseId?: string;
     academicYearId?: string;
     semester?: any;
@@ -464,6 +482,7 @@ export class StandardService {
   }> {
     const {
       facultyDepartmentId,
+      educationalSystemId,
       courseId,
       academicYearId,
       semester,
@@ -485,6 +504,10 @@ export class StandardService {
 
     if (facultyDepartmentId) {
       whereConditions.facultyDepartmentId = facultyDepartmentId;
+    }
+
+    if (educationalSystemId) {
+      whereConditions.educationalSystemId = educationalSystemId;
     }
 
     if (courseId) {
@@ -909,6 +932,23 @@ export class StandardService {
         dto: CreateStandardDto;
       }> = [];
 
+      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
+      const [
+        allEducationalSystems,   
+        allFacultyDepartments,   
+      ] = await Promise.all([
+        manager.find(EducationalSystemEntity),
+        manager.find(FacultyDepartmentEntity),
+      ]);
+
+      // Tạo map để tra cứu nhanh theo code
+      const educationalSystemMap = new Map<string, EducationalSystemEntity>();
+      allEducationalSystems.forEach((sys) => {
+        sys.code.forEach((code) => {
+          educationalSystemMap.set(code.toUpperCase(), sys);
+        });
+      });      
+
       // Process each row
       for (const [index, item] of uploadDto.data.entries()) {
         try {
@@ -921,6 +961,12 @@ export class StandardService {
           } else {
             throw new Error('Thiếu thông tin kỳ học');
           }
+
+          // lấy education system
+          const educationalSystem = extractEducationalSystem(
+            item.className,
+            educationalSystemMap,
+          );
 
           let courseId: string | undefined;
           let academicYearId: string | undefined;
@@ -940,6 +986,16 @@ export class StandardService {
             course = coursesByName[0]; // Take the first one
           }
 
+          // Lấy facultyDepartmentId từ department 
+          let facultyDepartment: FacultyDepartmentEntity | undefined;
+          if (item.department) {
+            // Tìm khoa theo code hoặc name 
+            facultyDepartment = allFacultyDepartments.find(
+              (fd) =>
+                fd.code?.toUpperCase() === item.department!.toUpperCase()
+            );
+          }
+
           // If not found by name and courseCode is provided, try by courseCode
           if (!course && item.courseCode) {
             course = courseByCodeMap.get(item.courseCode);
@@ -950,6 +1006,7 @@ export class StandardService {
                 courseName,
                 credits: item.credits || 0,
                 semester,
+                facultyDepartmentId: facultyDepartment?.id || undefined
               });
               coursesToInsert.push(course);
               courseByCodeMap.set(item.courseCode, course);
@@ -1019,7 +1076,8 @@ export class StandardService {
             endDate: item.endDate,
             courseId,
             academicYearId,
-            facultyDepartmentId: course?.facultyDepartmentId || undefined,
+            facultyDepartmentId: facultyDepartment?.id || undefined,
+            educationalSystemId: educationalSystem?.id || undefined
           };
 
           standardsToProcess.push({ index, data: item, dto: createDto });
@@ -1212,16 +1270,6 @@ export class StandardService {
         return results;
       }
 
-      // Pre-load tất cả educational systems để tối ưu
-      const allEducationalSystems = await manager.find(EducationalSystemEntity);
-
-      // Tạo map để tra cứu nhanh theo code
-      const educationalSystemMap = new Map<string, EducationalSystemEntity>();
-      allEducationalSystems.forEach((sys) => {
-        sys.code.forEach((code) => {
-          educationalSystemMap.set(code.toUpperCase(), sys);
-        });
-      });
 
       // Load TẤT CẢ giảng viên cơ hữu và giảng viên mời để dùng fuzzy matching
       // Không query theo tên cụ thể vì tên trong TKB có thể viết tắt
@@ -1255,25 +1303,23 @@ export class StandardService {
 
       for (const standard of standards) {
         try {
-          // 1. Parse educational system từ className trước
-          const educationalSystem = extractEducationalSystem(
-            standard.className,
-            educationalSystemMap,
-          );
+          // 1. Get educational system 
+          const educationalSystem = await this.educationalSystemRepository.findOne({
+            where: { id: standard.educationalSystemId || undefined }
+          })
 
           // 2. Xử lý giảng viên với educational system
           const lecturerInfo = assignLecturers(
             standard.lecturerName,
             userMap,
             visitingLecturerMap,
-            educationalSystem,
+            educationalSystem || undefined,
           );
 
-          // 3. Lấy khoa từ course hoặc giảng viên đầu tiên
+          // 3. Lấy khoa từ giảng viên đầu tiên
           if (!standard.facultyDepartmentId) {
             standard.facultyDepartmentId =
               lecturerInfo.firstFacultyDepartmentId ||
-              standard.course?.facultyDepartmentId ||
               null;
           }
 
@@ -1290,7 +1336,6 @@ export class StandardService {
           standard.isSecondVisitingLecturer =
             lecturerInfo.isSecondVisitingLecturer;
 
-          standard.educationalSystemId = educationalSystem?.id || null;
           standard.isOfficialStandard = true;
 
           standardsToUpdate.push(standard);

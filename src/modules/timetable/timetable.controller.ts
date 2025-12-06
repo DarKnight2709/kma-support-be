@@ -29,6 +29,7 @@ import {
   AddToStandardTimetableDto,
   TimetableQueryDto,
   TimetableUploadDto,
+  TimetableUploadFormDto,
   UpdateTimetableDto,
   UpdateTimetableNotesDto,
   UpdateTimetablesBatchDto,
@@ -65,7 +66,13 @@ export class TimetableController {
           type: 'string',
           format: 'binary',
         },
+        location: {
+          type: 'string',
+          enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
+          description: 'Địa điểm',
+        },
       },
+      required: ['file', 'location'],
     },
   })
   @UseInterceptors(
@@ -88,12 +95,14 @@ export class TimetableController {
       }),
     )
     file: Express.Multer.File,
+    @Body() uploadFormDto: TimetableUploadFormDto,
   ) {
     // Parse Excel file and convert to DTO
     const excelData = await this.parseExcelFile(file);
 
     const uploadDto: TimetableUploadDto = {
       data: excelData,
+      location: uploadFormDto.location,
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto);

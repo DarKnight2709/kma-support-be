@@ -20,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class DetailTimeSlotsDto {
@@ -148,6 +149,11 @@ export class CreateTimetableDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
 }
 
 export class UpdateTimetableDto extends PartialType(
@@ -172,6 +178,11 @@ export class UpdateTimetablesBatchDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo để lọc' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
 
   @ApiPropertyOptional({ description: 'ID học phần để lọc' })
   @IsOptional()
@@ -353,4 +364,22 @@ export class TimetableUploadDto {
   @ValidateNested({ each: true })
   @Type(() => TimetableUploadDataDto)
   data!: TimetableUploadDataDto[];
+
+  @ApiProperty({
+    description: 'Địa điểm',
+    enum: Location,
+    example: Location.ACADEMY,
+  })
+  @IsEnum(Location)
+  location!: Location;
+}
+
+export class TimetableUploadFormDto {
+  @ApiProperty({
+    description: 'Địa điểm',
+    enum: Location,
+    example: Location.ACADEMY,
+  })
+  @IsEnum(Location)
+  location!: Location;
 }
