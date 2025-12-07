@@ -63,7 +63,12 @@ export class VisitingLecturerService {
       select: { code: true, facultyDepartmentId: true, id: true },
     });
 
-    const maxNumber = existingLecturer?.code?.split('_')?.[2] || 0;
+    // Extract the numeric part from the end of the code
+    // Format: GVM_{facultyCode}_{number} (e.g., GVM_KH_MT_001)
+    // Use last element of split to handle faculty codes with underscores
+    const codeParts = existingLecturer?.code?.split('_') || [];
+    const maxNumber =
+      codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
     const nextNumber = Number(maxNumber) + 1;
 
     const prefix = `GVM_${facultyDepartment.code}_`;

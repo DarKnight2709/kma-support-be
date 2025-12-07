@@ -66,7 +66,12 @@ export class UserService {
       select: { code: true, facultyDepartmentId: true, id: true },
     });
 
-    const maxNumber = existingUser?.code?.split('_')?.[1] || 0;
+    // Extract the numeric part from the end of the code
+    // Format: {facultyCode}_{number} (e.g., KH_MT_001)
+    // Use last element of split to handle faculty codes with underscores
+    const codeParts = existingUser?.code?.split('_') || [];
+    const maxNumber =
+      codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
     const nextNumber = Number(maxNumber) + 1;
 
     // Tạo mã mới
