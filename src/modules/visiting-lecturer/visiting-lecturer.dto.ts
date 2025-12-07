@@ -1184,6 +1184,15 @@ export class QueryVisitingLecturerDeletedDto {
   academyApproved?: boolean;
 }
 
+export class PreviewVisitingLecturerCodeDto {
+  @ApiProperty({
+    description: 'ID phòng ban/khoa',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  facultyDepartmentId: string;
+}
+
 export class VisitingLecturerParamDto {
   @ApiProperty({
     description: 'ID của giảng viên mời',

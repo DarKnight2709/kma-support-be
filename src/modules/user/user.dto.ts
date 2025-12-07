@@ -576,6 +576,15 @@ export class UpdateUserDto {
   roleIds?: string[];
 }
 
+export class PreviewUserCodeDto {
+  @ApiProperty({
+    description: 'ID phòng ban/khoa',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  facultyDepartmentId: string;
+}
+
 export class QueryUserDto {
   @ApiProperty({
     description: 'Số trang',

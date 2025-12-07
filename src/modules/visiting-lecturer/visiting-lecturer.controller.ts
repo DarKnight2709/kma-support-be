@@ -20,12 +20,14 @@ import {
   CurrentPermissionType,
 } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
 import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
   CreateVisitingLecturerDto,
   ExportVisitingLecturerAppendixDto,
+  PreviewVisitingLecturerCodeDto,
   QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatsWithPaginationDto,
@@ -150,6 +152,17 @@ export class VisitingLecturerController {
       queryDto,
       permission,
       isAdmin,
+    );
+  }
+
+  @Get('preview-visiting-lecturer-code')
+  @IsProtected()
+  @ApiOperation({ summary: 'Xem trước mã giảng viên mời' })
+  async previewVisitingLecturerCode(
+    @Query() queryDto: PreviewVisitingLecturerCodeDto,
+  ) {
+    return await this.visitingLecturerService.generateVisitingLecturerCode(
+      queryDto.facultyDepartmentId,
     );
   }
 

@@ -44,7 +44,7 @@ export class VisitingLecturerService {
   ) {}
 
   // Generate mã giảng viên mời dựa trên khoa
-  private async generateVisitingLecturerCode(
+  async generateVisitingLecturerCode(
     facultyDepartmentId: string,
   ): Promise<string> {
     const facultyDepartment = await this.facultyDepartmentRepository.findOne({

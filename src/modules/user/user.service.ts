@@ -49,10 +49,7 @@ export class UserService {
   ) {}
 
   // Generate mã nhân viên dựa trên khoa
-  // Tênkhoa + số thứ tự
-  private async generateEmployeeCode(
-    facultyDepartmentId: string,
-  ): Promise<string> {
+  async generateUserCode(facultyDepartmentId: string): Promise<string> {
     const facultyDepartment = await this.facultyDepartmentRepository.findOne({
       where: { id: facultyDepartmentId },
       select: { id: true, code: true },
@@ -141,7 +138,7 @@ export class UserService {
       }
 
       // Generate mã nhân viên tự động
-      const generatedCode = await this.generateEmployeeCode(
+      const generatedCode = await this.generateUserCode(
         createUserDto.facultyDepartmentId,
       );
 
