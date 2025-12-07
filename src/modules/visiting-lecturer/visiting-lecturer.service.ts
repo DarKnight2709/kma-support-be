@@ -44,13 +44,12 @@ export class VisitingLecturerService {
   ) {}
 
   // Generate mã giảng viên mời dựa trên khoa
-  // Tênkhoa + _ + GVM + _ + số thứ tự
   private async generateVisitingLecturerCode(
     facultyDepartmentId: string,
   ): Promise<string> {
     const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-      where: { id: facultyDepartmentId, isFaculty: true },
-      select: { id: true, name: true },
+      where: { id: facultyDepartmentId },
+      select: { id: true, code: true },
     });
 
     if (!facultyDepartment) {
@@ -58,40 +57,19 @@ export class VisitingLecturerService {
     }
 
     // Lấy tất cả giảng viên mời cùng khoa, sắp xếp theo tên tăng dần
-    const existingLecturers = await this.visitingLecturerRepository.find({
+    const existingLecturer = await this.visitingLecturerRepository.findOne({
       where: { facultyDepartmentId },
-      order: { fullName: 'ASC' },
-      select: { code: true, fullName: true },
+      order: { code: 'DESC' },
+      select: { code: true, facultyDepartmentId: true, id: true },
     });
 
-    // Tìm số thứ tự tiếp theo
-    let nextNumber = 1;
-    const departmentName = facultyDepartment.name;
-    const prefix = `${departmentName}_GVM_`;
+    const maxNumber = existingLecturer?.code?.split('_')?.[2] || 0;
+    const nextNumber = Number(maxNumber) + 1;
 
-    // Kiểm tra các mã hiện có để tìm số thứ tự tiếp theo
-    const existingCodes = existingLecturers
-      .map((l) => l.code)
-      .filter((code) => code && code.startsWith(prefix));
-
-    if (existingCodes.length > 0) {
-      // Extract số từ các mã hiện có
-      const numbers = existingCodes
-        .map((code) => {
-          const suffix = code.substring(prefix.length);
-          const num = parseInt(suffix, 10);
-          return isNaN(num) ? 0 : num;
-        })
-        .filter((num) => num > 0)
-        .sort((a, b) => b - a);
-
-      if (numbers.length > 0) {
-        nextNumber = numbers[0] + 1;
-      }
-    }
+    const prefix = `GVM_${facultyDepartment.code}_`;
 
     // Tạo mã mới
-    let newCode = `${prefix}${nextNumber}`;
+    const newCode = `${prefix}${nextNumber.toString().padStart(3, '0')}`;
 
     return newCode;
   }
@@ -151,7 +129,6 @@ export class VisitingLecturerService {
       const generatedCode = await this.generateVisitingLecturerCode(
         createVisitingLecturerDto.facultyDepartmentId,
       );
-
 
       const visitingLecturer = this.visitingLecturerRepository.create({
         ...createVisitingLecturerDto,

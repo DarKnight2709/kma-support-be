@@ -55,7 +55,7 @@ export class UserService {
   ): Promise<string> {
     const facultyDepartment = await this.facultyDepartmentRepository.findOne({
       where: { id: facultyDepartmentId },
-      select: { id: true, name: true },
+      select: { id: true, code: true },
     });
 
     if (!facultyDepartment) {
@@ -63,39 +63,17 @@ export class UserService {
     }
 
     // Lấy tất cả nhân viên cùng khoa, sắp xếp theo tên tăng dần
-    const existingUsers = await this.userRepository.find({
+    const existingUser = await this.userRepository.findOne({
       where: { facultyDepartmentId },
-      order: { fullName: 'ASC' },
-      select: { code: true, fullName: true },
+      order: { code: 'DESC' },
+      select: { code: true, facultyDepartmentId: true, id: true },
     });
 
-    // Tìm số thứ tự tiếp theo
-    let nextNumber = 1;
-    const departmentName = facultyDepartment.name;
-
-    // Kiểm tra các mã hiện có để tìm số thứ tự tiếp theo
-    const existingCodes = existingUsers
-      .map((u) => u.code)
-      .filter((code) => code && code.startsWith(departmentName));
-
-    if (existingCodes.length > 0) {
-      // Extract số từ các mã hiện có
-      const numbers = existingCodes
-        .map((code) => {
-          const suffix = code.substring(departmentName.length);
-          const num = parseInt(suffix, 10);
-          return isNaN(num) ? 0 : num;
-        })
-        .filter((num) => num > 0)
-        .sort((a, b) => b - a);
-
-      if (numbers.length > 0) {
-        nextNumber = numbers[0] + 1;
-      }
-    }
+    const maxNumber = existingUser?.code?.split('_')?.[1] || 0;
+    const nextNumber = Number(maxNumber) + 1;
 
     // Tạo mã mới
-    let newCode = `${departmentName}${nextNumber}`;
+    const newCode = `${facultyDepartment.code}_${nextNumber.toString().padStart(3, '0')}`;
     return newCode;
   }
 
@@ -162,17 +140,16 @@ export class UserService {
         }
       }
 
-      // Generate mã nhân viên tự động 
+      // Generate mã nhân viên tự động
       const generatedCode = await this.generateEmployeeCode(
         createUserDto.facultyDepartmentId,
       );
-
 
       const user = this.userRepository.create({
         ...createUserDto,
         code: generatedCode,
         password: this.hashingService.hash(createUserDto.password),
-      }) as unknown as UserEntity;
+      });
 
       // Xử lý roles nếu có
       const roleIdsSet = new Set(createUserDto.roleIds);

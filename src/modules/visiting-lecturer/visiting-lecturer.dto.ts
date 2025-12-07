@@ -27,7 +27,6 @@ export class CreateVisitingLecturerDto {
   @IsNotEmpty()
   fullName: string;
 
-
   @ApiProperty({
     description: 'Giới tính',
     enum: Gender,
@@ -627,7 +626,6 @@ export class UpdateVisitingLecturerDto {
   @IsString()
   @IsNotEmpty()
   fullName?: string;
-
 
   @ApiProperty({
     description: 'Giới tính',

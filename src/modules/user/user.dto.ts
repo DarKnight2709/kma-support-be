@@ -34,7 +34,6 @@ export class CreateUserDto {
   @IsNotEmpty()
   username: string;
 
-
   @ApiProperty({
     description: 'Mật khẩu',
     example: 'password123',
