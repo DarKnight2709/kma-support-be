@@ -5,7 +5,6 @@ import {
   NestModule,
 } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { AppController } from './app.controller';
 import { DatabaseModule } from './database/database.module';
 import { AcademicCredentialModule } from './modules/academic-credential/academic-credential.module';
 import { AcademicYearsModule } from './modules/academic-years/academic-years.module';
@@ -84,7 +83,6 @@ import { SharedModule } from './shared/shared.module';
     ProjectModule,
     SettingsModule,
   ],
-  controllers: [AppController],
   providers: [
     {
       provide: APP_INTERCEPTOR,

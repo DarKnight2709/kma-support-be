@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -37,6 +39,7 @@ import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
   AddToStandardTimetableDto,
   CreateTimetableDto,
+  DeleteTimetableByFiltersDto,
   TimetableConflictCheckDto,
   TimetableQueryDto,
   TimetableUploadDataDto,
@@ -935,6 +938,31 @@ export class TimetableService {
     }
 
     return `${startYear}-${endYear}`;
+  }
+
+  async deleteByFilters(filters: DeleteTimetableByFiltersDto): Promise<void> {
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const timetables = await manager.find(TimetableEntity, {
+          where: {
+            courseId: filters.courseId || undefined,
+            academicYearId: filters.academicYearId || undefined,
+            semester: filters.semester || undefined,
+            facultyDepartmentId: filters.facultyDepartmentId || undefined,
+            educationalSystemId: filters.educationalSystemId || undefined,
+          },
+        });
+
+        if (timetables.length === 0) {
+          throw new NotFoundException('Không tìm thấy thời khóa biểu nào');
+        }
+
+        await manager.remove(TimetableEntity, timetables);
+      });
+    } catch (error) {
+      Logger.error('Lỗi xóa thời khóa biểu', error);
+      throw new BadRequestException('Lỗi xóa thời khóa biểu');
+    }
   }
 
   async addToStandard(addToStandardDto: AddToStandardTimetableDto): Promise<{

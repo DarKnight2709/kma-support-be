@@ -214,6 +214,33 @@ export class UpdateTimetablesBatchDto {
   endDate?: string;
 }
 
+export class DeleteTimetableByFiltersDto {
+  @ApiPropertyOptional({ description: 'ID học phần' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
 export class TimetableQueryDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()

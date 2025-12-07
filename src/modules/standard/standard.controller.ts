@@ -24,10 +24,14 @@ import {
 } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import {
-  ApprovalActionDto,
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import {
+  DeleteStandardByFiltersDto,
   PublishOfficialStandardsDto,
-  RejectionActionDto,
-  StandardBatchApprovalDto,
   StandardQueryDto,
   StandardUploadDto,
   UpdateExpectedStandardsBatchDto,
@@ -62,6 +66,30 @@ export class StandardController {
     return await this.standardService.findAll(query);
   }
 
+  @Get('info-lecturers')
+  @ApiOperation({
+    summary: 'Thông tin giảng viên theo lớp',
+  })
+  async findAllWithPermission(
+    @Query() query: Omit<StandardQueryDto, 'isOfficialStandard'>,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.standardService.findAllWithPermission(
+      query,
+      permission,
+      isAdmin,
+    );
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Xóa quy chuẩn theo các filter' })
+  @HttpCode(HttpStatus.OK)
+  async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
+    await this.standardService.deleteByFilters(query);
+    return { message: 'Xóa quy chuẩn thành công' };
+  }
+
   @Post('upload-word')
   @ApiOperation({ summary: 'Upload quy chuẩn từ file Word' })
   @HttpCode(HttpStatus.CREATED)
@@ -80,7 +108,7 @@ export class StandardController {
   })
   @UseInterceptors(
     FileInterceptor('file', {
-      fileFilter: (req, file, callback) => {
+      fileFilter: (_, file, callback) => {
         file.originalname = Buffer.from(file.originalname, 'latin1')
           .toString('utf8')
           .normalize('NFC');
@@ -195,75 +223,64 @@ export class StandardController {
     return { message: 'Xóa quy chuẩn thành công' };
   }
 
-  // ============ APPROVAL WORKFLOW ENDPOINTS ============
+  // ============ APPROVAL ENDPOINTS ============
 
-  @Post('official/:id/faculty-approve')
+  // Khoa duyệt các quy chuẩn chính thức được chọn
+  @Post('official/batch-faculty-approve')
   @ApiOperation({
-    summary: 'Khoa duyệt quy chuẩn chính thức',
+    summary: 'Khoa duyệt các quy chuẩn chính thức được chọn',
     description: 'Khoa có thể duyệt bất cứ lúc nào',
   })
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
+  @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async facultyApprove(
-    @Param('id') id: string,
-    @Body() approvalDto: ApprovalActionDto,
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.facultyApprove(id, approvalDto);
+    return await this.standardService.batchFacultyApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
-  @Post('official/:id/training-approve')
+  @Post('official/batch-training-approve')
   @ApiOperation({
-    summary: 'Đào tạo duyệt quy chuẩn chính thức',
+    summary: 'Đào tạo duyệt các quy chuẩn chính thức được chọn',
     description: 'Chỉ được duyệt khi khoa đã duyệt trước đó',
   })
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
+  @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async trainingApprove(
-    @Param('id') id: string,
-    @Body() approvalDto: ApprovalActionDto,
+  async batchTrainingApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.trainingApprove(id, approvalDto);
+    return await this.standardService.batchTrainingApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
-  @Post('official/:id/training-reject-faculty')
+  @Post('official/batch-office-reject')
   @ApiOperation({
-    summary: 'Đào tạo bỏ duyệt của Khoa',
+    summary: 'Văn phòng bỏ duyệt đào tạo hàng loạt quy chuẩn chính thức',
     description:
-      'Đào tạo bỏ duyệt của Khoa, đồng thời reset trạng thái duyệt của Đào tạo và Văn phòng',
+      'Bỏ duyệt tất cả quy chuẩn đã được đào tạo duyệt theo filter (năm học, kỳ học, khoa). ' +
+      'Nếu không truyền filter sẽ bỏ duyệt tất cả quy chuẩn đã được đào tạo duyệt.',
   })
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
   @HttpCode(HttpStatus.OK)
-  async trainingRejectFaculty(
-    @Param('id') id: string,
-    @Body() rejectionDto: RejectionActionDto,
+  async officeReject(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.trainingRejectFaculty(id, rejectionDto);
-  }
-
-  @Post('official/office-approve')
-  @ApiOperation({
-    summary: 'Văn phòng duyệt hàng loạt quy chuẩn chính thức',
-    description:
-      'Duyệt tất cả quy chuẩn đã được đào tạo duyệt theo filter (năm học, kỳ học, khoa). ' +
-      'Nếu không truyền filter sẽ duyệt tất cả quy chuẩn đã được đào tạo duyệt.',
-  })
-  @HttpCode(HttpStatus.OK)
-  async officeApprove(@Body() dto: StandardBatchApprovalDto) {
-    return await this.standardService.officeApprove(dto);
-  }
-
-  @Post('official/:id/office-reject-training')
-  @ApiOperation({
-    summary: 'Văn phòng bỏ duyệt của Đào tạo',
-    description:
-      'Văn phòng bỏ duyệt của Đào tạo, đồng thời reset trạng thái duyệt của Văn phòng',
-  })
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
-  @HttpCode(HttpStatus.OK)
-  async officeRejectTraining(
-    @Param('id') id: string,
-    @Body() rejectionDto: RejectionActionDto,
-  ) {
-    return await this.standardService.officeRejectTraining(id, rejectionDto);
+    return await this.standardService.batchOfficeReject(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 }

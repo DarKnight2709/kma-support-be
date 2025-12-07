@@ -27,26 +27,28 @@ import {
 import { Response } from 'express';
 import { Readable } from 'node:stream';
 import { ProjectEntity } from 'src/database/entities/project.entity';
+import {
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
 import { ProjectContractFormService } from './project-contract-form.service';
 import {
-  ApprovalActionProjectDto,
   CreateProjectContractNumberDto,
   ExpectedProjectContractDto,
   ExportProjectAppendixDto,
   ExportProjectContractsDto,
   PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
-  ProjectBatchApprovalDto,
   ProjectContractToApproveDto,
-  ProjectParamDto,
   ProjectQueryDto,
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
   QuerySupportingAppendixExportProjectDto,
-  RejectionActionProjectDto,
   UpdateProjectDto,
   UpdateProjectNotesDto,
   UpdateProjectsByFilterDto,
@@ -70,6 +72,20 @@ export class ProjectController {
   @ApiOperation({ summary: 'Lấy danh sách đồ án' })
   async findAll(@Query() query: ProjectQueryDto) {
     return await this.projectService.findAll(query);
+  }
+
+  @Get('info-instructors')
+  @ApiOperation({ summary: 'Lấy thông tin giảng viên hướng dẫn đồ án' })
+  async findAllWithPermission(
+    @Query() query: Omit<ProjectQueryDto, 'isPublished'>,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.projectService.findAllWithPermission(
+      query,
+      permission,
+      isAdmin,
+    );
   }
 
   // ============ EXPORT ENDPOINTS ============
@@ -302,7 +318,7 @@ export class ProjectController {
       }),
     )
     file: Express.Multer.File,
-    @Body() body: any,
+    @Body() body: Omit<ProjectUploadDto, 'data'>,
   ) {
     // Parse Word file
     const wordData = await this.wordParserService.parseWordFile(file.buffer);
@@ -310,7 +326,7 @@ export class ProjectController {
     // Create upload DTO
     const uploadDto: ProjectUploadDto = {
       educationalSystemId: body.educationalSystemId,
-      projectBatch: parseInt(body.projectBatch),
+      projectBatch: body.projectBatch,
       academicYearId: body.academicYearId,
       decisionNumber: body.decisionNumber,
       startDate: new Date(body.startDate),
@@ -373,91 +389,59 @@ export class ProjectController {
     return await this.projectService.updateNotes(id, updateNotesDto);
   }
 
-  @Get(':id')
-  @ApiOperation({
-    summary: 'Lấy thông tin chi tiết đồ án',
-  })
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
-  @HttpCode(HttpStatus.OK)
-  async findOne(@Param() params: ProjectParamDto): Promise<ProjectEntity> {
-    return await this.projectService.findOne(params.id);
-  }
-
   // ============ APPROVAL ENDPOINTS ============
 
-  @Post('published/:id/faculty-approve')
+  // Khoa duyệt các đồ án chính thức được chọn
+  @Post('published/batch-faculty-approve')
   @ApiOperation({
-    summary: 'Khoa duyệt đồ án đã ban hành',
-    description: 'Khoa có thể duyệt bất cứ lúc nào',
+    summary: 'Khoa duyệt các đồ án chính thức được chọn',
   })
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
+  @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async facultyApprove(
-    @Param() params: ProjectParamDto,
-    @Body() approvalDto: ApprovalActionProjectDto,
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.facultyApprove(params.id, approvalDto);
-  }
-
-  @Post('published/:id/training-approve')
-  @ApiOperation({
-    summary: 'Đào tạo duyệt đồ án đã ban hành',
-    description: 'Chỉ được duyệt khi khoa đã duyệt trước đó',
-  })
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
-  @HttpCode(HttpStatus.OK)
-  async trainingApprove(
-    @Param() params: ProjectParamDto,
-    @Body() approvalDto: ApprovalActionProjectDto,
-  ) {
-    return await this.projectService.trainingApprove(params.id, approvalDto);
-  }
-
-  @Post('published/:id/training-reject-faculty')
-  @ApiOperation({
-    summary: 'Đào tạo bỏ duyệt của Khoa',
-    description:
-      'Đào tạo bỏ duyệt của Khoa, đồng thời reset trạng thái duyệt của Đào tạo và Văn phòng',
-  })
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
-  @HttpCode(HttpStatus.OK)
-  async trainingRejectFaculty(
-    @Param() params: ProjectParamDto,
-    @Body() rejectionDto: RejectionActionProjectDto,
-  ) {
-    return await this.projectService.trainingRejectFaculty(
-      params.id,
-      rejectionDto,
+    return await this.projectService.batchFacultyApprove(
+      dto,
+      permission,
+      isAdmin,
     );
   }
 
-  @Post('published/office-approve')
+  @Post('published/batch-training-approve')
   @ApiOperation({
-    summary: 'Văn phòng duyệt hàng loạt đồ án đã ban hành',
-    description:
-      'Duyệt tất cả đồ án đã được đào tạo duyệt theo filter (năm học, đợt, khoa, hệ đào tạo). ' +
-      'Nếu không truyền filter sẽ duyệt tất cả đồ án đã được đào tạo duyệt.',
+    summary: 'Đào tạo duyệt các đồ án chính thức được chọn',
   })
+  @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async officeApprove(@Body() dto: ProjectBatchApprovalDto) {
-    return await this.projectService.officeApprove(dto);
+  async batchTrainingApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.projectService.batchTrainingApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
-  @Post('published/:id/office-reject-training')
+  @Post('published/batch-office-reject')
   @ApiOperation({
-    summary: 'Văn phòng bỏ duyệt của Đào tạo',
-    description:
-      'Văn phòng bỏ duyệt của Đào tạo, đồng thời reset trạng thái duyệt của Văn phòng',
+    summary: 'Văn phòng bỏ duyệt đào tạo hàng loạt đồ án chính thức',
   })
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
   @HttpCode(HttpStatus.OK)
-  async officeRejectTraining(
-    @Param() params: ProjectParamDto,
-    @Body() rejectionDto: RejectionActionProjectDto,
+  async officeReject(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.officeRejectTraining(
-      params.id,
-      rejectionDto,
+    return await this.projectService.batchOfficeReject(
+      dto,
+      permission,
+      isAdmin,
     );
   }
 

@@ -16,10 +16,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
-  ApprovalActionRequestToChangeLecturerInfoInProjectDto,
+  CurrentPermission,
+  CurrentPermissionType,
+} from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
-  RejectionActionRequestToChangeLecturerInfoInProjectDto,
   RequestToChangeLecturerInfoInProjectParamDto,
   UpdateRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
@@ -109,141 +113,56 @@ export class RequestToChangeLecturerInfoInProjectController {
     return await this.requestService.hardRemove(params.id);
   }
 
-  // === APPROVAL WORKFLOW ENDPOINTS ===
-
-  @Post(':id/faculty-approve')
-  @ApiOperation({ summary: 'Khoa duyệt yêu cầu thay đổi thông tin giảng viên' })
-  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({ status: 200, description: 'Khoa đã duyệt thành công' })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async facultyApprove(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    return await this.requestService.facultyApprove(params.id, approvalDto);
-  }
-
-  @Post(':id/training-approve')
+  // === APPROVAL ENDPOINTS ===
+  @Post('batch-faculty-approve')
   @ApiOperation({
-    summary: 'Đào tạo duyệt yêu cầu thay đổi thông tin giảng viên',
+    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của khoa',
   })
-  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({ status: 200, description: 'Đào tạo đã duyệt thành công' })
-  @ApiResponse({
-    status: 400,
-    description: 'Chỉ có thể duyệt khi khoa đã duyệt trước đó',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async trainingApprove(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.trainingApprove(params.id, approvalDto);
-  }
-
-  @Post(':id/training-reject-faculty')
-  @ApiOperation({
-    summary: 'Đào tạo bỏ duyệt khoa cho yêu cầu thay đổi thông tin giảng viên',
-  })
-  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Đào tạo đã bỏ duyệt khoa thành công',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Không thể bỏ duyệt vì khoa chưa được duyệt',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async trainingRejectFaculty(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body()
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    return await this.requestService.trainingRejectFaculty(
-      params.id,
-      rejectionDto,
+    return await this.requestService.batchFacultyApprove(
+      dto,
+      permission,
+      isAdmin,
     );
   }
 
-  @Post(':id/office-approve')
+  @Post('batch-training-approve')
   @ApiOperation({
-    summary: 'Văn phòng duyệt yêu cầu thay đổi thông tin giảng viên',
+    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của đào tạo',
   })
-  @ApiBody({ type: ApprovalActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({ status: 200, description: 'Văn phòng đã duyệt thành công' })
-  @ApiResponse({
-    status: 400,
-    description: 'Chỉ có thể duyệt khi khoa và đào tạo đã duyệt trước đó',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async officeApprove(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body() approvalDto: ApprovalActionRequestToChangeLecturerInfoInProjectDto,
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchTrainingApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.officeApprove(params.id, approvalDto);
-  }
-
-  @Post(':id/office-reject-training')
-  @ApiOperation({
-    summary:
-      'Văn phòng bỏ duyệt đào tạo cho yêu cầu thay đổi thông tin giảng viên',
-  })
-  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Văn phòng đã bỏ duyệt đào tạo thành công',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Không thể bỏ duyệt vì đào tạo chưa được duyệt',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async officeRejectTraining(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body()
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    return await this.requestService.officeRejectTraining(
-      params.id,
-      rejectionDto,
+    return await this.requestService.batchTrainingApprove(
+      dto,
+      permission,
+      isAdmin,
     );
   }
 
-  @Post(':id/office-reject')
+  @Post('batch-office-approve')
   @ApiOperation({
-    summary: 'Văn phòng bỏ duyệt toàn bộ yêu cầu thay đổi thông tin giảng viên',
+    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của văn phòng',
   })
-  @ApiBody({ type: RejectionActionRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Văn phòng đã bỏ duyệt thành công',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async officeReject(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body()
-    rejectionDto: RejectionActionRequestToChangeLecturerInfoInProjectDto,
+  @ApiBody({ type: BatchApprovalActionDto })
+  async batchOfficeApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.officeReject(params.id, rejectionDto);
+    return await this.requestService.batchOfficeApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
   // === PUBLISH ENDPOINT ===

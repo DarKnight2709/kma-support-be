@@ -8,6 +8,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
@@ -26,6 +27,7 @@ export class SettingsController {
   ) {}
 
   @Get('standard-lecture-hours')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình số tiết định mức' })
   findOne() {
     return this.settingsHelperService.getStandardNumberOfPeriods();
@@ -43,6 +45,7 @@ export class SettingsController {
   }
 
   @Get('crowded-class-coefficient')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số lớp đông' })
   findCrowdedClassCoefficient() {
     return this.settingsHelperService.getCrowdedClassCoefficient();
@@ -63,6 +66,7 @@ export class SettingsController {
   }
 
   @Get('overtime-coefficient')
+  @IsProtected()
   @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số ngoài giờ giảng dạy' })
   findOvertimeCoefficient() {
     return this.settingsHelperService.getOvertimeCoefficient();
@@ -84,6 +88,7 @@ export class SettingsController {
   /**
    * Lấy cấu hình mặc định cho năm học và kỳ học
    */
+  @IsProtected()
   @Get('default-setting')
   @ApiOperation({ summary: 'Lấy cấu hình mặc định cho năm học và kỳ học' })
   getDefaultSetting() {

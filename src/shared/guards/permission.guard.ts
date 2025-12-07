@@ -8,6 +8,7 @@ import { VERSION_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SystemRole } from '../enums/system-role';
 import { ConfigService } from '../services/config.service';
 import { IRequest } from '../types';
 import buildFullPath from '../utils/buildFullPath';
@@ -40,10 +41,20 @@ export class PermissionGuard implements CanActivate {
     const user = request.user;
 
     // Nếu có role hệ thống thì không cần kiểm tra permission (role hệ thống có quyền truy cập tất cả)
-    const hasSystemRole = user.roles.some((role) => role.isSystemRole);
+    const hasSystemRole = user.roles.some(
+      (role) => role.isSystemRole && role.name === SystemRole.ADMIN,
+    );
     if (hasSystemRole) {
       request.isAdmin = true;
       return true;
+    }
+
+    // Xử lý cho sub admin role (role này có quyền thao tác ở tất cả các khoa/phòng ban nhưng vẫn cần kiểm tra permission)
+    const hasSubAdminRole = user.roles.some(
+      (role) => role.isSystemRole && role.name === SystemRole.SUB_ADMIN,
+    );
+    if (hasSubAdminRole) {
+      request.isAdmin = true;
     }
 
     const apiPrefix = this.configService.get('API_PREFIX');

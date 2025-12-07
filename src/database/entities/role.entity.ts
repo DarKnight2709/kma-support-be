@@ -55,10 +55,14 @@ export class RoleEntity extends AuditableEntity {
   @JoinColumn({ name: 'scope_faculty_department_id' })
   scopeFacultyDepartment: FacultyDepartmentEntity | null;
 
-  @ManyToMany(() => PermissionEntity, (permission) => permission.roles)
+  @ManyToMany(() => PermissionEntity, (permission) => permission.roles, {
+    onDelete: 'CASCADE',
+  })
   @JoinTable({ name: 'tbl_role_permissions' })
   permissions: PermissionEntity[];
 
-  @ManyToMany(() => UserEntity, (user) => user.roles)
+  @ManyToMany(() => UserEntity, (user) => user.roles, {
+    onDelete: 'CASCADE',
+  })
   users: UserEntity[];
 }

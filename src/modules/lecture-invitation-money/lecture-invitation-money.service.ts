@@ -10,10 +10,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { ILike, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   CreateLectureInvitationMoneyDto,
-  QueryLectureInvitationMoneyDeletedDto,
   QueryLectureInvitationMoneyDto,
   UpdateLectureInvitationMoneyDto,
 } from './lecture-invitation-money.dto';
@@ -149,7 +148,7 @@ export class LectureInvitationMoneyService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
+  private async findOne(id: string, includeDeleted = false) {
     try {
       const lectureInvitationMoney =
         await this.lectureInvitationMoneyRepository.findOne({
@@ -243,27 +242,6 @@ export class LectureInvitationMoneyService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const lectureInvitationMoney = await this.findOne(id);
-
-      await this.lectureInvitationMoneyRepository.softRemove(
-        lectureInvitationMoney,
-      );
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm tiền mời giảng', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa mềm tiền mời giảng',
-      });
-    }
-  }
-
   async hardRemove(id: string) {
     try {
       const lectureInvitationMoney = await this.findOne(id, true);
@@ -281,76 +259,6 @@ export class LectureInvitationMoneyService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn tiền mời giảng',
-      });
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục tiền mời giảng ${id}`);
-    try {
-      const lectureInvitationMoney = await this.findOne(id, true);
-
-      await this.lectureInvitationMoneyRepository.restore(id);
-
-      return lectureInvitationMoney;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục tiền mời giảng', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khôi phục tiền mời giảng',
-      });
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryLectureInvitationMoneyDeletedDto) {
-    try {
-      const { page = 1, limit = 10, search, academicCredentialId } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const whereCondition: any = {
-        academicCredentialId: academicCredentialId || undefined,
-        deletedAt: Not(IsNull()),
-      };
-
-      if (search) {
-        whereCondition.educationalSystem = ILike(`%${search}%`);
-      }
-
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
-      const [data, total] =
-        await this.lectureInvitationMoneyRepository.findAndCount({
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            deletedAt: 'DESC',
-          },
-          withDeleted: true,
-          relations: { academicCredential: true, educationalSystem: true },
-        });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách tiền mời giảng đã xóa', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách tiền mời giảng đã xóa',
       });
     }
   }
