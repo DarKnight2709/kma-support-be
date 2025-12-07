@@ -573,23 +573,52 @@ export function calculateCrowdClassCoefficientWithConvention(
 }
 
 export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
-  const startMonth = new Date(startDateStr).getMonth() + 1;
-  const endMonth = new Date(endDateStr).getMonth() + 1;
+  const startDate = new Date(startDateStr);
+  const endDate = new Date(endDateStr);
 
-  switch (true) {
-    case startMonth >= 8 && endMonth <= 10:
-      return KyHoc.KI_1_1;
-    case startMonth >= 10 && endMonth <= 12:
-      return KyHoc.KI_1_2;
-    case startMonth >= 1 && endMonth <= 4:
-      return KyHoc.KI_2_1;
-    case startMonth >= 4 && endMonth <= 7:
-      return KyHoc.KI_2_2;
-    case startMonth >= 8 && endMonth <= 12:
-      return KyHoc.KI_1_2;
-    case startMonth >= 1 && endMonth <= 7:
-      return KyHoc.KI_2_2;
-    default:
-      return KyHoc.KI_2_2;
+  const startMonth = startDate.getMonth() + 1;
+  const endMonth = endDate.getMonth() + 1;
+  const startDay = startDate.getDate();
+
+  // Tính điểm giữa của khoảng thời gian để xác định kỳ học chính
+  const midDate = new Date((startDate.getTime() + endDate.getTime()) / 2);
+  const midMonth = midDate.getMonth() + 1;
+
+  // Học kỳ 1 (tháng 8-12)
+  // KI_1_1: tháng 8, 9, đầu tháng 10
+  if (
+    midMonth === 8 ||
+    midMonth === 9 ||
+    (midMonth === 10 && startMonth <= 9)
+  ) {
+    return KyHoc.KI_1_1;
   }
+
+  // KI_1_2: cuối tháng 10, 11, 12
+  if (midMonth === 10 || midMonth === 11 || midMonth === 12) {
+    return KyHoc.KI_1_2;
+  }
+
+  // Học kỳ 2 (tháng 1-7)
+  // KI_2_1: tháng 1, 2, 3, đầu tháng 4
+  if (
+    midMonth === 1 ||
+    midMonth === 2 ||
+    midMonth === 3 ||
+    (midMonth === 4 && startMonth <= 3)
+  ) {
+    return KyHoc.KI_2_1;
+  }
+
+  // KI_2_2: cuối tháng 4, 5, 6, 7
+  if (midMonth === 4 || midMonth === 5 || midMonth === 6 || midMonth === 7) {
+    return KyHoc.KI_2_2;
+  }
+
+  // Fallback: dựa vào tháng bắt đầu
+  if (startMonth >= 8 && startMonth <= 9) return KyHoc.KI_1_1;
+  if (startMonth >= 10 && startMonth <= 12) return KyHoc.KI_1_2;
+  if (startMonth >= 1 && startMonth <= 3) return KyHoc.KI_2_1;
+
+  return KyHoc.KI_2_2;
 }

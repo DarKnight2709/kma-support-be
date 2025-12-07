@@ -521,7 +521,7 @@ export class TimetableService {
           .findOne({ where: { id: educationalSystemId } })
           .then((educationalSystem) => {
             if (!educationalSystem)
-              throw new NotFoundException('Khoa/phòng ban không tồn tại');
+              throw new NotFoundException('Hệ đào tạo không tồn tại');
             timetable.educationalSystemId = educationalSystem.id;
             timetable.educationalSystem = educationalSystem;
           }),
@@ -686,8 +686,19 @@ export class TimetableService {
         yearCodeSet.add(yearCode);
       }
 
-      // Batch load existing courses and academic years
-      const [existingCourses, existingYears] = await Promise.all([
+      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
+      const [
+        allEducationalSystems,
+        allFacultyDepartments,
+        overtimeCoefficientConvention,
+        crowdClassCoefficientConvention,
+        existingCourses,
+        existingYears,
+      ] = await Promise.all([
+        manager.find(EducationalSystemEntity),
+        manager.find(FacultyDepartmentEntity),
+        this.settingsHelperService.getOvertimeCoefficient(),
+        this.settingsHelperService.getCrowdedClassCoefficient(),
         manager.find(CourseEntity, {
           where: { courseCode: In(Array.from(courseCodeSet)) },
         }),
@@ -698,19 +709,6 @@ export class TimetableService {
 
       const courseMap = new Map(existingCourses.map((c) => [c.courseCode, c]));
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
-
-      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
-      const [
-        allEducationalSystems,
-        allFacultyDepartments,
-        overtimeCoefficientConvention,
-        crowdClassCoefficientConvention,
-      ] = await Promise.all([
-        manager.find(EducationalSystemEntity),
-        manager.find(FacultyDepartmentEntity),
-        this.settingsHelperService.getOvertimeCoefficient(),
-        this.settingsHelperService.getCrowdedClassCoefficient(),
-      ]);
 
       // Tạo map để tra cứu nhanh theo code
       const educationalSystemMap = new Map<string, EducationalSystemEntity>();
@@ -741,23 +739,26 @@ export class TimetableService {
           if (uploadDto.location === Location.BRANCH) {
             // Phân hiệu học viện: tìm khoa có symbol = "P"
             const branchDepartment = allFacultyDepartments.find(
-              (fd) => fd.symbol?.toUpperCase() === 'P',
+              (fd) => fd.symbol?.toUpperCase() === 'P'.toUpperCase(),
             );
             if (!branchDepartment) {
               throw new Error(
-                'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có symbol = "P"',
+                'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
               );
             }
             facultyDepartmentId = branchDepartment.id;
           } else {
             // Nếu là Học viện Kỹ thuật mật mã: tính theo Mã HP như cũ
-            facultyDepartmentId = this.getFacultyDepartmentIdFromCourseCode(item.courseCode, allFacultyDepartments) || undefined;
+            facultyDepartmentId =
+              this.getFacultyDepartmentIdFromCourseCode(
+                item.courseCode,
+                allFacultyDepartments,
+              ) || undefined;
           }
 
           // Get or prepare course
           let course = courseMap.get(item.courseCode);
           if (!course) {
-            
             course = manager.create(CourseEntity, {
               courseCode: item.courseCode,
               courseName: item.className
@@ -885,13 +886,17 @@ export class TimetableService {
     return results;
   }
 
-
-  private getFacultyDepartmentIdFromCourseCode(courseCode: string, facultyDepartments: FacultyDepartmentEntity[]): string {
+  private getFacultyDepartmentIdFromCourseCode(
+    courseCode: string,
+    facultyDepartments: FacultyDepartmentEntity[],
+  ): string {
     // lấy chữ cái đầu của course code
     const firstLetter = courseCode.charAt(0);
 
     // tìm faculty department có symbol bằng firstLetter
-    const facultyDepartment = facultyDepartments.find((fd) => fd.symbol === firstLetter);
+    const facultyDepartment = facultyDepartments.find(
+      (fd) => fd.symbol?.toUpperCase() === firstLetter.toUpperCase(),
+    );
 
     return facultyDepartment?.id || '';
   }
@@ -1057,7 +1062,7 @@ export class TimetableService {
               timetable.facultyDepartmentId ||
               timetable.course.facultyDepartmentId ||
               undefined,
-            educationalSystemId: timetable.educationalSystemId || undefined
+            educationalSystemId: timetable.educationalSystemId || undefined,
           };
 
           // Tạo standard entity

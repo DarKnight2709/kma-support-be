@@ -105,7 +105,7 @@ export class CreateStandardDto {
   @IsUUID()
   facultyDepartmentId?: string;
 
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo'})
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
@@ -134,12 +134,10 @@ export class UpdateExpectedStandardsBatchDto {
   @IsUUID()
   facultyDepartmentId?: string;
 
-
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
-
 
   @ApiPropertyOptional({ description: 'ID học phần để lọc' })
   @IsOptional()

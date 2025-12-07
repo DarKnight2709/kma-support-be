@@ -1107,10 +1107,7 @@ export class StandardService {
       }> = [];
 
       // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
-      const [
-        allEducationalSystems,   
-        allFacultyDepartments,   
-      ] = await Promise.all([
+      const [allEducationalSystems, allFacultyDepartments] = await Promise.all([
         manager.find(EducationalSystemEntity),
         manager.find(FacultyDepartmentEntity),
       ]);
@@ -1121,7 +1118,7 @@ export class StandardService {
         sys.code.forEach((code) => {
           educationalSystemMap.set(code.toUpperCase(), sys);
         });
-      });      
+      });
 
       // Process each row
       for (const [index, item] of uploadDto.data.entries()) {
@@ -1160,13 +1157,12 @@ export class StandardService {
             course = coursesByName[0]; // Take the first one
           }
 
-          // Lấy facultyDepartmentId từ department 
+          // Lấy facultyDepartmentId từ department
           let facultyDepartment: FacultyDepartmentEntity | undefined;
           if (item.department) {
-            // Tìm khoa theo code hoặc name 
+            // Tìm khoa theo code hoặc name
             facultyDepartment = allFacultyDepartments.find(
-              (fd) =>
-                fd.code?.toUpperCase() === item.department!.toUpperCase()
+              (fd) => fd.code?.toUpperCase() === item.department!.toUpperCase(),
             );
           }
 
@@ -1180,7 +1176,7 @@ export class StandardService {
                 courseName,
                 credits: item.credits || 0,
                 semester,
-                facultyDepartmentId: facultyDepartment?.id || undefined
+                facultyDepartmentId: facultyDepartment?.id || undefined,
               });
               coursesToInsert.push(course);
               courseByCodeMap.set(item.courseCode, course);
@@ -1251,7 +1247,7 @@ export class StandardService {
             courseId,
             academicYearId,
             facultyDepartmentId: facultyDepartment?.id || undefined,
-            educationalSystemId: educationalSystem?.id || undefined
+            educationalSystemId: educationalSystem?.id || undefined,
           };
 
           standardsToProcess.push({ index, data: item, dto: createDto });
@@ -1437,13 +1433,13 @@ export class StandardService {
           course: {
             facultyDepartment: true,
           },
+          educationalSystem: true,
         },
       });
 
       if (standards.length === 0) {
         return results;
       }
-
 
       // Load TẤT CẢ giảng viên cơ hữu và giảng viên mời để dùng fuzzy matching
       // Không query theo tên cụ thể vì tên trong TKB có thể viết tắt
@@ -1476,24 +1472,30 @@ export class StandardService {
       const standardsToUpdate: StandardEntity[] = [];
 
       for (const standard of standards) {
-        try {
-          // 1. Get educational system 
-          const educationalSystem = await this.educationalSystemRepository.findOne({
-            where: { id: standard.educationalSystemId || undefined }
-          })
+        if (
+          standard.firstLecturerId ||
+          standard.firstVisitingLecturerId ||
+          standard.secondLecturerId ||
+          standard.secondVisitingLecturerId
+        ) {
+          continue;
+        }
 
+        try {
           // 2. Xử lý giảng viên với educational system
           const lecturerInfo = assignLecturers(
             standard.lecturerName,
             userMap,
             visitingLecturerMap,
-            educationalSystem || undefined,
+            standard.educationalSystem || undefined,
           );
 
-          // 3. Lấy khoa từ giảng viên đầu tiên
+          // 3. Lấy khoa từ học phần hoặc giảng viên đầu tiên giảng viên đầu tiên
           if (!standard.facultyDepartmentId) {
             standard.facultyDepartmentId =
+              standard.course?.facultyDepartmentId ||
               lecturerInfo.firstFacultyDepartmentId ||
+              lecturerInfo.secondFacultyDepartmentId ||
               null;
           }
 
