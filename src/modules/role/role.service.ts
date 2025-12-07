@@ -261,6 +261,7 @@ export class RoleService {
     const permissionIdsSet = new Set(updateRoleDto.permissionIds);
 
     const role = await this.findOne(id, user, permission, isAdmin);
+    role.permissions = [];
 
     if (!isAdmin) {
       if (!role.scopeFacultyDepartmentId) {
@@ -298,17 +299,17 @@ export class RoleService {
         }
         role.permissions = permissions;
       }
-    }
+    } else {
+      if (permissionIdsSet.size > 0) {
+        const permissions = await this.permissionRepository.findBy({
+          id: In(Array.from(permissionIdsSet)),
+        });
 
-    if (permissionIdsSet.size > 0) {
-      const permissions = await this.permissionRepository.findBy({
-        id: In(Array.from(permissionIdsSet)),
-      });
-
-      if (permissions.length !== permissionIdsSet.size) {
-        throw new BadRequestException('Một số quyền hạn không tồn tại');
+        if (permissions.length !== permissionIdsSet.size) {
+          throw new BadRequestException('Một số quyền hạn không tồn tại');
+        }
+        role.permissions = permissions;
       }
-      role.permissions = permissions;
     }
 
     if (role.isSystemRole && !isAdmin) {
