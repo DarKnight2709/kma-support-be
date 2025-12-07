@@ -34,13 +34,6 @@ export class CreateUserDto {
   @IsNotEmpty()
   username: string;
 
-  @ApiProperty({
-    description: 'Mã nhân viên',
-    example: 'NV001',
-  })
-  @IsString()
-  @IsNotEmpty()
-  code: string;
 
   @ApiProperty({
     description: 'Mật khẩu',
@@ -315,16 +308,6 @@ export class UpdateUserDto {
   @IsString()
   @IsNotEmpty()
   fullName?: string;
-
-  @ApiProperty({
-    description: 'Mã nhân viên',
-    example: 'NV001',
-    required: false,
-  })
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  code?: string;
 
   @ApiProperty({
     description: 'Mật khẩu',

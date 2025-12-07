@@ -43,6 +43,59 @@ export class VisitingLecturerService {
     private readonly dataSource: DataSource,
   ) {}
 
+  // Generate mã giảng viên mời dựa trên khoa
+  // Tênkhoa + _ + GVM + _ + số thứ tự
+  private async generateVisitingLecturerCode(
+    facultyDepartmentId: string,
+  ): Promise<string> {
+    const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+      where: { id: facultyDepartmentId, isFaculty: true },
+      select: { id: true, name: true },
+    });
+
+    if (!facultyDepartment) {
+      throw new NotFoundException('Không tìm thấy khoa');
+    }
+
+    // Lấy tất cả giảng viên mời cùng khoa, sắp xếp theo tên tăng dần
+    const existingLecturers = await this.visitingLecturerRepository.find({
+      where: { facultyDepartmentId },
+      order: { fullName: 'ASC' },
+      select: { code: true, fullName: true },
+    });
+
+    // Tìm số thứ tự tiếp theo
+    let nextNumber = 1;
+    const departmentName = facultyDepartment.name;
+    const prefix = `${departmentName}_GVM_`;
+
+    // Kiểm tra các mã hiện có để tìm số thứ tự tiếp theo
+    const existingCodes = existingLecturers
+      .map((l) => l.code)
+      .filter((code) => code && code.startsWith(prefix));
+
+    if (existingCodes.length > 0) {
+      // Extract số từ các mã hiện có
+      const numbers = existingCodes
+        .map((code) => {
+          const suffix = code.substring(prefix.length);
+          const num = parseInt(suffix, 10);
+          return isNaN(num) ? 0 : num;
+        })
+        .filter((num) => num > 0)
+        .sort((a, b) => b - a);
+
+      if (numbers.length > 0) {
+        nextNumber = numbers[0] + 1;
+      }
+    }
+
+    // Tạo mã mới
+    let newCode = `${prefix}${nextNumber}`;
+
+    return newCode;
+  }
+
   async create(
     createVisitingLecturerDto: CreateVisitingLecturerDto,
     permission: CurrentPermissionType,
@@ -94,9 +147,16 @@ export class VisitingLecturerService {
         );
       }
 
-      const visitingLecturer = this.visitingLecturerRepository.create(
-        createVisitingLecturerDto,
+      // Generate mã giảng viên mời tự động (bỏ qua code từ DTO nếu có)
+      const generatedCode = await this.generateVisitingLecturerCode(
+        createVisitingLecturerDto.facultyDepartmentId,
       );
+
+
+      const visitingLecturer = this.visitingLecturerRepository.create({
+        ...createVisitingLecturerDto,
+        code: generatedCode,
+      });
 
       const newVisitingLecturer =
         await this.visitingLecturerRepository.save(visitingLecturer);

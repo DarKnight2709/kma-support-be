@@ -27,13 +27,6 @@ export class CreateVisitingLecturerDto {
   @IsNotEmpty()
   fullName: string;
 
-  @ApiProperty({
-    description: 'Mã giảng viên mời',
-    example: 'GVM001',
-  })
-  @IsString()
-  @IsNotEmpty()
-  code: string;
 
   @ApiProperty({
     description: 'Giới tính',
@@ -635,15 +628,6 @@ export class UpdateVisitingLecturerDto {
   @IsNotEmpty()
   fullName?: string;
 
-  @ApiProperty({
-    description: 'Mã giảng viên mời',
-    example: 'GVM001',
-    required: false,
-  })
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  code?: string;
 
   @ApiProperty({
     description: 'Giới tính',
