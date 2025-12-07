@@ -233,8 +233,16 @@ export class StandardController {
   })
   @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async batchFacultyApprove(@Body() dto: BatchApprovalActionDto) {
-    return await this.standardService.batchFacultyApprove(dto);
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.standardService.batchFacultyApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post('official/batch-training-approve')
@@ -244,8 +252,16 @@ export class StandardController {
   })
   @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
-  async batchTrainingApprove(@Body() dto: BatchApprovalActionDto) {
-    return await this.standardService.batchTrainingApprove(dto);
+  async batchTrainingApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.standardService.batchTrainingApprove(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 
   @Post('official/batch-office-reject')
@@ -256,7 +272,15 @@ export class StandardController {
       'Nếu không truyền filter sẽ bỏ duyệt tất cả quy chuẩn đã được đào tạo duyệt.',
   })
   @HttpCode(HttpStatus.OK)
-  async officeReject(@Body() dto: BatchApprovalActionDto) {
-    return await this.standardService.batchOfficeReject(dto);
+  async officeReject(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.standardService.batchOfficeReject(
+      dto,
+      permission,
+      isAdmin,
+    );
   }
 }

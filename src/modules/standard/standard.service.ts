@@ -1490,8 +1490,12 @@ export class StandardService {
 
   // ============ APPROVAL WORKFLOW METHODS ============
 
-  // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
-  async batchFacultyApprove(dto: BatchApprovalActionDto): Promise<{
+  // Khoa chỉ có thể duyệt khi quy chuẩn chính thức chưa được duyệt
+  async batchFacultyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
     success: number;
     failed: number;
     errors: Array<{ standardId: string; className: string; error: string }>;
@@ -1522,6 +1526,7 @@ export class StandardService {
           facultyApproved: true,
           trainingApproved: true,
           officeApproved: true,
+          facultyDepartmentId: true,
           className: true,
           notes: true,
         },
@@ -1538,6 +1543,19 @@ export class StandardService {
       const standardsToUpdate: StandardEntity[] = [];
       for (const standard of standards) {
         const standardDto = dto.data.find((s) => s.id === standard.id);
+        if (
+          !isAdmin &&
+          standard.facultyDepartmentId &&
+          !permission.scope.includes(standard.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            standardId: standard.id,
+            className: standard.className,
+            error: 'Không có quyền duyệt quy chuẩn này',
+          });
+          continue;
+        }
         try {
           standard.facultyApproved = standardDto?.facultyApproved === true;
           standard.notes = standardDto?.notes || standard.notes;
@@ -1561,8 +1579,12 @@ export class StandardService {
     });
   }
 
-  // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
-  async batchTrainingApprove(dto: BatchApprovalActionDto): Promise<{
+  // Đào tạo có thể duyệt quy chuẩn chính thức khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
+  async batchTrainingApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
     success: number;
     failed: number;
     errors: Array<{ standardId: string; className: string; error: string }>;
@@ -1593,6 +1615,7 @@ export class StandardService {
           facultyApproved: true,
           trainingApproved: true,
           officeApproved: true,
+          facultyDepartmentId: true,
           className: true,
           notes: true,
         },
@@ -1626,6 +1649,19 @@ export class StandardService {
           });
           continue;
         }
+        if (
+          !isAdmin &&
+          standard.facultyDepartmentId &&
+          !permission.scope.includes(standard.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            standardId: standard.id,
+            className: standard.className,
+            error: 'Không có quyền duyệt quy chuẩn này',
+          });
+          continue;
+        }
         try {
           standard.facultyApproved = standardDto?.facultyApproved === true;
           standard.trainingApproved = standardDto?.trainingApproved === true;
@@ -1650,8 +1686,12 @@ export class StandardService {
     });
   }
 
-  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
-  async batchOfficeReject(dto: BatchApprovalActionDto): Promise<{
+  // Văn phòng có thể bỏ duyệt quy chuẩn chính thức khi đào tạo đã duyệt trước đó
+  async batchOfficeReject(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<{
     success: number;
     failed: number;
     errors: Array<{ standardId: string; className: string; error: string }>;
@@ -1682,6 +1722,7 @@ export class StandardService {
           facultyApproved: true,
           trainingApproved: true,
           officeApproved: true,
+          facultyDepartmentId: true,
           className: true,
           notes: true,
         },
@@ -1702,6 +1743,19 @@ export class StandardService {
       const standardsToUpdate: StandardEntity[] = [];
       for (const standard of standards) {
         const standardDto = dto.data.find((s) => s.id === standard.id);
+        if (
+          !isAdmin &&
+          standard.facultyDepartmentId &&
+          !permission.scope.includes(standard.facultyDepartmentId)
+        ) {
+          results.failed++;
+          results.errors.push({
+            standardId: standard.id,
+            className: standard.className,
+            error: 'Không có quyền bỏ duyệt quy chuẩn này',
+          });
+          continue;
+        }
         try {
           standard.facultyApproved = true;
           standard.trainingApproved = false;

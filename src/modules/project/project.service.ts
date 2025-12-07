@@ -314,7 +314,7 @@ export class ProjectService {
     };
   }
 
-  // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
+  // Khoa chỉ có thể duyệt khi đồ án chưa được duyệt
   async batchFacultyApprove(
     dto: BatchApprovalActionDto,
     permission: CurrentPermissionType,
@@ -403,7 +403,7 @@ export class ProjectService {
     });
   }
 
-  // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
+  // Đào tạo có thể duyệt đồ án khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
   async batchTrainingApprove(
     dto: BatchApprovalActionDto,
     permission: CurrentPermissionType,
@@ -510,7 +510,7 @@ export class ProjectService {
     });
   }
 
-  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
+  // Văn phòng có thể bỏ duyệt đồ án khi đào tạo đã duyệt trước đó
   async batchOfficeReject(
     dto: BatchApprovalActionDto,
     permission: CurrentPermissionType,

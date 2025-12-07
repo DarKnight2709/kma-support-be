@@ -391,7 +391,7 @@ export class ProjectController {
 
   // ============ APPROVAL ENDPOINTS ============
 
-  // Khoa duyệt các quy chuẩn chính thức được chọn
+  // Khoa duyệt các đồ án chính thức được chọn
   @Post('published/batch-faculty-approve')
   @ApiOperation({
     summary: 'Khoa duyệt các đồ án chính thức được chọn',
