@@ -94,12 +94,8 @@ export class TimetableService {
     if (realRoomSlots.length > 0) {
       // Build a single query to check all conflicts at once
       const conflictConditions = realRoomSlots.map((slot) => ({
-        roomName: slot.roomName,
+        ...slot,
         buildingName: slot.buildingName || 'Chung',
-        dayOfWeek: slot.dayOfWeek,
-        timeSlot: slot.timeSlot,
-        startDate: slot.startDate,
-        endDate: slot.endDate,
       }));
 
       const conflicts = await this.batchCheckConflicts(
@@ -108,7 +104,7 @@ export class TimetableService {
       );
       if (conflicts.length > 0) {
         throw new ConflictException(
-          'Phòng học đã có lịch trùng với thời gian này',
+          `Phòng học đã có lịch trùng với thời gian này (Trùng với: ${conflicts.map((c) => c.timetable?.className).join(', ')})`,
         );
       }
     }
@@ -261,7 +257,8 @@ export class TimetableService {
     const queryBuilder = manager
       .createQueryBuilder(TimeSlotEntity, 'timeSlot')
       .innerJoin('timeSlot.classroom', 'classroom')
-      .innerJoin('classroom.building', 'building');
+      .innerJoin('classroom.building', 'building')
+      .leftJoinAndSelect('timeSlot.timetable', 'timetable');
 
     const whereConditions: string[] = [];
     const parameters: any = {};
