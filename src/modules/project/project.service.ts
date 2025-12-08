@@ -151,18 +151,22 @@ export class ProjectService {
         firstLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         secondLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         firstVisitingLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         secondVisitingLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
       },
       skip,
@@ -282,18 +286,22 @@ export class ProjectService {
         firstLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         secondLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         firstVisitingLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
         secondVisitingLecturer: {
           id: true,
           fullName: true,
+          code: true,
         },
       },
       skip,
