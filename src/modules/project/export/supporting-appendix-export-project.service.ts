@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,9 +12,11 @@ import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { QuerySupportingAppendixExportProjectDto } from '../project.dto';
 
 export interface SupportingAppendixExportProjectResult {
@@ -42,6 +45,7 @@ export class SupportingAppendixExportProjectService {
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
   }
@@ -53,10 +57,36 @@ export class SupportingAppendixExportProjectService {
    * 3. Trả về stream để download
    */
   async exportSupportingAppendix(
-    queryDto?: QuerySupportingAppendixExportProjectDto,
+    queryDto: QuerySupportingAppendixExportProjectDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
   ): Promise<SupportingAppendixExportProjectResult> {
+    if (
+      queryDto.facultyDepartmentId &&
+      !isAdmin &&
+      !permission.scope.includes(queryDto.facultyDepartmentId)
+    ) {
+      throw new ForbiddenException(
+        'Bạn không có quyền xuất phụ lục minh chứng đồ án ở khoa này',
+      );
+    }
+
+    const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+      ...queryDto,
+      facultyDepartmentId: queryDto.facultyDepartmentId
+        ? queryDto.facultyDepartmentId
+        : !isAdmin
+          ? permission.scope
+          : undefined,
+    });
+
+    const builder = newQueryBuilder
+      .withMinOneProject()
+      .withProfileFile()
+      .build();
+
     // 1. Lấy danh sách giảng viên có profileFile với filter theo Projects
-    const lecturers = await this.getLecturersWithFilters(queryDto);
+    const lecturers = await builder.getRawMany();
 
     if (lecturers.length === 0) {
       throw new NotFoundException(
@@ -260,25 +290,13 @@ export class SupportingAppendixExportProjectService {
 
           // Tạo tên file trong zip (chỉ dùng originalName, không có folder)
           // Làm sạch tên file để tránh ký tự không hợp lệ
-          const cleanedName = this.safeSegment(file.originalName);
-          const ext = path.extname(cleanedName);
-          const nameWithoutExt = path.basename(cleanedName, ext);
-
-          // Xử lý trùng tên file:
-          // - Nếu tên file chưa được sử dụng, giữ nguyên
-          // - Nếu đã trùng, thêm mã giảng viên vào tên file
-          // - Nếu vẫn trùng (trường hợp hiếm), thêm số thứ tự
-          let finalZipEntryName = cleanedName;
-
-          // Nếu tên file đã được sử dụng, thêm mã giảng viên
-          if (usedFileNames.has(finalZipEntryName)) {
-            finalZipEntryName = `${nameWithoutExt}_${file.lecturerCode}${ext}`;
-          }
+          const ext = path.extname(file.originalName);
+          let finalZipEntryName = `${file.lecturerCode}_${file.lecturerName}${ext}`;
 
           // Nếu tên file với mã giảng viên vẫn trùng (trường hợp hiếm), thêm số thứ tự
           let counter = 1;
           while (usedFileNames.has(finalZipEntryName)) {
-            finalZipEntryName = `${nameWithoutExt}_${file.lecturerCode}_${counter}${ext}`;
+            finalZipEntryName = `${file.lecturerCode}_${file.lecturerName}_${counter}${ext}`;
             counter++;
           }
 

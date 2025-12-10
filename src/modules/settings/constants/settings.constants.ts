@@ -1,5 +1,6 @@
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Tuitions } from 'src/shared/enums/tuitions.enum';
 
 /**
  * Các giá trị mặc định cho cấu hình hệ thống
@@ -34,6 +35,29 @@ export const SETTINGS_DEFAULT_VALUES = {
   DEFAULT_SETTING: {
     academicYearId: '',
     semester: KyHoc.KI_1_1,
+    educationalSystemId: '8d696b6b-0e5d-44fd-ac4a-3d5c71b7a893',
     limit: 50,
+  },
+  PROJECT_STANDARD_HOURS: {
+    // Cao học (Thạc sĩ)
+    [Tuitions.GraduateSchool]: {
+      firstLecturer: 25,
+      secondLecturer: 15,
+      total: 40,
+    },
+
+    // Nghiên cứu sinh (Tiến sĩ)
+    [Tuitions.PhdStudent]: {
+      firstLecturer: 120,
+      secondLecturer: 80,
+      total: 200,
+    },
+
+    // Đại học
+    [Tuitions.University]: {
+      firstLecturer: 12,
+      secondLecturer: 8,
+      total: 20,
+    },
   },
 } as const;

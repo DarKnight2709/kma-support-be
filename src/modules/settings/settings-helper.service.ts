@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { TuitionsProject } from 'src/shared/enums/tuitions.enum';
 import { SETTINGS_KEYS } from '../../database/entities/settings.entity';
 import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
+import { ProjectStandardHoursDto } from './dto/StandardLectureHoursDto';
 import { SettingsService } from './settings.service';
 
 /**
@@ -97,5 +99,62 @@ export class SettingsHelperService {
       key: SETTINGS_KEYS.DEFAULT_SETTING,
       value,
     });
+  }
+
+  /**
+   * Lấy cấu hình mặc định cho project standard hours
+   */
+  async getProjectStandardHours(): Promise<ProjectStandardHoursDto['data']> {
+    const value = await this.settingsService.getSettingValue(
+      SETTINGS_KEYS.PROJECT_STANDARD_HOURS,
+    );
+
+    if (!value || Object.keys(value).length === 0) {
+      return SETTINGS_DEFAULT_VALUES.PROJECT_STANDARD_HOURS;
+    }
+
+    return value;
+  }
+
+  /**
+   * Cập nhật cấu hình mặc định cho project standard hours
+   */
+  async setProjectStandardHours(
+    value: ProjectStandardHoursDto['data'],
+  ): Promise<void> {
+    this.validateProjectStandardHours(value);
+
+    await this.settingsService.upsertSetting({
+      key: SETTINGS_KEYS.PROJECT_STANDARD_HOURS,
+      value,
+    });
+  }
+
+  private validateProjectStandardHours(data: any) {
+    const tuitionKeys = Object.values(TuitionsProject);
+
+    for (const key of tuitionKeys) {
+      if (!data[key]) {
+        throw new BadRequestException(`Thiếu dữ liệu cho loại hình: ${key}`);
+      }
+
+      const item = data[key];
+
+      if (
+        typeof item.firstLecturer !== 'number' ||
+        typeof item.secondLecturer !== 'number' ||
+        typeof item.total !== 'number'
+      ) {
+        throw new BadRequestException(`Sai định dạng số tại: ${key}`);
+      }
+
+      if (item.firstLecturer + item.secondLecturer !== item.total) {
+        throw new BadRequestException(
+          `Giá trị ${item.firstLecturer} + ${item.secondLecturer} không bằng ${item.total}`,
+        );
+      }
+    }
+
+    return data;
   }
 }

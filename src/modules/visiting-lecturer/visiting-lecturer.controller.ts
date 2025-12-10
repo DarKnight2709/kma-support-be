@@ -148,7 +148,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.getClassStatsByVisitingLecturer(
+    return this.visitingLecturerService.getClassStatsByVisitingLecturerRefactored(
       queryDto,
       permission,
       isAdmin,

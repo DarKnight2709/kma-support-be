@@ -11,11 +11,11 @@ import { Client } from 'minio';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { QuerySupportingAppendixExportDto } from '../visiting-lecturer.dto';
 
 export interface SupportingAppendixExportResult {
@@ -34,14 +34,13 @@ export class SupportingAppendixExportService {
   private readonly bucketName: string;
 
   constructor(
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
   }
@@ -66,12 +65,22 @@ export class SupportingAppendixExportService {
         'Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này',
       );
     }
-    // 1. Lấy danh sách giảng viên có profileFile với filter theo logic getClassStatsByVisitingLecturer
-    const lecturers = await this.getLecturersWithFilters(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+
+    const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+      ...queryDto,
+      facultyDepartmentId: queryDto.facultyDepartmentId
+        ? queryDto.facultyDepartmentId
+        : !isAdmin
+          ? permission.scope
+          : undefined,
+    });
+
+    const builder = newQueryBuilder
+      .withMinOneStandard()
+      .withProfileFile()
+      .build();
+
+    const lecturers = await builder.getRawMany();
 
     if (lecturers.length === 0) {
       throw new NotFoundException(
@@ -165,118 +174,6 @@ export class SupportingAppendixExportService {
   }
 
   /**
-   * Lấy danh sách giảng viên có profileFile với filter theo logic getClassStatsByVisitingLecturer
-   * Logic: Query VisitingLecturerEntity với join với StandardEntity thông qua firstVisitingLecturerId hoặc secondVisitingLecturerId
-   */
-  private async getLecturersWithFilters(
-    queryDto: QuerySupportingAppendixExportDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<VisitingLecturerEntity[]> {
-    const {
-      visitingLecturerId,
-      facultyDepartmentId,
-      academicYearId,
-      semester,
-      educationalSystemId,
-    } = queryDto || {};
-
-    const queryBuilder = this.visitingLecturerRepository
-      .createQueryBuilder('lecturer')
-      .where('lecturer.profileFile IS NOT NULL')
-      .leftJoin('lecturer.facultyDepartment', 'facultyDepartment')
-      .select([
-        'lecturer.id',
-        'lecturer.code',
-        'lecturer.fullName',
-        'lecturer.profileFile',
-        'facultyDepartment.code',
-      ])
-      .orderBy('lecturer.code', 'ASC');
-
-    if (!isAdmin) {
-      queryBuilder.andWhere(
-        'lecturer.faculty_department_id IN (:...facultyDepartmentIds)',
-        {
-          facultyDepartmentIds: facultyDepartmentId
-            ? [facultyDepartmentId]
-            : permission.scope,
-        },
-      );
-    } else {
-      if (facultyDepartmentId) {
-        queryBuilder.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
-          {
-            facultyDepartmentId,
-          },
-        );
-      }
-    }
-
-    // Filter theo visitingLecturerId
-    if (visitingLecturerId) {
-      queryBuilder.andWhere('lecturer.id = :visitingLecturerId', {
-        visitingLecturerId,
-      });
-    }
-
-    // Join với StandardEntity thông qua firstVisitingLecturerId hoặc secondVisitingLecturerId
-    // Logic: giảng viên mời có thể là firstVisitingLecturer hoặc secondVisitingLecturer trong Standard
-    // Sử dụng EXISTS để kiểm tra giảng viên có trong Standards với điều kiện academicYearId và semester
-    const existsConditions: string[] = [];
-    const parameters: any = {};
-
-    // Điều kiện cho firstVisitingLecturer
-    let firstCondition = `EXISTS (
-      SELECT 1 FROM tbl_standards s1 
-      WHERE s1.first_visiting_lecturer_id = lecturer.id
-      AND s1.id IS NOT NULL`;
-    if (academicYearId) {
-      firstCondition += ' AND s1.academic_year_id = :academicYearId';
-      parameters.academicYearId = academicYearId;
-    }
-    if (semester) {
-      firstCondition += ' AND s1.semester = :semester';
-      parameters.semester = semester;
-    }
-    if (educationalSystemId) {
-      firstCondition += ' AND s1.educational_system_id = :educationalSystemId';
-      parameters.educationalSystemId = educationalSystemId;
-    }
-    firstCondition += ')';
-    existsConditions.push(firstCondition);
-
-    // Điều kiện cho secondVisitingLecturer
-    let secondCondition = `EXISTS (
-      SELECT 1 FROM tbl_standards s2 
-      WHERE s2.second_visiting_lecturer_id = lecturer.id
-      AND s2.id IS NOT NULL`;
-    if (academicYearId) {
-      secondCondition += ' AND s2.academic_year_id = :academicYearId';
-      // Không cần set lại parameter vì đã set ở trên
-    }
-    if (semester) {
-      secondCondition += ' AND s2.semester = :semester';
-      // Không cần set lại parameter vì đã set ở trên
-    }
-    if (educationalSystemId) {
-      secondCondition += ' AND s2.educational_system_id = :educationalSystemId';
-    }
-    secondCondition += ')';
-    existsConditions.push(secondCondition);
-
-    queryBuilder.andWhere(`(${existsConditions.join(' OR ')})`);
-
-    // Set parameters nếu có
-    if (Object.keys(parameters).length > 0) {
-      queryBuilder.setParameters(parameters);
-    }
-
-    return await queryBuilder.getMany();
-  }
-
-  /**
    * Tạo zip file từ các file trên MinIO
    * Tất cả file docx được đặt trực tiếp trong root của zip
    */
@@ -348,15 +245,5 @@ export class SupportingAppendixExportService {
     }
 
     return archive;
-  }
-
-  /**
-   * Làm sạch tên file/folder để tránh lỗi trên Windows
-   */
-  private safeSegment(value: string): string {
-    return value
-      .replace(/[\\/:*?"<>|]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
   }
 }

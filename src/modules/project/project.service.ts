@@ -15,9 +15,9 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { StandardEntity } from 'src/database/entities/standard.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
@@ -1175,351 +1175,33 @@ export class ProjectService {
       const { page = 1, limit = 10, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      // Chỉ query giảng viên mời
-      const visitingQuery = this.visitingLecturerRepository
-        .createQueryBuilder('visiting')
-        .leftJoinAndSelect('visiting.facultyDepartment', 'facultyDepartment');
-
-      // Apply base filters for visiting lecturers
-      if (search) {
-        visitingQuery.andWhere('visiting.full_name ILIKE :search', {
-          search: `%${search}%`,
-        });
-      }
-      if (filters.instructorId) {
-        visitingQuery.andWhere('visiting.id = :instructorId', {
-          instructorId: filters.instructorId,
-        });
-      }
-      if (filters.facultyDepartmentId) {
-        visitingQuery.andWhere(
-          'visiting.faculty_department_id = :facultyDepartmentId',
-          {
-            facultyDepartmentId: filters.facultyDepartmentId,
-          },
-        );
-      }
-
-      // Build WHERE conditions cho projects
-      const whereParams: any = {};
-      const filterConditions: string[] = [];
-
-      if (filters.academicYearId) {
-        filterConditions.push('academic_year_id = :academicYearId');
-        whereParams.academicYearId = filters.academicYearId;
-      }
-      if (filters.projectBatch) {
-        filterConditions.push('project_batch = :projectBatch');
-        whereParams.projectBatch = filters.projectBatch;
-      }
-      if (filters.educationalSystemId) {
-        filterConditions.push('educational_system_id = :educationalSystemId');
-        whereParams.educationalSystemId = filters.educationalSystemId;
-      }
-
-      const filterWhereClause =
-        filterConditions.length > 0 ? filterConditions.join(' AND ') : '1=1';
-
-      // Filter visiting lecturers that have at least 1 project matching filter
-      visitingQuery.andWhere(
-        `(EXISTS (
-          SELECT 1 FROM tbl_projects p1 
-          WHERE p1.first_visiting_lecturer_id = visiting.id 
-          AND ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ) OR EXISTS (
-          SELECT 1 FROM tbl_projects p2 
-          WHERE p2.second_visiting_lecturer_id = visiting.id 
-          AND ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ))`,
-        whereParams,
-      );
-
-      // Count total visiting lecturers
-      const totalInstructors = await visitingQuery.getCount();
-
-      // Get paginated results
-      const visitingLecturers = await visitingQuery
-        .skip(skip)
-        .take(limit)
-        .getMany();
-
-      // Collect visiting lecturer IDs
-      const visitingIds = visitingLecturers.map((v) => v.id);
-
-      // Query projects for these visiting lecturers
-      const projectsQuery = this.projectRepository
-        .createQueryBuilder('project')
-        .leftJoinAndSelect('project.educationalSystem', 'educationalSystem')
-        .leftJoinAndSelect('project.academicYear', 'academicYear')
-        .where(filterWhereClause);
-
-      if (visitingIds.length > 0) {
-        projectsQuery.andWhere(
-          `(project.first_visiting_lecturer_id IN (:...visitingIds) OR project.second_visiting_lecturer_id IN (:...visitingIds))`,
-          { visitingIds },
-        );
-      }
-
-      projectsQuery.setParameters(whereParams);
-      const projects = await projectsQuery.getMany();
-
-      // Build WHERE conditions cho tổng cả năm (chỉ filter theo academicYearId)
-      const yearWhereParams: any = {};
-
-      // For projects (có is_published)
-      const yearProjectFilterConditions: string[] = [];
-      if (filters.academicYearId) {
-        yearProjectFilterConditions.push('academic_year_id = :academicYearId');
-        yearWhereParams.academicYearId = filters.academicYearId;
-      }
-      const yearProjectFilterWhereClause =
-        yearProjectFilterConditions.join(' AND ');
-
-      // For standards (không có is_published)
-      const yearStandardFilterConditions: string[] = [];
-      if (filters.academicYearId) {
-        yearStandardFilterConditions.push('academic_year_id = :academicYearId');
-      }
-      const yearStandardFilterWhereClause =
-        yearStandardFilterConditions.length > 0
-          ? yearStandardFilterConditions.join(' AND ')
-          : '1=1';
-
-      // Query all projects cho tổng cả năm (không có projectBatch filter)
-      const yearProjectsQuery = this.projectRepository
-        .createQueryBuilder('project')
-        .leftJoinAndSelect('project.educationalSystem', 'educationalSystem')
-        .where(yearProjectFilterWhereClause);
-
-      if (visitingIds.length > 0) {
-        yearProjectsQuery.andWhere(
-          `(project.first_visiting_lecturer_id IN (:...visitingIds) OR project.second_visiting_lecturer_id IN (:...visitingIds))`,
-          { visitingIds },
-        );
-      }
-
-      yearProjectsQuery.setParameters(yearWhereParams);
-      const yearProjects = await yearProjectsQuery.getMany();
-
-      // Query standards cho tổng cả năm
-      const standardsQuery = this.dataSource
-        .getRepository(StandardEntity)
-        .createQueryBuilder('standard')
-        .leftJoinAndSelect('standard.educationalSystem', 'educationalSystem')
-        .where(yearStandardFilterWhereClause);
-
-      if (visitingIds.length > 0) {
-        standardsQuery.andWhere(
-          `(standard.first_visiting_lecturer_id IN (:...visitingIds) OR standard.second_visiting_lecturer_id IN (:...visitingIds))`,
-          { visitingIds },
-        );
-      }
-
-      standardsQuery.setParameters(yearWhereParams);
-      const standards = await standardsQuery.getMany();
-
-      // Map projects to visiting lecturers and calculate totals
-      const instructorMap = new Map<
-        string,
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(
+        this.dataSource,
         {
-          data: VisitingLecturerEntity;
-          projects: ProjectEntity[];
-          totalStandardHours: number;
-          totalStandardHoursInYear: number;
-        }
-      >();
-
-      // Initialize map with visiting lecturers
-      visitingLecturers.forEach((visiting) => {
-        instructorMap.set(visiting.id, {
-          data: visiting,
-          projects: [],
-          totalStandardHours: 0,
-          totalStandardHoursInYear: 0,
-        });
-      });
-
-      // Assign projects to visiting lecturers (for current filter)
-      projects.forEach((project) => {
-        // Calculate standard hours for this project based on educational system
-        // Cao học: 35 tiết, Đại học: 25 tiết
-        // If 2 instructors: 60/40 split (first: 60%, second: 40%)
-        const baseHours = this.getProjectStandardHours(
-          project.educationalSystem,
-        );
-
-        // Check if this project has 2 instructors (any combination)
-        const hasSecondInstructor =
-          (project.firstLecturerId || project.firstVisitingLecturerId) &&
-          (project.secondLecturerId || project.secondVisitingLecturerId);
-
-        // Calculate hours with proper rounding to ensure total = baseHours
-        let firstHours = baseHours;
-        let secondHours = 0;
-
-        if (hasSecondInstructor) {
-          // GVHD 1: 60%, GVHD 2: 40%
-          // Làm tròn đảm bảo tổng vẫn đúng
-          firstHours = Math.round(baseHours * 0.6);
-          secondHours = baseHours - firstHours; // Đảm bảo tổng = baseHours
-        }
-
-        // Check first visiting lecturer
-        if (
-          project.firstVisitingLecturerId &&
-          instructorMap.has(project.firstVisitingLecturerId)
-        ) {
-          const instructor = instructorMap.get(
-            project.firstVisitingLecturerId,
-          )!;
-          instructor.projects.push(project);
-          instructor.totalStandardHours += firstHours;
-        }
-
-        // Check second visiting lecturer
-        if (
-          project.secondVisitingLecturerId &&
-          instructorMap.has(project.secondVisitingLecturerId)
-        ) {
-          const instructor = instructorMap.get(
-            project.secondVisitingLecturerId,
-          )!;
-          instructor.projects.push(project);
-          instructor.totalStandardHours += secondHours;
-        }
-      });
-
-      // Calculate totalStandardHoursInYear from yearProjects and standards
-      yearProjects.forEach((project) => {
-        const baseHours = this.getProjectStandardHours(
-          project.educationalSystem,
-        );
-        const hasSecondInstructor =
-          (project.firstLecturerId || project.firstVisitingLecturerId) &&
-          (project.secondLecturerId || project.secondVisitingLecturerId);
-
-        let firstHours = baseHours;
-        let secondHours = 0;
-
-        if (hasSecondInstructor) {
-          firstHours = Math.round(baseHours * 0.6);
-          secondHours = baseHours - firstHours;
-        }
-
-        if (
-          project.firstVisitingLecturerId &&
-          instructorMap.has(project.firstVisitingLecturerId)
-        ) {
-          instructorMap.get(
-            project.firstVisitingLecturerId,
-          )!.totalStandardHoursInYear += firstHours;
-        }
-
-        if (
-          project.secondVisitingLecturerId &&
-          instructorMap.has(project.secondVisitingLecturerId)
-        ) {
-          instructorMap.get(
-            project.secondVisitingLecturerId,
-          )!.totalStandardHoursInYear += secondHours;
-        }
-      });
-
-      // Add standards hours to totalStandardHoursInYear
-      standards.forEach((standard) => {
-        const standardHours = parseFloat(standard.standardHours as any) || 0;
-
-        if (
-          standard.firstVisitingLecturerId &&
-          instructorMap.has(standard.firstVisitingLecturerId)
-        ) {
-          instructorMap.get(
-            standard.firstVisitingLecturerId,
-          )!.totalStandardHoursInYear += standardHours;
-        }
-
-        if (
-          standard.secondVisitingLecturerId &&
-          instructorMap.has(standard.secondVisitingLecturerId)
-        ) {
-          instructorMap.get(
-            standard.secondVisitingLecturerId,
-          )!.totalStandardHoursInYear += standardHours;
-        }
-      });
-
-      // Format response data
-      const data = Array.from(instructorMap.values()).map((instructor) => ({
-        id: instructor.data.id,
-        fullName: instructor.data.fullName,
-        code: instructor.data.code,
-        isAcademyApproved: instructor.data.academyApproved,
-        facultyDepartment: instructor.data.facultyDepartment
-          ? {
-              id: instructor.data.facultyDepartment.id,
-              name: instructor.data.facultyDepartment.name,
-              code: instructor.data.facultyDepartment.code,
-            }
-          : null,
-        projects: instructor.projects.map((p) => {
-          const baseHours = this.getProjectStandardHours(p.educationalSystem);
-          const hasSecondInstructor =
-            (p.firstLecturerId || p.firstVisitingLecturerId) &&
-            (p.secondLecturerId || p.secondVisitingLecturerId);
-
-          // Calculate this lecturer's hours for this project
-          let thisLecturerHours = baseHours;
-          if (hasSecondInstructor) {
-            const firstHours = Math.round(baseHours * 0.6);
-            const secondHours = baseHours - firstHours;
-
-            // Determine if this lecturer is first or second
-            const isFirst = p.firstVisitingLecturerId === instructor.data.id;
-            thisLecturerHours = isFirst ? firstHours : secondHours;
-          }
-
-          return {
-            id: p.id,
-            studentName: p.studentName,
-            studentCode: p.studentCode,
-            topicName: p.topicName,
-            projectBatch: p.projectBatch,
-            startDate: p.startDate,
-            endDate: p.endDate,
-            academicYear: p.academicYear
-              ? {
-                  id: p.academicYear.id,
-                  yearCode: p.academicYear.yearCode,
-                }
-              : null,
-            educationalSystem: p.educationalSystem
-              ? {
-                  id: p.educationalSystem.id,
-                  educationLevels: p.educationalSystem.educationLevels,
-                  tuitions: p.educationalSystem.tuitions,
-                }
-              : null,
-            standardHours: baseHours,
-            lecturerStandardHours: thisLecturerHours,
-            isFirstInstructor: p.firstVisitingLecturerId === instructor.data.id,
-          };
-        }),
-        totalStandardHours: instructor.totalStandardHours,
-        totalStandardHoursInYear: instructor.totalStandardHoursInYear,
-      }));
-
-      // Sort by totalStandardHoursInYear descending
-      data.sort(
-        (a, b) => b.totalStandardHoursInYear - a.totalStandardHoursInYear,
+          ...filters,
+          visitingLecturerId: filters.instructorId,
+        },
       );
+
+      const builder = newQueryBuilder
+        .withProjects()
+        .withMinOneProject()
+        .withTotalProjectHours()
+        .withTotalStandardHoursInYear()
+        .build();
+
+      const [paginatedResults, totalLecturers] = await Promise.all([
+        builder.offset(skip).limit(limit).getRawMany(),
+        builder.clone().getCount(),
+      ]);
 
       return {
-        data,
+        data: paginatedResults,
         meta: {
-          total: totalInstructors,
+          total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalInstructors / limit),
+          totalPages: Math.ceil(totalLecturers / limit),
         },
       };
     } catch (error) {
@@ -1565,314 +1247,30 @@ export class ProjectService {
       const { page = 1, limit = 10, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      // Build base query
-      const baseQuery = this.visitingLecturerRepository
-        .createQueryBuilder('lecturer')
-        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment');
-
-      // Apply base filters
-      if (search) {
-        baseQuery.andWhere('lecturer.full_name ILIKE :search', {
-          search: `%${search}%`,
-        });
-      }
-      if (filters.visitingLecturerId) {
-        baseQuery.andWhere('lecturer.id = :visitingLecturerId', {
-          visitingLecturerId: filters.visitingLecturerId,
-        });
-      }
-      if (filters.facultyDepartmentId) {
-        baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
-          {
-            facultyDepartmentId: filters.facultyDepartmentId,
-          },
-        );
-      }
-
-      // Build WHERE conditions cho projects (sử dụng tên column database)
-      const whereParams: any = {};
-      const filterConditions: string[] = [];
-
-      if (filters.academicYearId) {
-        filterConditions.push('academic_year_id = :academicYearId');
-        whereParams.academicYearId = filters.academicYearId;
-      }
-      if (filters.projectBatch) {
-        filterConditions.push('project_batch = :projectBatch');
-        whereParams.projectBatch = filters.projectBatch;
-      }
-      if (filters.educationalSystemId) {
-        filterConditions.push('educational_system_id = :educationalSystemId');
-        whereParams.educationalSystemId = filters.educationalSystemId;
-      }
-      // Only get published projects
-      filterConditions.push('is_published = true');
-
-      const filterWhereClause =
-        filterConditions.length > 0
-          ? `AND ${filterConditions.join(' AND ')}`
-          : '';
-
-      // Build WHERE cho year total (không có projectBatch)
-      const yearFilterConditions: string[] = ['is_published = true'];
-      if (filters.academicYearId) {
-        yearFilterConditions.push('academic_year_id = :academicYearId');
-      }
-      if (filters.educationalSystemId) {
-        yearFilterConditions.push(
-          'educational_system_id = :educationalSystemId',
-        );
-      }
-      const yearFilterWhereClause =
-        yearFilterConditions.length > 0
-          ? `AND ${yearFilterConditions.join(' AND ')}`
-          : '';
-
-      // Điều kiện lecturer phải có ít nhất 1 project match filter
-      baseQuery.andWhere(
-        `(EXISTS (
-          SELECT 1 FROM tbl_projects p1 
-          WHERE p1.first_visiting_lecturer_id = lecturer.id 
-          AND p1.is_first_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ) OR EXISTS (
-          SELECT 1 FROM tbl_projects p2 
-          WHERE p2.second_visiting_lecturer_id = lecturer.id 
-          AND p2.is_second_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ))`,
-        whereParams,
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(
+        this.dataSource,
+        filters,
       );
 
-      // Subquery để tính tổng số tiết theo filter
-      // First lecturer: 60% nếu có second lecturer (visiting hoặc chính thức), 100% nếu không
-      // Second lecturer: 40%
-      const totalStandardHoursSubquery = `(
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es1.tuitions = '${Tuitions.GraduateSchool}' THEN
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 35 * 0.6
-                  ELSE 35
-                END
-              ELSE
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 25 * 0.6
-                  ELSE 25
-                END
-            END
-          )
-          FROM tbl_projects p1
-          LEFT JOIN tbl_educational_systems es1 ON es1.id = p1.educational_system_id
-          WHERE p1.first_visiting_lecturer_id = lecturer.id
-          AND p1.is_first_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ), 0) +
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es2.tuitions = '${Tuitions.GraduateSchool}' THEN 35 * 0.4
-              ELSE 25 * 0.4
-            END
-          )
-          FROM tbl_projects p2
-          LEFT JOIN tbl_educational_systems es2 ON es2.id = p2.educational_system_id
-          WHERE p2.second_visiting_lecturer_id = lecturer.id
-          AND p2.is_second_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ), 0)
-      )`;
+      const builder = newQueryBuilder
+        .withMinOneProject()
+        .withProjectStartEndDate()
+        .withTotalProjectHours()
+        .withTotalStandardHoursInYear()
+        .build();
 
-      // Subquery để tính tổng số tiết cả năm
-      const totalStandardHoursInYearSubquery = `(
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es1.tuitions = '${Tuitions.GraduateSchool}' THEN
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 35 * 0.6
-                  ELSE 35
-                END
-              ELSE
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 25 * 0.6
-                  ELSE 25
-                END
-            END
-          )
-          FROM tbl_projects p1
-          LEFT JOIN tbl_educational_systems es1 ON es1.id = p1.educational_system_id
-          WHERE p1.first_visiting_lecturer_id = lecturer.id
-          AND p1.is_first_visiting_lecturer = true
-          ${yearFilterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ), 0) +
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es2.tuitions = '${Tuitions.GraduateSchool}' THEN 35 * 0.4
-              ELSE 25 * 0.4
-            END
-          )
-          FROM tbl_projects p2
-          LEFT JOIN tbl_educational_systems es2 ON es2.id = p2.educational_system_id
-          WHERE p2.second_visiting_lecturer_id = lecturer.id
-          AND p2.is_second_visiting_lecturer = true
-          ${yearFilterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ), 0)
-      )`;
-
-      const totalStandardHoursQuery = baseQuery.clone();
-
-      // Add calculated fields
-      baseQuery
-        .addSelect(totalStandardHoursSubquery, 'total_standard_hours')
-        .addSelect(
-          totalStandardHoursInYearSubquery,
-          'total_standard_hours_in_year',
-        )
-        .orderBy('total_standard_hours_in_year', 'DESC');
-
-      // Clone query để count
-      const countQuery = baseQuery.clone();
-      const totalLecturers = await countQuery.getCount();
-
-      // Get paginated IDs
-      const paginatedResults = await baseQuery
-        .skip(skip)
-        .take(limit)
-        .getRawAndEntities();
-
-      if (paginatedResults.entities.length === 0) {
-        return {
-          data: [],
-          meta: {
-            total: 0,
-            page,
-            limit,
-            totalPages: 0,
-            totalStandardHoursAllLecturers: 0,
-          },
-        };
-      }
-
-      const allLecturersRaw = await totalStandardHoursQuery
-        .select(totalStandardHoursSubquery, 'total_standard_hours')
-        .getRawMany();
-
-      const totalStandardHoursAllLecturers = allLecturersRaw.reduce(
-        (sum, row) => sum + (Number(row.total_standard_hours) || 0),
-        0,
-      );
-
-      const lecturerIds = paginatedResults.entities.map((l) => l.id);
-
-      // Query để lấy chi tiết projects với LEFT JOIN và WHERE
-      const firstProjectsCondition =
-        filterConditions.length > 0
-          ? filterConditions
-              .map((c) =>
-                c
-                  .replace('academic_year_id', 'firstProjects.academicYearId')
-                  .replace('project_batch', 'firstProjects.projectBatch')
-                  .replace(
-                    'educational_system_id',
-                    'firstProjects.educationalSystemId',
-                  )
-                  .replace('is_published', 'firstProjects.isPublished')
-                  .replace(':academicYearId', ':academicYearId')
-                  .replace(':projectBatch', ':projectBatch')
-                  .replace(':educationalSystemId', ':educationalSystemId'),
-              )
-              .join(' AND ') +
-            ' AND firstProjects.isFirstVisitingLecturer = true'
-          : 'firstProjects.isFirstVisitingLecturer = true';
-
-      const secondProjectsCondition =
-        filterConditions.length > 0
-          ? filterConditions
-              .map((c) =>
-                c
-                  .replace('academic_year_id', 'secondProjects.academicYearId')
-                  .replace('project_batch', 'secondProjects.projectBatch')
-                  .replace(
-                    'educational_system_id',
-                    'secondProjects.educationalSystemId',
-                  )
-                  .replace('is_published', 'secondProjects.isPublished')
-                  .replace(':academicYearId', ':academicYearId')
-                  .replace(':projectBatch', ':projectBatch')
-                  .replace(':educationalSystemId', ':educationalSystemId'),
-              )
-              .join(' AND ') +
-            ' AND secondProjects.isSecondVisitingLecturer = true'
-          : 'secondProjects.isSecondVisitingLecturer = true';
-
-      const lecturersWithProjects = await this.visitingLecturerRepository
-        .createQueryBuilder('lecturer')
-        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment')
-        .leftJoinAndSelect(
-          'lecturer.firstVisitingProjects',
-          'firstProjects',
-          firstProjectsCondition,
-        )
-        .leftJoinAndSelect(
-          'firstProjects.educationalSystem',
-          'firstEducationalSystem',
-        )
-        .leftJoinAndSelect('firstProjects.academicYear', 'firstAcademicYear')
-        .leftJoinAndSelect(
-          'lecturer.secondVisitingProjects',
-          'secondProjects',
-          secondProjectsCondition,
-        )
-        .leftJoinAndSelect(
-          'secondProjects.educationalSystem',
-          'secondEducationalSystem',
-        )
-        .leftJoinAndSelect('secondProjects.academicYear', 'secondAcademicYear')
-        .leftJoinAndSelect('lecturer.academicCredential', 'academicCredential')
-        .where('lecturer.id IN (:...lecturerIds)', { lecturerIds })
-        .setParameters(whereParams)
-        .getMany();
-
-      // Map với calculated fields và sort theo thứ tự ban đầu
-      const lecturersMap = new Map(lecturersWithProjects.map((l) => [l.id, l]));
-      const calculatedFieldsMap = new Map(
-        paginatedResults.raw.map((raw, idx) => [
-          paginatedResults.entities[idx].id,
-          {
-            totalStandardHours: Number(raw.total_standard_hours) || 0,
-            totalStandardHoursInYear:
-              Number(raw.total_standard_hours_in_year) || 0,
-          },
-        ]),
-      );
-
-      const finalData = lecturerIds
-        .map((id) => {
-          const lecturer = lecturersMap.get(id);
-          const calculatedFields = calculatedFieldsMap.get(id);
-
-          if (!lecturer || !calculatedFields) return null;
-
-          return this.mapExpectedProjectContract(lecturer, calculatedFields);
-        })
-        .filter((item) => item !== null);
+      const [totalLecturers, paginatedResults] = await Promise.all([
+        builder.clone().getCount(),
+        builder.offset(skip).limit(limit).getRawMany(),
+      ]);
 
       return {
-        data: finalData,
+        data: paginatedResults,
         meta: {
           total: totalLecturers,
           page,
           limit,
           totalPages: Math.ceil(totalLecturers / limit),
-          totalStandardHoursAllLecturers,
         },
       };
     } catch (error) {
@@ -1888,322 +1286,30 @@ export class ProjectService {
       const { page = 1, limit = 10, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      // Build base query
-      const baseQuery = this.visitingLecturerRepository
-        .createQueryBuilder('lecturer')
-        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment');
-
-      // Apply base filters
-      if (search) {
-        baseQuery.andWhere('lecturer.full_name ILIKE :search', {
-          search: `%${search}%`,
-        });
-      }
-      if (filters.visitingLecturerId) {
-        baseQuery.andWhere('lecturer.id = :visitingLecturerId', {
-          visitingLecturerId: filters.visitingLecturerId,
-        });
-      }
-      if (filters.facultyDepartmentId) {
-        baseQuery.andWhere(
-          'lecturer.faculty_department_id = :facultyDepartmentId',
-          {
-            facultyDepartmentId: filters.facultyDepartmentId,
-          },
-        );
-      }
-
-      // Build WHERE conditions cho projects (sử dụng tên column database)
-      const whereParams: any = {};
-      const filterConditions: string[] = [];
-
-      if (filters.academicYearId) {
-        filterConditions.push('academic_year_id = :academicYearId');
-        whereParams.academicYearId = filters.academicYearId;
-      }
-      if (filters.projectBatch) {
-        filterConditions.push('project_batch = :projectBatch');
-        whereParams.projectBatch = filters.projectBatch;
-      }
-      if (filters.educationalSystemId) {
-        filterConditions.push('educational_system_id = :educationalSystemId');
-        whereParams.educationalSystemId = filters.educationalSystemId;
-      }
-
-      const filterWhereClause =
-        filterConditions.length > 0
-          ? `AND ${filterConditions.join(' AND ')}`
-          : '';
-
-      // Build WHERE cho year total (không có projectBatch)
-      const yearFilterConditions: string[] = ['is_published = true'];
-      if (filters.academicYearId) {
-        yearFilterConditions.push('academic_year_id = :academicYearId');
-      }
-      if (filters.educationalSystemId) {
-        yearFilterConditions.push(
-          'educational_system_id = :educationalSystemId',
-        );
-      }
-      const yearFilterWhereClause =
-        yearFilterConditions.length > 0
-          ? `AND ${yearFilterConditions.join(' AND ')}`
-          : '';
-
-      // Điều kiện lecturer phải có ít nhất 1 project match filter
-      baseQuery.andWhere(
-        `(EXISTS (
-          SELECT 1 FROM tbl_projects p1 
-          WHERE p1.first_visiting_lecturer_id = lecturer.id 
-          AND p1.is_first_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ) OR EXISTS (
-          SELECT 1 FROM tbl_projects p2 
-          WHERE p2.second_visiting_lecturer_id = lecturer.id 
-          AND p2.is_second_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ))`,
-        whereParams,
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(
+        this.dataSource,
+        filters,
       );
 
-      // Subquery để tính tổng số tiết theo filter
-      const totalStandardHoursSubquery = `(
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es1.tuitions = '${Tuitions.GraduateSchool}' THEN
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 35 * 0.6
-                  ELSE 35
-                END
-              ELSE
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 25 * 0.6
-                  ELSE 25
-                END
-            END
-          )
-          FROM tbl_projects p1
-          LEFT JOIN tbl_educational_systems es1 ON es1.id = p1.educational_system_id
-          WHERE p1.first_visiting_lecturer_id = lecturer.id
-          AND p1.is_first_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ), 0) +
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es2.tuitions = '${Tuitions.GraduateSchool}' THEN 35 * 0.4
-              ELSE 25 * 0.4
-            END
-          )
-          FROM tbl_projects p2
-          LEFT JOIN tbl_educational_systems es2 ON es2.id = p2.educational_system_id
-          WHERE p2.second_visiting_lecturer_id = lecturer.id
-          AND p2.is_second_visiting_lecturer = true
-          ${filterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ), 0)
-      )`;
+      const builder = newQueryBuilder
+        .withMinOneProject()
+        .withTotalProjectHours()
+        .withTotalStandardHoursInYear()
+        .withProjectsGroupByEducationalSystem()
+        .build();
 
-      // Subquery để tính tổng số tiết cả năm
-      const totalStandardHoursInYearSubquery = `(
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es1.tuitions = '${Tuitions.GraduateSchool}' THEN
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 35 * 0.6
-                  ELSE 35
-                END
-              ELSE
-                CASE 
-                  WHEN (p1.second_visiting_lecturer_id IS NOT NULL OR p1.second_lecturer_id IS NOT NULL) 
-                  THEN 25 * 0.6
-                  ELSE 25
-                END
-            END
-          )
-          FROM tbl_projects p1
-          LEFT JOIN tbl_educational_systems es1 ON es1.id = p1.educational_system_id
-          WHERE p1.first_visiting_lecturer_id = lecturer.id
-          AND p1.is_first_visiting_lecturer = true
-          ${yearFilterWhereClause.replace(/(\w+) =/g, 'p1.$1 =')}
-        ), 0) +
-        COALESCE((
-          SELECT SUM(
-            CASE 
-              WHEN es2.tuitions = '${Tuitions.GraduateSchool}' THEN 35 * 0.4
-              ELSE 25 * 0.4
-            END
-          )
-          FROM tbl_projects p2
-          LEFT JOIN tbl_educational_systems es2 ON es2.id = p2.educational_system_id
-          WHERE p2.second_visiting_lecturer_id = lecturer.id
-          AND p2.is_second_visiting_lecturer = true
-          ${yearFilterWhereClause.replace(/(\w+) =/g, 'p2.$1 =')}
-        ), 0)
-      )`;
-
-      const totalStandardHoursQuery = baseQuery.clone();
-
-      // Add calculated fields
-      baseQuery
-        .addSelect(totalStandardHoursSubquery, 'total_standard_hours')
-        .addSelect(
-          totalStandardHoursInYearSubquery,
-          'total_standard_hours_in_year',
-        )
-        .orderBy('total_standard_hours_in_year', 'DESC');
-
-      // Clone query để count
-      const countQuery = baseQuery.clone();
-      const totalLecturers = await countQuery.getCount();
-
-      // Get paginated IDs
-      const paginatedResults = await baseQuery
-        .skip(skip)
-        .take(limit)
-        .getRawAndEntities();
-
-      if (paginatedResults.entities.length === 0) {
-        return {
-          data: [],
-          meta: {
-            total: 0,
-            page,
-            limit,
-            totalPages: 0,
-            totalStandardHoursAllLecturers: 0,
-          },
-        };
-      }
-
-      const allLecturersRaw = await totalStandardHoursQuery
-        .select(totalStandardHoursSubquery, 'total_standard_hours')
-        .getRawMany();
-
-      const totalStandardHoursAllLecturers = allLecturersRaw.reduce(
-        (sum, row) => sum + (Number(row.total_standard_hours) || 0),
-        0,
-      );
-
-      const lecturerIds = paginatedResults.entities.map((l) => l.id);
-
-      // Query để lấy chi tiết projects với LEFT JOIN và WHERE
-      const firstProjectsCondition =
-        filterConditions.length > 0
-          ? filterConditions
-              .map((c) =>
-                c
-                  .replace('academic_year_id', 'firstProjects.academicYearId')
-                  .replace('project_batch', 'firstProjects.projectBatch')
-                  .replace(
-                    'educational_system_id',
-                    'firstProjects.educationalSystemId',
-                  )
-                  .replace('is_published', 'firstProjects.isPublished')
-                  .replace(':academicYearId', ':academicYearId')
-                  .replace(':projectBatch', ':projectBatch')
-                  .replace(':educationalSystemId', ':educationalSystemId'),
-              )
-              .join(' AND ') +
-            ' AND firstProjects.isFirstVisitingLecturer = true'
-          : 'firstProjects.isFirstVisitingLecturer = true';
-
-      const secondProjectsCondition =
-        filterConditions.length > 0
-          ? filterConditions
-              .map((c) =>
-                c
-                  .replace('academic_year_id', 'secondProjects.academicYearId')
-                  .replace('project_batch', 'secondProjects.projectBatch')
-                  .replace(
-                    'educational_system_id',
-                    'secondProjects.educationalSystemId',
-                  )
-                  .replace('is_published', 'secondProjects.isPublished')
-                  .replace(':academicYearId', ':academicYearId')
-                  .replace(':projectBatch', ':projectBatch')
-                  .replace(':educationalSystemId', ':educationalSystemId'),
-              )
-              .join(' AND ') +
-            ' AND secondProjects.isSecondVisitingLecturer = true'
-          : 'secondProjects.isSecondVisitingLecturer = true';
-
-      const lecturersWithProjects = await this.visitingLecturerRepository
-        .createQueryBuilder('lecturer')
-        .leftJoinAndSelect('lecturer.facultyDepartment', 'facultyDepartment')
-        .leftJoinAndSelect(
-          'lecturer.firstVisitingProjects',
-          'firstProjects',
-          firstProjectsCondition,
-        )
-        .leftJoinAndSelect(
-          'firstProjects.educationalSystem',
-          'firstEducationalSystem',
-        )
-        .leftJoinAndSelect('firstProjects.academicYear', 'firstAcademicYear')
-        .leftJoinAndSelect(
-          'lecturer.secondVisitingProjects',
-          'secondProjects',
-          secondProjectsCondition,
-        )
-        .leftJoinAndSelect(
-          'secondProjects.educationalSystem',
-          'secondEducationalSystem',
-        )
-        .leftJoinAndSelect('secondProjects.academicYear', 'secondAcademicYear')
-        .leftJoinAndSelect('lecturer.academicCredential', 'academicCredential')
-        .where('lecturer.id IN (:...lecturerIds)', { lecturerIds })
-        .setParameters(whereParams)
-        .getMany();
-
-      // Query riêng để lấy LectureInvitationMoney
-      const lectureInvitationMoneys =
-        await this.lectureInvitationMoneyRepository
-          .createQueryBuilder('money')
-          .leftJoinAndSelect('money.educationalSystem', 'educationalSystem')
-          .leftJoinAndSelect('money.academicCredential', 'academicCredential')
-          .getMany();
-
-      // Map với calculated fields và sort theo thứ tự ban đầu
-      const lecturersMap = new Map(lecturersWithProjects.map((l) => [l.id, l]));
-      const calculatedFieldsMap = new Map(
-        paginatedResults.raw.map((raw, idx) => [
-          paginatedResults.entities[idx].id,
-          {
-            totalStandardHours: Number(raw.total_standard_hours) || 0,
-            totalStandardHoursInYear:
-              Number(raw.total_standard_hours_in_year) || 0,
-          },
-        ]),
-      );
-
-      const finalData = lecturerIds
-        .map((id) => {
-          const lecturer = lecturersMap.get(id);
-          const calculatedFields = calculatedFieldsMap.get(id);
-
-          if (!lecturer || !calculatedFields) return null;
-
-          return this.mapProjectContractToApprove(
-            lecturer,
-            calculatedFields,
-            lectureInvitationMoneys,
-          );
-        })
-        .filter((item) => item !== null);
+      const [totalLecturers, paginatedResults] = await Promise.all([
+        builder.clone().getCount(),
+        builder.offset(skip).limit(limit).getRawMany(),
+      ]);
 
       return {
-        data: finalData,
+        data: paginatedResults,
         meta: {
           total: totalLecturers,
           page,
           limit,
           totalPages: Math.ceil(totalLecturers / limit),
-          totalStandardHoursAllLecturers,
         },
       };
     } catch (error) {
@@ -2968,5 +2074,14 @@ export class ProjectService {
 
     // Filter out null educational system IDs
     return results.filter((r: any) => r.educationalSystemId != null);
+  }
+
+  private prefixFilterConditions(conditions: string, alias: string): string {
+    if (!conditions) return conditions;
+    // dùng replacement function để giữ tên cột và operator ( '=' hoặc 'IN' )
+    return conditions.replace(
+      /(\w+)\s*(=|IN)/g,
+      (_m, col, op) => `${alias}.${col} ${op}`,
+    );
   }
 }

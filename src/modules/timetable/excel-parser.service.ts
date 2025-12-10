@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { formatDate } from 'src/shared/utils/utils';
 import * as XLSX from 'xlsx';
 import { TimetableUploadDataDto } from './timetable.dto';
 @Injectable()
@@ -320,15 +321,8 @@ export class ExcelParserService {
     if (startDates.length && endDates.length) {
       const minDate = new Date(Math.min(...startDates.map((d) => d.getTime())));
       const maxDate = new Date(Math.max(...endDates.map((d) => d.getTime())));
-      course.startDate = this.formatDate(minDate);
-      course.endDate = this.formatDate(maxDate);
+      course.startDate = formatDate(minDate);
+      course.endDate = formatDate(maxDate);
     }
-  }
-
-  private formatDate(date: Date): string {
-    const d = date.getDate().toString().padStart(2, '0');
-    const m = (date.getMonth() + 1).toString().padStart(2, '0');
-    const y = date.getFullYear();
-    return `${y}-${m}-${d}`;
   }
 }

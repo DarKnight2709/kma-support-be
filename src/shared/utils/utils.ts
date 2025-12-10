@@ -622,3 +622,171 @@ export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
 
   return KyHoc.KI_2_2;
 }
+
+export function numberToVietnameseWords(num: number): string {
+  try {
+    if (num === 0) return 'Không đồng';
+
+    const units = [
+      '',
+      'một',
+      'hai',
+      'ba',
+      'bốn',
+      'năm',
+      'sáu',
+      'bảy',
+      'tám',
+      'chín',
+    ];
+    const tens = [
+      '',
+      'mười',
+      'hai mươi',
+      'ba mươi',
+      'bốn mươi',
+      'năm mươi',
+      'sáu mươi',
+      'bảy mươi',
+      'tám mươi',
+      'chín mươi',
+    ];
+    const scales = ['', 'nghìn', 'triệu', 'tỷ'];
+
+    const readGroup = (n: number): string => {
+      let result = '';
+      const hundred = Math.floor(n / 100);
+      const ten = Math.floor((n % 100) / 10);
+      const unit = n % 10;
+
+      if (hundred > 0) {
+        result += units[hundred] + ' trăm';
+        if (ten === 0 && unit > 0) result += ' lẻ';
+      }
+
+      if (ten > 1) {
+        result += (result ? ' ' : '') + tens[ten];
+        if (unit === 1) result += ' mốt';
+        else if (unit === 5 && ten > 0) result += ' lăm';
+        else if (unit > 0) result += ' ' + units[unit];
+      } else if (ten === 1) {
+        result += (result ? ' ' : '') + 'mười';
+        if (unit === 5) result += ' lăm';
+        else if (unit > 0) result += ' ' + units[unit];
+      } else if (unit > 0) {
+        result += (result ? ' ' : '') + units[unit];
+      }
+
+      return result.trim();
+    };
+
+    let result = '';
+    let scaleIndex = 0;
+    let absNum = Math.abs(Math.floor(num));
+
+    while (absNum > 0) {
+      const group = absNum % 1000;
+      if (group > 0) {
+        const groupText = readGroup(group);
+        const scale = scales[scaleIndex] || '';
+        result =
+          groupText + (scale ? ' ' + scale : '') + (result ? ' ' + result : '');
+      }
+      absNum = Math.floor(absNum / 1000);
+      scaleIndex++;
+    }
+
+    result = result.charAt(0).toUpperCase() + result.slice(1);
+    return result + ' đồng';
+  } catch (error) {
+    console.error('Error converting number to Vietnamese words:', error);
+    return 'Không xác định';
+  }
+}
+
+export function formatDate(date: Date | null | undefined): string {
+  if (!date) return '';
+  try {
+    const dateObj = new Date(date);
+    return dateObj.toLocaleDateString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  } catch (error) {
+    console.error('Error formatting date:', error);
+    return '';
+  }
+}
+
+/**
+ * Format số hợp đồng với cấu trúc: {ký_tự_trước}{số_3_chữ_số}{ký_tự_sau}
+ * VD: "ABC" + 5 + "XYZ" => "ABC005XYZ"
+ */
+export function formatContractNumber(
+  firstCharacter: string | undefined,
+  number: number | undefined,
+  lastCharacter: string | undefined,
+): string {
+  if (!number) return '';
+
+  const prefix = firstCharacter || '';
+  const numStr = String(number).padStart(3, '0');
+  const suffix = lastCharacter || '';
+
+  return `${prefix}${numStr}${suffix}`;
+}
+
+export function sanitizeFilename(name: string): string {
+  try {
+    return name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  } catch (error) {
+    console.error('Error sanitizing filename:', error);
+    return '';
+  }
+}
+
+export function formatMoney(amount: number): string {
+  if (Number.isNaN(amount)) return new Intl.NumberFormat('vi-VN').format(0);
+  return new Intl.NumberFormat('vi-VN').format(Number(amount));
+}
+
+export function getGenderTitle(gender: string): string {
+  if (gender.toLowerCase() === 'male') return 'Ông';
+  if (gender.toLowerCase() === 'female') return 'Bà';
+  return 'Ông/Bà';
+}
+
+export function cleanBankText(text?: string): string {
+  if (!text || typeof text !== 'string') return '';
+
+  return (
+    text
+      .trim()
+      // xoá tiền tố "Ngân hàng", "NH", "Ngân Hàng:", ...
+      .replace(/^(ngân hàng|nh)\b[\s:–—-]*/iu, '')
+      // xoá tiền tố "Chi nhánh", "CN", "Chi nhánh:", ...
+      .replace(/^(chi nhánh|cn)\b[\s:–—-]*/iu, '')
+      // xoá các khoảng trắng / gạch / dấu : thừa ở đầu hoặc cuối
+      .replace(/^[\s:–—-]+|[\s:–—-]+$/gu, '')
+      // xoá spacing thừa còn lại
+      .trim()
+  );
+}
+
+export function cleanBankNameAndBranch(bankName?: string, bankBranch?: string) {
+  const cleanName = cleanBankText(bankName);
+  const cleanBranch = cleanBankText(bankBranch);
+
+  // Nếu 1 trong 2 rỗng — chỉ trả về cái có giá trị
+  if (!cleanName) return `Ngân hàng: ${cleanBranch}`;
+  if (!cleanBranch) return `Chi nhánh: ${cleanName}`;
+
+  return `Ngân hàng: ${cleanName} - Chi nhánh: ${cleanBranch}`;
+}
