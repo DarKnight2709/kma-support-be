@@ -7,6 +7,7 @@ import {
   JoinTable,
   ManyToMany,
   ManyToOne,
+  OneToMany,
 } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { Gender } from '../../shared/enums/gender.enum';
@@ -14,7 +15,9 @@ import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { ExemptionPercentageEntity } from './exemption-percentage.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { ProjectEntity } from './project.entity';
 import { RoleEntity } from './role.entity';
+import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
 
 @Entity('tbl_users')
@@ -259,6 +262,18 @@ export class UserEntity extends AuditableEntity {
   @ManyToOne(() => SubjectEntity)
   @JoinColumn({ name: 'subject_id' })
   subject: SubjectEntity;
+
+  @OneToMany(() => StandardEntity, (standard) => standard.firstLecturer)
+  firstLecturerStandards: StandardEntity[];
+
+  @OneToMany(() => StandardEntity, (standard) => standard.secondLecturer)
+  secondLecturerStandards: StandardEntity[];
+
+  @OneToMany(() => ProjectEntity, (project) => project.firstLecturer)
+  firstLecturerProjects: ProjectEntity[];
+
+  @OneToMany(() => ProjectEntity, (project) => project.secondLecturer)
+  secondLecturerProjects: ProjectEntity[];
 
   @ApiHideProperty()
   @Exclude()

@@ -1,0 +1,67 @@
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  Tree,
+  TreeChildren,
+  TreeParent,
+} from 'typeorm';
+import { AuditableEntity } from '../base/auditable.entity';
+
+@Entity('tbl_scientific_research_types')
+@Tree('closure-table')
+export class ScientificResearchTypesEntity extends AuditableEntity {
+  @Column({
+    name: 'name',
+    type: 'text',
+    comment: 'Tên loại nghiên cứu khoa học',
+  })
+  name!: string;
+
+  @Column({
+    name: 'with_faculty_department',
+    type: 'boolean',
+    default: false,
+    comment: 'Loại nghiên cứu khoa học có liên quan đến khoa/phòng ban',
+  })
+  withFacultyDepartment: boolean;
+
+  @Column({
+    name: 'divide_equally',
+    type: 'boolean',
+    default: false,
+    comment:
+      'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành tham gia',
+  })
+  divideEqually: boolean;
+
+  @Column({
+    name: 'standard_hours',
+    type: 'decimal',
+    comment: 'Số giờ tiêu chuẩn cho loại nghiên cứu khoa học',
+  })
+  standardHours: number;
+
+  @Column({
+    type: 'int',
+    name: 'level',
+    default: 0,
+    comment: 'Cấp độ của loại nghiên cứu khoa học',
+  })
+  level!: number;
+
+  @Column({
+    type: 'varchar',
+    name: 'parent_id',
+    nullable: true,
+    comment: 'ID của loại nghiên cứu khoa học cha',
+  })
+  parentId?: string | null;
+
+  @TreeChildren({ cascade: true })
+  children: ScientificResearchTypesEntity[];
+
+  @TreeParent({ onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'parent_id' })
+  parent!: ScientificResearchTypesEntity | null;
+}

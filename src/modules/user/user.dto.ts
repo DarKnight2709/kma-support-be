@@ -34,7 +34,6 @@ export class CreateUserDto {
   @IsNotEmpty()
   username: string;
 
-
   @ApiProperty({
     description: 'Mật khẩu',
     example: 'password123',
@@ -611,6 +610,15 @@ export class UpdateUserDto {
   @IsOptional()
   @IsUUID('4', { each: true })
   roleIds?: string[];
+}
+
+export class PreviewUserCodeDto {
+  @ApiProperty({
+    description: 'ID phòng ban/khoa',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  facultyDepartmentId: string;
 }
 
 export class QueryUserDto {

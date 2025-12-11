@@ -8,6 +8,14 @@ export class DefaultSettingDto {
   @IsUUID()
   academicYearId: string;
 
+  @ApiProperty({ description: 'ID hệ đào tạo mặc định' })
+  @IsUUID()
+  educationalSystemId: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo đồ án mặc định' })
+  @IsUUID()
+  educationalSystemProjectId: string;
+
   @ApiProperty({ description: 'Kỳ học mặc định' })
   @IsEnum(KyHoc)
   semester: KyHoc;

@@ -15,6 +15,7 @@ import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
+import { ProjectStandardHoursDto } from './dto/StandardLectureHoursDto';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
 
@@ -38,10 +39,11 @@ export class SettingsController {
     summary: 'Cập nhật cấu hình số tiết định mức (tạo mới nếu chưa có)',
   })
   @HttpCode(HttpStatus.OK)
-  update(@Body() standardLectureHoursDto: StandardLectureHoursDto) {
-    this.settingsHelperService.setStandardNumberOfPeriods(
+  async update(@Body() standardLectureHoursDto: StandardLectureHoursDto) {
+    await this.settingsHelperService.setStandardNumberOfPeriods(
       standardLectureHoursDto,
     );
+    return standardLectureHoursDto;
   }
 
   @Get('crowded-class-coefficient')
@@ -56,10 +58,10 @@ export class SettingsController {
     summary: 'Cập nhật cấu hình hệ số lớp đông (tạo mới nếu chưa có)',
   })
   @HttpCode(HttpStatus.OK)
-  updateCrowdedClassCoefficient(
+  async updateCrowdedClassCoefficient(
     @Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto,
   ) {
-    this.settingsHelperService.setCrowdedClassCoefficient(
+    await this.settingsHelperService.setCrowdedClassCoefficient(
       crowdedClassCoefficientDto.coefficients,
     );
     return crowdedClassCoefficientDto.coefficients;
@@ -78,10 +80,12 @@ export class SettingsController {
       'Cập nhật cấu hình hệ số ngoài giờ giảng dạy (tạo mới nếu chưa có)',
   })
   @HttpCode(HttpStatus.OK)
-  updateOvertimeCoefficient(
+  async updateOvertimeCoefficient(
     @Body() overtimeCoefficientDto: OvertimeCoefficientDto,
   ) {
-    this.settingsHelperService.setOvertimeCoefficient(overtimeCoefficientDto);
+    await this.settingsHelperService.setOvertimeCoefficient(
+      overtimeCoefficientDto,
+    );
     return overtimeCoefficientDto;
   }
 
@@ -103,9 +107,41 @@ export class SettingsController {
     summary: 'Cập nhật cấu hình mặc định cho năm học và kỳ học',
   })
   @HttpCode(HttpStatus.OK)
-  updateDefaultSetting(@Body() defaultSettingDto: DefaultSettingDto) {
-    this.settingsHelperService.setDefaultSetting(defaultSettingDto);
+  async updateDefaultSetting(@Body() defaultSettingDto: DefaultSettingDto) {
+    await this.settingsHelperService.setDefaultSetting(defaultSettingDto);
     return defaultSettingDto;
+  }
+
+  /**
+   * Lấy cấu hình mặc định cho số tiết định mức của đồ án
+   */
+  @Get('project-standard-hours')
+  @ApiOperation({
+    summary: 'Lấy cấu hình mặc định cho số tiết định mức của đồ án',
+  })
+  getProjectStandardHours() {
+    return this.settingsHelperService.getProjectStandardHours();
+  }
+
+  /**
+   * Cập nhật cấu hình mặc định cho số tiết định mức của đồ án
+   */
+  @Put('project-standard-hours')
+  @ApiOperation({
+    summary: 'Cập nhật cấu hình mặc định cho số tiết định mức của đồ án',
+  })
+  @HttpCode(HttpStatus.OK)
+  async updateProjectStandardHours(
+    @Body() projectStandardHoursDto: ProjectStandardHoursDto,
+  ): Promise<ProjectStandardHoursDto['data']> {
+    console.log(
+      '🚀 ~ SettingsController ~ updateProjectStandardHours ~ projectStandardHoursDto:',
+      projectStandardHoursDto,
+    );
+    await this.settingsHelperService.setProjectStandardHours(
+      projectStandardHoursDto.data,
+    );
+    return projectStandardHoursDto.data;
   }
 
   /**

@@ -27,7 +27,6 @@ export class CreateVisitingLecturerDto {
   @IsNotEmpty()
   fullName: string;
 
-
   @ApiProperty({
     description: 'Giới tính',
     enum: Gender,
@@ -333,11 +332,10 @@ export class QueryVisitingLecturerStatsDto {
   @ApiProperty({
     description: 'ID năm học',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
+    required: true,
   })
-  @IsOptional()
   @IsUUID()
-  academicYearId?: string;
+  academicYearId: string;
 
   @ApiProperty({
     description: 'ID hệ đào tạo',
@@ -550,9 +548,148 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
   search?: string;
 }
 
-export class ExpectedContractDto extends QueryVisitingLecturerStatsWithPaginationDto {}
+export class ExpectedContractDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
 
-export class ContractToApproveDto extends ExpectedContractDto {}
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  academicYearId: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+    required: true,
+  })
+  @IsUUID()
+  educationalSystemId: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  semester: KyHoc;
+
+  @ApiProperty({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiProperty({
+    description: 'Trang hiện tại',
+    example: 1,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiProperty({
+    description: 'Số bản ghi trên mỗi trang',
+    example: 10,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 10;
+
+  @ApiProperty({
+    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}
+
+export class ContractToApproveDto {
+  @ApiProperty({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  academicYearId: string;
+
+  @ApiProperty({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  semester: KyHoc;
+
+  @ApiProperty({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiProperty({
+    description: 'Trang hiện tại',
+    example: 1,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiProperty({
+    description: 'Số bản ghi trên mỗi trang',
+    example: 10,
+    required: false,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 10;
+
+  @ApiProperty({
+    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}
 
 export class PreviewContractDto {
   @ApiProperty({
@@ -645,7 +782,6 @@ export class UpdateVisitingLecturerDto {
   @IsString()
   @IsNotEmpty()
   fullName?: string;
-
 
   @ApiProperty({
     description: 'Giới tính',
@@ -1220,6 +1356,15 @@ export class QueryVisitingLecturerDeletedDto {
     return val;
   })
   academyApproved?: boolean;
+}
+
+export class PreviewVisitingLecturerCodeDto {
+  @ApiProperty({
+    description: 'ID phòng ban/khoa',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  facultyDepartmentId: string;
 }
 
 export class VisitingLecturerParamDto {

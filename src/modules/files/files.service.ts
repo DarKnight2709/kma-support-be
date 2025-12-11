@@ -10,6 +10,7 @@ import * as sharp from 'sharp';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
+import { sanitizeFilename } from 'src/shared/utils/utils';
 import { UserService } from '../user/user.service';
 import {
   FileUploadResponseDto,
@@ -92,24 +93,8 @@ export class FilesService {
       .replace('T', '-');
     const randomSuffix = Math.random().toString(36).substring(2, 8);
     const extension = originalName.split('.').pop();
-    const filename = `${this.sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
+    const filename = `${sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
     return `${folderPath}/${filename}`;
-  }
-
-  private sanitizeFilename(name: string): string {
-    try {
-      return name
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // bỏ dấu tiếng Việt
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'D')
-        .replace(/[^a-zA-Z0-9]+/g, '-') // giữ nguyên chữ hoa chữ thường
-        .replace(/^-+|-+$/g, '') // bỏ dấu - ở đầu/cuối
-        .trim();
-    } catch (error) {
-      console.error('Error sanitizing filename:', error);
-      return '';
-    }
   }
 
   private isImageFile(mimeType: string): boolean {
@@ -234,7 +219,7 @@ export class FilesService {
       fileBuffer,
       fileName,
       mimeType,
-      this.sanitizeFilename(originalName),
+      sanitizeFilename(originalName),
     );
 
     return {

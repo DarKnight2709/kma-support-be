@@ -23,6 +23,7 @@ import {
 } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
+import { sanitizeFilename } from 'src/shared/utils/utils';
 import { WordFileValidator } from '../standard/word-file.validator';
 import {
   ContractToApproveDto,
@@ -53,7 +54,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.getExpectedContract(
+    return this.contractService.getExpectedContractRefactored(
       queryDto,
       permission,
       isAdmin,
@@ -67,7 +68,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.getContractToApprove(
+    return this.contractService.getContractToApproveRefactored(
       queryDto,
       permission,
       isAdmin,
@@ -208,7 +209,7 @@ export class ContractController {
       semester,
       facultyDepartment,
       educationalSystem,
-    } = await this.contractFormService.generateContractsZip(
+    } = await this.contractFormService.generateContractsZipRefactored(
       queryDto,
       permission,
       isAdmin,
@@ -220,7 +221,7 @@ export class ContractController {
 
     // Tạo tên file zip
     const fileName =
-      this.contractFormService.sanitizeFilename(
+      sanitizeFilename(
         `HopDong_GiangDay_${semester}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
       ) + '.zip';
 

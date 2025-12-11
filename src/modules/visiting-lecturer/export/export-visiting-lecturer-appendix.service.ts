@@ -5,47 +5,38 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import {
-  ContractNumberEntity,
-  ContractNumberType,
-} from 'src/database/entities/contract-number.entity';
-import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { StandardEntity } from 'src/database/entities/standard.entity';
+import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { DataSource, FindOptionsWhere, In, IsNull, Not } from 'typeorm';
+import {
+  formatContractNumber,
+  formatDate,
+  numberToVietnameseWords,
+  sanitizeFilename,
+} from 'src/shared/utils/utils';
+import { DataSource } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
-interface LecturerContractData {
+interface LecturerData {
   stt: number;
   lecturerName: string;
-  subject: string;
+  courseName: string;
   className: string;
-  hours: number;
-  startDate: string;
-  endDate: string;
-  studentCount: number;
-  location: string;
+  startDate: string; // dạng dd/MM/yyyy
+  endDate: string; // dạng dd/MM/yyyy
+  currentAddress: string;
   standardHours: number;
-  crowdCoefficient: number;
-  overtimeCoefficient: number;
-  payment: number;
-  tax: number;
-  total: number;
   academicTitle: string;
   salaryCoefficient: number;
   hourlyRate: number;
-  contractNumber?: number;
-  liquidationNumber?: number;
-  contractFirstCharacter?: string;
-  contractLastCharacter?: string;
-  liquidationFirstCharacter?: string;
-  liquidationLastCharacter?: string;
+  totalMoney: number;
+  taxAmount: number;
+  netAmount: number;
+  contractNumber: string;
+  liquidationNumber: string;
 }
 
 @Injectable()
 export class ExportVisitingLecturerAppendixService {
-  private readonly HOURLY_RATE = 100000;
-  private readonly TAX_RATE = 0.1;
   private readonly SHEET_NAME_MAX_LENGTH = 31;
   private readonly FILENAME_MAX_LENGTH = 50;
 
@@ -87,14 +78,60 @@ export class ExportVisitingLecturerAppendixService {
     }
 
     try {
-      const standards = await this.getStandardsData(dto, permission, isAdmin);
-      this.validateStandards(standards);
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(
+        this.dataSource,
+        {
+          ...dto,
+          facultyDepartmentId: dto.facultyDepartmentId
+            ? dto.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+          withContractNumber: true,
+        },
+      );
 
-      const lecturerGroups = this.groupByLecturer(standards);
-      const workbook = this.createWorkbook(lecturerGroups, dto);
+      const builder = newQueryBuilder
+        .withStandards()
+        .withMinOneStandard()
+        .withTotalStandardHours()
+        .build();
+
+      const res = await builder.getRawMany();
+
+      if (!res || !res.length) {
+        throw new NotFoundException(
+          'Không có hồ sơ giảng viên mời hợp lệ để xuất',
+        );
+      }
+
+      const transformedData = this.transformLecturerData(res);
+
+      const workbook = this.createWorkbook(transformedData, dto);
 
       const buffer = await workbook.xlsx.writeBuffer();
-      const filename = this.generateFilename(dto, standards);
+      const filename = this.generateFilename(dto, {
+        academicYearCode:
+          res[0].firstVisitingStandards[0].academicYear?.yearCode ||
+          res[0].secondVisitingStandards[0].academicYear?.yearCode,
+        semester: dto.semester,
+        educationalSystem: {
+          educationLevels:
+            res[0].firstVisitingStandards[0].educationalSystem
+              ?.educationLevels ||
+            res[0].secondVisitingStandards[0].educationalSystem
+              ?.educationLevels,
+          tuitions:
+            res[0].firstVisitingStandards[0].educationalSystem?.tuitions ||
+            res[0].secondVisitingStandards[0].educationalSystem?.tuitions,
+        },
+        facultyDepartment: {
+          name:
+            res[0].firstVisitingStandards[0].facultyDepartment?.name ||
+            res[0].secondVisitingStandards[0].facultyDepartment?.name,
+        },
+        lecturerName: res[0].fullName,
+      });
 
       return { buffer: Buffer.from(buffer), filename };
     } catch (error) {
@@ -107,8 +144,69 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
+  private transformLecturerData(lecturer: any[]) {
+    const result = new Map<string, LecturerData[]>();
+    lecturer.forEach((item) => {
+      const sheetName = item.fullName;
+
+      if (!result.has(sheetName)) {
+        result.set(sheetName, []);
+      }
+
+      // Gom cả firstVisitingStandards và secondVisitingStandards
+      const allStandards = [
+        ...(item.firstVisitingStandards || []),
+        ...(item.secondVisitingStandards || []),
+      ];
+
+      const isSkipTax =
+        Number(allStandards[0].educationalSystem?.money) *
+          Number(item.totalStandardHours) <=
+        2000000;
+
+      allStandards.forEach((standard, index) => {
+        const totalMoney =
+          Number(standard.educationalSystem?.money) *
+          Number(standard.standardHours);
+        const taxAmount = isSkipTax ? 0 : totalMoney * 0.1;
+        const netAmount = isSkipTax ? totalMoney : totalMoney - taxAmount || 0;
+
+        const lecturerData: LecturerData = {
+          stt: index + 1, // Số thứ tự
+          lecturerName: item.fullName, // Họ và tên giảng viên
+          courseName: standard.course.courseName, // Tên học phần
+          className: this.extractClassCode(standard.className), // Tên lớp
+          startDate: formatDate(standard.startDate), // Ngày bắt đầu
+          endDate: formatDate(standard.endDate), // Ngày kết thúc
+          currentAddress: item.currentAddress, // Địa chỉ hiện tại
+          standardHours: standard.standardHours, // Số tiết quy chuẩn
+          academicTitle: item.academicCredential?.name || '', // Học vị
+          salaryCoefficient: item.salaryCoefficient, // Hệ số lương
+          hourlyRate: standard.educationalSystem?.money || '0', // Mức thanh toán (Tiền mời giảng)
+          totalMoney: totalMoney || 0, // Thành tiền
+          taxAmount: taxAmount || 0, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
+          netAmount: netAmount || 0, // Còn lại
+          contractNumber: formatContractNumber(
+            standard.educationalSystem?.firstCharacter,
+            standard.educationalSystem?.contractNumber,
+            standard.educationalSystem?.lastCharacter,
+          ), // Số hợp đồng
+          liquidationNumber: formatContractNumber(
+            standard.educationalSystem?.firstCharacter,
+            standard.educationalSystem?.liquidationNumber,
+            standard.educationalSystem?.lastCharacter,
+          ), // Số thanh lý
+        };
+
+        result.get(sheetName)!.push(lecturerData);
+      });
+    });
+
+    return result;
+  }
+
   private createWorkbook(
-    lecturerGroups: Map<string, LecturerContractData[]>,
+    lecturerGroups: Map<string, LecturerData[]>,
     dto: ExportVisitingLecturerAppendixDto,
   ): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
@@ -124,7 +222,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerContractData[]>,
+    lecturerGroups: Map<string, LecturerData[]>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
@@ -142,30 +240,23 @@ export class ExportVisitingLecturerAppendixService {
 
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerContractData[]>,
+    lecturerGroups: Map<string, LecturerData[]>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
-      const [day, month, year] = contracts[0].startDate.split('/');
-      const contractNumberFormatted = this.formatContractNumber(
-        contracts[0].contractFirstCharacter,
-        contracts[0].contractNumber,
-        contracts[0].contractLastCharacter,
-      );
-      const liquidationNumberFormatted = this.formatContractNumber(
-        contracts[0].liquidationFirstCharacter,
-        contracts[0].liquidationNumber,
-        contracts[0].liquidationLastCharacter,
-      );
+      const startDate = new Date(contracts[0].startDate);
+      const day = String(startDate.getDate()).padStart(2, '0');
+      const month = String(startDate.getMonth() + 1).padStart(2, '0');
+      const year = String(startDate.getFullYear());
 
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contractNumberFormatted}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Hợp đồng số: ${contracts[0].contractNumber}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
         {
           suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${liquidationNumberFormatted}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts[0].liquidationNumber}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
         },
       ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
@@ -185,7 +276,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private setupIndividualLecturerSheet(
     sheet: ExcelJS.Worksheet,
-    contracts: LecturerContractData[],
+    contracts: LecturerData[],
     lecturerName: string,
     title: string,
     dto: ExportVisitingLecturerAppendixDto,
@@ -197,438 +288,6 @@ export class ExportVisitingLecturerAppendixService {
 
     this.addTotalRow(sheet, lastRow + 1, contracts);
     this.addNote(sheet, lastRow + 3, contracts);
-  }
-
-  private async getStandardsData(
-    dto: ExportVisitingLecturerAppendixDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<StandardEntity[]> {
-    try {
-      const whereConditions = this.buildWhereConditions(
-        dto,
-        permission,
-        isAdmin,
-      );
-      const standards = await this.fetchStandards(whereConditions);
-
-      if (!standards?.length) return [];
-
-      // Enrich với invitation money
-      const enrichedStandards = await this.enrichWithInvitationMoney(
-        standards,
-        dto,
-      );
-
-      const result = await this.enrichWithContractNumbers(
-        enrichedStandards,
-        dto,
-      );
-
-      // Enrich với contract numbers
-      return result;
-    } catch (error) {
-      console.error('Error getting standards data:', error);
-      throw new InternalServerErrorException(
-        'Không thể lấy dữ liệu từ database',
-      );
-    }
-  }
-
-  private async enrichWithContractNumbers(
-    standards: StandardEntity[],
-    dto: ExportVisitingLecturerAppendixDto,
-  ): Promise<StandardEntity[]> {
-    const contractNumbers = await this.fetchContractNumbers(
-      dto.semester,
-      dto.educationalSystemId,
-      dto.academicYearId,
-      dto.facultyDepartmentId,
-    );
-
-    const contractNumbersMap = new Map(
-      contractNumbers.map((contract) => {
-        return [contract.visitingLecturerId, contract];
-      }),
-    );
-    return standards.map((standard) => {
-      this.attachContractNumbers(
-        standard.firstVisitingLecturer,
-        contractNumbersMap,
-      );
-      this.attachContractNumbers(
-        standard.secondVisitingLecturer,
-        contractNumbersMap,
-      );
-      return standard;
-    });
-  }
-
-  private async fetchContractNumbers(
-    semester: string,
-    educationalSystemId: string | undefined,
-    academicYearId: string,
-    facultyDepartmentId?: string,
-  ): Promise<ContractNumberEntity[]> {
-    const whereConditions: any = {
-      semester,
-      academicYearId,
-    };
-
-    if (educationalSystemId) {
-      whereConditions.educationalSystemId = educationalSystemId;
-    }
-
-    if (facultyDepartmentId) {
-      whereConditions.facultyDepartmentId = facultyDepartmentId;
-    }
-
-    whereConditions.type = ContractNumberType.INVITATION;
-
-    return this.dataSource.getRepository(ContractNumberEntity).find({
-      where: whereConditions,
-      select: [
-        'id',
-        'contractNumber',
-        'liquidationNumber',
-        'firstCharacter',
-        'lastCharacter',
-        'visitingLecturerId',
-      ],
-    });
-  }
-
-  private attachContractNumbers(
-    lecturer: any,
-    contractNumbersMap: Map<string, ContractNumberEntity>,
-  ): void {
-    if (!lecturer?.facultyDepartment?.id) return;
-
-    const contractNumber = contractNumbersMap.get(lecturer.id);
-    if (contractNumber) {
-      lecturer.contractNumber = contractNumber.contractNumber;
-      lecturer.liquidationNumber = contractNumber.liquidationNumber;
-      lecturer.contractFirstCharacter = contractNumber.firstCharacter || '';
-      lecturer.contractLastCharacter = contractNumber.lastCharacter || '';
-      lecturer.liquidationFirstCharacter = contractNumber.firstCharacter || '';
-      lecturer.liquidationLastCharacter = contractNumber.lastCharacter || '';
-    }
-  }
-
-  private buildWhereConditions(
-    dto: ExportVisitingLecturerAppendixDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): FindOptionsWhere<StandardEntity>[] {
-    const semesterValue = dto.semester;
-    const baseConditions = {
-      isOfficialStandard: true,
-      semester: semesterValue,
-      academicYearId: dto.academicYearId,
-    };
-
-    const firstLecturerCondition: FindOptionsWhere<StandardEntity> = {
-      ...baseConditions,
-      isFirstVisitingLecturer: true,
-      firstVisitingLecturer: { id: Not(IsNull()) },
-      ...(dto.educationalSystemId && {
-        educationalSystemId: dto.educationalSystemId,
-      }),
-      ...(dto.facultyDepartmentId && {
-        firstVisitingLecturer: {
-          facultyDepartmentId: dto.facultyDepartmentId,
-          id: Not(IsNull()),
-        },
-      }),
-      ...(dto.visitingLecturerId && {
-        firstVisitingLecturer: {
-          id: dto.visitingLecturerId,
-        },
-      }),
-    };
-
-    const secondLecturerCondition: FindOptionsWhere<StandardEntity> = {
-      ...baseConditions,
-      isSecondVisitingLecturer: true,
-      secondVisitingLecturer: { id: Not(IsNull()) },
-      ...(dto.educationalSystemId && {
-        educationalSystemId: dto.educationalSystemId,
-      }),
-      ...(dto.facultyDepartmentId && {
-        secondVisitingLecturer: {
-          facultyDepartmentId: dto.facultyDepartmentId,
-          id: Not(IsNull()),
-        },
-      }),
-      ...(dto.visitingLecturerId && {
-        secondVisitingLecturer: {
-          id: dto.visitingLecturerId,
-        },
-      }),
-    };
-
-    if (!isAdmin) {
-      firstLecturerCondition.facultyDepartmentId = !dto.facultyDepartmentId
-        ? In(permission.scope)
-        : dto.facultyDepartmentId;
-      secondLecturerCondition.facultyDepartmentId = !dto.facultyDepartmentId
-        ? In(permission.scope)
-        : dto.facultyDepartmentId;
-    }
-    return [firstLecturerCondition, secondLecturerCondition];
-  }
-
-  private async fetchStandards(
-    whereConditions: FindOptionsWhere<StandardEntity>[],
-  ): Promise<StandardEntity[]> {
-    return this.dataSource.getRepository(StandardEntity).find({
-      where: whereConditions,
-      relations: {
-        firstVisitingLecturer: {
-          academicCredential: true,
-          facultyDepartment: true,
-        },
-        secondVisitingLecturer: {
-          academicCredential: true,
-          facultyDepartment: true,
-        },
-        educationalSystem: true,
-        academicYear: true,
-        facultyDepartment: true,
-        course: true,
-      },
-      select: this.getStandardSelectFields(),
-    });
-  }
-
-  private getStandardSelectFields() {
-    return {
-      id: true,
-      className: true,
-      semester: true,
-      actualHours: true,
-      standardHours: true,
-      crowdClassCoefficient: true,
-      overtimeCoefficient: true,
-      startDate: true,
-      endDate: true,
-      studentCount: true,
-      isFirstVisitingLecturer: true,
-      isSecondVisitingLecturer: true,
-      firstVisitingLecturer: {
-        id: true,
-        fullName: true,
-        salaryCoefficient: true,
-        currentAddress: true,
-        academicCredential: { id: true, name: true },
-        facultyDepartment: { id: true, name: true },
-      },
-      secondVisitingLecturer: {
-        id: true,
-        fullName: true,
-        salaryCoefficient: true,
-        currentAddress: true,
-        academicCredential: { id: true, name: true },
-        facultyDepartment: { id: true, name: true },
-      },
-      academicYear: { id: true, yearCode: true },
-      facultyDepartment: { id: true, name: true },
-      course: { id: true, courseName: true, courseCode: true },
-    };
-  }
-
-  private async enrichWithInvitationMoney(
-    standards: StandardEntity[],
-    dto: ExportVisitingLecturerAppendixDto,
-  ): Promise<StandardEntity[]> {
-    const credentialIds = this.extractCredentialIds(standards);
-    const invitationMoneyRates = await this.fetchInvitationMoneyRates(
-      dto.educationalSystemId,
-      Array.from(credentialIds),
-    );
-
-    const ratesMap = new Map(
-      invitationMoneyRates.map((rate) => [rate.academicCredentialId, rate]),
-    );
-
-    return standards.map((standard) => {
-      const totalHours = parseFloat(String(standard.standardHours || 0)) || 0;
-      // First lecturer: 70% làm tròn nếu có second lecturer, 100% nếu không
-      const firstLecturerHours = standard.isSecondVisitingLecturer
-        ? Math.round(totalHours * 0.7 * 100) / 100
-        : totalHours;
-      // Second lecturer: tổng trừ đi phần first đã làm tròn
-      const secondLecturerHours = standard.isSecondVisitingLecturer
-        ? Math.round((totalHours - firstLecturerHours) * 100) / 100
-        : 0;
-
-      this.attachInvitationMoneyAndHours(
-        standard.firstVisitingLecturer,
-        ratesMap,
-        firstLecturerHours,
-      );
-      this.attachInvitationMoneyAndHours(
-        standard.secondVisitingLecturer,
-        ratesMap,
-        secondLecturerHours,
-      );
-      return standard;
-    });
-  }
-
-  private extractCredentialIds(standards: StandardEntity[]): Set<string> {
-    const credentialIds = new Set<string>();
-
-    standards.forEach((standard) => {
-      const firstCredentialId =
-        standard.firstVisitingLecturer?.academicCredential?.id;
-      const secondCredentialId =
-        standard.secondVisitingLecturer?.academicCredential?.id;
-
-      if (firstCredentialId) credentialIds.add(firstCredentialId);
-      if (secondCredentialId) credentialIds.add(secondCredentialId);
-    });
-
-    return credentialIds;
-  }
-
-  private async fetchInvitationMoneyRates(
-    educationalSystemId: string | undefined,
-    credentialIds: string[],
-  ): Promise<LectureInvitationMoneyEntity[]> {
-    return this.dataSource.getRepository(LectureInvitationMoneyEntity).find({
-      where: {
-        educationalSystemId,
-        academicCredentialId: In(credentialIds),
-      },
-    });
-  }
-
-  private attachInvitationMoneyAndHours(
-    lecturer: any,
-    ratesMap: Map<string, LectureInvitationMoneyEntity>,
-    calculatedHours: number,
-  ): void {
-    if (!lecturer?.academicCredential?.id) return;
-    const rate = ratesMap.get(lecturer.academicCredential.id);
-    if (rate) {
-      lecturer.invitationMoney = rate;
-      lecturer.calculatedStandardHours = calculatedHours;
-    }
-  }
-
-  private validateStandards(standards: StandardEntity[]): void {
-    if (!standards?.length) {
-      throw new NotFoundException(
-        'Không tìm thấy dữ liệu giảng viên mời phù hợp với điều kiện lọc',
-      );
-    }
-  }
-
-  private groupByLecturer(
-    standards: StandardEntity[],
-  ): Map<string, LecturerContractData[]> {
-    try {
-      const groups = new Map<string, LecturerContractData[]>();
-      let globalIndex = 1;
-
-      standards.forEach((standard) => {
-        if (
-          standard.isFirstVisitingLecturer &&
-          standard.firstVisitingLecturer
-        ) {
-          this.addLecturerToGroup(
-            groups,
-            standard,
-            standard.firstVisitingLecturer,
-            globalIndex++,
-          );
-        }
-
-        if (
-          standard.isSecondVisitingLecturer &&
-          standard.secondVisitingLecturer
-        ) {
-          this.addLecturerToGroup(
-            groups,
-            standard,
-            standard.secondVisitingLecturer,
-            globalIndex++,
-          );
-        }
-      });
-
-      return groups;
-    } catch (error) {
-      console.error('Error grouping by lecturer:', error);
-      throw new InternalServerErrorException(
-        'Không thể nhóm dữ liệu theo giảng viên',
-      );
-    }
-  }
-
-  private addLecturerToGroup(
-    groups: Map<string, LecturerContractData[]>,
-    standard: any,
-    lecturer: any,
-    stt: number,
-  ): void {
-    try {
-      const lecturerName = lecturer.fullName;
-
-      if (!groups.has(lecturerName)) {
-        groups.set(lecturerName, []);
-      }
-
-      const contractData = this.createContractData(standard, lecturer, stt);
-      groups.get(lecturerName)!.push(contractData);
-    } catch (error) {
-      console.error('Error adding to group:', error);
-      throw new InternalServerErrorException(
-        'Không thể xử lý dữ liệu giảng viên',
-      );
-    }
-  }
-
-  private createContractData(
-    standard: any,
-    lecturer: any,
-    stt: number,
-  ): LecturerContractData {
-    const hourlyRate = lecturer.invitationMoney?.money || this.HOURLY_RATE;
-    const standardHours = lecturer.calculatedStandardHours || 0;
-    const salaryCoefficient = lecturer.salaryCoefficient || 1;
-
-    const payment = standardHours * hourlyRate;
-    const tax = payment * this.TAX_RATE;
-    const total = payment - tax;
-
-    return {
-      stt,
-      lecturerName: lecturer.fullName,
-      subject: this.extractSubjectName(standard.className),
-      className: standard.className,
-      hours: standard.actualHours || 0,
-      startDate: this.formatDate(standard.startDate),
-      endDate: this.formatDate(standard.endDate),
-      studentCount: standard.studentCount || 0,
-      location: lecturer.currentAddress || '',
-      standardHours,
-      crowdCoefficient: parseFloat(standard.crowdClassCoefficient) || 1,
-      overtimeCoefficient: parseFloat(standard.overtimeCoefficient) || 1,
-      academicTitle: lecturer.academicCredential?.name || '',
-      salaryCoefficient,
-      hourlyRate,
-      payment,
-      tax,
-      total,
-      contractNumber: lecturer.contractNumber,
-      liquidationNumber: lecturer.liquidationNumber,
-      contractFirstCharacter: lecturer.contractFirstCharacter || '',
-      contractLastCharacter: lecturer.contractLastCharacter || '',
-      liquidationFirstCharacter: lecturer.liquidationFirstCharacter || '',
-      liquidationLastCharacter: lecturer.liquidationLastCharacter || '',
-    };
   }
 
   private setupSummaryHeader(worksheet: ExcelJS.Worksheet): void {
@@ -766,7 +425,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
-    lecturerGroups: Map<string, LecturerContractData[]>,
+    lecturerGroups: Map<string, LecturerData[]>,
     dto: ExportVisitingLecturerAppendixDto,
     isIndividualSheet: boolean,
   ): number {
@@ -793,7 +452,7 @@ export class ExportVisitingLecturerAppendixService {
   private addContractRow(
     worksheet: ExcelJS.Worksheet,
     rowNum: number,
-    contract: LecturerContractData,
+    contract: LecturerData,
     rowIndex: number,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
@@ -802,18 +461,18 @@ export class ExportVisitingLecturerAppendixService {
     const values = [
       rowIndex,
       contract.lecturerName,
-      this.extractSubjectName(contract.className),
-      this.extractClassCode(contract.className),
+      contract.courseName,
+      contract.className,
       contract.standardHours,
       `${contract.startDate} - ${contract.endDate}`,
       dto.semester,
-      contract.location,
+      contract.currentAddress,
       contract.academicTitle,
       contract.salaryCoefficient,
       contract.hourlyRate,
-      contract.payment,
-      contract.tax,
-      contract.total,
+      contract.totalMoney,
+      contract.taxAmount,
+      contract.netAmount,
     ];
 
     values.forEach((value, index) => {
@@ -853,7 +512,7 @@ export class ExportVisitingLecturerAppendixService {
   private addTotalRow(
     worksheet: ExcelJS.Worksheet,
     rowNumber: number,
-    contracts: LecturerContractData[],
+    contracts: LecturerData[],
   ): void {
     try {
       const totalRow = worksheet.getRow(rowNumber);
@@ -867,9 +526,9 @@ export class ExportVisitingLecturerAppendixService {
       const totals = this.calculateTotals(contracts);
 
       totalRow.getCell(5).value = totals.hours;
-      totalRow.getCell(12).value = totals.payment;
-      totalRow.getCell(13).value = totals.tax;
-      totalRow.getCell(14).value = totals.total;
+      totalRow.getCell(12).value = totals.totalMoney;
+      totalRow.getCell(13).value = totals.taxAmount;
+      totalRow.getCell(14).value = totals.netAmount;
 
       this.styleTotalRow(totalRow);
     } catch (error) {
@@ -878,15 +537,15 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private calculateTotals(contracts: LecturerContractData[]) {
+  private calculateTotals(contracts: LecturerData[]) {
     return contracts.reduce(
       (acc, contract) => ({
         hours: acc.hours + contract.standardHours,
-        payment: acc.payment + contract.payment,
-        tax: acc.tax + contract.tax,
-        total: acc.total + contract.total,
+        totalMoney: acc.totalMoney + contract.totalMoney,
+        taxAmount: acc.taxAmount + contract.taxAmount,
+        netAmount: acc.netAmount + contract.netAmount,
       }),
-      { hours: 0, payment: 0, tax: 0, total: 0 },
+      { hours: 0, totalMoney: 0, taxAmount: 0, netAmount: 0 },
     );
   }
 
@@ -913,15 +572,15 @@ export class ExportVisitingLecturerAppendixService {
   private addNote(
     worksheet: ExcelJS.Worksheet,
     rowNumber: number,
-    contracts: LecturerContractData[],
+    contracts: LecturerData[],
   ): void {
     try {
       worksheet.mergeCells(`A${rowNumber}:N${rowNumber}`);
       const noteCell = worksheet.getCell(`A${rowNumber}`);
 
-      const totalRemaining = contracts.reduce((sum, c) => sum + c.total, 0);
+      const totalRemaining = contracts.reduce((sum, c) => sum + c.netAmount, 0);
       const roundedTotal = Math.round(totalRemaining);
-      const amountInWords = this.numberToVietnameseWords(roundedTotal);
+      const amountInWords = numberToVietnameseWords(roundedTotal);
 
       noteCell.value = `Bằng chữ: ${amountInWords}`;
       noteCell.alignment = { horizontal: 'left', vertical: 'middle' };
@@ -943,78 +602,48 @@ export class ExportVisitingLecturerAppendixService {
 
   private generateFilename(
     dto: ExportVisitingLecturerAppendixDto,
-    standards: StandardEntity[],
+    standards: {
+      academicYearCode?: string;
+      semester?: string;
+      educationalSystem?: {
+        educationLevels: string;
+        tuitions: string;
+      };
+      facultyDepartment?: {
+        name: string;
+      };
+      lecturerName?: string;
+    },
   ): string {
     try {
       const parts = ['phu-luc-hop-dong'];
 
-      const academicYear = standards[0]?.academicYear?.yearCode;
-      if (academicYear) parts.push(academicYear);
+      if (standards.academicYearCode) parts.push(standards.academicYearCode);
 
       if (dto.semester) {
-        parts.push(this.sanitizeFilename(dto.semester));
+        parts.push(sanitizeFilename(dto.semester));
       }
 
-      if (dto.educationalSystemId) {
-        const educationLevels =
-          standards[0]?.educationalSystem?.educationLevels;
-        const tuitions = standards[0]?.educationalSystem?.tuitions;
-        const eduSystemPart = [educationLevels, tuitions]
-          .filter(Boolean)
-          .join('-');
-        if (eduSystemPart) parts.push(this.sanitizeFilename(eduSystemPart));
+      if (standards.educationalSystem && dto.educationalSystemId) {
+        const { educationLevels, tuitions } = standards.educationalSystem;
+        const eduSystemPart = `${educationLevels}-${tuitions}`;
+        if (eduSystemPart) parts.push(sanitizeFilename(eduSystemPart));
       }
 
-      if (dto.facultyDepartmentId) {
-        const facultyName = this.getFacultyNameFromStandards(standards);
-        if (facultyName) parts.push(this.sanitizeFilename(facultyName));
+      if (standards.facultyDepartment && dto.facultyDepartmentId) {
+        if (standards.facultyDepartment.name)
+          parts.push(sanitizeFilename(standards.facultyDepartment.name));
       }
 
-      if (dto.visitingLecturerId) {
-        const lecturerName = this.getLecturerNameFromStandards(standards);
-        if (lecturerName) parts.push(this.sanitizeFilename(lecturerName));
+      if (standards.lecturerName && dto.visitingLecturerId) {
+        if (standards.lecturerName)
+          parts.push(sanitizeFilename(standards.lecturerName));
       }
 
       return `${parts.join('-')}.xlsx`;
     } catch (error) {
       console.error('Error generating filename:', error);
       return 'phu-luc-hop-dong.xlsx';
-    }
-  }
-
-  private getFacultyNameFromStandards(standards: StandardEntity[]): string {
-    for (const standard of standards) {
-      const name =
-        standard.firstVisitingLecturer?.facultyDepartment?.name ||
-        standard.secondVisitingLecturer?.facultyDepartment?.name;
-      if (name) return name;
-    }
-    return '';
-  }
-
-  private getLecturerNameFromStandards(standards: StandardEntity[]): string {
-    for (const standard of standards) {
-      const name =
-        standard.firstVisitingLecturer?.fullName ||
-        standard.secondVisitingLecturer?.fullName;
-      if (name) return name;
-    }
-    return '';
-  }
-
-  private sanitizeFilename(name: string): string {
-    try {
-      return name
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .substring(0, this.FILENAME_MAX_LENGTH);
-    } catch (error) {
-      console.error('Error sanitizing filename:', error);
-      return '';
     }
   }
 
@@ -1029,17 +658,6 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private extractSubjectName(className: string): string {
-    if (!className) return '';
-    try {
-      const match = className.split('(')[0];
-      return match ? match.trim() : className;
-    } catch (error) {
-      console.error('Error extracting subject name:', error);
-      return '';
-    }
-  }
-
   private extractClassCode(className: string): string {
     if (!className) return '';
     try {
@@ -1049,121 +667,5 @@ export class ExportVisitingLecturerAppendixService {
       console.error('Error extracting class code:', error);
       return '';
     }
-  }
-
-  private formatDate(date: Date | null | undefined): string {
-    if (!date) return '';
-    try {
-      const dateObj = new Date(date);
-      return dateObj.toLocaleDateString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      });
-    } catch (error) {
-      console.error('Error formatting date:', error);
-      return '';
-    }
-  }
-
-  private numberToVietnameseWords(num: number): string {
-    try {
-      if (num === 0) return 'Không đồng';
-
-      const units = [
-        '',
-        'một',
-        'hai',
-        'ba',
-        'bốn',
-        'năm',
-        'sáu',
-        'bảy',
-        'tám',
-        'chín',
-      ];
-      const tens = [
-        '',
-        'mười',
-        'hai mươi',
-        'ba mươi',
-        'bốn mươi',
-        'năm mươi',
-        'sáu mươi',
-        'bảy mươi',
-        'tám mươi',
-        'chín mươi',
-      ];
-      const scales = ['', 'nghìn', 'triệu', 'tỷ'];
-
-      const readGroup = (n: number): string => {
-        let result = '';
-        const hundred = Math.floor(n / 100);
-        const ten = Math.floor((n % 100) / 10);
-        const unit = n % 10;
-
-        if (hundred > 0) {
-          result += units[hundred] + ' trăm';
-          if (ten === 0 && unit > 0) result += ' lẻ';
-        }
-
-        if (ten > 1) {
-          result += (result ? ' ' : '') + tens[ten];
-          if (unit === 1) result += ' mốt';
-          else if (unit === 5 && ten > 0) result += ' lăm';
-          else if (unit > 0) result += ' ' + units[unit];
-        } else if (ten === 1) {
-          result += (result ? ' ' : '') + 'mười';
-          if (unit === 5) result += ' lăm';
-          else if (unit > 0) result += ' ' + units[unit];
-        } else if (unit > 0) {
-          result += (result ? ' ' : '') + units[unit];
-        }
-
-        return result.trim();
-      };
-
-      let result = '';
-      let scaleIndex = 0;
-      let absNum = Math.abs(Math.floor(num));
-
-      while (absNum > 0) {
-        const group = absNum % 1000;
-        if (group > 0) {
-          const groupText = readGroup(group);
-          const scale = scales[scaleIndex] || '';
-          result =
-            groupText +
-            (scale ? ' ' + scale : '') +
-            (result ? ' ' + result : '');
-        }
-        absNum = Math.floor(absNum / 1000);
-        scaleIndex++;
-      }
-
-      result = result.charAt(0).toUpperCase() + result.slice(1);
-      return result + ' đồng';
-    } catch (error) {
-      console.error('Error converting number to Vietnamese words:', error);
-      return 'Không xác định';
-    }
-  }
-
-  /**
-   * Format số hợp đồng với cấu trúc: {ký_tự_trước}{số_3_chữ_số}{ký_tự_sau}
-   * VD: "ABC" + 5 + "XYZ" => "ABC005XYZ"
-   */
-  private formatContractNumber(
-    firstCharacter: string | undefined,
-    number: number | undefined,
-    lastCharacter: string | undefined,
-  ): string {
-    if (!number) return '';
-
-    const prefix = firstCharacter || '';
-    const numStr = String(number).padStart(3, '0');
-    const suffix = lastCharacter || '';
-
-    return `${prefix}${numStr}${suffix}`;
   }
 }

@@ -32,7 +32,9 @@ import {
   CurrentPermissionType,
 } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Public } from 'src/shared/decorators/public.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { sanitizeFilename } from 'src/shared/utils/utils';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
 import { ProjectContractFormService } from './project-contract-form.service';
@@ -101,9 +103,15 @@ export class ProjectController {
   async exportAppendix(
     @Query() dto: ExportProjectAppendixDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     const { buffer, filename } =
-      await this.exportProjectAppendixService.exportProjectContract(dto);
+      await this.exportProjectAppendixService.exportProjectContract(
+        dto,
+        permission,
+        isAdmin,
+      );
 
     const stream = Readable.from(buffer);
 
@@ -128,11 +136,15 @@ export class ProjectController {
   async exportSupportingAppendix(
     @Query() queryDto: QuerySupportingAppendixExportProjectDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     try {
       const { archive, filename, metadata } =
         await this.supportingAppendixExportService.exportSupportingAppendix(
           queryDto,
+          permission,
+          isAdmin,
         );
 
       res.setHeader('Content-Type', 'application/zip');
@@ -159,6 +171,8 @@ export class ProjectController {
   async exportContracts(
     @Query() queryDto: ExportProjectContractsDto,
     @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
   ) {
     const {
       archive,
@@ -166,7 +180,11 @@ export class ProjectController {
       projectBatch,
       facultyDepartment,
       educationalSystem,
-    } = await this.projectContractFormService.generateContractsZip(queryDto);
+    } = await this.projectContractFormService.generateContractsZipRefactored(
+      queryDto,
+      permission,
+      isAdmin,
+    );
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
@@ -174,7 +192,7 @@ export class ProjectController {
 
     // Tạo tên file zip
     const fileName =
-      this.projectContractFormService.sanitizeFilename(
+      sanitizeFilename(
         `HopDong_DoAn_Dot${projectBatch}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
       ) + '.zip';
 
@@ -189,10 +207,16 @@ export class ProjectController {
 
   @Get('preview-contract')
   @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
-  async previewContracts(@Query() queryDto: PreviewContractProjectDto) {
+  async previewContracts(
+    @Query() queryDto: PreviewContractProjectDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
     const res =
-      await this.projectContractFormService.generateAndUploadContractForLecturer(
+      await this.projectContractFormService.generateAndUploadContractForLecturerRefactored(
         queryDto,
+        permission,
+        isAdmin,
       );
     return res;
   }
@@ -447,6 +471,7 @@ export class ProjectController {
 
   // ============ STATISTICS ENDPOINTS ============
 
+  @Public()
   @Get('statistics/by-instructor')
   @ApiOperation({
     summary: 'Thống kê đồ án theo giảng viên hướng dẫn (có phân trang)',

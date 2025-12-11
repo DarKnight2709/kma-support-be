@@ -41,6 +41,7 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
+import { ScientificResearchTypesModule } from './modules/scientific-research-types/scientific-research-types.module';
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { SharedModule } from './shared/shared.module';
     ContractModule,
     ProjectModule,
     SettingsModule,
+    ScientificResearchTypesModule,
   ],
   providers: [
     {
