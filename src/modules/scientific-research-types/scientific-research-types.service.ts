@@ -217,7 +217,7 @@ export class ScientificResearchTypesService {
       }
 
       // Kiểm tra parentId
-      if (updateDto.parentId) {
+      if (updateDto.parentId && updateDto.parentId !== item.parentId) {
         const parent = await queryRunner.manager.findOne(
           ScientificResearchTypesEntity,
           {
@@ -240,6 +240,7 @@ export class ScientificResearchTypesService {
         }
 
         item.parent = parent;
+        item.level = parent ? 1 : 0;
       }
 
       // Cập nhật
