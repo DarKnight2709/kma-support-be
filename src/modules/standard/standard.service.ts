@@ -902,6 +902,12 @@ export class StandardService {
           );
         }
       }
+    } else {
+      standard.firstLecturerId = null;
+      standard.firstLecturer = null;
+      standard.firstVisitingLecturerId = null;
+      standard.firstVisitingLecturer = null;
+      standard.isFirstVisitingLecturer = false;
     }
 
     // Validate secondLecturerId
@@ -969,6 +975,12 @@ export class StandardService {
           );
         }
       }
+    } else {
+      standard.secondLecturerId = null;
+      standard.secondLecturer = null;
+      standard.secondVisitingLecturerId = null;
+      standard.secondVisitingLecturer = null;
+      standard.isSecondVisitingLecturer = false;
     }
 
     // Validate facultyDepartmentId

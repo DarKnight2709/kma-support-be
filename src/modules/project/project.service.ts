@@ -705,6 +705,20 @@ export class ProjectService {
       );
     }
 
+    if (
+      updateProjectDto.facultyDepartmentId &&
+      updateProjectDto.facultyDepartmentId !== project.facultyDepartmentId
+    ) {
+      validationPromises.push(
+        this.facultyDepartmentRepository
+          .findOne({ where: { id: updateProjectDto.facultyDepartmentId } })
+          .then((facultyDepartment) => {
+            if (!facultyDepartment)
+              throw new NotFoundException('Khoa/phòng ban không tồn tại');
+          }),
+      );
+    }
+
     if (validationPromises.length > 0) {
       await Promise.all(validationPromises);
     }
@@ -712,35 +726,93 @@ export class ProjectService {
     // Assign update data
     Object.assign(project, updateProjectDto);
 
-    // Tự động lấy khoa từ GVHD 1 nếu đang cập nhật giảng viên chính
-    if (
-      (updateProjectDto.firstLecturerId !== undefined ||
-        updateProjectDto.firstVisitingLecturerId !== undefined) &&
-      updateProjectDto.facultyDepartmentId === undefined
-    ) {
-      let facultyDepartmentId: string | undefined | null;
-
-      if (project.firstLecturerId) {
-        const firstLecturer = await this.userRepository.findOne({
-          where: { id: project.firstLecturerId },
-          select: ['id', 'facultyDepartmentId'],
+    // Cập nhật giảng viên mời chính
+    if (updateProjectDto.isFirstVisitingLecturer === true) {
+      if (updateProjectDto.firstVisitingLecturerId) {
+        const visitingLecturer = await this.visitingLecturerRepository.findOne({
+          where: { id: updateProjectDto.firstVisitingLecturerId },
         });
-        if (firstLecturer?.facultyDepartmentId) {
-          facultyDepartmentId = firstLecturer.facultyDepartmentId;
+        if (visitingLecturer) {
+          project.firstVisitingLecturerId = visitingLecturer.id;
+          project.firstVisitingLecturer = visitingLecturer;
+          project.firstLecturerId = null;
+          project.firstLecturer = null;
+          project.isFirstVisitingLecturer = true;
+        } else {
+          throw new NotFoundException('Giảng viên mời chính không tồn tại');
         }
-      } else if (project.firstVisitingLecturerId) {
-        const firstVisitingLecturer =
-          await this.visitingLecturerRepository.findOne({
-            where: { id: project.firstVisitingLecturerId },
-            select: ['id', 'facultyDepartmentId'],
-          });
-        if (firstVisitingLecturer?.facultyDepartmentId) {
-          facultyDepartmentId = firstVisitingLecturer.facultyDepartmentId;
-        }
+      } else {
+        project.firstVisitingLecturerId = null;
+        project.firstVisitingLecturer = null;
+        project.isFirstVisitingLecturer = true;
+        project.firstLecturerId = null;
+        project.firstLecturer = null;
       }
+    } else {
+      if (updateProjectDto.firstLecturerId) {
+        const lecturer = await this.userRepository.findOne({
+          where: { id: updateProjectDto.firstLecturerId },
+        });
+        if (lecturer) {
+          project.firstLecturerId = lecturer.id;
+          project.firstLecturer = lecturer;
+          project.firstVisitingLecturerId = null;
+          project.firstVisitingLecturer = null;
+          project.isFirstVisitingLecturer = false;
+        } else {
+          throw new NotFoundException('Giảng viên chính không tồn tại');
+        }
+      } else {
+        project.firstLecturerId = null;
+        project.firstLecturer = null;
+        project.firstVisitingLecturerId = null;
+        project.firstVisitingLecturer = null;
+        project.isFirstVisitingLecturer = false;
+      }
+    }
 
-      if (facultyDepartmentId !== undefined) {
-        project.facultyDepartmentId = facultyDepartmentId;
+    // Cập nhật giảng viên mời phụ
+    if (updateProjectDto.isSecondVisitingLecturer === true) {
+      if (updateProjectDto.secondVisitingLecturerId) {
+        const visitingLecturer = await this.visitingLecturerRepository.findOne({
+          where: { id: updateProjectDto.secondVisitingLecturerId },
+        });
+        if (visitingLecturer) {
+          project.secondVisitingLecturerId = visitingLecturer.id;
+          project.secondVisitingLecturer = visitingLecturer;
+          project.secondLecturerId = null;
+          project.secondLecturer = null;
+          project.isSecondVisitingLecturer = true;
+        } else {
+          throw new NotFoundException('Giảng viên mời phụ không tồn tại');
+        }
+      } else {
+        project.secondVisitingLecturerId = null;
+        project.secondVisitingLecturer = null;
+        project.isSecondVisitingLecturer = true;
+        project.secondLecturerId = null;
+        project.secondLecturer = null;
+      }
+    } else {
+      if (updateProjectDto.secondLecturerId) {
+        const lecturer = await this.userRepository.findOne({
+          where: { id: updateProjectDto.secondLecturerId },
+        });
+        if (lecturer) {
+          project.secondLecturerId = lecturer.id;
+          project.secondLecturer = lecturer;
+          project.secondVisitingLecturerId = null;
+          project.secondVisitingLecturer = null;
+          project.isSecondVisitingLecturer = false;
+        } else {
+          throw new NotFoundException('Giảng viên phụ không tồn tại');
+        }
+      } else {
+        project.secondLecturerId = null;
+        project.secondLecturer = null;
+        project.secondVisitingLecturerId = null;
+        project.secondVisitingLecturer = null;
+        project.isSecondVisitingLecturer = false;
       }
     }
 

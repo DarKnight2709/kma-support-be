@@ -1103,7 +1103,7 @@ export class VisitingLecturerQueryBuilder {
           COALESCE((
             SELECT SUM(
               CASE
-                WHEN vs1.second_visiting_lecturer_id IS NOT NULL THEN
+                WHEN vs1.second_lecturer_id IS NOT NULL OR vs1.second_visiting_lecturer_id IS NOT NULL THEN
                   ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
                 ELSE
                   CAST(vs1.standard_hours AS DECIMAL)
@@ -1124,9 +1124,7 @@ export class VisitingLecturerQueryBuilder {
           COALESCE((
             SELECT SUM(
               CASE 
-                WHEN (p1.first_lecturer_id IS NOT NULL OR p1.first_visiting_lecturer_id IS NOT NULL)
-                    AND (p1.second_lecturer_id IS NOT NULL OR p1.second_visiting_lecturer_id IS NOT NULL)
-                THEN 
+                WHEN p1.second_lecturer_id IS NOT NULL OR p1.second_visiting_lecturer_id IS NOT NULL THEN 
                   (sets1.value->(es1.tuitions::text)->>'firstLecturer')::DECIMAL
                 ELSE 
                   (sets1.value->(es1.tuitions::text)->>'total')::DECIMAL
@@ -1139,15 +1137,7 @@ export class VisitingLecturerQueryBuilder {
             ${this.prefixFilterConditions(filterConditionsString, 'p1')}
           ), 0) +
           COALESCE((
-            SELECT SUM(
-              CASE 
-                WHEN (p2.first_lecturer_id IS NOT NULL OR p2.first_visiting_lecturer_id IS NOT NULL)
-                    AND (p2.second_lecturer_id IS NOT NULL OR p2.second_visiting_lecturer_id IS NOT NULL)
-                THEN (sets2.value->(es2.tuitions::text)->>'secondLecturer')::DECIMAL
-                ELSE 
-                  (sets2.value->(es2.tuitions::text)->>'total')::DECIMAL
-              END
-            )
+            SELECT SUM((sets2.value->(es2.tuitions::text)->>'secondLecturer')::DECIMAL)
             FROM tbl_projects p2
             LEFT JOIN tbl_educational_systems es2 ON p2.educational_system_id = es2.id
             LEFT JOIN tbl_settings sets2 ON sets2.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
