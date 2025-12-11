@@ -139,6 +139,24 @@ export class CreateVisitingLecturerDto {
   currentAddress?: string;
 
   @ApiProperty({
+    description: 'Thuộc quân đội',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isMilitary?: boolean = false;
+
+  @ApiProperty({
+    description: 'Đã nghỉ hưu',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isRetired?: boolean = false;
+
+  @ApiProperty({
     description: 'Tình trạng giảng dạy',
     example: true,
     required: false,
@@ -739,6 +757,24 @@ export class UpdateVisitingLecturerDto {
   @IsOptional()
   @IsString()
   currentAddress?: string;
+
+  @ApiProperty({
+    description: 'Thuộc quân đội',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isMilitary?: boolean;
+
+  @ApiProperty({
+    description: 'Đã nghỉ hưu',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isRetired?: boolean;
 
   @ApiProperty({
     description: 'Tình trạng giảng dạy',

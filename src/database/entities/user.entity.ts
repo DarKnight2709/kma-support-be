@@ -137,6 +137,22 @@ export class UserEntity extends AuditableEntity {
 
   @Column({
     type: 'boolean',
+    name: 'is_military',
+    default: false,
+    comment: 'Thuộc quân đội',
+  })
+  isMilitary: boolean;
+
+  @Column({
+    type: 'boolean',
+    name: 'is_retired',
+    default: false,
+    comment: 'Đã nghỉ hưu',
+  })
+  isRetired: boolean;
+
+  @Column({
+    type: 'boolean',
     name: 'are_teaching',
     default: true,
     comment: 'Tình trạng giảng dạy',
