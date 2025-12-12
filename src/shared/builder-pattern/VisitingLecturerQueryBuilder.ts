@@ -1265,6 +1265,158 @@ export class VisitingLecturerQueryBuilder {
   }
 
   /**
+   * Thêm điều kiện lọc ra những giảng viên mời nào có tất cả các firstVisitingStandards và secondVisitingStandards đều có traning_approved = true
+   */
+  withAllTrainingApprovedStandards(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      academicYearId: this.filters.academicYearId,
+      semester: this.filters.semester,
+      educationalSystemId: this.filters.educationalSystemId,
+    });
+
+    const filterConditionsString =
+      filterConditions.length > 0
+        ? `AND ${filterConditions.join(' AND ')}`
+        : '';
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_standards vs1
+        WHERE vs1.first_visiting_lecturer_id = visiting_lecturer.id
+        AND vs1.training_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'vs1')}
+      ))`,
+      whereParams,
+    );
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_standards vs2
+        WHERE vs2.second_visiting_lecturer_id = visiting_lecturer.id
+        AND vs2.training_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'vs2')}
+      ))`,
+      whereParams,
+    );
+
+    return this;
+  }
+
+  /**
+   * Thêm điều kiện lọc ra những giảng viên mời nào có tất cả các projects đều có training_approved = true
+   */
+  withAllTrainingApprovedProjects(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      academicYearId: this.filters.academicYearId,
+      projectBatch: this.filters.projectBatch,
+      educationalSystemId: this.filters.educationalSystemId,
+    });
+
+    const filterConditionsString =
+      filterConditions.length > 0
+        ? `AND ${filterConditions.join(' AND ')}`
+        : '';
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_projects p1
+        WHERE p1.first_visiting_lecturer_id = visiting_lecturer.id
+        AND p1.training_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'p1')}
+      ))`,
+      whereParams,
+    );
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_projects p2
+        WHERE p2.second_visiting_lecturer_id = visiting_lecturer.id
+        AND p2.training_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'p2')}
+      ))`,
+      whereParams,
+    );
+
+    return this;
+  }
+
+  /**
+   * Thêm điều kiện lọc ra những giảng viên mời nào có tất cả các firstVisitingStandards và secondVisitingStandards đều có traning_approved = true
+   */
+  withAllOfficeApprovedStandards(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      academicYearId: this.filters.academicYearId,
+      semester: this.filters.semester,
+      educationalSystemId: this.filters.educationalSystemId,
+    });
+
+    const filterConditionsString =
+      filterConditions.length > 0
+        ? `AND ${filterConditions.join(' AND ')}`
+        : '';
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_standards vs1
+        WHERE vs1.first_visiting_lecturer_id = visiting_lecturer.id
+        AND vs1.office_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'vs1')}
+      ))`,
+      whereParams,
+    );
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_standards vs2
+        WHERE vs2.second_visiting_lecturer_id = visiting_lecturer.id
+        AND vs2.office_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'vs2')}
+      ))`,
+      whereParams,
+    );
+
+    return this;
+  }
+
+  /**
+   * Thêm điều kiện lọc ra những giảng viên mời nào có tất cả các projects đều có training_approved = true
+   */
+  withAllOfficeApprovedProjects(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      academicYearId: this.filters.academicYearId,
+      projectBatch: this.filters.projectBatch,
+      educationalSystemId: this.filters.educationalSystemId,
+    });
+
+    const filterConditionsString =
+      filterConditions.length > 0
+        ? `AND ${filterConditions.join(' AND ')}`
+        : '';
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_projects p1
+        WHERE p1.first_visiting_lecturer_id = visiting_lecturer.id
+        AND p1.office_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'p1')}
+      ))`,
+      whereParams,
+    );
+
+    this.queryBuilder.andWhere(
+      `(NOT EXISTS (
+        SELECT 1 FROM tbl_projects p2
+        WHERE p2.second_visiting_lecturer_id = visiting_lecturer.id
+        AND p2.office_approved = FALSE
+        ${this.prefixFilterConditions(filterConditionsString, 'p2')}
+      ))`,
+      whereParams,
+    );
+
+    return this;
+  }
+
+  /**
    * Apply group by mặc định
    */
   private applyGroupBy(): void {
