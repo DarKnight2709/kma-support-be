@@ -26,28 +26,50 @@ export abstract class AuditableEntity {
     description: 'Ngày tạo',
     example: '2021-01-01T00:00:00.000Z',
   })
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at', comment: 'Ngày tạo' })
+  @CreateDateColumn({
+    type: 'timestamptz',
+    name: 'created_at',
+    comment: 'Ngày tạo',
+  })
   createdAt: Date;
 
   @ApiProperty({
     description: 'Ngày cập nhật',
     example: '2021-01-01T00:00:00.000Z',
   })
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at', comment: 'Ngày cập nhật' })
+  @UpdateDateColumn({
+    type: 'timestamptz',
+    name: 'updated_at',
+    comment: 'Ngày cập nhật',
+  })
   updatedAt: Date;
 
   @Exclude()
   @ApiHideProperty()
-  @DeleteDateColumn({ type: 'timestamptz', name: 'deleted_at', comment: 'Ngày xóa' })
+  @DeleteDateColumn({
+    type: 'timestamptz',
+    name: 'deleted_at',
+    comment: 'Ngày xóa',
+  })
   deletedAt: Date;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ type: 'uuid', name: 'created_by_id', nullable: true, comment: 'Người tạo' })
+  @Column({
+    type: 'uuid',
+    name: 'created_by_id',
+    nullable: true,
+    comment: 'Người tạo',
+  })
   createdById: string;
 
   @Exclude()
   @ApiHideProperty()
-  @Column({ type: 'uuid', name: 'updated_by_id', nullable: true, comment: 'Người cập nhật' })
+  @Column({
+    type: 'uuid',
+    name: 'updated_by_id',
+    nullable: true,
+    comment: 'Người cập nhật',
+  })
   updatedById: string;
 }

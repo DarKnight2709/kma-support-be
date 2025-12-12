@@ -29,9 +29,11 @@ export class TimetableEntity extends AuditableEntity {
   className!: string;
 
   @Column({
+    name: 'semester',
     type: 'enum',
     enum: KyHoc,
-    comment: 'Kỳ học',
+    enumName: 'semester_enum',
+    comment: 'Kỳ học trong chương trình',
   })
   semester!: KyHoc;
 

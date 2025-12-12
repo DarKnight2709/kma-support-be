@@ -12,6 +12,8 @@ export interface QueryFilters {
   educationalSystemId?: string;
   withContractNumber?: boolean;
   projectBatch?: number;
+  isMilitary?: boolean;
+  isRetired?: boolean;
 }
 
 export interface FilterResult {
@@ -57,6 +59,10 @@ export class VisitingLecturerQueryBuilder {
     const { filterConditions, whereParams } = this.getFilterWhereClause({
       visitingLecturerId: this.filters.visitingLecturerId,
       facultyDepartmentId: this.filters.facultyDepartmentId,
+      isMilitary:
+        this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
+      isRetired:
+        this.filters.isRetired !== undefined ? this.filters.isRetired : false,
     });
 
     if (filterConditions.length > 0) {
@@ -1279,6 +1285,8 @@ export class VisitingLecturerQueryBuilder {
     facultyDepartmentId?: string | string[];
     visitingLecturerId?: string;
     projectBatch?: number;
+    isMilitary?: boolean;
+    isRetired?: boolean;
   }): FilterResult {
     const filterConditions: string[] = [];
     const whereParams: Record<string, any> = {};
@@ -1312,6 +1320,14 @@ export class VisitingLecturerQueryBuilder {
     if (filters?.projectBatch) {
       filterConditions.push(`project_batch = :projectBatch`);
       whereParams.projectBatch = filters.projectBatch;
+    }
+    if (filters?.isMilitary !== undefined) {
+      filterConditions.push(`is_military = :isMilitary`);
+      whereParams.isMilitary = filters.isMilitary;
+    }
+    if (filters?.isRetired !== undefined) {
+      filterConditions.push(`is_retired = :isRetired`);
+      whereParams.isRetired = filters.isRetired;
     }
 
     return {

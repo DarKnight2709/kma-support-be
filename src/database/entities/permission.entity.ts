@@ -15,7 +15,12 @@ export class PermissionEntity extends AuditableEntity {
   @Column({ type: 'varchar', comment: 'Đường dẫn API' })
   path: string;
 
-  @Column({ type: 'enum', enum: HttpMethod, comment: 'Phương thức HTTP' })
+  @Column({
+    type: 'enum',
+    enum: HttpMethod,
+    enumName: 'http_method_enum',
+    comment: 'Phương thức HTTP',
+  })
   method: HttpMethod;
 
   @Column({ type: 'varchar', comment: 'Module' })

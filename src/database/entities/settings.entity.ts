@@ -24,6 +24,7 @@ export class SettingsEntity {
   @Column({
     type: 'enum',
     enum: SETTINGS_KEYS,
+    enumName: 'settings_key_enum',
     unique: true,
     nullable: false,
     comment: 'Khóa cài đặt',

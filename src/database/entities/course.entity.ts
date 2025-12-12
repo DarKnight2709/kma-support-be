@@ -29,6 +29,7 @@ export class CourseEntity extends AuditableEntity {
     name: 'semester',
     type: 'enum',
     enum: KyHoc,
+    enumName: 'semester_enum',
     comment: 'Kỳ học trong chương trình',
     nullable: true,
   })

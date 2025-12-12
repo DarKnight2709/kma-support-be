@@ -57,6 +57,7 @@ export class AuditLogEntity extends AuditableEntity {
   @Column({
     type: 'enum',
     enum: AuditAction,
+    enumName: 'audit_action_enum',
     comment: 'Loại hành động được thực hiện',
   })
   action: AuditAction;
@@ -183,6 +184,7 @@ export class AuditLogEntity extends AuditableEntity {
     type: 'enum',
     enum: AuditStatus,
     default: AuditStatus.SUCCESS,
+    enumName: 'audit_status_enum',
     comment: 'Trạng thái của hành động',
   })
   status: AuditStatus;

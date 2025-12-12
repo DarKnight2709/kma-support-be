@@ -34,6 +34,7 @@ export class ContractNumberEntity extends AuditableEntity {
     name: 'type',
     type: 'enum',
     enum: ContractNumberType,
+    enumName: 'contract_number_type_enum',
     nullable: false,
     comment: 'Loại số hợp đồng',
     default: ContractNumberType.INVITATION,
@@ -74,6 +75,7 @@ export class ContractNumberEntity extends AuditableEntity {
     name: 'semester',
     type: 'enum',
     enum: KyHoc,
+    enumName: 'semester_enum',
     comment: 'Kỳ học trong chương trình',
     nullable: true,
   })

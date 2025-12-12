@@ -26,6 +26,7 @@ export class TimeSlotEntity extends AuditableEntity {
     name: 'day_of_week',
     type: 'enum',
     enum: DayOfWeek,
+    enumName: 'day_of_week_enum',
     comment: 'Ngày trong tuần',
   })
   dayOfWeek!: DayOfWeek;

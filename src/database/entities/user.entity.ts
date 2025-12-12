@@ -45,6 +45,7 @@ export class UserEntity extends AuditableEntity {
     name: 'gender',
     type: 'enum',
     enum: Gender,
+    enumName: 'gender_enum',
     comment: 'Giới tính',
     default: Gender.OTHER,
   })

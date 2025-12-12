@@ -27,6 +27,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'education_levels',
     type: 'enum',
     enum: EducationLevels,
+    enumName: 'education_levels_enum',
     nullable: false,
     comment: 'Bậc đào tạo',
   })
@@ -36,6 +37,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     name: 'tuitions',
     type: 'enum',
     enum: Tuitions,
+    enumName: 'tuitions_enum',
     nullable: false,
     comment: 'Học phí',
   })
