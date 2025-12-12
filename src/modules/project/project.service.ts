@@ -1368,6 +1368,7 @@ export class ProjectService {
         .withTotalProjectHours()
         .withTotalStandardHoursInYear()
         .withProjectsGroupByEducationalSystem()
+        .withAllTrainingApprovedProjects()
         .build();
 
       const [totalLecturers, paginatedResults] = await Promise.all([

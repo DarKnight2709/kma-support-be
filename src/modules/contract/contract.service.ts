@@ -71,6 +71,7 @@ export class ContractService {
         .withTotalStandardHoursInYear()
         .withMinOneStandard()
         .withTotalStandardHours()
+        .withAllTrainingApprovedStandards()
         .build();
 
       const [totalLecturers, paginatedResults] = await Promise.all([
