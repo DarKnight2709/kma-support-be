@@ -7,6 +7,7 @@ import {
   TreeParent,
 } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
+import { DynamicFieldsSchema } from '../interface/scientific-research-types.types';
 
 @Entity('tbl_scientific_research_types')
 @Tree('closure-table')
@@ -64,4 +65,13 @@ export class ScientificResearchTypesEntity extends AuditableEntity {
   @TreeParent({ onDelete: 'CASCADE' })
   @JoinColumn({ name: 'parent_id' })
   parent!: ScientificResearchTypesEntity | null;
+
+  @Column({
+    name: 'dynamic_fields_schema',
+    type: 'jsonb',
+    nullable: true,
+    comment:
+      'Định nghĩa các trường động cho loại nghiên cứu khoa học (chỉ áp dụng cho level 0)',
+  })
+  dynamicFieldsSchema?: DynamicFieldsSchema;
 }

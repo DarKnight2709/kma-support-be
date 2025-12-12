@@ -104,6 +104,22 @@ export class ScientificResearchTypesService {
         // Tự động xác định level dựa trên parentId
         const level = item.parentId ? 1 : 0;
 
+        // Validate dynamicFieldsSchema chỉ cho phép với level 0
+        if (
+          item.dynamicFieldsSchema !== undefined &&
+          item.dynamicFieldsSchema !== null
+        ) {
+          if (level !== 0) {
+            throw new BadRequestException({
+              statusCode: HttpStatus.BAD_REQUEST,
+              message:
+                'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
+            });
+          }
+          // Validate schema structure
+          this.validateDynamicFieldsSchema(item.dynamicFieldsSchema);
+        }
+
         const entity = queryRunner.manager.create(
           ScientificResearchTypesEntity,
           {
@@ -113,6 +129,7 @@ export class ScientificResearchTypesService {
             standardHours: item.standardHours,
             level: level,
             parent: parents.find((p) => p.id === item.parentId),
+            dynamicFieldsSchema: item.dynamicFieldsSchema,
           },
         );
 
@@ -243,6 +260,23 @@ export class ScientificResearchTypesService {
         item.level = parent ? 1 : 0;
       }
 
+      // Validate và cập nhật dynamicFieldsSchema (chỉ cho phép với level 0)
+      if (
+        updateDto.dynamicFieldsSchema !== undefined &&
+        updateDto.dynamicFieldsSchema !== null
+      ) {
+        if (item.level !== 0) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message:
+              'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
+          });
+        }
+        // Validate schema structure
+        this.validateDynamicFieldsSchema(updateDto.dynamicFieldsSchema);
+        item.dynamicFieldsSchema = updateDto.dynamicFieldsSchema;
+      }
+
       // Cập nhật
       if (updateDto.name !== undefined) {
         item.name = updateDto.name.trim();
@@ -352,6 +386,147 @@ export class ScientificResearchTypesService {
       });
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  /**
+   * Validate dynamic fields schema structure
+   */
+  private validateDynamicFieldsSchema(schema: Record<string, any>): void {
+    if (!schema || typeof schema !== 'object') {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Schema phải là một object',
+      });
+    }
+
+    const validTypes = [
+      'string',
+      'number',
+      'date',
+      'boolean',
+      'array',
+      'object',
+    ];
+
+    for (const [fieldName, fieldDef] of Object.entries(schema)) {
+      if (!fieldDef || typeof fieldDef !== 'object') {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Field "${fieldName}" phải là một object`,
+        });
+      }
+
+      // Validate type
+      if (!fieldDef.type || !validTypes.includes(fieldDef.type)) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Field "${fieldName}" có type không hợp lệ. Type phải là một trong: ${validTypes.join(', ')}`,
+        });
+      }
+
+      // Validate label
+      if (!fieldDef.label || typeof fieldDef.label !== 'string') {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Field "${fieldName}" phải có label là string`,
+        });
+      }
+
+      // Validate required (optional, but must be boolean if provided)
+      if (
+        fieldDef.required !== undefined &&
+        typeof fieldDef.required !== 'boolean'
+      ) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Field "${fieldName}" có required phải là boolean`,
+        });
+      }
+
+      // Validate description (optional, but must be string if provided)
+      if (
+        fieldDef.description !== undefined &&
+        typeof fieldDef.description !== 'string'
+      ) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Field "${fieldName}" có description phải là string`,
+        });
+      }
+
+      // Validate validation object
+      if (fieldDef.validation !== undefined) {
+        if (typeof fieldDef.validation !== 'object') {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: `Field "${fieldName}" có validation phải là object`,
+          });
+        }
+
+        // Validate min/max for number type
+        if (fieldDef.type === 'number') {
+          if (
+            fieldDef.validation.min !== undefined &&
+            typeof fieldDef.validation.min !== 'number'
+          ) {
+            throw new BadRequestException({
+              statusCode: HttpStatus.BAD_REQUEST,
+              message: `Field "${fieldName}" có validation.min phải là number`,
+            });
+          }
+          if (
+            fieldDef.validation.max !== undefined &&
+            typeof fieldDef.validation.max !== 'number'
+          ) {
+            throw new BadRequestException({
+              statusCode: HttpStatus.BAD_REQUEST,
+              message: `Field "${fieldName}" có validation.max phải là number`,
+            });
+          }
+          if (
+            fieldDef.validation.min !== undefined &&
+            fieldDef.validation.max !== undefined &&
+            fieldDef.validation.min > fieldDef.validation.max
+          ) {
+            throw new BadRequestException({
+              statusCode: HttpStatus.BAD_REQUEST,
+              message: `Field "${fieldName}" có validation.min không được lớn hơn validation.max`,
+            });
+          }
+        }
+
+        // Validate pattern for string type
+        if (
+          fieldDef.validation.pattern !== undefined &&
+          fieldDef.type !== 'string'
+        ) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: `Field "${fieldName}" chỉ có thể có pattern khi type là string`,
+          });
+        }
+        if (
+          fieldDef.validation.pattern !== undefined &&
+          typeof fieldDef.validation.pattern !== 'string'
+        ) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: `Field "${fieldName}" có validation.pattern phải là string`,
+          });
+        }
+
+        // Validate enum
+        if (
+          fieldDef.validation.enum !== undefined &&
+          !Array.isArray(fieldDef.validation.enum)
+        ) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: `Field "${fieldName}" có validation.enum phải là array`,
+          });
+        }
+      }
     }
   }
 }

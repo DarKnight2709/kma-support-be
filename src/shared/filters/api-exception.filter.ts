@@ -20,7 +20,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     response
-      .status(exception?.getStatus() ?? HttpStatus.INTERNAL_SERVER_ERROR)
+      .status(
+        exception && exception?.getStatus()
+          ? exception.getStatus()
+          : HttpStatus.INTERNAL_SERVER_ERROR,
+      )
       .json(apiResponse);
   }
 
@@ -36,7 +40,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       exception instanceof HttpException ? exception?.getResponse() : null;
 
     if (typeof exceptionResponse === 'object') {
-      if (exception?.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY) {
+      if (
+        exception &&
+        exception?.getStatus() &&
+        exception.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY
+      ) {
         responseDto = {
           ...responseDto,
           ...exceptionResponse,
