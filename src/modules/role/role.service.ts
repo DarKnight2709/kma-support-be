@@ -381,8 +381,8 @@ export class RoleService {
   ) {
     const role = await this.findOne(id, user, permission, isAdmin);
 
-    if (role.isSystemRole && !isAdmin) {
-      throw new ForbiddenException('Chỉ admin có thể xóa vai trò hệ thống');
+    if (role.isSystemRole) {
+      throw new ForbiddenException('Không thể xóa vai trò hệ thống');
     }
 
     if (!isAdmin && !role.scopeFacultyDepartmentId) {
