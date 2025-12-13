@@ -1,15 +1,17 @@
-import { Column, JoinColumn, JoinTable, ManyToMany, ManyToOne } from 'typeorm';
+import { ScientificResearchMember } from 'src/modules/scientific-research/scientific-research.dto';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  JoinTable,
+  ManyToMany,
+  ManyToOne,
+} from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
-
-export type ScientificResearchMember = {
-  id: string;
-  fullName: string;
-  workUnit: string;
-};
 
 export const ResultEnum = {
   PASS: 'Đạt',
@@ -19,6 +21,7 @@ export const ResultEnum = {
 
 export type ResultEnum = (typeof ResultEnum)[keyof typeof ResultEnum];
 
+@Entity('tbl_scientific_research')
 export class ScientificResearchEntity extends AuditableEntity {
   @Column({ name: 'name', comment: 'Tên nghiên cứu' })
   name: string;
@@ -36,10 +39,14 @@ export class ScientificResearchEntity extends AuditableEntity {
   @Column({ name: 'type_id', comment: 'Loại nghiên cứu' })
   typeId: string;
 
-  @Column({ name: 'decision_number', comment: 'Số quyết định' })
-  decisionNumber: string;
+  @Column({
+    name: 'decision_number',
+    nullable: true,
+    comment: 'Số quyết định',
+  })
+  decisionNumber?: string;
 
-  @ManyToOne(() => ScientificResearchTypesEntity)
+  @ManyToOne(() => ScientificResearchTypesEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'type_id' })
   type: ScientificResearchTypesEntity;
 
@@ -55,6 +62,14 @@ export class ScientificResearchEntity extends AuditableEntity {
   @JoinTable({ name: 'tbl_scientific_research_main_authors' })
   mainAuthors: UserEntity[];
 
+  @Column({
+    name: 'external_main_authors',
+    type: 'jsonb',
+    nullable: true,
+    comment: 'Tác giả chính ngoài học viện (không phải nhân viên học viện)',
+  })
+  externalMainAuthors?: ScientificResearchMember[];
+
   @ManyToMany(() => UserEntity, { onDelete: 'CASCADE' })
   @JoinTable({ name: 'tbl_scientific_research_members' })
   members: UserEntity[];
@@ -62,7 +77,23 @@ export class ScientificResearchEntity extends AuditableEntity {
   @Column({
     name: 'external_members',
     type: 'jsonb',
+    nullable: true,
     comment: 'Thành viên ngoài học viện (không phải nhân viên học viện)',
   })
-  externalMembers: ScientificResearchMember[];
+  externalMembers?: ScientificResearchMember[];
+
+  @Column({
+    name: 'faculty_department_id',
+    nullable: true,
+    comment: 'ID khoa/phòng ban',
+  })
+  facultyDepartmentId?: string;
+
+  @Column({
+    name: 'dynamic_fields',
+    type: 'jsonb',
+    nullable: true,
+    comment: 'Các trường động tùy theo loại nghiên cứu khoa học',
+  })
+  dynamicFields?: Record<string, any>;
 }

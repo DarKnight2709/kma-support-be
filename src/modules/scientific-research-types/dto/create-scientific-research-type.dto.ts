@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -6,12 +6,14 @@ import {
   IsBoolean,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Min,
   ValidateNested,
 } from 'class-validator';
+import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
 
 export class ScientificResearchTypeItemDto {
   @ApiProperty({
@@ -58,6 +60,28 @@ export class ScientificResearchTypeItemDto {
   @IsOptional()
   @IsUUID('4', { message: 'ID cha phải là UUID hợp lệ' })
   parentId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Schema định nghĩa các dynamic fields (chỉ áp dụng cho level 0)',
+    type: 'object',
+    additionalProperties: true,
+    example: {
+      publicationDate: {
+        type: 'date',
+        required: true,
+        label: 'Ngày xuất bản',
+      },
+      journalName: {
+        type: 'string',
+        required: false,
+        label: 'Tên tạp chí',
+      },
+    },
+  })
+  @IsOptional()
+  @IsObject()
+  dynamicFieldsSchema?: DynamicFieldsSchema;
 }
 
 export class CreateScientificResearchTypeDto {

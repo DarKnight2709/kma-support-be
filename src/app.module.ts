@@ -27,6 +27,8 @@ import { ProjectModule } from './modules/project/project.module';
 import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
 import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
 import { RoleModule } from './modules/role/role.module';
+import { ScientificResearchTypesModule } from './modules/scientific-research-types/scientific-research-types.module';
+import { ScientificResearchModule } from './modules/scientific-research/scientific-research.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StandardModule } from './modules/standard/standard.module';
 import { SubjectModule } from './modules/subject/subject.module';
@@ -41,7 +43,6 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { ScientificResearchTypesModule } from './modules/scientific-research-types/scientific-research-types.module';
 
 @Module({
   imports: [
@@ -84,6 +85,7 @@ import { ScientificResearchTypesModule } from './modules/scientific-research-typ
     ProjectModule,
     SettingsModule,
     ScientificResearchTypesModule,
+    ScientificResearchModule,
   ],
   providers: [
     {
