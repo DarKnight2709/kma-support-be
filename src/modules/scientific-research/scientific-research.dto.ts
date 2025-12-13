@@ -13,7 +13,24 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
+// import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
+
+export class ScientificResearchMember {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  fullName: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  workUnit: string;
+}
 
 export class CreateScientificResearchDto {
   @ApiProperty({
@@ -64,7 +81,7 @@ export class CreateScientificResearchDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => Object)
+  @Type(() => ScientificResearchMember)
   externalMainAuthors?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
@@ -91,7 +108,7 @@ export class CreateScientificResearchDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => Object)
+  @Type(() => ScientificResearchMember)
   externalMembers?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
@@ -164,16 +181,17 @@ export class QueryScientificResearchDto {
   @ApiPropertyOptional({
     description: 'Lọc theo ID loại nghiên cứu khoa học',
     example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
   })
-  @IsOptional()
+  @IsNotEmpty()
   @IsUUID()
-  typeId?: string;
+  typeId: string;
 
   @ApiPropertyOptional({
     description: 'Lọc theo ID năm học',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsOptional()
+  @IsNotEmpty()
   @IsUUID()
   academicYearId?: string;
 

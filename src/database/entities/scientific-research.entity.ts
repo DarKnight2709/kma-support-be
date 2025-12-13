@@ -1,3 +1,4 @@
+import { ScientificResearchMember } from 'src/modules/scientific-research/scientific-research.dto';
 import {
   Column,
   Entity,
@@ -11,12 +12,6 @@ import { AcademicYearEntity } from './academic-years.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
-
-export type ScientificResearchMember = {
-  id: string;
-  fullName: string;
-  workUnit: string;
-};
 
 export const ResultEnum = {
   PASS: 'Đạt',

@@ -12,7 +12,7 @@ import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
-import { ILike, In, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
   CreateScientificResearchDto,
   QueryScientificResearchDto,
@@ -50,7 +50,9 @@ export class ScientificResearchService {
     while (currentType.level !== 0 && currentType.parentId) {
       const parent = await this.scientificResearchTypesRepository.findOne({
         where: { id: currentType.parentId },
-        relations: ['parent'],
+        relations: {
+          parent: true,
+        },
       });
       if (!parent) {
         break;
@@ -254,7 +256,9 @@ export class ScientificResearchService {
       // Validate type exists
       const type = await this.scientificResearchTypesRepository.findOne({
         where: { id: createDto.typeId },
-        relations: ['parent'],
+        relations: {
+          parent: true,
+        },
       });
 
       if (!type) {
@@ -264,13 +268,17 @@ export class ScientificResearchService {
         });
       }
 
-      // Get root type (level 0) to get dynamic fields schema
-      const rootType = await this.getRootType(type);
+      if (type.level === 0) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Loại nghiên cứu khoa học không hợp lệ',
+        });
+      }
 
       // Validate and process dynamic fields
       const processedDynamicFields = this.validateAndProcessDynamicFields(
         createDto.dynamicFields,
-        rootType.dynamicFieldsSchema ?? null,
+        type.parent?.dynamicFieldsSchema ?? null,
       );
 
       // Validate and load related entities
@@ -394,7 +402,7 @@ export class ScientificResearchService {
       const skip = (page - 1) * limit;
 
       // Build where conditions
-      const whereConditions: any = {};
+      const whereConditions: FindOptionsWhere<ScientificResearchEntity> = {};
 
       if (search) {
         whereConditions.name = ILike(`%${search}%`);
@@ -408,38 +416,81 @@ export class ScientificResearchService {
         whereConditions.facultyDepartmentId = facultyDepartmentId;
       }
 
-      // Build query
-      const queryBuilder = this.scientificResearchRepository
-        .createQueryBuilder('sr')
-        .leftJoinAndSelect('sr.type', 'type')
-        .leftJoinAndSelect('sr.mainAuthors', 'mainAuthors')
-        .leftJoinAndSelect('sr.members', 'members')
-        .leftJoinAndSelect('sr.academicYears', 'academicYears')
-        .leftJoinAndSelect('sr.facultyDepartment', 'facultyDepartment')
-        .where(whereConditions);
-
-      // Filter by academic year
       if (academicYearId) {
-        queryBuilder.andWhere('academicYears.id = :academicYearId', {
-          academicYearId,
-        });
+        whereConditions.academicYears = {
+          id: academicYearId,
+        };
       }
 
-      // Filter by main author
       if (mainAuthorId) {
-        queryBuilder.andWhere('mainAuthors.id = :mainAuthorId', {
-          mainAuthorId,
+        whereConditions.mainAuthors = {
+          id: mainAuthorId,
+        };
+      }
+
+      const [data, total] =
+        await this.scientificResearchRepository.findAndCount({
+          where: whereConditions,
+          relations: {
+            type: {
+              parent: true,
+            },
+            mainAuthors: true,
+            members: true,
+            academicYears: true,
+            facultyDepartment: true,
+          },
+          take: limit,
+          skip,
+          order: {
+            createdAt: 'DESC',
+          },
+          withDeleted: includeDeleted,
+          select: {
+            id: true,
+            name: true,
+            typeId: true,
+            type: {
+              id: true,
+              name: true,
+              parentId: true,
+              parent: {
+                id: true,
+                name: true,
+                dynamicFieldsSchema: true,
+              },
+              standardHours: true,
+              divideEqually: true,
+              withFacultyDepartment: true,
+            },
+            dynamicFields: true,
+            externalMainAuthors: true,
+            externalMembers: true,
+            mainAuthors: {
+              id: true,
+              fullName: true,
+              code: true,
+            },
+            members: {
+              id: true,
+              fullName: true,
+              code: true,
+            },
+            academicYears: {
+              id: true,
+              yearCode: true,
+            },
+            facultyDepartment: {
+              id: true,
+              name: true,
+              code: true,
+            },
+            decisionNumber: true,
+            result: true,
+            createdAt: true,
+            updatedAt: true,
+          },
         });
-      }
-
-      if (includeDeleted) {
-        queryBuilder.withDeleted();
-      }
-
-      // Apply pagination
-      queryBuilder.skip(skip).take(limit).orderBy('sr.createdAt', 'DESC');
-
-      const [data, total] = await queryBuilder.getManyAndCount();
 
       return {
         data,
