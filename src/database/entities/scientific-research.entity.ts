@@ -46,7 +46,7 @@ export class ScientificResearchEntity extends AuditableEntity {
   })
   decisionNumber?: string;
 
-  @ManyToOne(() => ScientificResearchTypesEntity)
+  @ManyToOne(() => ScientificResearchTypesEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'type_id' })
   type: ScientificResearchTypesEntity;
 

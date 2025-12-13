@@ -2,7 +2,7 @@
  * Definition for a single dynamic field in scientific research type schema
  */
 export interface DynamicFieldDefinition {
-  type: 'string' | 'number' | 'date' | 'boolean' | 'array' | 'object';
+  type: 'string' | 'number' | 'date' | 'boolean' | 'select';
   required?: boolean;
   label: string;
   description?: string;

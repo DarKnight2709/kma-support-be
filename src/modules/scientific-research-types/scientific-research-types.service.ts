@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-research-types.entity';
+import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
+import { validateDynamicFieldsSchema } from 'src/shared/utils/dynamic-fields.validator';
 import { DataSource, QueryFailedError, TreeRepository } from 'typeorm';
 import { CreateScientificResearchTypeDto } from './dto/create-scientific-research-type.dto';
 import { UpdateScientificResearchTypeDto } from './dto/update-scientific-research-type.dto';
@@ -30,19 +32,10 @@ export class ScientificResearchTypesService {
     try {
       const { items } = createDto;
 
-      // Kiểm tra trùng tên trong cùng level
-      const names = items.map((item) => item.name.trim().toLowerCase());
-      const duplicates = names.filter(
-        (name, index) => names.indexOf(name) !== index,
-      );
-      if (duplicates.length > 0) {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Tên loại nghiên cứu bị trùng lặp: ${duplicates.join(', ')}`,
-        });
-      }
+      // Validate duplicate names in input
+      this.validateDuplicateNames(items.map((item) => item.name.trim()));
 
-      // Kiểm tra tên đã tồn tại trong database
+      // Check existing names in database
       const existingNames = await queryRunner.manager.find(
         ScientificResearchTypesEntity,
         {
@@ -58,57 +51,20 @@ export class ScientificResearchTypesService {
         });
       }
 
-      // Lấy danh sách parentId duy nhất
-      const parentIds = [
-        ...new Set<string>(
-          items
-            .map((item) => item.parentId ?? '')
-            .filter((id) => id !== undefined && id !== null && id !== ''),
-        ),
-      ];
+      // Validate and load parents
+      const parents = await this.validateAndLoadParents(
+        items,
+        queryRunner.manager,
+      );
 
-      let parents: ScientificResearchTypesEntity[] = [];
-
-      // Kiểm tra tất cả parentId có tồn tại không
-      if (parentIds.length > 0) {
-        parents = await queryRunner.manager.findBy(
-          ScientificResearchTypesEntity,
-          parentIds.map((id) => ({ id })),
-        );
-
-        if (parents.length !== parentIds.length) {
-          const foundIds = parents.map((p) => p.id);
-          const notFoundIds = parentIds.filter((id) =>
-            id ? !foundIds.includes(id) : false,
-          );
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: `Không tìm thấy loại cha với ID: ${notFoundIds.join(', ')}`,
-          });
-        }
-
-        // Kiểm tra tất cả parent phải là level 0
-        const invalidParents = parents.filter((p) => p.level !== 0);
-        if (invalidParents.length > 0) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: `Loại cha phải là level 0. ID không hợp lệ: ${invalidParents.map((p) => p.id).join(', ')}`,
-          });
-        }
-      }
-
-      // Tạo các entity
+      // Create entities
       const createdItems: ScientificResearchTypesEntity[] = [];
 
       for (const item of items) {
-        // Tự động xác định level dựa trên parentId
         const level = item.parentId ? 1 : 0;
 
-        // Validate dynamicFieldsSchema chỉ cho phép với level 0
-        if (
-          item.dynamicFieldsSchema !== undefined &&
-          item.dynamicFieldsSchema !== null
-        ) {
+        // Validate dynamicFieldsSchema only for level 0
+        if (item.dynamicFieldsSchema) {
           if (level !== 0) {
             throw new BadRequestException({
               statusCode: HttpStatus.BAD_REQUEST,
@@ -116,18 +72,18 @@ export class ScientificResearchTypesService {
                 'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
             });
           }
-          // Validate schema structure
-          this.validateDynamicFieldsSchema(item.dynamicFieldsSchema);
+          validateDynamicFieldsSchema(item.dynamicFieldsSchema);
         }
 
         const entity = queryRunner.manager.create(
           ScientificResearchTypesEntity,
           {
             name: item.name.trim(),
-            withFacultyDepartment: item.withFacultyDepartment ?? false,
-            divideEqually: item.divideEqually ?? false,
-            standardHours: item.standardHours,
-            level: level,
+            withFacultyDepartment:
+              level === 0 ? item.withFacultyDepartment : false,
+            divideEqually: level === 0 ? item.divideEqually : false,
+            standardHours: level !== 0 ? item.standardHours : 0,
+            level,
             parent: parents.find((p) => p.id === item.parentId),
             dynamicFieldsSchema: item.dynamicFieldsSchema,
           },
@@ -143,34 +99,12 @@ export class ScientificResearchTypesService {
       await queryRunner.commitTransaction();
 
       return {
-        statusCode: HttpStatus.CREATED,
         message: 'Tạo loại nghiên cứu khoa học thành công',
-        data: createdItems,
       };
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error('Lỗi tạo loại nghiên cứu khoa học', error);
-
-      if (
-        error instanceof BadRequestException ||
-        error instanceof ConflictException ||
-        error instanceof NotFoundException
-      ) {
-        throw error;
-      }
-
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message:
-            'Loại nghiên cứu khoa học đã tồn tại hoặc dữ liệu không hợp lệ',
-        });
-      }
-
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể tạo loại nghiên cứu khoa học',
-      });
+      return this.handleError(error);
     } finally {
       await queryRunner.release();
     }
@@ -205,7 +139,7 @@ export class ScientificResearchTypesService {
         ScientificResearchTypesEntity,
         {
           where: { id },
-          relations: ['children'],
+          relations: { children: true },
         },
       );
 
@@ -216,7 +150,7 @@ export class ScientificResearchTypesService {
         });
       }
 
-      // Kiểm tra trùng tên
+      // Validate duplicate name
       if (updateDto.name) {
         const existingName = await queryRunner.manager.findOne(
           ScientificResearchTypesEntity,
@@ -233,38 +167,11 @@ export class ScientificResearchTypesService {
         }
       }
 
-      // Kiểm tra parentId
-      if (updateDto.parentId && updateDto.parentId !== item.parentId) {
-        const parent = await queryRunner.manager.findOne(
-          ScientificResearchTypesEntity,
-          {
-            where: { id: updateDto.parentId },
-          },
-        );
+      // Handle parentId update
+      await this.handleParentUpdate(item, updateDto.parentId, queryRunner);
 
-        if (!parent) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy loại cha',
-          });
-        }
-
-        if (parent.level !== 0) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: 'Loại cha phải là level 0',
-          });
-        }
-
-        item.parent = parent;
-        item.level = parent ? 1 : 0;
-      }
-
-      // Validate và cập nhật dynamicFieldsSchema (chỉ cho phép với level 0)
-      if (
-        updateDto.dynamicFieldsSchema !== undefined &&
-        updateDto.dynamicFieldsSchema !== null
-      ) {
+      // Validate and update dynamicFieldsSchema (only for level 0)
+      if (updateDto.dynamicFieldsSchema !== undefined) {
         if (item.level !== 0) {
           throw new BadRequestException({
             statusCode: HttpStatus.BAD_REQUEST,
@@ -272,60 +179,34 @@ export class ScientificResearchTypesService {
               'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
           });
         }
-        // Validate schema structure
-        this.validateDynamicFieldsSchema(updateDto.dynamicFieldsSchema);
+        validateDynamicFieldsSchema(updateDto.dynamicFieldsSchema);
         item.dynamicFieldsSchema = updateDto.dynamicFieldsSchema;
       }
 
-      // Cập nhật
+      // Update fields
       if (updateDto.name !== undefined) {
         item.name = updateDto.name.trim();
       }
-      if (updateDto.withFacultyDepartment !== undefined) {
+      if (updateDto.withFacultyDepartment !== undefined && item.level === 0) {
         item.withFacultyDepartment = updateDto.withFacultyDepartment;
       }
-      if (updateDto.divideEqually !== undefined) {
+      if (updateDto.divideEqually !== undefined && item.level === 0) {
         item.divideEqually = updateDto.divideEqually;
       }
-      if (updateDto.standardHours !== undefined) {
+      if (updateDto.standardHours !== undefined && item.level !== 0) {
         item.standardHours = updateDto.standardHours;
       }
 
-      const updated = await queryRunner.manager.save(
-        ScientificResearchTypesEntity,
-        item,
-      );
-
+      await queryRunner.manager.save(ScientificResearchTypesEntity, item);
       await queryRunner.commitTransaction();
 
       return {
-        statusCode: HttpStatus.OK,
         message: 'Cập nhật loại nghiên cứu khoa học thành công',
-        data: updated,
       };
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error('Lỗi cập nhật loại nghiên cứu khoa học', error);
-
-      if (
-        error instanceof BadRequestException ||
-        error instanceof ConflictException ||
-        error instanceof NotFoundException
-      ) {
-        throw error;
-      }
-
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Tên loại nghiên cứu khoa học đã tồn tại',
-        });
-      }
-
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể cập nhật loại nghiên cứu khoa học',
-      });
+      return this.handleError(error);
     } finally {
       await queryRunner.release();
     }
@@ -341,7 +222,6 @@ export class ScientificResearchTypesService {
         ScientificResearchTypesEntity,
         {
           where: { id },
-          relations: ['children'],
         },
       );
 
@@ -352,17 +232,24 @@ export class ScientificResearchTypesService {
         });
       }
 
-      // Kiểm tra có children không
-      if (item.children && item.children.length > 0) {
+      // Check if any scientific research uses this type
+      const scientificResearch = await queryRunner.manager.findOne(
+        ScientificResearchEntity,
+        {
+          where: [{ typeId: id }, { type: { parentId: id } }],
+          relations: { type: true },
+        },
+      );
+
+      if (scientificResearch) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message:
-            'Không thể xóa loại nghiên cứu khoa học đang có loại con. Vui lòng xóa các loại con trước.',
+            'Không thể xóa loại nghiên cứu khoa học đang có nghiên cứu thuộc vào loại nghiên cứu này',
         });
       }
 
       await queryRunner.manager.softRemove(ScientificResearchTypesEntity, item);
-
       await queryRunner.commitTransaction();
 
       return {
@@ -390,143 +277,141 @@ export class ScientificResearchTypesService {
   }
 
   /**
-   * Validate dynamic fields schema structure
+   * Validate duplicate names in input
    */
-  private validateDynamicFieldsSchema(schema: Record<string, any>): void {
-    if (!schema || typeof schema !== 'object') {
+  private validateDuplicateNames(names: string[]): void {
+    const duplicates = names.filter(
+      (name, index) => names.indexOf(name) !== index,
+    );
+    if (duplicates.length > 0) {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Schema phải là một object',
+        message: `Tên loại nghiên cứu bị trùng lặp: ${duplicates.join(', ')}`,
+      });
+    }
+  }
+
+  /**
+   * Validate and load parent entities
+   */
+  private async validateAndLoadParents(
+    items: Array<{ parentId?: string }>,
+    manager: any,
+  ): Promise<ScientificResearchTypesEntity[]> {
+    const parentIds = [
+      ...new Set<string>(
+        items
+          .map((item) => item.parentId ?? '')
+          .filter((id) => id !== undefined && id !== null && id !== ''),
+      ),
+    ];
+
+    if (parentIds.length === 0) {
+      return [];
+    }
+
+    const parents = await manager.findBy(
+      ScientificResearchTypesEntity,
+      parentIds.map((id) => ({ id })),
+    );
+
+    if (parents.length !== parentIds.length) {
+      const foundIds = parents.map((p) => p.id);
+      const notFoundIds = parentIds.filter((id) => !foundIds.includes(id));
+      throw new NotFoundException({
+        statusCode: HttpStatus.NOT_FOUND,
+        message: `Không tìm thấy loại cha với ID: ${notFoundIds.join(', ')}`,
       });
     }
 
-    const validTypes = [
-      'string',
-      'number',
-      'date',
-      'boolean',
-      'array',
-      'object',
-    ];
-
-    for (const [fieldName, fieldDef] of Object.entries(schema)) {
-      if (!fieldDef || typeof fieldDef !== 'object') {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Field "${fieldName}" phải là một object`,
-        });
-      }
-
-      // Validate type
-      if (!fieldDef.type || !validTypes.includes(fieldDef.type)) {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Field "${fieldName}" có type không hợp lệ. Type phải là một trong: ${validTypes.join(', ')}`,
-        });
-      }
-
-      // Validate label
-      if (!fieldDef.label || typeof fieldDef.label !== 'string') {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Field "${fieldName}" phải có label là string`,
-        });
-      }
-
-      // Validate required (optional, but must be boolean if provided)
-      if (
-        fieldDef.required !== undefined &&
-        typeof fieldDef.required !== 'boolean'
-      ) {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Field "${fieldName}" có required phải là boolean`,
-        });
-      }
-
-      // Validate description (optional, but must be string if provided)
-      if (
-        fieldDef.description !== undefined &&
-        typeof fieldDef.description !== 'string'
-      ) {
-        throw new BadRequestException({
-          statusCode: HttpStatus.BAD_REQUEST,
-          message: `Field "${fieldName}" có description phải là string`,
-        });
-      }
-
-      // Validate validation object
-      if (fieldDef.validation !== undefined) {
-        if (typeof fieldDef.validation !== 'object') {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: `Field "${fieldName}" có validation phải là object`,
-          });
-        }
-
-        // Validate min/max for number type
-        if (fieldDef.type === 'number') {
-          if (
-            fieldDef.validation.min !== undefined &&
-            typeof fieldDef.validation.min !== 'number'
-          ) {
-            throw new BadRequestException({
-              statusCode: HttpStatus.BAD_REQUEST,
-              message: `Field "${fieldName}" có validation.min phải là number`,
-            });
-          }
-          if (
-            fieldDef.validation.max !== undefined &&
-            typeof fieldDef.validation.max !== 'number'
-          ) {
-            throw new BadRequestException({
-              statusCode: HttpStatus.BAD_REQUEST,
-              message: `Field "${fieldName}" có validation.max phải là number`,
-            });
-          }
-          if (
-            fieldDef.validation.min !== undefined &&
-            fieldDef.validation.max !== undefined &&
-            fieldDef.validation.min > fieldDef.validation.max
-          ) {
-            throw new BadRequestException({
-              statusCode: HttpStatus.BAD_REQUEST,
-              message: `Field "${fieldName}" có validation.min không được lớn hơn validation.max`,
-            });
-          }
-        }
-
-        // Validate pattern for string type
-        if (
-          fieldDef.validation.pattern !== undefined &&
-          fieldDef.type !== 'string'
-        ) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: `Field "${fieldName}" chỉ có thể có pattern khi type là string`,
-          });
-        }
-        if (
-          fieldDef.validation.pattern !== undefined &&
-          typeof fieldDef.validation.pattern !== 'string'
-        ) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: `Field "${fieldName}" có validation.pattern phải là string`,
-          });
-        }
-
-        // Validate enum
-        if (
-          fieldDef.validation.enum !== undefined &&
-          !Array.isArray(fieldDef.validation.enum)
-        ) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: `Field "${fieldName}" có validation.enum phải là array`,
-          });
-        }
-      }
+    // Validate all parents must be level 0
+    const invalidParents = parents.filter((p) => p.level !== 0);
+    if (invalidParents.length > 0) {
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: `Loại cha phải là level 0. ID không hợp lệ: ${invalidParents.map((p) => p.id).join(', ')}`,
+      });
     }
+
+    return parents;
+  }
+
+  /**
+   * Handle parent update logic
+   */
+  private async handleParentUpdate(
+    item: ScientificResearchTypesEntity,
+    parentId: string | undefined,
+    queryRunner: any,
+  ): Promise<void> {
+    if (parentId) {
+      if (parentId !== item.parentId) {
+        if (item.children && item.children.length > 0) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message:
+              'Không thể cập nhật loại cha có loại con đang tồn tại vào 1 loại cha khác',
+          });
+        }
+
+        const parent = await queryRunner.manager.findOne(
+          ScientificResearchTypesEntity,
+          {
+            where: { id: parentId },
+          },
+        );
+
+        if (!parent) {
+          throw new NotFoundException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: 'Không tìm thấy loại cha',
+          });
+        }
+
+        if (parent.level !== 0) {
+          throw new BadRequestException({
+            statusCode: HttpStatus.BAD_REQUEST,
+            message: 'Loại cha phải là level 0',
+          });
+        }
+
+        item.parent = parent;
+        item.level = 1;
+        item.parentId = parent.id;
+        item.dynamicFieldsSchema = null;
+        item.withFacultyDepartment = false;
+        item.divideEqually = false;
+      }
+    } else {
+      item.parent = null;
+      item.level = 0;
+      item.parentId = null;
+    }
+  }
+
+  /**
+   * Handle errors consistently
+   */
+  private handleError(error: any): never {
+    if (
+      error instanceof BadRequestException ||
+      error instanceof ConflictException ||
+      error instanceof NotFoundException
+    ) {
+      throw error;
+    }
+
+    if (error instanceof QueryFailedError) {
+      throw new ConflictException({
+        statusCode: HttpStatus.CONFLICT,
+        message:
+          'Loại nghiên cứu khoa học đã tồn tại hoặc dữ liệu không hợp lệ',
+      });
+    }
+
+    throw new BadRequestException({
+      statusCode: HttpStatus.BAD_REQUEST,
+      message: 'Không thể thực hiện thao tác',
+    });
   }
 }

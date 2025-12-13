@@ -41,14 +41,6 @@ export class CreateScientificResearchDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiPropertyOptional({
-    description: 'Số quyết định',
-    example: '123/QĐ-HV',
-  })
-  @IsOptional()
-  @IsString()
-  decisionNumber?: string;
-
   @ApiProperty({
     description: 'ID loại nghiên cứu khoa học',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -181,9 +173,9 @@ export class QueryScientificResearchDto {
   @ApiPropertyOptional({
     description: 'Lọc theo ID loại nghiên cứu khoa học',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
+    required: false,
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
   typeId: string;
 
@@ -224,4 +216,109 @@ export class QueryScientificResearchDto {
     return val;
   })
   includeDeleted?: boolean = false;
+}
+
+export class UpdateScientificResearchDto {
+  @ApiPropertyOptional({
+    description: 'Tên nghiên cứu khoa học',
+    example: 'Nghiên cứu về AI trong giáo dục',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID loại nghiên cứu khoa học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  typeId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Danh sách ID tác giả chính (chủ biên)',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  mainAuthorIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Danh sách tác giả chính ngoài học viện',
+    type: [Object],
+    example: [
+      {
+        id: 'external-1',
+        fullName: 'Nguyễn Văn A',
+        workUnit: 'Đại học Bách Khoa',
+      },
+    ],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
+  externalMainAuthors?: ScientificResearchMember[];
+
+  @ApiPropertyOptional({
+    description: 'Danh sách ID thành viên (trong học viện)',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  memberIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Danh sách thành viên ngoài học viện',
+    type: [Object],
+    example: [
+      {
+        id: 'external-1',
+        fullName: 'Trần Thị B',
+        workUnit: 'Đại học Khoa học Tự nhiên',
+      },
+    ],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
+  externalMembers?: ScientificResearchMember[];
+
+  @ApiPropertyOptional({
+    description: 'Danh sách ID năm học',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  academicYearIds?: string[];
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Giá trị cho các trường động được định nghĩa trong loại nghiên cứu khoa học',
+    type: Object,
+    example: {
+      publicationDate: '2024-01-01',
+      journalName: 'Tạp chí Khoa học',
+      impactFactor: 2.5,
+    },
+  })
+  @IsOptional()
+  @IsObject()
+  dynamicFields?: Record<string, any>;
 }
