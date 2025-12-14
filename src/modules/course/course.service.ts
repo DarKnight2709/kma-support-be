@@ -104,7 +104,7 @@ export class CourseService {
   ) {
     const {
       page = 1,
-      limit = 10,
+      limit = 24,
       search,
       facultyDepartmentId,
       subjectId,
@@ -403,7 +403,7 @@ export class CourseService {
   //   try {
   //     const {
   //       page = 1,
-  //       limit = 10,
+  //       limit = 24,
   //       search,
   //       facultyDepartmentId,
   //       subjectId,

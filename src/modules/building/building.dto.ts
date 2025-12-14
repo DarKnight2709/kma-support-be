@@ -56,7 +56,7 @@ export class QueryBuildingDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
@@ -106,7 +106,7 @@ export class QueryBuildingDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',

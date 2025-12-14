@@ -1244,7 +1244,7 @@ export class ProjectService {
     queryDto: QueryProjectStatsWithPaginationDto,
   ) {
     try {
-      const { page = 1, limit = 10, search, ...filters } = queryDto;
+      const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(
@@ -1316,7 +1316,7 @@ export class ProjectService {
 
   async getExpectedProjectContract(queryDto: ExpectedProjectContractDto) {
     try {
-      const { page = 1, limit = 10, search, ...filters } = queryDto;
+      const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(
@@ -1355,7 +1355,7 @@ export class ProjectService {
 
   async getProjectContractToApprove(queryDto: ProjectContractToApproveDto) {
     try {
-      const { page = 1, limit = 10, search, ...filters } = queryDto;
+      const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(

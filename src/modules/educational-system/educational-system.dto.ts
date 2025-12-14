@@ -85,7 +85,7 @@ export class QueryEducationalSystemDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Trình độ đào tạo để lọc',
@@ -159,7 +159,7 @@ export class QueryEducationalSystemDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong mã, tên lớp và loại sinh viên)',
@@ -222,7 +222,7 @@ export class QueryEducationalSystemOptionsDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong mã, tên lớp và loại sinh viên)',

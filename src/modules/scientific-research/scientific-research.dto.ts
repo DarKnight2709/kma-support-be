@@ -1,17 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
-  IsInt,
+  IsEnum,
   IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
-  ValidateNested,
 } from 'class-validator';
 // import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
 
@@ -60,21 +57,14 @@ export class CreateScientificResearchDto {
   mainAuthorIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách tác giả chính ngoài học viện',
-    type: [Object],
-    example: [
-      {
-        id: 'external-1',
-        fullName: 'Nguyễn Văn A',
-        workUnit: 'Đại học Bách Khoa',
-      },
-    ],
+    description: 'Danh sách ID tác giả chính ngoài học viện',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ScientificResearchMember)
-  externalMainAuthors?: ScientificResearchMember[];
+  @IsUUID(undefined, { each: true })
+  externalMainAuthorIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID thành viên (trong học viện)',
@@ -87,21 +77,14 @@ export class CreateScientificResearchDto {
   memberIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách thành viên ngoài học viện',
-    type: [Object],
-    example: [
-      {
-        id: 'external-1',
-        fullName: 'Trần Thị B',
-        workUnit: 'Đại học Khoa học Tự nhiên',
-      },
-    ],
+    description: 'Danh sách ID thành viên ngoài học viện',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ScientificResearchMember)
-  externalMembers?: ScientificResearchMember[];
+  @IsUUID(undefined, { each: true })
+  externalMemberIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID năm học',
@@ -137,32 +120,6 @@ export class CreateScientificResearchDto {
 }
 
 export class QueryScientificResearchDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number = 10;
-
   @ApiPropertyOptional({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
   })
@@ -247,21 +204,14 @@ export class UpdateScientificResearchDto {
   mainAuthorIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách tác giả chính ngoài học viện',
-    type: [Object],
-    example: [
-      {
-        id: 'external-1',
-        fullName: 'Nguyễn Văn A',
-        workUnit: 'Đại học Bách Khoa',
-      },
-    ],
+    description: 'Danh sách ID tác giả chính ngoài học viện',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ScientificResearchMember)
-  externalMainAuthors?: ScientificResearchMember[];
+  @IsUUID(undefined, { each: true })
+  externalMainAuthorIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID thành viên (trong học viện)',
@@ -274,21 +224,14 @@ export class UpdateScientificResearchDto {
   memberIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách thành viên ngoài học viện',
-    type: [Object],
-    example: [
-      {
-        id: 'external-1',
-        fullName: 'Trần Thị B',
-        workUnit: 'Đại học Khoa học Tự nhiên',
-      },
-    ],
+    description: 'Danh sách ID thành viên ngoài học viện',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
   @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => ScientificResearchMember)
-  externalMembers?: ScientificResearchMember[];
+  @IsUUID(undefined, { each: true })
+  externalMemberIds?: string[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID năm học',
@@ -321,4 +264,73 @@ export class UpdateScientificResearchDto {
   @IsOptional()
   @IsObject()
   dynamicFields?: Record<string, any>;
+}
+
+export const StatsScientificRearchType = {
+  TYPE: 'type',
+  FACULTY_DEPARTMENT: 'facultyDepartment',
+  USER: 'user',
+  EXTERNAL_USER: 'externalUser',
+  ALL_PARTICIPANTS: 'allParticipants',
+} as const;
+
+export type StatsScientificRearchType =
+  (typeof StatsScientificRearchType)[keyof typeof StatsScientificRearchType];
+
+export class GetStatsScientificResearchDto {
+  @ApiProperty({
+    description: 'Loại thống kê',
+    example: StatsScientificRearchType.TYPE,
+  })
+  @IsEnum(StatsScientificRearchType)
+  statsType: StatsScientificRearchType;
+
+  @ApiPropertyOptional({
+    description: 'ID năm học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Từ khóa tìm kiếm',
+    example: 'Nghiên cứu về AI',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID loại nghiên cứu khoa học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  typeId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID người dùng (để lấy thống kê chi tiết của một user)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'ID khách mời/thỉnh giảng (để lấy thống kê chi tiết của một visiting lecturer)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
 }

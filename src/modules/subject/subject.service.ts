@@ -92,7 +92,7 @@ export class SubjectService {
   ) {
     const {
       page = 1,
-      limit = 10,
+      limit = 24,
       search,
       facultyDepartmentId,
       includeDeleted = false,
@@ -337,7 +337,7 @@ export class SubjectService {
 
   // async getDeletedRecords(queryDto: QuerySubjectDeletedDto) {
   //   try {
-  //     const { page = 1, limit = 10, search, facultyDepartmentId } = queryDto;
+  //     const { page = 1, limit = 24, search, facultyDepartmentId } = queryDto;
   //     const skip = (page - 1) * limit;
 
   //     const whereConditions: any = {

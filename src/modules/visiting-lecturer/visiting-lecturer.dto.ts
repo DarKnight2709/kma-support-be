@@ -537,7 +537,7 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Tìm kiếm theo tên hoặc mã giảng viên',
@@ -608,7 +608,7 @@ export class ExpectedContractDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Tìm kiếm theo tên hoặc mã giảng viên',
@@ -680,7 +680,7 @@ export class ContractToApproveDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Tìm kiếm theo tên hoặc mã giảng viên',
@@ -1111,7 +1111,7 @@ export class QueryVisitingLecturerDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã giảng viên mời)',
@@ -1258,7 +1258,7 @@ export class QueryVisitingLecturerDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã giảng viên mời)',

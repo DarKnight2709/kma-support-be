@@ -646,7 +646,7 @@ export class QueryUserDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',
@@ -751,7 +751,7 @@ export class QueryUserDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',

@@ -14,6 +14,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateScientificResearchDto,
+  GetStatsScientificResearchDto,
   QueryScientificResearchDto,
   UpdateScientificResearchDto,
 } from './scientific-research.dto';
@@ -37,6 +38,12 @@ export class ScientificResearchController {
   @ApiOperation({ summary: 'Lấy danh sách nghiên cứu khoa học với filter' })
   findAll(@Query() queryDto: QueryScientificResearchDto) {
     return this.scientificResearchService.findAll(queryDto);
+  }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Thống kê NCKH' })
+  getStats(@Query() queryDto: GetStatsScientificResearchDto) {
+    return this.scientificResearchService.getStats(queryDto);
   }
 
   @Patch(':id')

@@ -53,7 +53,7 @@ export class ExemptionPercentageService {
     try {
       const {
         page = 1,
-        limit = 10,
+        limit = 24,
         search,
         percentage,
         includeDeleted = false,

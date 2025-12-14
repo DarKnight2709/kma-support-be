@@ -51,7 +51,7 @@ export class AcademicYearsService {
 
   async findAll(queryDto: QueryAcademicYearDto) {
     try {
-      const { page = 1, limit = 10, search, includeDeleted = false } = queryDto;
+      const { page = 1, limit = 24, search, includeDeleted = false } = queryDto;
       const skip = (page - 1) * limit;
 
       const [data, total] = await this.academicYearRepository.findAndCount({

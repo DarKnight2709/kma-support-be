@@ -5,6 +5,7 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-research-types.entity';
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { ScientificResearchController } from './scientific-research.controller';
 import { ScientificResearchService } from './scientific-research.service';
 
@@ -16,6 +17,7 @@ import { ScientificResearchService } from './scientific-research.service';
       UserEntity,
       AcademicYearEntity,
       FacultyDepartmentEntity,
+      VisitingLecturerEntity,
     ]),
   ],
   controllers: [ScientificResearchController],

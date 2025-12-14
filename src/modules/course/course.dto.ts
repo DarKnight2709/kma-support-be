@@ -107,7 +107,7 @@ export class QueryCourseDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong mã và tên học phần)',
@@ -182,7 +182,7 @@ export class QueryCourseDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong mã và tên học phần)',

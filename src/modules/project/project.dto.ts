@@ -433,7 +433,7 @@ export class QueryProjectStatsWithPaginationDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên' })
   @IsOptional()
@@ -489,7 +489,7 @@ export class ExpectedProjectContractDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
   @IsOptional()
@@ -536,7 +536,7 @@ export class ProjectContractToApproveDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
   @IsOptional()

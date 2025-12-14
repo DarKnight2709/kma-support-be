@@ -74,7 +74,7 @@ export class ClassroomService {
     try {
       const {
         page = 1,
-        limit = 10,
+        limit = 24,
         search,
         buildingId,
         includeDeleted = false,

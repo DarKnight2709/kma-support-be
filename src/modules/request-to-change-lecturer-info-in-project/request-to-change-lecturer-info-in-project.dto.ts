@@ -142,7 +142,7 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên giảng viên mới)',

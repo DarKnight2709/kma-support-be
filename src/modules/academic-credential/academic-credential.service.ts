@@ -55,7 +55,7 @@ export class AcademicCredentialService {
 
   async findAll(queryDto: QueryAcademicCredentialDto) {
     try {
-      const { page = 1, limit = 10, search, includeDeleted = false } = queryDto;
+      const { page = 1, limit = 24, search, includeDeleted = false } = queryDto;
       const skip = (page - 1) * limit;
 
       const [data, total] =

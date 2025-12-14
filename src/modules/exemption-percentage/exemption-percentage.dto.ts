@@ -59,7 +59,7 @@ export class QueryExemptionPercentageDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong lý do miễn giảm)',
@@ -118,7 +118,7 @@ export class QueryExemptionPercentageDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong lý do miễn giảm)',

@@ -75,7 +75,7 @@ export class QueryBackupDto {
   page?: number = 1;
 
   @IsOptional()
-  limit?: number = 10;
+  limit?: number = 24;
 
   @IsOptional()
   @IsString()

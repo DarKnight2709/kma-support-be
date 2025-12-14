@@ -67,7 +67,7 @@ export class QueryLectureInvitationMoneyDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'ID hệ đào tạo để lọc',
@@ -125,7 +125,7 @@ export class QueryLectureInvitationMoneyDeletedDto {
   @IsInt()
   @Min(1)
   @Max(100)
-  limit?: number = 10;
+  limit?: number = 24;
 
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong hệ đào tạo)',

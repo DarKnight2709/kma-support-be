@@ -17,6 +17,7 @@ import { ExemptionPercentageEntity } from './exemption-percentage.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ProjectEntity } from './project.entity';
 import { RoleEntity } from './role.entity';
+import { ScientificResearchEntity } from './scientific-research.entity';
 import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
 
@@ -307,6 +308,24 @@ export class UserEntity extends AuditableEntity {
   })
   @JoinTable({ name: 'tbl_user_roles' })
   roles: RoleEntity[];
+
+  @ManyToMany(
+    () => ScientificResearchEntity,
+    (scientificResearch) => scientificResearch.mainAuthors,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  mainScientificResearches: ScientificResearchEntity[];
+
+  @ManyToMany(
+    () => ScientificResearchEntity,
+    (scientificResearch) => scientificResearch.members,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  memberScientificResearches: ScientificResearchEntity[];
 
   @ManyToOne(() => UserEntity, (user) => user.id, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'created_by_id' })

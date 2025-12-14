@@ -5,7 +5,7 @@ import { Tuitions } from '../../shared/enums/tuitions.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 
 @Entity('tbl_educational_systems')
-@Index(['educationLevels', 'tuitions'], { unique: true })
+@Index(['educationLevels', 'tuitions', 'studentCategory'], { unique: true })
 export class EducationalSystemEntity extends AuditableEntity {
   @Column({
     name: 'code',

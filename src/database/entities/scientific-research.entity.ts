@@ -1,4 +1,3 @@
-import { ScientificResearchMember } from 'src/modules/scientific-research/scientific-research.dto';
 import {
   Column,
   Entity,
@@ -12,6 +11,7 @@ import { AcademicYearEntity } from './academic-years.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
+import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 export const ResultEnum = {
   PASS: 'Đạt',
@@ -26,61 +26,78 @@ export class ScientificResearchEntity extends AuditableEntity {
   @Column({ name: 'name', comment: 'Tên nghiên cứu' })
   name: string;
 
-  @Column({
-    name: 'result',
-    type: 'enum',
-    enum: ResultEnum,
-    enumName: 'scientific_research_result_enum',
-    default: ResultEnum.PASS,
-    comment: 'Kết quả nghiên cứu',
-  })
-  result: ResultEnum;
-
   @Column({ name: 'type_id', comment: 'Loại nghiên cứu' })
   typeId: string;
-
-  @Column({
-    name: 'decision_number',
-    nullable: true,
-    comment: 'Số quyết định',
-  })
-  decisionNumber?: string;
 
   @ManyToOne(() => ScientificResearchTypesEntity, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'type_id' })
   type: ScientificResearchTypesEntity;
 
   @ManyToMany(() => AcademicYearEntity, { onDelete: 'CASCADE' })
-  @JoinTable({ name: 'tbl_scientific_research_academic_years' })
+  @JoinTable({
+    name: 'tbl_scientific_research_academic_years',
+    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'academic_year_id', referencedColumnName: 'id' },
+  })
   academicYears: AcademicYearEntity[];
 
   @ManyToOne(() => FacultyDepartmentEntity)
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment: FacultyDepartmentEntity;
 
-  @ManyToMany(() => UserEntity, { onDelete: 'CASCADE' })
-  @JoinTable({ name: 'tbl_scientific_research_main_authors' })
+  @ManyToMany(() => UserEntity, (user) => user.mainScientificResearches, {
+    onDelete: 'CASCADE',
+  })
+  @JoinTable({
+    name: 'tbl_scientific_research_main_authors',
+    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
   mainAuthors: UserEntity[];
 
-  @Column({
-    name: 'external_main_authors',
-    type: 'jsonb',
-    nullable: true,
-    comment: 'Tác giả chính ngoài học viện (không phải nhân viên học viện)',
+  @ManyToMany(
+    () => VisitingLecturerEntity,
+    (visitingLecturer) => visitingLecturer.externalMainScientificResearches,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  @JoinTable({
+    name: 'tbl_scientific_research_external_main_authors',
+    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
+    inverseJoinColumn: {
+      name: 'visiting_lecturer_id',
+      referencedColumnName: 'id',
+    },
   })
-  externalMainAuthors?: ScientificResearchMember[];
+  externalMainAuthors: VisitingLecturerEntity[];
 
-  @ManyToMany(() => UserEntity, { onDelete: 'CASCADE' })
-  @JoinTable({ name: 'tbl_scientific_research_members' })
+  @ManyToMany(() => UserEntity, (user) => user.memberScientificResearches, {
+    onDelete: 'CASCADE',
+  })
+  @JoinTable({
+    name: 'tbl_scientific_research_members',
+    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
   members: UserEntity[];
 
-  @Column({
-    name: 'external_members',
-    type: 'jsonb',
-    nullable: true,
-    comment: 'Thành viên ngoài học viện (không phải nhân viên học viện)',
+  @ManyToMany(
+    () => VisitingLecturerEntity,
+    (visitingLecturer) => visitingLecturer.externalMembersScientificResearches,
+    {
+      onDelete: 'CASCADE',
+    },
+  )
+  @JoinTable({
+    name: 'tbl_scientific_research_external_members',
+    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
+    inverseJoinColumn: {
+      name: 'visiting_lecturer_id',
+      referencedColumnName: 'id',
+    },
   })
-  externalMembers?: ScientificResearchMember[];
+  externalMembers: VisitingLecturerEntity[];
 
   @Column({
     name: 'faculty_department_id',

@@ -168,7 +168,7 @@ export class VisitingLecturerService {
   ) {
     const {
       page = 1,
-      limit = 10,
+      limit = 24,
       search,
       facultyDepartmentId,
       subjectId,
@@ -869,7 +869,7 @@ export class VisitingLecturerService {
       );
     }
     try {
-      const { page = 1, limit = 10, search, ...filters } = queryDto;
+      const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(

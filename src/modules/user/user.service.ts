@@ -191,7 +191,7 @@ export class UserService {
     try {
       const {
         page = 1,
-        limit = 10,
+        limit = 24,
         search,
         facultyDepartmentId,
         subjectId,
@@ -686,7 +686,7 @@ export class UserService {
     try {
       const {
         page = 1,
-        limit = 10,
+        limit = 24,
         search,
         facultyDepartmentId,
         subjectId,
