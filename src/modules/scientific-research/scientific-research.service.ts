@@ -684,7 +684,7 @@ export class ScientificResearchService {
         typeId,
       });
 
-      const result = await queryBuilder.getStatsByType();
+      const result = await queryBuilder.getDetailedStatsByType();
 
       return result;
     } catch (error) {

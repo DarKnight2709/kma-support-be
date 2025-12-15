@@ -2142,6 +2142,368 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
+   * Thống kê chi tiết theo loại nghiên cứu
+   * Trả về danh sách NCKH kèm thông tin chi tiết các chủ biên, thành viên và giờ chuẩn
+   *
+   * Logic filter theo khoa:
+   * - Nếu type parent có withFacultyDepartment = true: filter theo khoa của NCKH
+   * - Nếu withFacultyDepartment = false: filter theo khoa của thành viên
+   */
+  async getDetailedStatsByType(): Promise<any[]> {
+    const yearFilter = this.filters.academicYearId
+      ? `AND EXISTS (
+          SELECT 1 FROM tbl_scientific_research_academic_years sray
+          WHERE sray.scientific_research_id = sr.id
+          AND sray.academic_year_id = '${this.filters.academicYearId}'
+        )`
+      : '';
+
+    // Faculty filter sẽ được áp dụng trong CTE riêng dựa trên withFacultyDepartment
+    const facultyIds = this.filters.facultyDepartmentId
+      ? Array.isArray(this.filters.facultyDepartmentId)
+        ? this.filters.facultyDepartmentId.map((id) => `'${id}'`).join(',')
+        : `'${this.filters.facultyDepartmentId}'`
+      : null;
+
+    const query = `
+      WITH research_base AS (
+        SELECT
+          sr.id AS "scientificResearchId",
+          sr.name AS "scientificResearchName",
+          sr.dynamic_fields AS "dynamicFields",
+          sr.faculty_department_id AS "researchFacultyDepartmentId",
+          
+          -- Type info
+          srt.id AS "typeId",
+          srt.name AS "typeName",
+          srt.standard_hours AS "typeStandardHours",
+          
+          -- Parent type info
+          srtp.id AS "parentTypeId",
+          srtp.name AS "parentTypeName",
+          srtp.dynamic_fields_schema AS "parentDynamicFieldsSchema",
+          COALESCE(srtp.divide_equally, false) AS "divideEqually",
+          COALESCE(srtp.with_faculty_department, false) AS "withFacultyDepartment",
+          
+          -- Faculty Department của NCKH
+          fd.id AS "facultyDepartmentId",
+          fd.name AS "facultyDepartmentName",
+          fd.code AS "facultyDepartmentCode",
+
+          -- Academic Years
+          (
+            SELECT COALESCE(JSON_AGG(
+              JSON_BUILD_OBJECT(
+                'id', ay.id,
+                'yearCode', ay.year_code
+              ) ORDER BY ay.year_code
+            ), '[]')
+            FROM tbl_scientific_research_academic_years sray
+            LEFT JOIN tbl_academic_years ay ON ay.id = sray.academic_year_id
+            WHERE sray.scientific_research_id = sr.id
+          ) AS "academicYears",
+
+          -- Đếm số năm học
+          GREATEST((
+            SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
+            WHERE ay.scientific_research_id = sr.id
+          ), 1) AS "yearsCount",
+
+          -- Đếm tác giả chính (cả trong và ngoài)
+          (
+            SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
+            WHERE ma.scientific_research_id = sr.id
+          ) + (
+            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
+            WHERE mae.scientific_research_id = sr.id
+          ) AS "mainAuthorsCount",
+
+          -- Đếm thành viên (cả trong và ngoài)
+          (
+            SELECT COUNT(*)::int FROM tbl_scientific_research_members m
+            WHERE m.scientific_research_id = sr.id
+          ) + (
+            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
+            WHERE me.scientific_research_id = sr.id
+          ) AS "membersCount"
+
+        FROM tbl_scientific_research sr
+        LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
+        LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
+        LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
+        WHERE sr.deleted_at IS NULL
+        ${yearFilter}
+      ),
+      -- Filter theo faculty dựa trên withFacultyDepartment
+      filtered_research AS (
+        SELECT rb.*
+        FROM research_base rb
+        WHERE 1=1
+        ${
+          facultyIds
+            ? `AND (
+            -- Nếu withFacultyDepartment = true: filter theo khoa của NCKH
+            (rb."withFacultyDepartment" = TRUE AND rb."researchFacultyDepartmentId" IN (${facultyIds}))
+            OR
+            -- Nếu withFacultyDepartment = false: filter theo khoa của thành viên
+            (rb."withFacultyDepartment" = FALSE AND (
+              EXISTS (
+                SELECT 1 FROM tbl_scientific_research_main_authors srma
+                INNER JOIN tbl_users u ON u.id = srma.user_id
+                WHERE srma.scientific_research_id = rb."scientificResearchId"
+                AND u.faculty_department_id IN (${facultyIds})
+              )
+              OR EXISTS (
+                SELECT 1 FROM tbl_scientific_research_members srm
+                INNER JOIN tbl_users u ON u.id = srm.user_id
+                WHERE srm.scientific_research_id = rb."scientificResearchId"
+                AND u.faculty_department_id IN (${facultyIds})
+              )
+            ))
+          )`
+            : ''
+        }
+      ),
+      -- Tính giờ chuẩn cho mỗi thành viên
+      member_hours_formula AS (
+        SELECT
+          fr.*,
+          -- Giờ chuẩn cho mỗi thành viên (không phải chủ biên)
+          CASE
+            WHEN fr."divideEqually" THEN 
+              ROUND(fr."typeStandardHours" / GREATEST(fr."mainAuthorsCount" + fr."membersCount", 1), 2)
+            WHEN fr."membersCount" = 0 THEN 0
+            WHEN fr."mainAuthorsCount" + fr."membersCount" = 2 THEN 
+              ROUND(fr."typeStandardHours" / (3.0 * fr."membersCount"), 2)
+            WHEN fr."mainAuthorsCount" + fr."membersCount" = 3 THEN 
+              ROUND(fr."typeStandardHours" / (2.0 * fr."membersCount"), 2)
+            ELSE 
+              ROUND((2.0 * fr."typeStandardHours") / (3 * (fr."mainAuthorsCount" + fr."membersCount")), 2)
+          END AS "memberHoursPerPerson"
+        FROM filtered_research fr
+      ),
+      -- Tính giờ chuẩn cho chủ biên
+      main_author_hours AS (
+        SELECT
+          mhf.*,
+          CASE
+            WHEN mhf."divideEqually" THEN
+              ROUND(mhf."memberHoursPerPerson" / mhf."yearsCount", 2)
+            ELSE
+              ROUND(
+                (mhf."typeStandardHours" - mhf."membersCount" * mhf."memberHoursPerPerson")
+                / GREATEST(mhf."mainAuthorsCount", 1)
+                / mhf."yearsCount"
+              , 2)
+          END AS "mainAuthorHoursPerPersonPerYear",
+          CASE
+            WHEN mhf."divideEqually" THEN
+              mhf."memberHoursPerPerson"
+            ELSE
+              ROUND(
+                (mhf."typeStandardHours" - mhf."membersCount" * mhf."memberHoursPerPerson")
+                / GREATEST(mhf."mainAuthorsCount", 1)
+              , 2)
+          END AS "mainAuthorHoursPerPerson",
+          ROUND(mhf."memberHoursPerPerson" / mhf."yearsCount", 2) AS "memberHoursPerPersonPerYear"
+        FROM member_hours_formula mhf
+      ),
+      -- Lấy thông tin chi tiết các chủ biên nội bộ
+      internal_main_authors AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', u.id,
+              'fullName', u.full_name,
+              'code', u.code,
+              'email', u.email,
+              'isExternal', false,
+              'isMainAuthor', true,
+              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
+              'totalStandardHours', mah."mainAuthorHoursPerPerson",
+              'facultyDepartment', CASE WHEN ufd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', ufd.id,
+                  'name', ufd.name,
+                  'code', ufd.code
+                )
+              ELSE NULL END
+            ) ORDER BY u.full_name
+          ) AS "internalMainAuthors"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_main_authors srma 
+          ON srma.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_users u ON u.id = srma.user_id
+        LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Lấy thông tin chi tiết các chủ biên ngoài
+      external_main_authors AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', vl.id,
+              'fullName', vl.full_name,
+              'code', vl.code,
+              'email', vl.email,
+              'isExternal', true,
+              'isMainAuthor', true,
+              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
+              'totalStandardHours', mah."mainAuthorHoursPerPerson",
+              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', vlfd.id,
+                  'name', vlfd.name,
+                  'code', vlfd.code
+                )
+              ELSE NULL END
+            ) ORDER BY vl.full_name
+          ) AS "externalMainAuthors"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_external_main_authors srema 
+          ON srema.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srema.visiting_lecturer_id
+        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Lấy thông tin chi tiết các thành viên nội bộ
+      internal_members AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', u.id,
+              'fullName', u.full_name,
+              'code', u.code,
+              'email', u.email,
+              'isExternal', false,
+              'isMainAuthor', false,
+              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
+              'totalStandardHours', mah."memberHoursPerPerson",
+              'facultyDepartment', CASE WHEN ufd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', ufd.id,
+                  'name', ufd.name,
+                  'code', ufd.code
+                )
+              ELSE NULL END
+            ) ORDER BY u.full_name
+          ) AS "internalMembers"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_members srm 
+          ON srm.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_users u ON u.id = srm.user_id
+        LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Lấy thông tin chi tiết các thành viên ngoài
+      external_members AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', vl.id,
+              'fullName', vl.full_name,
+              'code', vl.code,
+              'email', vl.email,
+              'isExternal', true,
+              'isMainAuthor', false,
+              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
+              'totalStandardHours', mah."memberHoursPerPerson",
+              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', vlfd.id,
+                  'name', vlfd.name,
+                  'code', vlfd.code
+                )
+              ELSE NULL END
+            ) ORDER BY vl.full_name
+          ) AS "externalMembers"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_external_members srem 
+          ON srem.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
+        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Gộp tất cả thông tin NCKH
+      research_with_participants AS (
+        SELECT
+          mah."scientificResearchId",
+          mah."scientificResearchName",
+          mah."dynamicFields",
+          mah."typeId",
+          mah."typeName",
+          mah."typeStandardHours",
+          mah."parentTypeId",
+          mah."parentTypeName",
+          mah."parentDynamicFieldsSchema",
+          mah."divideEqually",
+          mah."withFacultyDepartment",
+          mah."facultyDepartmentId",
+          mah."facultyDepartmentName",
+          mah."facultyDepartmentCode",
+          mah."academicYears",
+          mah."yearsCount",
+          mah."mainAuthorsCount",
+          mah."membersCount",
+          ROUND(mah."typeStandardHours" / mah."yearsCount", 2) AS "standardHoursPerYear",
+          COALESCE(ima."internalMainAuthors", '[]'::json) AS "mainAuthors",
+          COALESCE(ema."externalMainAuthors", '[]'::json) AS "externalMainAuthors",
+          COALESCE(im."internalMembers", '[]'::json) AS "members",
+          COALESCE(em."externalMembers", '[]'::json) AS "externalMembers"
+        FROM main_author_hours mah
+        LEFT JOIN internal_main_authors ima ON ima."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN external_main_authors ema ON ema."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN internal_members im ON im."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN external_members em ON em."scientificResearchId" = mah."scientificResearchId"
+      )
+      -- Nhóm theo loại nghiên cứu
+      SELECT
+        rwp."parentTypeId",
+        rwp."parentTypeName",
+        rwp."parentDynamicFieldsSchema" AS "dynamicFieldsSchema",
+        rwp."typeId",
+        rwp."typeName",
+        COUNT(*) AS "researchCount",
+        ROUND(SUM(rwp."standardHoursPerYear"), 2) AS "totalStandardHoursPerYear",
+        ROUND(SUM(rwp."typeStandardHours"), 2) AS "totalStandardHours",
+        JSON_AGG(
+          JSON_BUILD_OBJECT(
+            'id', rwp."scientificResearchId",
+            'name', rwp."scientificResearchName",
+            'dynamicFields', rwp."dynamicFields",
+            'facultyDepartment', CASE WHEN rwp."facultyDepartmentId" IS NOT NULL THEN
+              JSON_BUILD_OBJECT(
+                'id', rwp."facultyDepartmentId",
+                'name', rwp."facultyDepartmentName",
+                'code', rwp."facultyDepartmentCode"
+              )
+            ELSE NULL END,
+            'academicYears', rwp."academicYears",
+            'yearsCount', rwp."yearsCount",
+            'typeStandardHours', rwp."typeStandardHours",
+            'standardHoursPerYear', rwp."standardHoursPerYear",
+            'mainAuthorsCount', rwp."mainAuthorsCount",
+            'membersCount', rwp."membersCount",
+            'totalParticipantsCount', rwp."mainAuthorsCount" + rwp."membersCount",
+            'mainAuthors', rwp."mainAuthors",
+            'externalMainAuthors', rwp."externalMainAuthors",
+            'members', rwp."members",
+            'externalMembers', rwp."externalMembers"
+          ) ORDER BY rwp."scientificResearchName"
+        ) AS "researches"
+      FROM research_with_participants rwp
+      GROUP BY rwp."parentTypeId", rwp."parentTypeName", rwp."parentDynamicFieldsSchema", rwp."typeId", rwp."typeName"
+      ORDER BY rwp."parentTypeName", rwp."typeName"
+    `;
+
+    return this.dataSource.query(query);
+  }
+
+  /**
    * Thống kê tổng hợp theo khoa/phòng ban
    *
    * Logic:
@@ -2168,12 +2530,41 @@ export class ScientificResearchQueryBuilder {
         SELECT
           sr.id AS "scientificResearchId",
           sr.name AS "scientificResearchName",
+          sr.dynamic_fields AS "dynamicFields",
           sr.faculty_department_id AS "researchFacultyDepartmentId",
+          
+          -- Type info
+          srt.id AS "typeId",
+          srt.name AS "typeName",
+          
           srt.standard_hours AS "typeStandardHours",
           -- Kiểm tra withFacultyDepartment từ type (ưu tiên parent)
           COALESCE(srtp.with_faculty_department, false) AS "withFacultyDepartment",
           -- Kiểm tra divideEqually từ type parent
           COALESCE(srtp.divide_equally, false) AS "divideEqually",
+          
+          -- Parent type info
+          srtp.id AS "parentTypeId",
+          srtp.name AS "parentTypeName",
+          srtp.dynamic_fields_schema AS "parentDynamicFieldsSchema",
+
+          -- Faculty Department của NCKH
+          fd.id AS "facultyDepartmentId",
+          fd.name AS "facultyDepartmentName",
+          fd.code AS "facultyDepartmentCode",
+
+          -- Academic Years
+          (
+            SELECT COALESCE(JSON_AGG(
+              JSON_BUILD_OBJECT(
+                'id', ay.id,
+                'yearCode', ay.year_code
+              ) ORDER BY ay.year_code
+            ), '[]')
+            FROM tbl_scientific_research_academic_years sray
+            LEFT JOIN tbl_academic_years ay ON ay.id = sray.academic_year_id
+            WHERE sray.scientific_research_id = sr.id
+          ) AS "academicYears",
 
           -- Đếm tác giả chính (cả trong và ngoài)
           (
@@ -2202,6 +2593,7 @@ export class ScientificResearchQueryBuilder {
         FROM tbl_scientific_research sr
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
+        LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
         WHERE sr.deleted_at IS NULL
         ${yearFilter}
         ${typeFilter}
@@ -2394,7 +2786,7 @@ export class ScientificResearchQueryBuilder {
           afp."membersCount"
         FROM all_faculty_participants afp
       ),
-      -- Tính giờ chuẩn cho từng người
+      -- Tính giờ chuẩn cho từng người (để tính tổng cho khoa)
       person_hours AS (
         SELECT
           ch."scientificResearchId",
@@ -2416,7 +2808,7 @@ export class ScientificResearchQueryBuilder {
           END AS "standardHoursPerYear"
         FROM calculated_hours ch
       ),
-      -- Gom theo khoa
+      -- Gom theo khoa để tính tổng
       grouped_by_faculty AS (
         SELECT
           ph."facultyDepartmentId",
@@ -2424,15 +2816,252 @@ export class ScientificResearchQueryBuilder {
           ROUND(SUM(ph."standardHoursPerYear"), 2) AS "totalStandardHoursPerYear"
         FROM person_hours ph
         GROUP BY ph."facultyDepartmentId"
+      ),
+      -- Xác định các cặp (scientificResearchId, facultyDepartmentId) duy nhất
+      distinct_researches AS (
+        SELECT DISTINCT
+          afp."scientificResearchId",
+          afp."facultyDepartmentId"
+        FROM all_faculty_participants afp
+      ),
+      -- --- BẮT ĐẦU TÍNH CHI TIẾT ---
+      member_hours_formula AS (
+        SELECT
+          rb.*,
+          CASE
+            WHEN rb."divideEqually" THEN 
+              ROUND(rb."typeStandardHours" / GREATEST(rb."mainAuthorsCount" + rb."membersCount", 1), 2)
+            WHEN rb."membersCount" = 0 THEN 0
+            WHEN rb."mainAuthorsCount" + rb."membersCount" = 2 THEN 
+              ROUND(rb."typeStandardHours" / (3.0 * rb."membersCount"), 2)
+            WHEN rb."mainAuthorsCount" + rb."membersCount" = 3 THEN 
+              ROUND(rb."typeStandardHours" / (2.0 * rb."membersCount"), 2)
+            ELSE 
+              ROUND((2.0 * rb."typeStandardHours") / (3 * (rb."mainAuthorsCount" + rb."membersCount")), 2)
+          END AS "memberHoursPerPerson"
+        FROM research_base rb
+      ),
+      main_author_hours AS (
+        SELECT
+          mhf.*,
+          CASE
+            WHEN mhf."divideEqually" THEN
+              ROUND(mhf."memberHoursPerPerson" / mhf."yearsCount", 2)
+            ELSE
+              ROUND(
+                (mhf."typeStandardHours" - mhf."membersCount" * mhf."memberHoursPerPerson")
+                / GREATEST(mhf."mainAuthorsCount", 1)
+                / mhf."yearsCount"
+              , 2)
+          END AS "mainAuthorHoursPerPersonPerYear",
+          CASE
+            WHEN mhf."divideEqually" THEN
+              mhf."memberHoursPerPerson"
+            ELSE
+              ROUND(
+                (mhf."typeStandardHours" - mhf."membersCount" * mhf."memberHoursPerPerson")
+                / GREATEST(mhf."mainAuthorsCount", 1)
+              , 2)
+          END AS "mainAuthorHoursPerPerson",
+          ROUND(mhf."memberHoursPerPerson" / mhf."yearsCount", 2) AS "memberHoursPerPersonPerYear"
+        FROM member_hours_formula mhf
+      ),
+      -- Chi tiết chủ biên nội bộ
+      detail_internal_main_authors AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', u.id,
+              'fullName', u.full_name,
+              'code', u.code,
+              'email', u.email,
+              'isExternal', false,
+              'isMainAuthor', true,
+              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
+              'totalStandardHours', mah."mainAuthorHoursPerPerson",
+              'facultyDepartment', CASE WHEN ufd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', ufd.id,
+                  'name', ufd.name,
+                  'code', ufd.code
+                )
+              ELSE NULL END
+            ) ORDER BY u.full_name
+          ) AS "internalMainAuthors"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_main_authors srma 
+          ON srma.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_users u ON u.id = srma.user_id
+        LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Chi tiết chủ biên ngoài
+      detail_external_main_authors AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', vl.id,
+              'fullName', vl.full_name,
+              'code', vl.code,
+              'email', vl.email,
+              'isExternal', true,
+              'isMainAuthor', true,
+              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
+              'totalStandardHours', mah."mainAuthorHoursPerPerson",
+              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', vlfd.id,
+                  'name', vlfd.name,
+                  'code', vlfd.code
+                )
+              ELSE NULL END
+            ) ORDER BY vl.full_name
+          ) AS "externalMainAuthors"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_external_main_authors srema 
+          ON srema.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srema.visiting_lecturer_id
+        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Chi tiết thành viên nội bộ
+      detail_internal_members AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', u.id,
+              'fullName', u.full_name,
+              'code', u.code,
+              'email', u.email,
+              'isExternal', false,
+              'isMainAuthor', false,
+              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
+              'totalStandardHours', mah."memberHoursPerPerson",
+              'facultyDepartment', CASE WHEN ufd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', ufd.id,
+                  'name', ufd.name,
+                  'code', ufd.code
+                )
+              ELSE NULL END
+            ) ORDER BY u.full_name
+          ) AS "internalMembers"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_members srm 
+          ON srm.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_users u ON u.id = srm.user_id
+        LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Chi tiết thành viên ngoài
+      detail_external_members AS (
+        SELECT
+          mah."scientificResearchId",
+          JSON_AGG(
+            JSON_BUILD_OBJECT(
+              'id', vl.id,
+              'fullName', vl.full_name,
+              'code', vl.code,
+              'email', vl.email,
+              'isExternal', true,
+              'isMainAuthor', false,
+              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
+              'totalStandardHours', mah."memberHoursPerPerson",
+              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', vlfd.id,
+                  'name', vlfd.name,
+                  'code', vlfd.code
+                )
+              ELSE NULL END
+            ) ORDER BY vl.full_name
+          ) AS "externalMembers"
+        FROM main_author_hours mah
+        INNER JOIN tbl_scientific_research_external_members srem 
+          ON srem.scientific_research_id = mah."scientificResearchId"
+        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
+        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
+        GROUP BY mah."scientificResearchId"
+      ),
+      -- Gộp thông tin chi tiết
+      research_details_full AS (
+        SELECT
+          mah."scientificResearchId",
+          mah."scientificResearchName",
+          mah."dynamicFields",
+          mah."typeId",
+          mah."typeName",
+          mah."typeStandardHours",
+          mah."parentTypeId",
+          mah."parentTypeName",
+          mah."parentDynamicFieldsSchema",
+          mah."divideEqually",
+          mah."withFacultyDepartment",
+          mah."facultyDepartmentId",
+          mah."facultyDepartmentName",
+          mah."facultyDepartmentCode",
+          mah."academicYears",
+          mah."yearsCount",
+          mah."mainAuthorsCount",
+          mah."membersCount",
+          ROUND(mah."typeStandardHours" / mah."yearsCount", 2) AS "standardHoursPerYear",
+          COALESCE(ima."internalMainAuthors", '[]'::json) AS "mainAuthors",
+          COALESCE(ema."externalMainAuthors", '[]'::json) AS "externalMainAuthors",
+          COALESCE(im."internalMembers", '[]'::json) AS "members",
+          COALESCE(em."externalMembers", '[]'::json) AS "externalMembers"
+        FROM main_author_hours mah
+        LEFT JOIN detail_internal_main_authors ima ON ima."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN detail_external_main_authors ema ON ema."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN detail_internal_members im ON im."scientificResearchId" = mah."scientificResearchId"
+        LEFT JOIN detail_external_members em ON em."scientificResearchId" = mah."scientificResearchId"
+      ),
+      -- Aggregate researches per faculty matched in distinct_researches
+      faculty_researches_agg AS (
+        SELECT
+          dr."facultyDepartmentId",
+          json_agg(
+            json_build_object(
+              'id', rdf."scientificResearchId",
+              'name', rdf."scientificResearchName",
+              'dynamicFields', rdf."dynamicFields",
+              'parentDynamicFieldsSchema', rdf."parentDynamicFieldsSchema",
+              'facultyDepartment', CASE WHEN rdf."facultyDepartmentId" IS NOT NULL THEN
+                JSON_BUILD_OBJECT(
+                  'id', rdf."facultyDepartmentId",
+                  'name', rdf."facultyDepartmentName",
+                  'code', rdf."facultyDepartmentCode"
+                )
+              ELSE NULL END,
+              'academicYears', rdf."academicYears",
+              'yearsCount', rdf."yearsCount",
+              'typeStandardHours', rdf."typeStandardHours",
+              'standardHoursPerYear', rdf."standardHoursPerYear",
+              'mainAuthorsCount', rdf."mainAuthorsCount",
+              'membersCount', rdf."membersCount",
+              'totalParticipantsCount', rdf."mainAuthorsCount" + rdf."membersCount",
+              'mainAuthors', rdf."mainAuthors",
+              'externalMainAuthors', rdf."externalMainAuthors",
+              'members', rdf."members",
+              'externalMembers', rdf."externalMembers"
+            ) ORDER BY rdf."scientificResearchName"
+          ) AS "scientificResearches"
+        FROM distinct_researches dr
+        JOIN research_details_full rdf ON rdf."scientificResearchId" = dr."scientificResearchId"
+        GROUP BY dr."facultyDepartmentId"
       )
       SELECT
         gbf."facultyDepartmentId",
         fd.name AS "facultyDepartmentName",
         fd.code AS "facultyDepartmentCode",
         gbf."researchCount",
-        gbf."totalStandardHoursPerYear"
+        gbf."totalStandardHoursPerYear",
+        COALESCE(fra."scientificResearches", '[]'::json) AS "scientificResearches"
       FROM grouped_by_faculty gbf
       LEFT JOIN tbl_faculty_departments fd ON fd.id = gbf."facultyDepartmentId"
+      LEFT JOIN faculty_researches_agg fra ON fra."facultyDepartmentId" = gbf."facultyDepartmentId"
       ORDER BY fd.code
     `;
 
