@@ -78,7 +78,7 @@ export class TimetableController {
   })
   @UseInterceptors(
     FileInterceptor('file', {
-      fileFilter: (req, file, callback) => {
+      fileFilter: (_req, file, callback) => {
         file.originalname = Buffer.from(file.originalname, 'latin1')
           .toString('utf8')
           .normalize('NFC');

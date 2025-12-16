@@ -125,10 +125,12 @@ export class ContractFormService {
           educationLevels: true,
           tuitions: true,
           contractForm: true,
+          studentCategory: true,
         },
         order: {
           educationLevels: 'ASC',
           tuitions: 'ASC',
+          studentCategory: 'DESC',
         },
       });
       return contractForms;

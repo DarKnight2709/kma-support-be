@@ -147,7 +147,6 @@ export class VisitingLecturerQueryBuilder {
       .addSelect('visiting_lecturer.current_address', 'currentAddress')
       .addSelect('visiting_lecturer.are_teaching', 'areTeaching')
       .addSelect('visiting_lecturer.salary_coefficient', 'salaryCoefficient')
-      .addSelect('visiting_lecturer.salary', 'salary')
       .addSelect('visiting_lecturer.position', 'position')
       .addSelect('visiting_lecturer.bank_account', 'bankAccount')
       .addSelect('visiting_lecturer.bank_name', 'bankName')
@@ -344,6 +343,8 @@ export class VisitingLecturerQueryBuilder {
           'educationalSystemId', es.id,
           'educationLevels', es.education_levels,
           'tuitions', es.tuitions,
+          'countLecturer', es.count_lecturer,
+          'studentCategory', es.student_category,
           'totalStandardHours', COALESCE(total_hours, 0),
           'money', COALESCE(lim.money, 0),
           'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2)
@@ -353,7 +354,7 @@ export class VisitingLecturerQueryBuilder {
       LEFT JOIN (
         SELECT 
           educational_system_id,
-          SUM(CAST(standard_hours AS DECIMAL)) as total_hours
+          SUM(CAST(standard_hours AS DECIMAL(10, 2))) as total_hours
         FROM tbl_standards
         WHERE 
           (first_visiting_lecturer_id = visiting_lecturer.id 
@@ -361,9 +362,40 @@ export class VisitingLecturerQueryBuilder {
           ${this.prefixFilterConditions(filterConditionsString, 'tbl_standards')}
         GROUP BY educational_system_id
       ) standards_summary ON standards_summary.educational_system_id = es.id
-      LEFT JOIN tbl_lecture_invitation_money lim 
-        ON lim.educational_system_id = es.id 
-        AND lim.academic_credential_id = visiting_lecturer.academic_credential_id
+      LEFT JOIN LATERAL (
+        SELECT money FROM (
+          (
+            SELECT lim1.money, lim1.salary_coefficient_above, 1 as priority
+            FROM tbl_lecture_invitation_money lim1
+            WHERE lim1.educational_system_id = es.id
+              AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+              AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+              AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+            ORDER BY lim1.salary_coefficient_above DESC
+            LIMIT 1
+          )
+          UNION ALL
+          (
+            SELECT lim2.money, lim2.salary_coefficient_above, 2 as priority
+            FROM tbl_lecture_invitation_money lim2
+            WHERE lim2.educational_system_id = es.id
+              AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+              AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+              AND NOT EXISTS (
+                SELECT 1
+                FROM tbl_lecture_invitation_money lim3
+                WHERE lim3.educational_system_id = es.id
+                  AND lim3.academic_credential_id = visiting_lecturer.academic_credential_id
+                  AND lim3.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                  AND lim3.professional_rank_id = visiting_lecturer.professional_rank_id
+              )
+            ORDER BY lim2.salary_coefficient_above DESC
+            LIMIT 1
+          )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      ) lim ON true
       ${contractNumberJoin}
       WHERE standards_summary.educational_system_id IS NOT NULL
     ) grouped_data
@@ -428,6 +460,8 @@ export class VisitingLecturerQueryBuilder {
               'educationalSystemId', es.id,
               'educationLevels', es.education_levels,
               'tuitions', es.tuitions,
+              'countLecturer', es.count_lecturer,
+              'studentCategory', es.student_category,
               'totalStandardHours', COALESCE(total_hours, 0),
               'money', COALESCE(lim.money, 0),
               'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2)
@@ -442,26 +476,58 @@ export class VisitingLecturerQueryBuilder {
                   WHEN p.first_visiting_lecturer_id = visiting_lecturer.id THEN
                     CASE 
                       WHEN p.second_visiting_lecturer_id IS NOT NULL OR p.second_lecturer_id IS NOT NULL THEN
-                        (settings.value->(es.tuitions::text)->>'firstLecturer')::DECIMAL
+                        COALESCE(plh.first_lecturer_hours, 0)
                       ELSE
-                        (settings.value->(es.tuitions::text)->>'total')::DECIMAL
+                        COALESCE(plh.first_lecturer_hours, 0) + COALESCE(plh.second_lecturer_hours, 0)
                     END
                   WHEN p.second_visiting_lecturer_id = visiting_lecturer.id THEN
-                    (settings.value->(es.tuitions::text)->>'secondLecturer')::DECIMAL
+                    COALESCE(plh.second_lecturer_hours, 0)
                   ELSE 0
                 END
               ) as total_hours
             FROM tbl_projects p
             LEFT JOIN tbl_educational_systems es ON p.educational_system_id = es.id
-            LEFT JOIN tbl_settings settings ON settings.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
+            LEFT JOIN tbl_project_lecturer_hours plh ON plh.educational_system_id = es.id
             WHERE 
               (p.first_visiting_lecturer_id = visiting_lecturer.id 
                 OR p.second_visiting_lecturer_id = visiting_lecturer.id)
               ${this.prefixFilterConditions(filterConditionsString, 'p')}
             GROUP BY p.educational_system_id
           ) projects_summary ON projects_summary.educational_system_id = es.id
-          LEFT JOIN tbl_lecture_invitation_money lim 
-            ON lim.educational_system_id = es.id
+          LEFT JOIN LATERAL (
+            SELECT money FROM (
+              (
+                SELECT lim1.money, lim1.salary_coefficient_above, 1 as priority
+                FROM tbl_lecture_invitation_money lim1
+                WHERE lim1.educational_system_id = es.id
+                  AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+                  AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                  AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+                ORDER BY lim1.salary_coefficient_above DESC
+                LIMIT 1
+              )
+              UNION ALL
+              (
+                SELECT lim2.money, lim2.salary_coefficient_above, 2 as priority
+                FROM tbl_lecture_invitation_money lim2
+                WHERE lim2.educational_system_id = es.id
+                  AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+                  AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM tbl_lecture_invitation_money lim3
+                    WHERE lim3.educational_system_id = es.id
+                      AND lim3.academic_credential_id = visiting_lecturer.academic_credential_id
+                      AND lim3.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                      AND lim3.professional_rank_id = visiting_lecturer.professional_rank_id
+                  )
+                ORDER BY lim2.salary_coefficient_above DESC
+                LIMIT 1
+              )
+            ) combined
+            ORDER BY priority ASC, salary_coefficient_above DESC
+            LIMIT 1
+          ) lim ON true
           ${contractNumberJoin}
           WHERE projects_summary.educational_system_id IS NOT NULL
         ) grouped_data
@@ -528,21 +594,47 @@ export class VisitingLecturerQueryBuilder {
       )
       .leftJoin('first_visiting_standards.course', 'course_1');
 
-    // Join với lecture_invitation_money
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
     this.queryBuilder.leftJoin(
       'tbl_lecture_invitation_money',
       'lecture_invitation_money_1',
-      `lecture_invitation_money_1.educational_system_id = educational_system_1.id 
-      AND lecture_invitation_money_1.academic_credential_id = visiting_lecturer.academic_credential_id`,
+      `lecture_invitation_money_1.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_1.id
+            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_1.id
+            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_1.id
+                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
     );
 
     // Join với contract_numbers nếu withContractNumber = true
     if (this.filters.withContractNumber) {
       let contractNumberConditions = `
-      contract_numbers_1.visiting_lecturer_id = visiting_lecturer.id
-      AND contract_numbers_1.educational_system_id = educational_system_1.id
-      AND contract_numbers_1.type = '${ContractNumberType.INVITATION}'
-    `;
+        contract_numbers_1.visiting_lecturer_id = visiting_lecturer.id
+        AND contract_numbers_1.educational_system_id = educational_system_1.id
+        AND contract_numbers_1.type = '${ContractNumberType.INVITATION}'
+      `;
 
       if (this.filters.academicYearId) {
         contractNumberConditions += ` AND contract_numbers_1.academic_year_id = :academicYearId`;
@@ -565,6 +657,8 @@ export class VisitingLecturerQueryBuilder {
         'id', educational_system_1.id,
         'educationLevels', educational_system_1.education_levels,
         'tuitions', educational_system_1.tuitions,
+        'countLecturer', educational_system_1.count_lecturer,
+        'studentCategory', educational_system_1.student_category,
         'money', COALESCE(lecture_invitation_money_1.money, 0),
         'contractForm', educational_system_1.contract_form,
         'contractNumber', contract_numbers_1.contract_number,
@@ -576,10 +670,18 @@ export class VisitingLecturerQueryBuilder {
         'id', educational_system_1.id,
         'educationLevels', educational_system_1.education_levels,
         'tuitions', educational_system_1.tuitions,
+        'countLecturer', educational_system_1.count_lecturer,
+        'studentCategory', educational_system_1.student_category,
         'money', COALESCE(lecture_invitation_money_1.money, 0)
       )`;
 
-    // Logic tính standardHours: nếu có second_visiting_lecturer_id thì tính 70%, không thì 100%
+    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
+    this.queryBuilder.leftJoin(
+      'tbl_settings',
+      'settings_1',
+      `settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
+    );
+
     this.queryBuilder.addSelect(
       `
     COALESCE(
@@ -590,7 +692,14 @@ export class VisitingLecturerQueryBuilder {
           'standardHours', 
             CASE
               WHEN first_visiting_standards.second_visiting_lecturer_id IS NOT NULL THEN
-                ROUND(CAST(first_visiting_standards.standard_hours AS DECIMAL) * 0.7, 2)
+                ROUND(
+                  CAST(first_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
+                    CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) / (
+                      CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) +
+                        CAST(settings_1.value->>'denominator' AS DECIMAL(10, 2))
+                      )
+                    )
+                , 2)
               ELSE
                 first_visiting_standards.standard_hours
             END,
@@ -622,7 +731,9 @@ export class VisitingLecturerQueryBuilder {
     );
 
     // Add groupBy
-    this.queryBuilder.addGroupBy('lecture_invitation_money_1.id');
+    this.queryBuilder
+      .addGroupBy('lecture_invitation_money_1.id')
+      .addGroupBy('settings_1.id');
 
     if (this.filters.withContractNumber) {
       this.queryBuilder.addGroupBy('contract_numbers_1.id');
@@ -655,47 +766,147 @@ export class VisitingLecturerQueryBuilder {
       )
       .leftJoin('second_visiting_standards.course', 'course_2');
 
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
+    this.queryBuilder.leftJoin(
+      'tbl_lecture_invitation_money',
+      'lecture_invitation_money_2',
+      `lecture_invitation_money_2.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_2.id
+            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_2.id
+            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_2.id
+                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
+    );
+
+    // Join với contract_numbers nếu withContractNumber = true
+    if (this.filters.withContractNumber) {
+      let contractNumberConditions = `
+      contract_numbers_2.visiting_lecturer_id = visiting_lecturer.id
+      AND contract_numbers_2.educational_system_id = educational_system_2.id
+      AND contract_numbers_2.type = '${ContractNumberType.INVITATION}'
+    `;
+
+      if (this.filters.academicYearId) {
+        contractNumberConditions += ` AND contract_numbers_2.academic_year_id = :academicYearId`;
+      }
+
+      if (this.filters.semester) {
+        contractNumberConditions += ` AND contract_numbers_2.semester::text = (:semester)::text`;
+      }
+
+      this.queryBuilder.leftJoin(
+        'tbl_contract_numbers',
+        'contract_numbers_2',
+        contractNumberConditions,
+      );
+    }
+
+    // Build educationalSystem object với hoặc không có contract number
+    const educationalSystemObject = this.filters.withContractNumber
+      ? `JSON_BUILD_OBJECT(
+        'id', educational_system_2.id,
+        'educationLevels', educational_system_2.education_levels,
+        'tuitions', educational_system_2.tuitions,
+        'countLecturer', educational_system_2.count_lecturer,
+        'studentCategory', educational_system_2.student_category,
+        'money', COALESCE(lecture_invitation_money_2.money, 0),
+        'contractForm', educational_system_2.contract_form,
+        'contractNumber', contract_numbers_2.contract_number,
+        'liquidationNumber', contract_numbers_2.liquidation_number,
+        'firstCharacter', contract_numbers_2.first_character,
+        'lastCharacter', contract_numbers_2.last_character
+      )`
+      : `JSON_BUILD_OBJECT(
+        'id', educational_system_2.id,
+        'educationLevels', educational_system_2.education_levels,
+        'tuitions', educational_system_2.tuitions,
+        'countLecturer', educational_system_2.count_lecturer,
+        'studentCategory', educational_system_2.student_category,
+        'money', COALESCE(lecture_invitation_money_2.money, 0)
+      )`;
+
+    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
+    this.queryBuilder.leftJoin(
+      'tbl_settings',
+      'settings_2',
+      `settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
+    );
+
     // Logic tính standardHours: giảng viên 2 luôn tính 30% (100% - 70%)
     this.queryBuilder.addSelect(
       `
-    COALESCE(
-      JSON_AGG(
-        DISTINCT JSONB_BUILD_OBJECT(
-          'id', second_visiting_standards.id,
-          'className', second_visiting_standards.class_name,
-          'standardHours', 
-            CAST(second_visiting_standards.standard_hours AS DECIMAL) - 
-            ROUND(CAST(second_visiting_standards.standard_hours AS DECIMAL) * 0.7, 2),
-          'semester', second_visiting_standards.semester,
-          'startDate', second_visiting_standards.start_date,
-          'endDate', second_visiting_standards.end_date,
-          'academicYear', JSON_BUILD_OBJECT(
-            'id', academic_year_2.id,
-            'yearCode', academic_year_2.year_code
-          ),
-          'course', JSON_BUILD_OBJECT(
-            'id', course_2.id,
-            'courseCode', course_2.course_code,
-            'courseName', course_2.course_name,
-            'credits', course_2.credits
-          ),
-          'facultyDepartment', JSON_BUILD_OBJECT(
-            'id', faculty_department_2.id,
-            'name', faculty_department_2.name,
-            'code', faculty_department_2.code
-          ),
-          'educationalSystem', JSON_BUILD_OBJECT(
-            'id', educational_system_2.id,
-            'educationLevels', educational_system_2.education_levels,
-            'tuitions', educational_system_2.tuitions
-          )
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', second_visiting_standards.id,
+              'className', second_visiting_standards.class_name,
+              'standardHours', 
+                CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) - 
+                ROUND(
+                  CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
+                    CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) / (
+                      CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) +
+                        CAST(settings_2.value->>'denominator' AS DECIMAL(10, 2))
+                      )
+                    )
+                , 2),
+              'semester', second_visiting_standards.semester,
+              'startDate', second_visiting_standards.start_date,
+              'endDate', second_visiting_standards.end_date,
+              'academicYear', JSON_BUILD_OBJECT(
+                'id', academic_year_2.id,
+                'yearCode', academic_year_2.year_code
+              ),
+              'course', JSON_BUILD_OBJECT(
+                'id', course_2.id,
+                'courseCode', course_2.course_code,
+                'courseName', course_2.course_name,
+                'credits', course_2.credits
+              ),
+              'facultyDepartment', JSON_BUILD_OBJECT(
+                'id', faculty_department_2.id,
+                'name', faculty_department_2.name,
+                'code', faculty_department_2.code
+              ),
+              'educationalSystem', ${educationalSystemObject}
+            )
+          ) FILTER (WHERE second_visiting_standards.id IS NOT NULL),
+          '[]'
         )
-      ) FILTER (WHERE second_visiting_standards.id IS NOT NULL),
-      '[]'
-    )
-  `,
+      `,
       'secondVisitingStandards',
     );
+
+    // Add groupBy
+    this.queryBuilder
+      .addGroupBy('lecture_invitation_money_2.id')
+      .addGroupBy('settings_2.id');
+
+    if (this.filters.withContractNumber) {
+      this.queryBuilder.addGroupBy('contract_numbers_2.id');
+    }
   }
 
   /**
@@ -749,18 +960,42 @@ export class VisitingLecturerQueryBuilder {
         'faculty_department_p1',
       );
 
-    // Join với project_standard_hours settings
+    // Join với project_lecturer_hours
     this.queryBuilder.leftJoin(
-      'tbl_settings',
-      'settings_p1',
-      `settings_p1.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'`,
+      'tbl_project_lecturer_hours',
+      'project_lecturer_hours_p1',
+      `project_lecturer_hours_p1.educational_system_id = educational_system_p1.id`,
     );
 
-    // Join với lecture_invitation_money
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
     this.queryBuilder.leftJoin(
       'tbl_lecture_invitation_money',
       'lecture_invitation_money_p1',
-      `lecture_invitation_money_p1.educational_system_id = educational_system_p1.id`,
+      `lecture_invitation_money_p1.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_p1.id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_p1.id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_p1.id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
     );
 
     // Join với contract_numbers nếu withContractNumber = true
@@ -792,6 +1027,8 @@ export class VisitingLecturerQueryBuilder {
         'id', educational_system_p1.id,
         'educationLevels', educational_system_p1.education_levels,
         'tuitions', educational_system_p1.tuitions,
+        'countLecturer', educational_system_p1.count_lecturer,
+        'studentCategory', educational_system_p1.student_category,
         'money', COALESCE(lecture_invitation_money_p1.money, 0),
         'contractForm', educational_system_p1.contract_form,
         'contractNumber', contract_numbers_p1.contract_number,
@@ -803,6 +1040,8 @@ export class VisitingLecturerQueryBuilder {
         'id', educational_system_p1.id,
         'educationLevels', educational_system_p1.education_levels,
         'tuitions', educational_system_p1.tuitions,
+        'countLecturer', educational_system_p1.count_lecturer,
+        'studentCategory', educational_system_p1.student_category,
         'money', COALESCE(lecture_invitation_money_p1.money, 0)
       )`;
 
@@ -824,9 +1063,9 @@ export class VisitingLecturerQueryBuilder {
             CASE
               WHEN first_visiting_projects.second_visiting_lecturer_id IS NOT NULL 
                     OR first_visiting_projects.second_lecturer_id IS NOT NULL THEN
-                (settings_p1.value->(educational_system_p1.tuitions::text)->>'firstLecturer')::DECIMAL
+                project_lecturer_hours_p1.first_lecturer_hours
               ELSE
-                (settings_p1.value->(educational_system_p1.tuitions::text)->>'total')::DECIMAL
+                project_lecturer_hours_p1.first_lecturer_hours + project_lecturer_hours_p1.second_lecturer_hours
             END,
           'projectBatch', first_visiting_projects.project_batch,
           'academicYear', JSON_BUILD_OBJECT(
@@ -849,7 +1088,7 @@ export class VisitingLecturerQueryBuilder {
 
     // Add groupBy
     this.queryBuilder
-      .addGroupBy('settings_p1.id')
+      .addGroupBy('project_lecturer_hours_p1.id')
       .addGroupBy('lecture_invitation_money_p1.id');
 
     if (this.filters.withContractNumber) {
@@ -882,18 +1121,42 @@ export class VisitingLecturerQueryBuilder {
         'faculty_department_p2',
       );
 
-    // Join với project_standard_hours settings
+    // Join với project_lecturer_hours
     this.queryBuilder.leftJoin(
-      'tbl_settings',
-      'settings_p2',
-      `settings_p2.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'`,
+      'tbl_project_lecturer_hours',
+      'project_lecturer_hours_p2',
+      `project_lecturer_hours_p2.educational_system_id = educational_system_p2.id`,
     );
 
-    // Join với lecture_invitation_money
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
     this.queryBuilder.leftJoin(
       'tbl_lecture_invitation_money',
       'lecture_invitation_money_p2',
-      `lecture_invitation_money_p2.educational_system_id = educational_system_p2.id`,
+      `lecture_invitation_money_p2.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_p2.id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_p2.id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_p2.id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
     );
 
     // Join với contract_numbers nếu withContractNumber = true
@@ -924,6 +1187,8 @@ export class VisitingLecturerQueryBuilder {
       ? `JSON_BUILD_OBJECT(
         'id', educational_system_p2.id,
         'educationLevels', educational_system_p2.education_levels,
+        'countLecturer', educational_system_p2.count_lecturer,
+        'studentCategory', educational_system_p2.student_category,
         'tuitions', educational_system_p2.tuitions,
         'money', COALESCE(lecture_invitation_money_p2.money, 0),
         'contractForm', educational_system_p2.contract_form,
@@ -935,6 +1200,8 @@ export class VisitingLecturerQueryBuilder {
       : `JSON_BUILD_OBJECT(
         'id', educational_system_p2.id,
         'educationLevels', educational_system_p2.education_levels,
+        'countLecturer', educational_system_p2.count_lecturer,
+        'studentCategory', educational_system_p2.student_category,
         'tuitions', educational_system_p2.tuitions,
         'money', COALESCE(lecture_invitation_money_p2.money, 0)
       )`;
@@ -953,8 +1220,7 @@ export class VisitingLecturerQueryBuilder {
           'studentCode', second_visiting_projects.student_code,
           'startDate', second_visiting_projects.start_date,
           'endDate', second_visiting_projects.end_date,
-          'standardHours', 
-            (settings_p2.value->(educational_system_p2.tuitions::text)->>'secondLecturer')::DECIMAL,
+          'standardHours', project_lecturer_hours_p2.second_lecturer_hours,
           'projectBatch', second_visiting_projects.project_batch,
           'academicYear', JSON_BUILD_OBJECT(
             'id', academic_year_p2.id,
@@ -976,7 +1242,7 @@ export class VisitingLecturerQueryBuilder {
 
     // Add groupBy
     this.queryBuilder
-      .addGroupBy('settings_p2.id')
+      .addGroupBy('project_lecturer_hours_p2.id')
       .addGroupBy('lecture_invitation_money_p2.id');
 
     if (this.filters.withContractNumber) {
@@ -1005,20 +1271,37 @@ export class VisitingLecturerQueryBuilder {
           SELECT SUM(
             CASE
               WHEN vs1.second_visiting_lecturer_id IS NOT NULL THEN
-                ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+                ROUND(
+                  CAST(vs1.standard_hours AS DECIMAL(10, 2)) * (
+                    CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) / (
+                      CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) +
+                        CAST(settings_1.value->>'denominator' AS DECIMAL(10, 2))
+                      )
+                    )
+                , 2)
               ELSE
-                CAST(vs1.standard_hours AS DECIMAL)
+                CAST(vs1.standard_hours AS DECIMAL(10, 2))
             END
           )
           FROM tbl_standards vs1
+          LEFT JOIN tbl_settings settings_1 ON settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
           WHERE vs1.first_visiting_lecturer_id = visiting_lecturer.id
           ${this.prefixFilterConditions(filterConditionsString, 'vs1')}
         ), 0) +
         COALESCE((
           SELECT SUM(
-            CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+            CAST(vs2.standard_hours AS DECIMAL(10, 2)) - 
+            ROUND(
+              CAST(vs2.standard_hours AS DECIMAL(10, 2)) * (
+                CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) / (
+                  CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) +
+                    CAST(settings_2.value->>'denominator' AS DECIMAL(10, 2))
+                  )
+                )
+            , 2)
           )
           FROM tbl_standards vs2
+          LEFT JOIN tbl_settings settings_2 ON settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
           WHERE vs2.second_visiting_lecturer_id = visiting_lecturer.id
           ${this.prefixFilterConditions(filterConditionsString, 'vs2')}
         ), 0)
@@ -1054,24 +1337,22 @@ export class VisitingLecturerQueryBuilder {
             CASE
               WHEN p1.second_visiting_lecturer_id IS NOT NULL 
                     OR p1.second_lecturer_id IS NOT NULL THEN
-                (settings.value->(es1.tuitions::text)->>'firstLecturer')::DECIMAL
+                COALESCE(plh.first_lecturer_hours, 0)
               ELSE
-                (settings.value->(es1.tuitions::text)->>'total')::DECIMAL
+                COALESCE(plh.first_lecturer_hours, 0) + COALESCE(plh.second_lecturer_hours, 0)
             END
           )
           FROM tbl_projects p1
           LEFT JOIN tbl_educational_systems es1 ON p1.educational_system_id = es1.id
-          LEFT JOIN tbl_settings settings ON settings.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
+          LEFT JOIN tbl_project_lecturer_hours plh ON plh.educational_system_id = es1.id
           WHERE p1.first_visiting_lecturer_id = visiting_lecturer.id
           ${this.prefixFilterConditions(filterConditionsString, 'p1')}
         ), 0) +
         COALESCE((
-          SELECT SUM(
-            (settings.value->(es2.tuitions::text)->>'secondLecturer')::DECIMAL
-          )
+          SELECT SUM(COALESCE(plh2.second_lecturer_hours, 0))
           FROM tbl_projects p2
           LEFT JOIN tbl_educational_systems es2 ON p2.educational_system_id = es2.id
-          LEFT JOIN tbl_settings settings ON settings.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
+          LEFT JOIN tbl_project_lecturer_hours plh2 ON plh2.educational_system_id = es2.id
           WHERE p2.second_visiting_lecturer_id = visiting_lecturer.id
           ${this.prefixFilterConditions(filterConditionsString, 'p2')}
         ), 0)
@@ -1110,20 +1391,37 @@ export class VisitingLecturerQueryBuilder {
             SELECT SUM(
               CASE
                 WHEN vs1.second_lecturer_id IS NOT NULL OR vs1.second_visiting_lecturer_id IS NOT NULL THEN
-                  ROUND(CAST(vs1.standard_hours AS DECIMAL) * 0.7, 2)
+                  ROUND(
+                    CAST(vs1.standard_hours AS DECIMAL(10, 2)) * (
+                      CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) / (
+                        CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) +
+                          CAST(settings_1.value->>'denominator' AS DECIMAL(10, 2))
+                        )
+                      )
+                  , 2)
                 ELSE
-                  CAST(vs1.standard_hours AS DECIMAL)
+                  CAST(vs1.standard_hours AS DECIMAL(10, 2))
               END
             )
             FROM tbl_standards vs1
+            LEFT JOIN tbl_settings settings_1 ON settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
             WHERE vs1.first_visiting_lecturer_id = visiting_lecturer.id
             ${this.prefixFilterConditions(filterConditionsString, 'vs1')}
           ), 0) +
           COALESCE((
             SELECT SUM(
-              CAST(vs2.standard_hours AS DECIMAL) - ROUND(CAST(vs2.standard_hours AS DECIMAL) * 0.7, 2)
+              CAST(vs2.standard_hours AS DECIMAL(10, 2)) - 
+              ROUND(
+                CAST(vs2.standard_hours AS DECIMAL(10, 2)) * (
+                  CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) / (
+                    CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) +
+                      CAST(settings_2.value->>'denominator' AS DECIMAL(10, 2))
+                    )
+                  )
+              , 2)
             )
             FROM tbl_standards vs2
+            LEFT JOIN tbl_settings settings_2 ON settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
             WHERE vs2.second_visiting_lecturer_id = visiting_lecturer.id
             ${this.prefixFilterConditions(filterConditionsString, 'vs2')}
           ), 0) +
@@ -1131,22 +1429,22 @@ export class VisitingLecturerQueryBuilder {
             SELECT SUM(
               CASE 
                 WHEN p1.second_lecturer_id IS NOT NULL OR p1.second_visiting_lecturer_id IS NOT NULL THEN 
-                  (sets1.value->(es1.tuitions::text)->>'firstLecturer')::DECIMAL
+                  COALESCE(plh.first_lecturer_hours, 0)
                 ELSE 
-                  (sets1.value->(es1.tuitions::text)->>'total')::DECIMAL
+                  COALESCE(plh.first_lecturer_hours, 0) + COALESCE(plh.second_lecturer_hours, 0)
               END
             )
             FROM tbl_projects p1
             LEFT JOIN tbl_educational_systems es1 ON p1.educational_system_id = es1.id
-            LEFT JOIN tbl_settings sets1 ON sets1.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
+            LEFT JOIN tbl_project_lecturer_hours plh ON plh.educational_system_id = es1.id
             WHERE p1.first_visiting_lecturer_id = visiting_lecturer.id
             ${this.prefixFilterConditions(filterConditionsString, 'p1')}
           ), 0) +
           COALESCE((
-            SELECT SUM((sets2.value->(es2.tuitions::text)->>'secondLecturer')::DECIMAL)
+            SELECT SUM(COALESCE(plh2.second_lecturer_hours, 0))
             FROM tbl_projects p2
             LEFT JOIN tbl_educational_systems es2 ON p2.educational_system_id = es2.id
-            LEFT JOIN tbl_settings sets2 ON sets2.key = '${SETTINGS_KEYS.PROJECT_STANDARD_HOURS}'
+            LEFT JOIN tbl_project_lecturer_hours plh2 ON plh2.educational_system_id = es2.id
             WHERE p2.second_visiting_lecturer_id = visiting_lecturer.id
             ${this.prefixFilterConditions(filterConditionsString, 'p2')}
           ), 0)

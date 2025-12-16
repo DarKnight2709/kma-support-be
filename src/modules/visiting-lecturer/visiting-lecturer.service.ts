@@ -9,6 +9,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
@@ -40,6 +41,8 @@ export class VisitingLecturerService {
     private readonly subjectRepository: Repository<SubjectEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
+    @InjectRepository(ProfessionalRankEntity)
+    private readonly professionalRankRepository: Repository<ProfessionalRankEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -130,6 +133,14 @@ export class VisitingLecturerService {
         );
       }
 
+      // Kiểm tra professionalRankId có tồn tại không
+      const professionalRank = await this.professionalRankRepository.findOne({
+        where: { id: createVisitingLecturerDto.professionalRankId },
+      });
+      if (!professionalRank) {
+        throw new NotFoundException('Không tìm thấy hạng chứ danh nghề nghiệp');
+      }
+
       // Generate mã giảng viên mời tự động (bỏ qua code từ DTO nếu có)
       const generatedCode = await this.generateVisitingLecturerCode(
         createVisitingLecturerDto.facultyDepartmentId,
@@ -138,6 +149,7 @@ export class VisitingLecturerService {
       const visitingLecturer = this.visitingLecturerRepository.create({
         ...createVisitingLecturerDto,
         code: generatedCode,
+        professionalRankId: createVisitingLecturerDto.professionalRankId,
       });
 
       const newVisitingLecturer =
@@ -255,6 +267,7 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
+          professionalRank: true,
         },
         select: {
           id: true,
@@ -283,6 +296,10 @@ export class VisitingLecturerService {
           facultyApproved: true,
           academyApproved: true,
           notes: true,
+          professionalRank: {
+            id: true,
+            name: true,
+          },
         },
       });
 
@@ -339,6 +356,7 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
+          professionalRank: true,
         },
       });
 
@@ -378,6 +396,7 @@ export class VisitingLecturerService {
           facultyDepartment: true,
           subject: true,
           academicCredential: true,
+          professionalRank: true,
         },
       });
 
@@ -419,8 +438,13 @@ export class VisitingLecturerService {
         );
       }
 
-      const { facultyDepartmentId, subjectId, academicCredentialId, ...rest } =
-        updateVisitingLecturerDto;
+      const {
+        facultyDepartmentId,
+        subjectId,
+        academicCredentialId,
+        professionalRankId,
+        ...rest
+      } = updateVisitingLecturerDto;
 
       /** =========================
        *  Kiểm tra facultyDepartmentId
@@ -444,6 +468,7 @@ export class VisitingLecturerService {
           throw new NotFoundException('Không tìm thấy phòng ban/khoa');
 
         visitingLecturer.facultyDepartmentId = facultyDepartment.id;
+        visitingLecturer.facultyDepartment = facultyDepartment;
 
         if (!subjectId)
           throw new BadRequestException(
@@ -460,6 +485,24 @@ export class VisitingLecturerService {
           );
 
         visitingLecturer.subjectId = subject.id;
+        visitingLecturer.subject = subject;
+      }
+
+      /** =========================
+       *  Kiểm tra professionalRankId
+       * ========================= */
+      if (professionalRankId) {
+        const professionalRank = await this.professionalRankRepository.findOne({
+          where: { id: professionalRankId },
+          select: { id: true },
+        });
+        if (!professionalRank)
+          throw new NotFoundException(
+            'Không tìm thấy hạng chứ danh nghề nghiệp',
+          );
+
+        visitingLecturer.professionalRankId = professionalRank.id;
+        visitingLecturer.professionalRank = professionalRank;
       }
 
       /** =========================
@@ -475,6 +518,7 @@ export class VisitingLecturerService {
           throw new NotFoundException('Không tìm thấy học hàm/học vị');
 
         visitingLecturer.academicCredentialId = academicCredential.id;
+        visitingLecturer.academicCredential = academicCredential;
       }
 
       /** =========================

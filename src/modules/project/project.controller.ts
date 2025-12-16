@@ -32,7 +32,6 @@ import {
   CurrentPermissionType,
 } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { Public } from 'src/shared/decorators/public.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
@@ -471,7 +470,6 @@ export class ProjectController {
 
   // ============ STATISTICS ENDPOINTS ============
 
-  @Public()
   @Get('statistics/by-instructor')
   @ApiOperation({
     summary: 'Thống kê đồ án theo giảng viên hướng dẫn (có phân trang)',

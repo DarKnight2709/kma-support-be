@@ -316,6 +316,15 @@ export class CreateVisitingLecturerDto {
   @IsUUID()
   @IsNotEmpty()
   facultyDepartmentId: string;
+
+  @ApiProperty({
+    description: 'ID hạng chứ danh nghề nghiệp',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  professionalRankId: string;
 }
 
 // DTO cho thống kê lớp mời theo giảng viên
@@ -927,7 +936,6 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
-  @Type(() => Number)
   @IsNumber()
   salaryCoefficient?: number;
 
@@ -1084,6 +1092,15 @@ export class UpdateVisitingLecturerDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+
+  @ApiProperty({
+    description: 'ID hạng chứ danh nghề nghiệp để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  professionalRankId: string;
 }
 
 export class QueryVisitingLecturerDto {

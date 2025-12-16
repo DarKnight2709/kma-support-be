@@ -1,12 +1,16 @@
-import { INestApplication, RequestMethod } from '@nestjs/common';
+import {
+  BadRequestException,
+  INestApplication,
+  RequestMethod,
+} from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { isValid, parse, parseISO } from 'date-fns';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
 import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { EducationLevels } from '../enums/education-levels.enum';
 import { KyHoc } from '../enums/semester.enum';
 import { IRouteInfo } from '../types';
 
@@ -163,32 +167,26 @@ export function extractEducationalSystem(
 
   // Extract tất cả các mã code có thể có trong chuỗi
   // Pattern: bắt đầu bằng CHỮ, theo sau bởi chữ/số (VD: CHAT1101, C8D701, ATB01, CH5L, C)
-  // Sử dụng word boundary hoặc tách theo các ký tự đặc biệt
-  const codePatterns = contentInBracket.match(/[A-Z][A-Z0-9]*/g);
+  // Tách lấy rồi lấy phần đầu tiên đến khi gặp số
+  const codePatterns = contentInBracket.match(/^[^\d]+/);
 
   if (!codePatterns || codePatterns.length === 0) {
     return undefined;
   }
 
-  // Thử match với từng code tìm được (ưu tiên code dài nhất)
-  // Sort theo độ dài giảm dần
-  const sortedCodes = [...new Set(codePatterns)].sort(
-    (a, b) => b.length - a.length,
-  );
+  const code = codePatterns[0];
 
-  for (const code of sortedCodes) {
-    // Thử khớp chính xác trước
-    if (educationalSystemMap.has(code)) {
-      return educationalSystemMap.get(code)!;
-    }
+  // Thử khớp chính xác trước
+  if (educationalSystemMap.has(code)) {
+    return educationalSystemMap.get(code)!;
+  }
 
-    // Thử khớp theo độ dài giảm dần để tìm prefix dài nhất
-    // VD: CHAT1101 => thử CHAT110, CHAT11, CHAT1, CHAT, CHA, CH, C
-    for (let len = code.length - 1; len >= 1; len--) {
-      const prefix = code.substring(0, len);
-      if (educationalSystemMap.has(prefix)) {
-        return educationalSystemMap.get(prefix)!;
-      }
+  // Thử khớp theo độ dài giảm dần để tìm prefix dài nhất
+  // VD: CHAT1101 => thử CHAT110, CHAT11, CHAT1, CHAT, CHA, CH, C
+  for (let len = code.length - 1; len >= 1; len--) {
+    const prefix = code.substring(0, len);
+    if (educationalSystemMap.has(prefix)) {
+      return educationalSystemMap.get(prefix)!;
     }
   }
 
@@ -403,8 +401,8 @@ export function findLecturerByName(
  * Gán giảng viên vào first và second
  * Logic:
  * - Nếu lecturerName = "Giảng viên mời" → isFirstVisitingLecturer = true
- * - Nếu hệ đào tạo là Cao học hoặc Nghiên cứu sinh → Cho phép 2 giảng viên
- * - Nếu hệ khác → Chỉ lấy giảng viên đầu tiên
+ * - Nếu hệ đào tạo có countLecturer = 2 → Cho phép 2 giảng viên
+ * - Nếu hệ đào tạo có countLecturer khác 2 → Chỉ lấy giảng viên đầu tiên
  */
 export function assignLecturers(
   lecturerName: string | undefined,
@@ -448,9 +446,7 @@ export function assignLecturers(
 
   // Kiểm tra xem có cho phép 2 giảng viên không
   let allowTwoLecturers =
-    educationalSystem &&
-    (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
-      educationalSystem.educationLevels === EducationLevels.PhdStudent);
+    educationalSystem && educationalSystem.countLecturer === 2;
 
   // Ghi đè nếu có tham số truyền vào
   if (allowTwoLecturersOverride !== undefined) {
@@ -573,8 +569,8 @@ export function calculateCrowdClassCoefficientWithConvention(
 }
 
 export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
-  const startDate = new Date(startDateStr);
-  const endDate = new Date(endDateStr);
+  const startDate = normalizeToPgDate(startDateStr);
+  const endDate = normalizeToPgDate(endDateStr);
 
   const startMonth = startDate.getMonth() + 1;
   const endMonth = endDate.getMonth() + 1;
@@ -702,6 +698,55 @@ export function numberToVietnameseWords(num: number): string {
     console.error('Error converting number to Vietnamese words:', error);
     return 'Không xác định';
   }
+}
+
+const SUPPORTED_FORMATS = [
+  'yyyy-MM-dd', // ISO
+  'dd/MM/yyyy', // VN
+  'd/M/yyyy',
+  'MM/dd/yyyy', // US
+  'M/d/yyyy',
+  'dd-MM-yyyy',
+  'd-M-yyyy',
+];
+
+export function normalizeToPgDate(input: string | Date | number): Date {
+  if (!input) {
+    throw new BadRequestException('Date is required');
+  }
+
+  // 1️⃣ Nếu đã là Date
+  if (input instanceof Date && isValid(input)) {
+    return input;
+  }
+
+  if (typeof input !== 'string') {
+    throw new BadRequestException(`Invalid date type: ${typeof input}`);
+  }
+
+  const value = input.trim();
+
+  // 2️⃣ ISO chuẩn (ưu tiên)
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const iso = parseISO(value);
+    if (isValid(iso)) return iso;
+  }
+
+  // 3️⃣ Thử parse theo danh sách format
+  for (const format of SUPPORTED_FORMATS) {
+    const parsed = parse(value, format, new Date());
+    if (isValid(parsed)) {
+      return parsed;
+    }
+  }
+
+  // 4️⃣ Timestamp
+  if (!isNaN(Number(value))) {
+    const parsed = new Date(Number(value));
+    if (isValid(parsed)) return parsed;
+  }
+
+  throw new BadRequestException(`Invalid date format: ${input}`);
 }
 
 export function formatDate(date: Date | null | undefined): string {

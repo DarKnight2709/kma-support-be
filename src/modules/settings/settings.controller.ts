@@ -14,8 +14,10 @@ import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto'
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
-import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
-import { ProjectStandardHoursDto } from './dto/StandardLectureHoursDto';
+import {
+  StandardHoursRatioDto,
+  StandardLectureHoursDto,
+} from './dto/standard-lecture-hours.dto';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
 
@@ -112,36 +114,25 @@ export class SettingsController {
     return defaultSettingDto;
   }
 
-  /**
-   * Lấy cấu hình mặc định cho số tiết định mức của đồ án
-   */
-  @Get('project-standard-hours')
-  @ApiOperation({
-    summary: 'Lấy cấu hình mặc định cho số tiết định mức của đồ án',
-  })
-  getProjectStandardHours() {
-    return this.settingsHelperService.getProjectStandardHours();
+  @Get('standard-hours-ratio')
+  @ApiOperation({ summary: 'Lấy tỷ lệ số tiết định mức' })
+  getStandardHoursRatio() {
+    return this.settingsHelperService.getStandardHoursRatio();
   }
 
   /**
-   * Cập nhật cấu hình mặc định cho số tiết định mức của đồ án
+   * Cập nhật tỷ lệ số tiết định mức
    */
-  @Put('project-standard-hours')
-  @ApiOperation({
-    summary: 'Cập nhật cấu hình mặc định cho số tiết định mức của đồ án',
-  })
+  @Put('standard-hours-ratio')
+  @ApiOperation({ summary: 'Cập nhật tỷ lệ số tiết định mức' })
   @HttpCode(HttpStatus.OK)
-  async updateProjectStandardHours(
-    @Body() projectStandardHoursDto: ProjectStandardHoursDto,
-  ): Promise<ProjectStandardHoursDto['data']> {
-    console.log(
-      '🚀 ~ SettingsController ~ updateProjectStandardHours ~ projectStandardHoursDto:',
-      projectStandardHoursDto,
+  async updateStandardHoursRatio(
+    @Body() standardHoursRatioDto: StandardHoursRatioDto,
+  ) {
+    await this.settingsHelperService.setStandardHoursRatio(
+      standardHoursRatioDto,
     );
-    await this.settingsHelperService.setProjectStandardHours(
-      projectStandardHoursDto.data,
-    );
-    return projectStandardHoursDto.data;
+    return standardHoursRatioDto;
   }
 
   /**

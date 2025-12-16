@@ -16,7 +16,6 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   assignLecturers,
@@ -223,6 +222,8 @@ export class StandardService {
           id: true,
           educationLevels: true,
           tuitions: true,
+          countLecturer: true,
+          studentCategory: true,
         },
         firstLecturer: {
           id: true,
@@ -369,6 +370,8 @@ export class StandardService {
           id: true,
           educationLevels: true,
           tuitions: true,
+          countLecturer: true,
+          studentCategory: true,
         },
         firstLecturer: {
           id: true,
@@ -800,9 +803,7 @@ export class StandardService {
 
     // Kiểm tra số lượng giảng viên theo hệ đào tạo
     const allowTwoLecturers =
-      educationalSystem &&
-      (educationalSystem.educationLevels === EducationLevels.GraduateSchool ||
-        educationalSystem.educationLevels === EducationLevels.PhdStudent);
+      educationalSystem && educationalSystem.countLecturer === 2;
 
     // Đếm số giảng viên đang cập nhật
     let lecturerCount = 0;

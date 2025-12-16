@@ -1,8 +1,9 @@
-import { Column, Entity, Index } from 'typeorm';
+import { Column, Entity, Index, OneToMany } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { EducationLevels } from '../../shared/enums/education-levels.enum';
 import { Tuitions } from '../../shared/enums/tuitions.enum';
 import { AuditableEntity } from '../base/auditable.entity';
+import { ProjectLecturerHoursEntity } from './project-lecturer-hours.entity';
 
 @Entity('tbl_educational_systems')
 @Index(['educationLevels', 'tuitions', 'studentCategory'], { unique: true })
@@ -22,6 +23,14 @@ export class EducationalSystemEntity extends AuditableEntity {
     comment: 'Tên lớp',
   })
   nameClass!: string;
+
+  @Column({
+    name: 'count_lecturer',
+    type: 'int',
+    comment: 'Số giảng viên',
+    default: 1,
+  })
+  countLecturer!: number;
 
   @Column({
     name: 'education_levels',
@@ -58,4 +67,10 @@ export class EducationalSystemEntity extends AuditableEntity {
     comment: 'Mẫu hợp đồng',
   })
   contractForm?: FileUploadResponseDto | null;
+
+  @OneToMany(
+    () => ProjectLecturerHoursEntity,
+    (projectLecturerHours) => projectLecturerHours.educationalSystem,
+  )
+  projectLecturerHours!: ProjectLecturerHoursEntity[];
 }

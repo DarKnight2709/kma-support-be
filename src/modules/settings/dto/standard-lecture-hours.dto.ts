@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber } from 'class-validator';
+import { IsNotEmpty, IsNumber, Min } from 'class-validator';
 
 export class StandardLectureHoursDto {
   @ApiProperty({
@@ -8,6 +8,7 @@ export class StandardLectureHoursDto {
   })
   @IsNumber()
   @IsNotEmpty()
+  @Min(1)
   lectureHours: number;
 
   @ApiProperty({
@@ -16,6 +17,7 @@ export class StandardLectureHoursDto {
   })
   @IsNumber()
   @IsNotEmpty()
+  @Min(1)
   excessHours: number;
 
   @ApiProperty({
@@ -24,5 +26,26 @@ export class StandardLectureHoursDto {
   })
   @IsNumber()
   @IsNotEmpty()
+  @Min(1)
   researchHours: number;
+}
+
+export class StandardHoursRatioDto {
+  @ApiProperty({
+    description: 'Tử số',
+    example: 7,
+  })
+  @IsNumber()
+  @IsNotEmpty()
+  @Min(1)
+  numerator: number;
+
+  @ApiProperty({
+    description: 'Mẫu số',
+    example: 3,
+  })
+  @IsNumber()
+  @IsNotEmpty()
+  @Min(1)
+  denominator: number;
 }

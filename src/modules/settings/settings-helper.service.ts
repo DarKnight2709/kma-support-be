@@ -1,12 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { TuitionsProject } from 'src/shared/enums/tuitions.enum';
+import { Injectable } from '@nestjs/common';
 import { SETTINGS_KEYS } from '../../database/entities/settings.entity';
 import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
-import { StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
-import { ProjectStandardHoursDto } from './dto/StandardLectureHoursDto';
+import {
+  StandardHoursRatioDto,
+  StandardLectureHoursDto,
+} from './dto/standard-lecture-hours.dto';
 import { SettingsService } from './settings.service';
 
 /**
@@ -102,59 +103,22 @@ export class SettingsHelperService {
   }
 
   /**
-   * Lấy cấu hình mặc định cho project standard hours
+   * Lấy tỷ lệ số tiết định mức
    */
-  async getProjectStandardHours(): Promise<ProjectStandardHoursDto['data']> {
+  async getStandardHoursRatio(): Promise<StandardHoursRatioDto> {
     const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.PROJECT_STANDARD_HOURS,
+      SETTINGS_KEYS.STANDARD_HOURS_RATIO,
     );
-
-    if (!value || Object.keys(value).length === 0) {
-      return SETTINGS_DEFAULT_VALUES.PROJECT_STANDARD_HOURS;
-    }
-
-    return value;
+    return value ?? SETTINGS_DEFAULT_VALUES.STANDARD_HOURS_RATIO;
   }
 
   /**
-   * Cập nhật cấu hình mặc định cho project standard hours
+   * Cập nhật tỷ lệ số tiết định mức
    */
-  async setProjectStandardHours(
-    value: ProjectStandardHoursDto['data'],
-  ): Promise<void> {
-    this.validateProjectStandardHours(value);
-
+  async setStandardHoursRatio(value: StandardHoursRatioDto): Promise<void> {
     await this.settingsService.upsertSetting({
-      key: SETTINGS_KEYS.PROJECT_STANDARD_HOURS,
+      key: SETTINGS_KEYS.STANDARD_HOURS_RATIO,
       value,
     });
-  }
-
-  private validateProjectStandardHours(data: any) {
-    const tuitionKeys = Object.values(TuitionsProject);
-
-    for (const key of tuitionKeys) {
-      if (!data[key]) {
-        throw new BadRequestException(`Thiếu dữ liệu cho loại hình: ${key}`);
-      }
-
-      const item = data[key];
-
-      if (
-        typeof item.firstLecturer !== 'number' ||
-        typeof item.secondLecturer !== 'number' ||
-        typeof item.total !== 'number'
-      ) {
-        throw new BadRequestException(`Sai định dạng số tại: ${key}`);
-      }
-
-      if (item.firstLecturer + item.secondLecturer !== item.total) {
-        throw new BadRequestException(
-          `Giá trị ${item.firstLecturer} + ${item.secondLecturer} không bằng ${item.total}`,
-        );
-      }
-    }
-
-    return data;
   }
 }

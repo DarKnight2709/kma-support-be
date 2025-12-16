@@ -22,6 +22,16 @@ export class CreateLectureInvitationMoneyDto {
   money: number;
 
   @ApiProperty({
+    description: 'Hệ số lương trên',
+    example: 0,
+    required: false,
+  })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  salaryCoefficientAbove: number = 0;
+
+  @ApiProperty({
     description: 'ID hệ đào tạo',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
@@ -36,6 +46,14 @@ export class CreateLectureInvitationMoneyDto {
   @IsUUID()
   @IsOptional()
   academicCredentialId: string;
+
+  @ApiProperty({
+    description: 'ID hạng chứ danh nghề nghiệp',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  @IsOptional()
+  professionalRankId: string;
 }
 
 export class UpdateLectureInvitationMoneyDto extends PartialType(
@@ -84,6 +102,14 @@ export class QueryLectureInvitationMoneyDto {
   @IsOptional()
   @IsUUID()
   academicCredentialId?: string;
+
+  @ApiProperty({
+    description: 'ID hạng chứ danh nghề nghiệp để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  professionalRankId?: string;
 
   @ApiProperty({
     description: 'Bao gồm các bản ghi đã xóa mềm',
@@ -142,6 +168,14 @@ export class QueryLectureInvitationMoneyDeletedDto {
   @IsOptional()
   @IsUUID()
   academicCredentialId?: string;
+
+  @ApiProperty({
+    description: 'ID hạng chứ danh nghề nghiệp để lọc',
+    required: false,
+  })
+  @IsOptional()
+  @IsUUID()
+  professionalRankId?: string;
 }
 
 export class LectureInvitationMoneyParamDto {

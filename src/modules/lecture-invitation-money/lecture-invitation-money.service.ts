@@ -10,7 +10,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { QueryFailedError, Repository } from 'typeorm';
+import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
+import { IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateLectureInvitationMoneyDto,
   QueryLectureInvitationMoneyDto,
@@ -28,7 +29,56 @@ export class LectureInvitationMoneyService {
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
-  ) {}
+    @InjectRepository(ProfessionalRankEntity)
+    private readonly professionalRankRepository: Repository<ProfessionalRankEntity>,
+  ) {
+    // this.init();
+  }
+
+  private async init() {
+    try {
+      const educationalSystems = await this.educationalSystemRepository.find({
+        where: {
+          code: Not(IsNull()),
+        },
+      });
+      const academicCredentials =
+        await this.academicCredentialRepository.find();
+
+      const lectureInvitationMoneys: LectureInvitationMoneyEntity[] = [];
+
+      for (const educationalSystem of educationalSystems) {
+        for (const academicCredential of academicCredentials) {
+          const lectureInvitationMoney =
+            await this.lectureInvitationMoneyRepository.findOne({
+              where: {
+                educationalSystemId: educationalSystem.id,
+                academicCredentialId: academicCredential.id,
+              },
+            });
+
+          if (!lectureInvitationMoney) {
+            const newLectureInvitationMoney =
+              this.lectureInvitationMoneyRepository.create({
+                educationalSystemId: educationalSystem.id,
+                academicCredentialId: academicCredential.id,
+                money: 100000,
+                salaryCoefficientAbove: 0,
+              });
+
+            lectureInvitationMoneys.push(newLectureInvitationMoney);
+          }
+        }
+      }
+      await this.lectureInvitationMoneyRepository.save(lectureInvitationMoneys);
+    } catch (error) {
+      this.logger.error('Lỗi khởi tạo tiền mời giảng', error);
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Không thể khởi tạo tiền mời giảng',
+      });
+    }
+  }
 
   async create(
     createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto,
@@ -62,11 +112,25 @@ export class LectureInvitationMoneyService {
         }
       }
 
+      let professionalRank: ProfessionalRankEntity | null = null;
+      if (createLectureInvitationMoneyDto.professionalRankId) {
+        professionalRank = await this.professionalRankRepository.findOne({
+          where: { id: createLectureInvitationMoneyDto.professionalRankId },
+        });
+        if (!professionalRank) {
+          throw new NotFoundException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
+          });
+        }
+      }
+
       const lectureInvitationMoney =
         this.lectureInvitationMoneyRepository.create({
           ...createLectureInvitationMoneyDto,
           academicCredential: academicCredential || undefined,
           educationalSystem: educationalSystem || undefined,
+          professionalRank: professionalRank || undefined,
         });
 
       const newLectureInvitationMoney =
@@ -100,6 +164,7 @@ export class LectureInvitationMoneyService {
         limit = 24,
         academicCredentialId,
         educationalSystemId,
+        professionalRankId,
         includeDeleted = false,
       } = queryDto;
       const skip = (page - 1) * limit;
@@ -110,6 +175,10 @@ export class LectureInvitationMoneyService {
 
       if (educationalSystemId) {
         whereCondition.educationalSystemId = educationalSystemId;
+      }
+
+      if (professionalRankId) {
+        whereCondition.professionalRankId = professionalRankId;
       }
 
       Object.keys(whereCondition).forEach((key) => {
@@ -124,10 +193,47 @@ export class LectureInvitationMoneyService {
           skip,
           take: limit,
           order: {
-            createdAt: 'DESC',
+            educationalSystem: {
+              educationLevels: 'ASC',
+              tuitions: 'ASC',
+              studentCategory: 'DESC',
+            },
+            academicCredential: {
+              name: 'ASC',
+            },
+            professionalRank: {
+              name: 'ASC',
+            },
+            money: 'DESC',
           },
           withDeleted: includeDeleted,
-          relations: { academicCredential: true, educationalSystem: true },
+          relations: {
+            academicCredential: true,
+            educationalSystem: true,
+            professionalRank: true,
+          },
+          select: {
+            id: true,
+            money: true,
+            salaryCoefficientAbove: true,
+            educationalSystem: {
+              id: true,
+              educationLevels: true,
+              tuitions: true,
+              studentCategory: true,
+            },
+            academicCredential: {
+              id: true,
+              name: true,
+            },
+            educationalSystemId: true,
+            academicCredentialId: true,
+            professionalRankId: true,
+            professionalRank: {
+              id: true,
+              name: true,
+            },
+          },
         });
 
       return {
@@ -156,7 +262,11 @@ export class LectureInvitationMoneyService {
             id,
           },
           withDeleted: includeDeleted,
-          relations: { academicCredential: true, educationalSystem: true },
+          relations: {
+            academicCredential: true,
+            educationalSystem: true,
+            professionalRank: true,
+          },
         });
 
       if (!lectureInvitationMoney) {
@@ -212,6 +322,24 @@ export class LectureInvitationMoneyService {
           throw new NotFoundException({
             statusCode: HttpStatus.NOT_FOUND,
             message: 'Không tìm thấy học hàm/học vị',
+          });
+        }
+      }
+
+      // Kiểm tra professionalRankId có tồn tại không nếu có cập nhật
+      if (
+        updateLectureInvitationMoneyDto.professionalRankId &&
+        updateLectureInvitationMoneyDto.professionalRankId !==
+          lectureInvitationMoney.professionalRankId
+      ) {
+        const professionalRank = await this.professionalRankRepository.findOne({
+          where: { id: updateLectureInvitationMoneyDto.professionalRankId },
+        });
+
+        if (!professionalRank) {
+          throw new NotFoundException({
+            statusCode: HttpStatus.NOT_FOUND,
+            message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
           });
         }
       }

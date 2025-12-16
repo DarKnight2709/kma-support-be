@@ -32,6 +32,16 @@ export class CreateEducationalSystemDto {
   nameClass: string;
 
   @ApiProperty({
+    description: 'Số giảng viên',
+    example: 1,
+  })
+  @IsInt()
+  @IsNotEmpty()
+  @Min(1)
+  @Max(2)
+  countLecturer: number;
+
+  @ApiProperty({
     description: 'Trình độ đào tạo',
     enum: EducationLevels,
   })

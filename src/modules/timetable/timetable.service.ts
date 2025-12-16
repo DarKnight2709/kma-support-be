@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { parse } from 'date-fns';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
@@ -19,10 +20,12 @@ import { CreateStandardDto } from 'src/modules/standard/standard.dto';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Location } from 'src/shared/enums/location.enum';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   calculateCrowdClassCoefficientWithConvention,
   extractEducationalSystem,
   getSemester,
+  normalizeToPgDate,
 } from 'src/shared/utils/utils';
 import {
   DataSource,
@@ -377,6 +380,8 @@ export class TimetableService {
           id: true,
           educationLevels: true,
           tuitions: true,
+          countLecturer: true,
+          studentCategory: true,
         },
       },
     });
@@ -673,17 +678,35 @@ export class TimetableService {
     };
 
     await this.dataSource.transaction(async (manager) => {
-      // Pre-load all needed data to minimize queries
+      // PHASE 1: Collect all unique identifiers
       const courseCodeSet = new Set<string>();
       const yearCodeSet = new Set<string>();
+      const buildingRoomMap = new Map<string, Set<string>>();
+      const classNameSemesterYearSet = new Set<string>();
 
       for (const item of uploadDto.data) {
         courseCodeSet.add(item.courseCode);
         const yearCode = this.extractSchoolYear(item.startDate);
         yearCodeSet.add(yearCode);
+
+        const semester = getSemester(item.startDate, item.endDate);
+        classNameSemesterYearSet.add(
+          `${item.className}|${semester}|${yearCode}`,
+        );
+
+        // Collect building and room names
+        for (const slot of item.detailTimeSlots || []) {
+          const buildingName = slot.buildingName?.trim() || 'Chung';
+          const roomName = slot.roomName.trim();
+
+          if (!buildingRoomMap.has(buildingName)) {
+            buildingRoomMap.set(buildingName, new Set());
+          }
+          buildingRoomMap.get(buildingName)!.add(roomName);
+        }
       }
 
-      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
+      // PHASE 2: Batch load ALL needed data in parallel
       const [
         allEducationalSystems,
         allFacultyDepartments,
@@ -691,6 +714,8 @@ export class TimetableService {
         crowdClassCoefficientConvention,
         existingCourses,
         existingYears,
+        existingBuildings,
+        existingTimetables,
       ] = await Promise.all([
         manager.find(EducationalSystemEntity),
         manager.find(FacultyDepartmentEntity),
@@ -702,12 +727,28 @@ export class TimetableService {
         manager.find(AcademicYearEntity, {
           where: { yearCode: In(Array.from(yearCodeSet)) },
         }),
+        manager.find(BuildingEntity, {
+          where: { name: In(Array.from(buildingRoomMap.keys())) },
+          relations: { classrooms: true },
+        }),
+        manager.find(TimetableEntity, {
+          where: Array.from(classNameSemesterYearSet).map((key) => {
+            const [className, semester, yearCode] = key.split('|');
+            return {
+              className,
+              semester: semester as KyHoc,
+              academicYear: { yearCode },
+            };
+          }),
+          relations: { academicYear: true },
+        }),
       ]);
 
+      // PHASE 3: Build lookup maps
       const courseMap = new Map(existingCourses.map((c) => [c.courseCode, c]));
       const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
+      const buildingMap = new Map(existingBuildings.map((b) => [b.name, b]));
 
-      // Tạo map để tra cứu nhanh theo code
       const educationalSystemMap = new Map<string, EducationalSystemEntity>();
       allEducationalSystems.forEach((sys) => {
         sys.code.forEach((code) => {
@@ -715,37 +756,71 @@ export class TimetableService {
         });
       });
 
-      // Prepare entities to batch insert
+      const existingTimetableSet = new Set(
+        existingTimetables.map(
+          (t) => `${t.className}|${t.semester}|${t.academicYear.yearCode}`,
+        ),
+      );
+
+      // Build classroom lookup
+      const classroomLookup = new Map<string, string>();
+      existingBuildings.forEach((building) => {
+        building.classrooms?.forEach((classroom) => {
+          classroomLookup.set(
+            `${building.name}:${classroom.name}`,
+            classroom.id,
+          );
+        });
+      });
+
+      // PHASE 4: Prepare branch department lookup
+      let branchDepartmentId: string | undefined;
+      if (uploadDto.location === Location.BRANCH) {
+        const branchDepartment = allFacultyDepartments.find(
+          (fd) => fd.symbol?.toUpperCase() === 'P',
+        );
+        if (!branchDepartment) {
+          throw new Error(
+            'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
+          );
+        }
+        branchDepartmentId = branchDepartment.id;
+      }
+
+      // PHASE 5: Prepare entities for batch insert
       const coursesToInsert: CourseEntity[] = [];
       const yearsToInsert: AcademicYearEntity[] = [];
-      const timetablesToProcess: Array<{
+      const buildingsToInsert: BuildingEntity[] = [];
+      const classroomsToInsert: ClassroomEntity[] = [];
+      const timetablesToInsert: TimetableEntity[] = [];
+      const timeSlotsToInsert: TimeSlotEntity[] = [];
+
+      const validatedData: Array<{
         index: number;
-        data: TimetableUploadDataDto;
-        dto: CreateTimetableDto;
+        item: TimetableUploadDataDto;
+        timetable: TimetableEntity;
       }> = [];
 
-      // Process each row
+      // PHASE 6: Process and validate all data
       for (const [index, item] of uploadDto.data.entries()) {
         try {
           const semester = getSemester(item.startDate, item.endDate);
           const yearCode = this.extractSchoolYear(item.startDate);
           const classType = item.classType.toUpperCase();
 
-          // lấy faculty department id dựa trên location
+          // Check duplicate timetable
+          const timetableKey = `${item.className}|${semester}|${yearCode}`;
+          if (existingTimetableSet.has(timetableKey)) {
+            throw new Error(
+              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester} năm học này`,
+            );
+          }
+
+          // Determine faculty department
           let facultyDepartmentId: string | undefined;
           if (uploadDto.location === Location.BRANCH) {
-            // Phân hiệu học viện: tìm khoa có symbol = "P"
-            const branchDepartment = allFacultyDepartments.find(
-              (fd) => fd.symbol?.toUpperCase() === 'P'.toUpperCase(),
-            );
-            if (!branchDepartment) {
-              throw new Error(
-                'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
-              );
-            }
-            facultyDepartmentId = branchDepartment.id;
+            facultyDepartmentId = branchDepartmentId;
           } else {
-            // Nếu là Học viện Kỹ thuật mật mã: tính theo Mã HP như cũ
             facultyDepartmentId =
               this.getFacultyDepartmentIdFromCourseCode(
                 item.courseCode,
@@ -753,7 +828,7 @@ export class TimetableService {
               ) || undefined;
           }
 
-          // Get or prepare course
+          // Get or create course
           let course = courseMap.get(item.courseCode);
           if (!course) {
             course = manager.create(CourseEntity, {
@@ -763,13 +838,13 @@ export class TimetableService {
                 .trim(),
               credits: item.credits,
               semester,
-              facultyDepartmentId: facultyDepartmentId,
+              facultyDepartmentId,
             });
             coursesToInsert.push(course);
             courseMap.set(item.courseCode, course);
           }
 
-          // Get or prepare academic year
+          // Get or create academic year
           let year = yearMap.get(yearCode);
           if (!year) {
             year = manager.create(AcademicYearEntity, { yearCode });
@@ -777,27 +852,24 @@ export class TimetableService {
             yearMap.set(yearCode, year);
           }
 
+          // Calculate coefficients
           const educationalSystem = extractEducationalSystem(
             item.className,
             educationalSystemMap,
           );
 
-          // Check detailTimeSlots có phần tử (đã có validation nhưng thêm check an toàn)
           if (!item.detailTimeSlots || item.detailTimeSlots.length === 0) {
             throw new Error('Chi tiết lịch học không được để trống');
           }
 
           const firstTimeSlot = item.detailTimeSlots[0];
-          const isWeekend =
-            firstTimeSlot.dayOfWeek === DayOfWeek.SATURDAY ||
-            firstTimeSlot.dayOfWeek === DayOfWeek.SUNDAY;
-
-          const arr = ['13', '14', '15', '16'];
-          const isOverTime = arr.some((t) =>
+          const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(
+            firstTimeSlot.dayOfWeek,
+          );
+          const isOverTime = ['13', '14', '15', '16'].some((t) =>
             firstTimeSlot.timeSlot.includes(t),
           );
 
-          // tính overtimeCoefficient
           const overtimeCoefficient =
             this.calculateOverTimeCoefficientWithConvention(
               overtimeCoefficientConvention,
@@ -806,18 +878,17 @@ export class TimetableService {
               isOverTime,
             );
 
-          // tính crowdClassCoefficient
           const crowdClassCoefficient =
             calculateCrowdClassCoefficientWithConvention(
               item.studentCount,
               crowdClassCoefficientConvention,
             );
 
-          // tính standardHours
           const standardHours =
             item.actualHours * crowdClassCoefficient * overtimeCoefficient;
 
-          const createDto: CreateTimetableDto = {
+          // Create timetable entity
+          const timetable = manager.create(TimetableEntity, {
             className: item.className,
             classType,
             semester,
@@ -827,16 +898,17 @@ export class TimetableService {
             overtimeCoefficient,
             standardHours,
             lecturerName: item.lecturerName,
-            startDate: item.startDate,
-            endDate: item.endDate,
-            detailTimeSlots: item.detailTimeSlots,
+            startDate: normalizeToPgDate(item.startDate),
+            endDate: normalizeToPgDate(item.endDate),
             courseId: course.id,
             academicYearId: year.id,
-            facultyDepartmentId: facultyDepartmentId,
+            facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
-          };
+          });
 
-          timetablesToProcess.push({ index, data: item, dto: createDto });
+          timetablesToInsert.push(timetable);
+          validatedData.push({ index, item, timetable });
+          existingTimetableSet.add(timetableKey);
         } catch (error: any) {
           results.errors.push({
             row: index + 1,
@@ -846,7 +918,7 @@ export class TimetableService {
         }
       }
 
-      // Batch insert new courses and years
+      // PHASE 7: Batch insert courses and years first
       if (coursesToInsert.length > 0) {
         const savedCourses = await manager.save(CourseEntity, coursesToInsert);
         savedCourses.forEach((c) => courseMap.set(c.courseCode, c));
@@ -860,23 +932,116 @@ export class TimetableService {
         savedYears.forEach((y) => yearMap.set(y.yearCode, y));
       }
 
-      // Update IDs and create timetables
-      for (const { index, data, dto } of timetablesToProcess) {
-        try {
-          // Update with actual saved IDs
-          dto.courseId = courseMap.get(data.courseCode)!.id;
-          dto.academicYearId = yearMap.get(
-            this.extractSchoolYear(data.startDate),
-          )!.id;
-          await this.createWithManager(dto, manager);
-          results.success++;
-        } catch (error: any) {
-          results.errors.push({
-            row: index + 1,
-            data,
-            error: error.message,
-          });
+      // PHASE 8: Prepare buildings and classrooms
+      for (const [buildingName, roomNames] of buildingRoomMap) {
+        let building = buildingMap.get(buildingName);
+
+        if (!building) {
+          building = manager.create(BuildingEntity, { name: buildingName });
+          buildingsToInsert.push(building);
+          building.classrooms = [];
+          buildingMap.set(buildingName, building);
         }
+
+        const existingRoomNames = new Set(
+          (building.classrooms || []).map((c) => c.name),
+        );
+
+        for (const roomName of roomNames) {
+          if (!existingRoomNames.has(roomName)) {
+            const key = `${buildingName}:${roomName}`;
+            if (!classroomLookup.has(key)) {
+              const classroom = manager.create(ClassroomEntity, {
+                name: roomName,
+                type: buildingName === 'Chung' ? roomName : 'Phòng học',
+                building,
+              });
+              classroomsToInsert.push(classroom);
+            }
+          }
+        }
+      }
+
+      // Batch insert buildings
+      if (buildingsToInsert.length > 0) {
+        const savedBuildings = await manager.save(
+          BuildingEntity,
+          buildingsToInsert,
+        );
+        savedBuildings.forEach((b) => buildingMap.set(b.name, b));
+      }
+
+      // Update building references for classrooms
+      classroomsToInsert.forEach((classroom) => {
+        const building = buildingMap.get(classroom.building.name)!;
+        classroom.buildingId = building.id;
+      });
+
+      // Batch insert classrooms
+      if (classroomsToInsert.length > 0) {
+        const savedClassrooms = await manager.save(
+          ClassroomEntity,
+          classroomsToInsert,
+        );
+        savedClassrooms.forEach((classroom) => {
+          const building = buildingMap.get(
+            buildingsToInsert.find((b) => b.id === classroom.buildingId)
+              ?.name ||
+              existingBuildings.find((b) => b.id === classroom.buildingId)
+                ?.name ||
+              '',
+          );
+          if (building) {
+            classroomLookup.set(
+              `${building.name}:${classroom.name}`,
+              classroom.id,
+            );
+          }
+        });
+      }
+
+      // PHASE 9: Update timetable IDs and prepare timeslots
+      for (const { item, timetable } of validatedData) {
+        const yearCode = this.extractSchoolYear(item.startDate);
+        timetable.courseId = courseMap.get(item.courseCode)!.id;
+        timetable.academicYearId = yearMap.get(yearCode)!.id;
+      }
+
+      // PHASE 10: Batch insert timetables
+      if (timetablesToInsert.length > 0) {
+        const savedTimetables = await manager.save(
+          TimetableEntity,
+          timetablesToInsert,
+        );
+
+        // PHASE 11: Create all timeslots
+        for (let i = 0; i < validatedData.length; i++) {
+          const { item } = validatedData[i];
+          const savedTimetable = savedTimetables[i];
+
+          for (const slot of item.detailTimeSlots) {
+            const buildingName = slot.buildingName?.trim() || 'Chung';
+            const classroomKey = `${buildingName}:${slot.roomName}`;
+            const classroomId = classroomLookup.get(classroomKey);
+
+            const timeSlot = manager.create(TimeSlotEntity, {
+              dayOfWeek: slot.dayOfWeek,
+              timeSlot: slot.timeSlot,
+              classroomId,
+              startDate: normalizeToPgDate(slot.startDate),
+              endDate: normalizeToPgDate(slot.endDate),
+              timetableId: savedTimetable.id,
+            });
+            timeSlotsToInsert.push(timeSlot);
+          }
+        }
+
+        // PHASE 12: Batch insert all timeslots
+        if (timeSlotsToInsert.length > 0) {
+          await manager.save(TimeSlotEntity, timeSlotsToInsert);
+        }
+
+        results.success = savedTimetables.length;
       }
     });
 
@@ -920,7 +1085,7 @@ export class TimetableService {
   }
 
   private extractSchoolYear(startDate: string): string {
-    const date = new Date(startDate);
+    const date = parse(startDate, 'dd/MM/yyyy', new Date());
     if (isNaN(date.getTime())) {
       throw new Error(`Invalid date format: ${startDate}`);
     }

@@ -11,7 +11,7 @@ export const SETTINGS_KEYS = {
   STANDARD_NUMBER_OF_PERIODS: 'standard_number_of_periods',
   OVERTIME_COEFFICIENT: 'overtime_coefficient',
   DEFAULT_SETTING: 'default_setting',
-  PROJECT_STANDARD_HOURS: 'project_standard_hours',
+  STANDARD_HOURS_RATIO: 'standard_hours_ratio',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

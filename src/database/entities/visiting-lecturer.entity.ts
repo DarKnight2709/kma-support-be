@@ -14,6 +14,7 @@ import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { ContractNumberEntity } from './contract-number.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { ProfessionalRankEntity } from './professional-rank.entity';
 import { ProjectEntity } from './project.entity';
 import { ScientificResearchEntity } from './scientific-research.entity';
 import { StandardEntity } from './standard.entity';
@@ -349,4 +350,17 @@ export class VisitingLecturerEntity extends AuditableEntity {
     },
   )
   externalMembersScientificResearches: ScientificResearchEntity[];
+
+  @ApiHideProperty()
+  @Exclude()
+  @Column({
+    type: 'varchar',
+    name: 'professional_rank_id',
+    comment: 'ID hạng chứ danh nghề nghiệp',
+  })
+  professionalRankId: string;
+
+  @ManyToOne(() => ProfessionalRankEntity)
+  @JoinColumn({ name: 'professional_rank_id' })
+  professionalRank: ProfessionalRankEntity;
 }
