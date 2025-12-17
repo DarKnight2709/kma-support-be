@@ -137,6 +137,7 @@ export class ExportProjectAppendixService {
       );
 
       const builder = newQueryBuilder
+        .selectDetailLecturer()
         .withProjects()
         .withMinOneProject()
         .withTotalProjectHours()

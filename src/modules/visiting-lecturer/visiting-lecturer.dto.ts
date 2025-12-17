@@ -18,6 +18,20 @@ import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
 
+/**
+ * Enum định nghĩa các loại thống kê giảng viên mời
+ */
+export enum VisitingLecturerStatisticsType {
+  BY_FACULTY_DEPARTMENT = 'BY_FACULTY_DEPARTMENT',
+  BY_FACULTY_DEPARTMENT_PROJECTS = 'BY_FACULTY_DEPARTMENT_PROJECTS',
+  BY_EDUCATIONAL_SYSTEM = 'BY_EDUCATIONAL_SYSTEM',
+  BY_EDUCATIONAL_SYSTEM_PROJECTS = 'BY_EDUCATIONAL_SYSTEM_PROJECTS',
+  BY_VISITING_LECTURER = 'BY_VISITING_LECTURER',
+  BY_VISITING_LECTURER_PROJECTS = 'BY_VISITING_LECTURER_PROJECTS',
+  BY_SEMESTER = 'BY_SEMESTER',
+  BY_PROJECT_BATCH = 'BY_PROJECT_BATCH',
+}
+
 export class CreateVisitingLecturerDto {
   @ApiProperty({
     description: 'Họ và tên',
@@ -1502,4 +1516,111 @@ export class QuerySupportingAppendixExportDto {
   @IsOptional()
   @IsEnum(KyHoc)
   semester?: KyHoc;
+}
+
+/**
+ * DTO cho API thống kê giảng viên mời
+ */
+export class QueryVisitingLecturerStatisticsDto {
+  @ApiProperty({
+    description: 'Loại thống kê',
+    enum: VisitingLecturerStatisticsType,
+    required: true,
+  })
+  @IsEnum(VisitingLecturerStatisticsType)
+  @IsNotEmpty()
+  type: VisitingLecturerStatisticsType;
+
+  @ApiProperty({
+    description: 'ID năm học (bắt buộc)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId: string;
+
+  @ApiPropertyOptional({
+    description: 'Kỳ học để lọc (cho thống kê standards)',
+    enum: KyHoc,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({
+    description: 'Đợt đồ án (cho thống kê projects)',
+    example: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectBatch?: number;
+
+  @ApiPropertyOptional({
+    description: 'ID hệ đào tạo để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID giảng viên mời để lọc chi tiết',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Lọc giảng viên thuộc quân đội',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  isMilitary?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Lọc giảng viên đã nghỉ hưu',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  isRetired?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Bao gồm số hợp đồng',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  withContractNumber?: boolean;
 }
