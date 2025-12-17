@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -40,6 +41,15 @@ export class CreateEducationalSystemDto {
   @Min(1)
   @Max(2)
   countLecturer: number;
+
+  @ApiProperty({
+    description: 'Hệ số',
+    example: 1.0,
+  })
+  @IsNumber()
+  @IsNotEmpty()
+  @Min(0.1)
+  coefficient: number;
 
   @ApiProperty({
     description: 'Trình độ đào tạo',

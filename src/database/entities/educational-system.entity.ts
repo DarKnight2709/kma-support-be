@@ -53,6 +53,16 @@ export class EducationalSystemEntity extends AuditableEntity {
   tuitions!: Tuitions;
 
   @Column({
+    name: 'coefficient',
+    type: 'decimal',
+    default: 1.0,
+    nullable: false,
+    comment:
+      'Hệ số dùng tính số tiết quy chuẩn với các hệ đặc biệt (Cao học, ...)',
+  })
+  coefficient!: number;
+
+  @Column({
     name: 'student_category',
     type: 'varchar',
     nullable: true,
