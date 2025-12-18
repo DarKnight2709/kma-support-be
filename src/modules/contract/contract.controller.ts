@@ -33,6 +33,7 @@ import {
 } from '../visiting-lecturer/visiting-lecturer.dto';
 import { ContractFormService } from './contract-form.service';
 import {
+  BatchApproveDto,
   CreateContractNumberDto,
   PreviewContractNumberDto,
   UploadContractFormDto,
@@ -45,7 +46,7 @@ export class ContractController {
   constructor(
     private readonly contractService: ContractService,
     private readonly contractFormService: ContractFormService,
-  ) {}
+  ) { }
 
   @Get('expected')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
@@ -59,6 +60,12 @@ export class ContractController {
       permission,
       isAdmin,
     );
+  }
+
+  @Post('batch-approve')
+  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
+  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
+    return this.contractService.batchApproveContracts(batchApproveDto);
   }
 
   @Get('to-approve')
@@ -102,6 +109,8 @@ export class ContractController {
       isAdmin,
     );
   }
+
+
 
   @Get('contract-form')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng mẫu' })
@@ -150,6 +159,7 @@ export class ContractController {
     if (!file) {
       throw new BadRequestException('Không có file nào được upload');
     }
+
     return this.contractFormService.uploadContractForm(
       uploadContractFormDto.educationSystemId,
       file,

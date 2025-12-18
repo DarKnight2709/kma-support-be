@@ -23,6 +23,9 @@ import {
   LecturerContractInfoDto,
   PreviewContractNumberDto,
 } from './contract.dto';
+import { permission } from 'process';
+import { KyHoc } from 'src/shared/enums/semester.enum';
+import { stringify } from 'querystring';
 
 @Injectable()
 export class ContractService {
@@ -34,7 +37,7 @@ export class ContractService {
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
     private readonly dataSource: DataSource,
-  ) {}
+  ) { }
 
   async getContractToApproveRefactored(
     queryDto: ContractToApproveDto,
@@ -645,17 +648,17 @@ export class ContractService {
         lecturerName: combination.lecturerName,
         currentContractNumber: existing
           ? formatContractNumber(
-              existing.contractNumber,
-              existing.firstCharacter,
-              existing.lastCharacter,
-            )
+            existing.contractNumber,
+            existing.firstCharacter,
+            existing.lastCharacter,
+          )
           : undefined,
         currentLiquidationNumber: existing
           ? formatContractNumber(
-              existing.liquidationNumber,
-              existing.firstCharacter,
-              existing.lastCharacter,
-            )
+            existing.liquidationNumber,
+            existing.firstCharacter,
+            existing.lastCharacter,
+          )
           : undefined,
         previewContractNumber: formatContractNumber(
           previewContractNumber,
@@ -758,5 +761,117 @@ export class ContractService {
 
     // Filter out null educational system IDs
     return results.filter((r: any) => r.educationalSystemId != null);
+  }
+
+  /**
+   * Batch approve visiting lecture contracts
+   * Sets office_approved = true for eligible standards
+   */
+  async batchApproveContracts(batchApproveDto: {
+    items: Array<{
+      visitingLecturerId: string;
+      academicYearId: string;
+      educationalSystemId: string;
+      semester: string;
+    }>;
+  }) {
+    const { items } = batchApproveDto;
+    const failedStandardIds = [];
+    const results = await Promise.all(
+      items.map(async (item) => {
+        try {
+          // Create a new builder instance with filters matching QueryFilters interface
+          const newQueryBuilder = new VisitingLecturerQueryBuilder(
+            this.dataSource,
+            {
+              visitingLecturerId: item.visitingLecturerId,
+              academicYearId: item.academicYearId,
+              educationalSystemId: item.educationalSystemId,
+              semester: item.semester as KyHoc,
+            },
+          );
+
+          const query = newQueryBuilder
+            .withMinOneStandard()
+            .withStandards()
+            .withAllTrainingApprovedStandards()
+            .build();
+          const lecturerData = await query.getRawMany();
+          console.log("$$$$$$###", JSON.stringify(lecturerData, null, 2));
+
+          // Check if no data found
+          if (lecturerData.length === 0) {
+            return {
+              success: false,
+              visitingLecturerId: item.visitingLecturerId,
+              visitingLecturerName: lecturerData[0].fullName,
+              reason: 'NO_STANDARD_FOUND',
+              failedStandardIds: failedStandardIds,
+            };
+          }
+
+          // If we have data, use the raw SQL methods to check faculty approval and update
+          const standards = [
+            ...(lecturerData[0].firstVisitingStandards || []),
+            ...(lecturerData[0].secondVisitingStandards || []),
+          ];
+          // console.log("######", standards)
+          const standardIds = standards.map((s) => s.id);
+          if (standardIds.length === 0) {
+            return {
+              success: false,
+              visitingLecturer: {
+                id: item.visitingLecturerId,
+                name: lecturerData[0].fullName,
+              },
+              reason: 'NO_STANDARD_FOUND',
+              failedStandardIds: failedStandardIds,
+            };
+          }
+          await this.dataSource.query(
+            `
+             UPDATE tbl_standards
+             SET office_approved = true, updated_at = NOW()
+             WHERE id = ANY($1::uuid[])
+             `,
+            [standardIds],
+          );
+          return {
+            success: true,
+            visitingLecturer: {
+              id: item.visitingLecturerId,
+              name: lecturerData[0].fullName,
+            },
+            updatedRecords: standardIds.length,
+          };
+        } catch (error) {
+          this.logger.error(
+            `Error processing visitingLecturerId: ${item.visitingLecturerId}`,
+            error,
+          );
+          return {
+            success: false,
+            visitingLecturerId: item.visitingLecturerId,
+            reason: 'PROCESSING_ERROR',
+            failedStandardIds: failedStandardIds,
+          };
+        }
+      }),
+    );
+
+    // Aggregate results
+    const successItems = results.filter((r) => r.success);
+    const errorItems = results.filter((r) => !r.success);
+    // console.log(successItems);
+    return {
+      total: items.length,
+      successCount: successItems.length,
+      errorCount: errorItems.length,
+      errors: errorItems.map((r) => ({
+        visitingLecturerId: r.visitingLecturerId,
+        reason: (r as any).reason,
+        failedStandardIds: (r as any).failedStandardIds,
+      })),
+    };
   }
 }
