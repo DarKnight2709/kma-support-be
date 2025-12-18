@@ -10,20 +10,24 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 // import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
 
 export class ScientificResearchMember {
   @ApiProperty()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   id: string;
 
   @ApiProperty()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName: string;
 
   @ApiProperty()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   workUnit: string;
@@ -34,6 +38,7 @@ export class CreateScientificResearchDto {
     description: 'Tên nghiên cứu khoa học',
     example: 'Nghiên cứu về AI trong giáo dục',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -124,6 +129,7 @@ export class QueryScientificResearchDto {
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -181,6 +187,7 @@ export class UpdateScientificResearchDto {
     example: 'Nghiên cứu về AI trong giáo dục',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name?: string;
@@ -306,6 +313,7 @@ export class GetStatsScientificResearchDto {
     example: 'Nghiên cứu về AI',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

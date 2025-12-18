@@ -11,11 +11,13 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateClassroomDto {
   @ApiProperty({
     description: 'Tên phòng học',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -23,6 +25,7 @@ export class CreateClassroomDto {
   @ApiProperty({
     description: 'Loại phòng học',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   type: string;
@@ -79,6 +82,7 @@ export class QueryClassroomDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -137,6 +141,7 @@ export class QueryClassroomDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -179,6 +184,7 @@ export class QueryClassroomAvailabilityDto {
     description: 'Ca học cần kiểm tra (ví dụ: "1-3", "4-6")',
     example: '1-3',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   timeSlot: string;

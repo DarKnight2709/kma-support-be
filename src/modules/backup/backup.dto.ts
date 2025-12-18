@@ -1,14 +1,17 @@
 import { PartialType } from '@nestjs/swagger';
 import { IsEnum, IsObject, IsOptional, IsString } from 'class-validator';
 import { BackupStatus, BackupType } from 'src/shared/enums/backup.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateBackupDto {
   // All fields are optional now
   @IsOptional()
+  @Trim()
   @IsString()
   name?: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -28,13 +31,16 @@ export class RestoreFromUploadDto {
 }
 
 export class CreateBackupScheduleDto {
+  @Trim()
   @IsString()
   name: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
+  @Trim()
   @IsString()
   cronExpression: string;
 
@@ -58,6 +64,7 @@ export class UpdateBackupScheduleDto extends PartialType(
 }
 
 export class RestoreBackupDto {
+  @Trim()
   @IsString()
   backupId: string;
 }
@@ -78,6 +85,7 @@ export class QueryBackupDto {
   limit?: number = 24;
 
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

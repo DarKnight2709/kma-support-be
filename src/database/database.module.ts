@@ -16,7 +16,7 @@ import { ConfigService } from 'src/shared/services/config.service';
           password: configService.get('DB_PASSWORD'),
           database: configService.get('DB_NAME'),
           entities: [join(__dirname, 'entities/*.entity.{ts,js}')],
-          synchronize: configService.isDevelopment,
+          synchronize: false,
           migrations: [join(__dirname, 'migrations/*.{ts,js}')],
         };
       },

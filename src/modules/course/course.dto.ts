@@ -13,12 +13,14 @@ import {
   Min,
 } from 'class-validator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateCourseDto {
   @ApiProperty({
     description: 'Mã học phần',
     example: 'CS101',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   courseCode: string;
@@ -27,6 +29,7 @@ export class CreateCourseDto {
     description: 'Tên học phần',
     example: 'Lập trình cơ bản',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   courseName: string;
@@ -114,6 +117,7 @@ export class QueryCourseDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -189,6 +193,7 @@ export class QueryCourseDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

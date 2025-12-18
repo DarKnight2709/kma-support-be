@@ -15,6 +15,7 @@ import {
   AuditAction,
   AuditStatus,
 } from 'src/database/entities/audit-log.entity';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 // Request DTOs
 export class GetAuditLogsQueryDto {
@@ -47,6 +48,7 @@ export class GetAuditLogsQueryDto {
     example: 'UserEntity',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   entityName?: string;
 
@@ -105,6 +107,7 @@ export class CreateManualAuditLogDto {
     description: 'Tên entity bị tác động',
     example: 'UserEntity',
   })
+  @Trim()
   @IsString()
   entityName: string;
 
@@ -113,6 +116,7 @@ export class CreateManualAuditLogDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   entityId?: string;
 
@@ -121,6 +125,7 @@ export class CreateManualAuditLogDto {
     example: 'Thêm mới người dùng qua import Excel',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -178,6 +183,7 @@ export class ManageExcludedEntityDto {
     description: 'Tên entity cần quản lý',
     example: 'RefreshTokenEntity',
   })
+  @Trim()
   @IsString()
   entityName: string;
 }

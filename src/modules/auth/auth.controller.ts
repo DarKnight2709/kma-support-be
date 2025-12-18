@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -16,11 +17,13 @@ import {
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import {
+  ChangePasswordDto,
   LoginDto,
   LoginResponseDto,
   LogoutResponseDto,
   RefreshTokenDto,
   RefreshTokenResponseDto,
+  UpdatePersonalInfoDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 
@@ -85,5 +88,35 @@ export class AuthController {
   })
   async getCurrentUser(@CurrentUser() user: CurrentUserType) {
     return await this.authService.getMe(user);
+  }
+
+  @Put('profile')
+  @IsProtected()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cập nhật thông tin cá nhân',
+    description:
+      'Cập nhật thông tin cá nhân: tên nhân viên, ngày sinh, học hàm/học vị, chức vụ, phần trăm miễn giảm, hệ số lương, mức lương',
+  })
+  async updatePersonalInfo(
+    @CurrentUser() user: CurrentUserType,
+    @Body() updateDto: UpdatePersonalInfoDto,
+  ) {
+    return await this.authService.updatePersonalInfo(user.id, updateDto);
+  }
+
+  @Post('change-password')
+  @IsProtected()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Đổi mật khẩu',
+    description:
+      'Đổi mật khẩu. Sau khi đổi mật khẩu thành công, tất cả refresh token sẽ bị xóa.',
+  })
+  async changePassword(
+    @CurrentUser() user: CurrentUserType,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ) {
+    return await this.authService.changePassword(user.id, changePasswordDto);
   }
 }

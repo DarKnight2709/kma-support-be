@@ -14,12 +14,14 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class ScientificResearchTypeItemDto {
   @ApiProperty({
     description: 'Tên loại nghiên cứu khoa học',
     example: 'Đề tài cấp Nhà nước',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty({ message: 'Tên loại nghiên cứu khoa học không được để trống' })
   name: string;

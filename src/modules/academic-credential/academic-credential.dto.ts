@@ -10,11 +10,13 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateAcademicCredentialDto {
   @ApiProperty({
     description: 'Tên học hàm/học vị',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -65,6 +67,7 @@ export class QueryAcademicCredentialDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -115,6 +118,7 @@ export class QueryAcademicCredentialDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

@@ -10,6 +10,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateSubjectDto {
   @ApiProperty({
@@ -17,6 +18,7 @@ export class CreateSubjectDto {
     example: 'CNTT101',
   })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   code: string;
 
@@ -25,6 +27,7 @@ export class CreateSubjectDto {
     example: 'Lập trình căn bản',
   })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   name: string;
 
@@ -34,6 +37,7 @@ export class CreateSubjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -89,6 +93,7 @@ export class QuerySubjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -148,6 +153,7 @@ export class QuerySubjectDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

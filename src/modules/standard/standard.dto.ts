@@ -21,9 +21,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
+  @Trim()
   @IsString()
   className!: string;
 
@@ -33,6 +35,7 @@ export class CreateStandardDto {
 
   @ApiPropertyOptional({ description: 'Hình thức học' })
   @IsOptional()
+  @Trim()
   @IsString()
   classType?: string;
 
@@ -79,6 +82,7 @@ export class CreateStandardDto {
 
   @ApiPropertyOptional({ description: 'Tên giảng viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   lecturerName?: string;
 
@@ -124,6 +128,7 @@ export class UpdateStandardDto extends PartialType(
 export class UpdateStandardNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -197,11 +202,13 @@ export class StandardQueryDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên lớp' })
   @IsOptional()
+  @Trim()
   @IsString()
   className?: string;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   lecturerName?: string;
 
@@ -255,6 +262,7 @@ export class StandardQueryDto {
 export class StandardUploadDataDto {
   @ApiPropertyOptional({ description: 'Mã học phần' })
   @IsOptional()
+  @Trim()
   @IsString()
   courseCode?: string;
 
@@ -281,11 +289,13 @@ export class StandardUploadDataDto {
   overtimeCoefficient?: number;
 
   @ApiProperty({ description: 'Tên lớp học phần' })
+  @Trim()
   @IsString()
   className!: string;
 
   @ApiPropertyOptional({ description: 'Hình thức học' })
   @IsOptional()
+  @Trim()
   @IsString()
   classType?: string;
 
@@ -308,6 +318,7 @@ export class StandardUploadDataDto {
 
   @ApiPropertyOptional({ description: 'Giáo viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   lecturerName?: string;
 
@@ -316,6 +327,7 @@ export class StandardUploadDataDto {
     example: 'Khoa CB',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   department?: string;
 
@@ -324,16 +336,19 @@ export class StandardUploadDataDto {
     example: 'Ghi chú',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   note?: string;
 
   @ApiPropertyOptional({ description: 'Kỳ học' })
   @IsOptional()
+  @Trim()
   @IsString()
   semester?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
+  @Trim()
   @IsString()
   academicYearId?: string;
 }
@@ -444,6 +459,7 @@ export class ApprovalActionDto {
     example: 'Đã kiểm tra và phù hợp',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -453,6 +469,7 @@ export class RejectionActionDto {
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thiếu thông tin giảng viên',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   notes!: string;

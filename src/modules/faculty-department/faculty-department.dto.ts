@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateFacultyDepartmentDto {
   @ApiProperty({
@@ -18,6 +19,7 @@ export class CreateFacultyDepartmentDto {
     example: 'CNTT',
   })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   code: string;
 
@@ -26,6 +28,7 @@ export class CreateFacultyDepartmentDto {
     example: 'KH',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   symbol: string;
 
@@ -34,6 +37,7 @@ export class CreateFacultyDepartmentDto {
     example: 'Công nghệ thông tin',
   })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   name: string;
 
@@ -43,6 +47,7 @@ export class CreateFacultyDepartmentDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -90,6 +95,7 @@ export class QueryFacultyDepartmentDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -154,6 +160,7 @@ export class QueryFacultyDepartmentDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

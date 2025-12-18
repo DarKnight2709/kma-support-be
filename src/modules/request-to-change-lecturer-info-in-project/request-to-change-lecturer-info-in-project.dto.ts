@@ -12,12 +12,14 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateRequestToChangeLecturerInfoInProjectItemDto {
   @ApiProperty({
     description: 'Tên giảng viên mới',
     example: 'TS. Nguyễn Văn A',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   newLecturerName: string;
@@ -36,6 +38,7 @@ export class CreateRequestToChangeLecturerInfoInProjectItemDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -58,6 +61,7 @@ export class UpdateRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   newLecturerName?: string;
@@ -77,6 +81,7 @@ export class UpdateRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
@@ -149,6 +154,7 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -239,6 +245,7 @@ export class ApprovalActionRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -248,6 +255,7 @@ export class RejectionActionRequestToChangeLecturerInfoInProjectDto {
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thông tin giảng viên mới không đầy đủ',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   notes: string;

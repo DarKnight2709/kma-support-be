@@ -1,8 +1,10 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateProfessionalRankDto {
   @ApiProperty({ description: 'Hạng chứ danh nghề nghiệp' })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -26,6 +28,7 @@ export class ProfessionalRankQueryDto {
 export class QueryProfessionalRankDto {
   @ApiProperty({ description: 'Từ khóa tìm kiếm' })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

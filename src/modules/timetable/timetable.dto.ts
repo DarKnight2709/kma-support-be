@@ -22,6 +22,7 @@ import {
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class DetailTimeSlotsDto {
   @ApiProperty({
@@ -32,15 +33,18 @@ export class DetailTimeSlotsDto {
   dayOfWeek!: DayOfWeek;
 
   @ApiProperty({ description: 'Tiết học', example: '1->3' })
+  @Trim()
   @IsString()
   timeSlot!: string;
 
   @ApiProperty({ description: 'Phòng học' })
+  @Trim()
   @IsString()
   roomName!: string;
 
   @ApiPropertyOptional({ description: 'Tòa nhà' })
   @IsOptional()
+  @Trim()
   @IsString()
   buildingName?: string;
 
@@ -77,6 +81,7 @@ export class AddToStandardTimetableDto {
 
 export class CreateTimetableDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
+  @Trim()
   @IsString()
   className!: string;
 
@@ -85,6 +90,7 @@ export class CreateTimetableDto {
   semester!: KyHoc;
 
   @ApiProperty({ description: 'Hình thức học' })
+  @Trim()
   @IsString()
   classType!: string;
 
@@ -124,6 +130,7 @@ export class CreateTimetableDto {
 
   @ApiPropertyOptional({ description: 'Tên giảng viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   lecturerName?: string;
 
@@ -169,6 +176,7 @@ export class UpdateTimetableDto extends PartialType(
 export class UpdateTimetableNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -269,6 +277,7 @@ export class TimetableQueryDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên lớp' })
   @IsOptional()
+  @Trim()
   @IsString()
   className?: string;
 
@@ -284,6 +293,7 @@ export class TimetableQueryDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   lecturerName?: string;
 
@@ -305,11 +315,13 @@ export class TimetableQueryDto {
 
 export class TimetableConflictCheckDto {
   @ApiProperty({ description: 'Tên phòng học' })
+  @Trim()
   @IsString()
   roomName!: string;
 
   @ApiPropertyOptional({ description: 'Tên tòa nhà' })
   @IsOptional()
+  @Trim()
   @IsString()
   buildingName?: string;
 
@@ -318,6 +330,7 @@ export class TimetableConflictCheckDto {
   dayOfWeek!: DayOfWeek;
 
   @ApiProperty({ description: 'Tiết học' })
+  @Trim()
   @IsString()
   timeSlot!: string;
 
@@ -343,6 +356,7 @@ export class TimetableUploadDataDto {
   order!: number;
 
   @ApiProperty({ description: 'Mã học phần' })
+  @Trim()
   @IsString()
   courseCode!: string;
 
@@ -361,10 +375,12 @@ export class TimetableUploadDataDto {
   actualHours!: number;
 
   @ApiProperty({ description: 'Tên lớp học phần' })
+  @Trim()
   @IsString()
   className!: string;
 
   @ApiProperty({ description: 'Hình thức học' })
+  @Trim()
   @IsString()
   classType!: string;
 
@@ -381,6 +397,7 @@ export class TimetableUploadDataDto {
   endDate!: string;
 
   @ApiProperty({ description: 'Giáo viên' })
+  @Trim()
   @IsString()
   lecturerName!: string;
 }
