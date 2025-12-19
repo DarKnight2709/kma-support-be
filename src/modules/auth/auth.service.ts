@@ -12,7 +12,6 @@ import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
-import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { RefreshTokenEntity } from 'src/database/entities/refresh-token.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentUserType } from 'src/shared/decorators/current-user.decorator';
@@ -36,8 +35,6 @@ export class AuthService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(RefreshTokenEntity)
     private readonly refreshTokenRepository: Repository<RefreshTokenEntity>,
-    @InjectRepository(FacultyDepartmentEntity)
-    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialsRepository: Repository<AcademicCredentialsEntity>,
     @InjectRepository(ExemptionPercentageEntity)
@@ -48,7 +45,65 @@ export class AuthService {
   ) {}
 
   async getMe(user: CurrentUserType) {
-    return user;
+    const res = await this.userRepository.findOne({
+      where: { id: user.id },
+      select: {
+        id: true,
+        fullName: true,
+        username: true,
+        code: true,
+        facultyDepartmentId: true,
+        roles: {
+          id: true,
+          name: true,
+          isActive: true,
+          isSystemRole: true,
+          scopeFacultyDepartmentId: true,
+          scopeFacultyDepartment: {
+            id: true,
+            name: true,
+          },
+          permissions: {
+            id: true,
+            name: true,
+            path: true,
+            method: true,
+            module: true,
+          },
+        },
+        salaryCoefficient: true,
+        salary: true,
+        position: true,
+        dateOfBirth: true,
+        exemptionPercentageId: true,
+        academicCredentialId: true,
+        facultyDepartment: {
+          id: true,
+          name: true,
+          code: true,
+          isFaculty: true,
+        },
+        academicCredential: {
+          id: true,
+          name: true,
+        },
+        exemptionPercentage: {
+          id: true,
+          reason: true,
+          percentage: true,
+        },
+      },
+      relations: {
+        roles: {
+          scopeFacultyDepartment: true,
+          permissions: true,
+        },
+        facultyDepartment: true,
+        academicCredential: true,
+        exemptionPercentage: true,
+      },
+    });
+    return res;
   }
 
   async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string) {

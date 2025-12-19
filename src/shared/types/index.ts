@@ -1,7 +1,4 @@
 import { Request } from 'express';
-import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
-import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
-import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 
 export interface IRequest extends Request {
   user: {
@@ -28,13 +25,6 @@ export interface IRequest extends Request {
         module: string;
       }[];
     }[];
-    facultyDepartment: FacultyDepartmentEntity | null;
-    academicCredential: AcademicCredentialsEntity | null;
-    exemptionPercentage: ExemptionPercentageEntity | null;
-    salaryCoefficient: number;
-    salary: number;
-    position: string;
-    dateOfBirth: Date | undefined;
   };
   permission: {
     id: string;
