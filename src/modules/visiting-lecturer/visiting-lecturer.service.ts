@@ -12,20 +12,26 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import {
+  QueryFilters,
+  VisitingLecturerQueryBuilder,
+} from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   isNameMatch,
   normalizeLecturerName,
   parseLecturerNames,
+  round2,
 } from 'src/shared/utils/utils';
 import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
+  QueryVisitingLecturerStatisticsDto,
   QueryVisitingLecturerStatsWithPaginationDto,
   UpdateVisitingLecturerDto,
+  VisitingLecturerStatisticsType,
 } from './visiting-lecturer.dto';
 
 @Injectable()
@@ -956,5 +962,684 @@ export class VisitingLecturerService {
         'Lỗi không xác định khi lấy danh sách thống kê giảng viên mời',
       );
     }
+  }
+
+  /**
+   * API thống kê giảng viên mời với nhiều loại thống kê khác nhau
+   * Sử dụng VisitingLecturerQueryBuilder để xây dựng query
+   */
+  async getStatistics(
+    queryDto: QueryVisitingLecturerStatisticsDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
+    // Kiểm tra quyền truy cập
+    // if (
+    //   queryDto.facultyDepartmentId &&
+    //   !isAdmin &&
+    //   !permission.scope.includes(queryDto.facultyDepartmentId)
+    // ) {
+    //   throw new ForbiddenException(
+    //     'Bạn không có quyền thực hiện hành động này',
+    //   );
+    // }
+
+    try {
+      const { type, ...filters } = queryDto;
+
+      // Xác định facultyDepartmentId dựa trên quyền
+      // const facultyDepartmentId = filters.facultyDepartmentId
+      //   ? filters.facultyDepartmentId
+      //   : !isAdmin
+      //     ? permission.scope
+      //     : undefined;
+
+      // Tạo base filters cho VisitingLecturerQueryBuilder
+      const baseFilters = {
+        academicYearId: filters.academicYearId,
+        semester: filters.semester,
+        educationalSystemId: filters.educationalSystemId,
+        projectBatch: filters.projectBatch,
+        facultyDepartmentId: filters.facultyDepartmentId,
+        visitingLecturerId: filters.visitingLecturerId,
+        isMilitary: filters.isMilitary,
+        isRetired: filters.isRetired,
+        withContractNumber: filters.withContractNumber,
+      };
+
+      switch (type) {
+        case VisitingLecturerStatisticsType.BY_FACULTY_DEPARTMENT:
+          return await this.getStatisticsByFacultyDepartment(baseFilters);
+
+        case VisitingLecturerStatisticsType.BY_FACULTY_DEPARTMENT_PROJECTS:
+          return await this.getStatisticsByFacultyDepartmentProjects(
+            baseFilters,
+          );
+
+        case VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM:
+          return await this.getStatisticsByEducationalSystem(baseFilters);
+
+        case VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM_PROJECTS:
+          return await this.getStatisticsByEducationalSystemProjects(
+            baseFilters,
+          );
+
+        case VisitingLecturerStatisticsType.BY_VISITING_LECTURER:
+          return await this.getStatisticsByVisitingLecturer(baseFilters);
+
+        case VisitingLecturerStatisticsType.BY_VISITING_LECTURER_PROJECTS:
+          return await this.getStatisticsByVisitingLecturerProjects(
+            baseFilters,
+          );
+
+        case VisitingLecturerStatisticsType.BY_SEMESTER:
+          return await this.getStatisticsBySemester(baseFilters);
+
+        case VisitingLecturerStatisticsType.BY_PROJECT_BATCH:
+          return await this.getStatisticsByProjectBatch(baseFilters);
+
+        default:
+          throw new BadRequestException('Invalid statistics type');
+      }
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      this.logger.error('Lỗi khi lấy thống kê giảng viên mời', error);
+      throw new BadRequestException('Không thể lấy thống kê giảng viên mời');
+    }
+  }
+
+  /**
+   * Thống kê theo khoa/phòng ban - sử dụng builder để lấy danh sách giảng viên theo khoa
+   */
+  private async getStatisticsByFacultyDepartment(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    // Lấy danh sách giảng viên với thông tin khoa
+    const queryBuilder = new VisitingLecturerQueryBuilder(
+      this.dataSource,
+      filters,
+    );
+
+    const builder = queryBuilder
+      .withMinOneStandard()
+      .withTotalStandardHours()
+      .withStandardsGroupByEducationalSystem()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+
+    // Nhóm theo khoa
+    const facultyMap = new Map<
+      string,
+      {
+        facultyDepartmentId: string;
+        facultyDepartmentName: string;
+        facultyDepartmentCode: string;
+        totalLecturers: number;
+        totalStandardHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      const facultyId = lecturer.facultyDepartment?.id;
+      if (!facultyId) continue;
+
+      if (!facultyMap.has(facultyId)) {
+        facultyMap.set(facultyId, {
+          facultyDepartmentId: facultyId,
+          facultyDepartmentName: lecturer.facultyDepartment?.name || '',
+          facultyDepartmentCode: lecturer.facultyDepartment?.code || '',
+          totalLecturers: 0,
+          totalStandardHours: 0,
+          totalMoney: 0,
+          lecturers: [],
+        });
+      }
+
+      const faculty = facultyMap.get(facultyId)!;
+      faculty.totalLecturers++;
+      faculty.totalStandardHours += parseFloat(
+        lecturer.totalStandardHours || '0',
+      );
+      faculty.lecturers.push(lecturer);
+
+      for (const es of lecturer.educationalSystems) {
+        faculty.totalMoney += parseFloat(es?.totalMoney || '0');
+      }
+    }
+
+    const data = Array.from(facultyMap.values()).sort((a, b) =>
+      a.facultyDepartmentName.localeCompare(b.facultyDepartmentName),
+    );
+
+    // Tính tổng
+    const summary = {
+      totalFacultyDepartments: data.length,
+      totalLecturers: data.reduce((acc, item) => acc + item.totalLecturers, 0),
+      totalStandardHours: data.reduce(
+        (acc, item) => acc + item.totalStandardHours,
+        0,
+      ),
+      totalMoney: data.reduce((acc, item) => acc + item.totalMoney, 0),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_FACULTY_DEPARTMENT,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê theo khoa/phòng ban - sử dụng builder để lấy danh sách giảng viên theo khoa cho projects
+   */
+  private async getStatisticsByFacultyDepartmentProjects(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    // Lấy danh sách giảng viên với thông tin khoa
+    const queryBuilder = new VisitingLecturerQueryBuilder(
+      this.dataSource,
+      filters,
+    );
+
+    const builder = queryBuilder
+      .withMinOneProject()
+      .withTotalProjectHours()
+      .withProjectsGroupByEducationalSystem()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+
+    // Nhóm theo khoa
+    const facultyMap = new Map<
+      string,
+      {
+        facultyDepartmentId: string;
+        facultyDepartmentName: string;
+        facultyDepartmentCode: string;
+        totalLecturers: number;
+        totalProjectHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      const facultyId = lecturer.facultyDepartment?.id;
+      if (!facultyId) continue;
+
+      if (!facultyMap.has(facultyId)) {
+        facultyMap.set(facultyId, {
+          facultyDepartmentId: facultyId,
+          facultyDepartmentName: lecturer.facultyDepartment?.name || '',
+          facultyDepartmentCode: lecturer.facultyDepartment?.code || '',
+          totalLecturers: 0,
+          totalProjectHours: 0,
+          totalMoney: 0,
+          lecturers: [],
+        });
+      }
+
+      const faculty = facultyMap.get(facultyId)!;
+      faculty.totalLecturers++;
+      faculty.totalProjectHours += parseFloat(
+        lecturer.totalProjectHours || '0',
+      );
+      faculty.lecturers.push(lecturer);
+
+      for (const es of lecturer.educationalSystems) {
+        faculty.totalMoney += parseFloat(es?.totalMoney || '0');
+      }
+    }
+
+    const data = Array.from(facultyMap.values()).sort((a, b) =>
+      a.facultyDepartmentName.localeCompare(b.facultyDepartmentName),
+    );
+
+    // Tính tổng
+    const summary = {
+      totalFacultyDepartments: data.length,
+      totalLecturers: data.reduce((acc, item) => acc + item.totalLecturers, 0),
+      totalProjectHours: data.reduce(
+        (acc, item) => acc + item.totalProjectHours,
+        0,
+      ),
+      totalMoney: data.reduce((acc, item) => acc + item.totalMoney, 0),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_FACULTY_DEPARTMENT_PROJECTS,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem
+   */
+  private async getStatisticsByEducationalSystem(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    const queryBuilder = new VisitingLecturerQueryBuilder(
+      this.dataSource,
+      filters,
+    );
+
+    const builder = queryBuilder
+      .withMinOneStandard()
+      .withStandardsGroupByEducationalSystem()
+      .withTotalStandardHours()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+
+    // Nhóm theo hệ đào tạo
+    const educationalSystemMap = new Map<
+      string,
+      {
+        educationalSystemId: string;
+        educationLevels: string;
+        studentCategory: string;
+        tuitions: string;
+        totalLecturers: number;
+        totalStandardHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      for (const es of lecturer.educationalSystems) {
+        const educationalSystemId = es?.educationalSystemId;
+        if (!educationalSystemId) continue;
+
+        if (!educationalSystemMap.has(educationalSystemId)) {
+          educationalSystemMap.set(educationalSystemId, {
+            educationalSystemId: educationalSystemId,
+            educationLevels: es?.educationLevels || '',
+            studentCategory: es?.studentCategory || '',
+            tuitions: es?.tuitions || '',
+            totalLecturers: 0,
+            totalStandardHours: 0,
+            totalMoney: 0,
+            lecturers: [],
+          });
+        }
+
+        const educationalSystem =
+          educationalSystemMap.get(educationalSystemId)!;
+        educationalSystem.totalLecturers++;
+        educationalSystem.totalStandardHours = round2(
+          educationalSystem.totalStandardHours +
+            parseFloat(es?.totalStandardHours || '0'),
+        );
+        educationalSystem.totalMoney = round2(
+          educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'),
+        );
+        educationalSystem.lecturers.push(lecturer);
+      }
+    }
+
+    const data = Array.from(educationalSystemMap.values()).sort(
+      (a, b) => a.totalMoney - b.totalMoney,
+    );
+
+    // Tính tổng
+    const summary = {
+      totalLecturers: lecturers.length,
+      totalStandardHours: round2(
+        lecturers.reduce(
+          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem cho projects
+   */
+  private async getStatisticsByEducationalSystemProjects(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    const queryBuilder = new VisitingLecturerQueryBuilder(
+      this.dataSource,
+      filters,
+    );
+
+    const builder = queryBuilder
+      .withMinOneProject()
+      .withProjectsGroupByEducationalSystem()
+      .withTotalProjectHours()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+    console.log(
+      '🚀 ~ VisitingLecturerService ~ getStatisticsByEducationalSystemProjects ~ lecturers:',
+      JSON.stringify(lecturers, null, 2),
+    );
+
+    // Nhóm theo hệ đào tạo
+    const educationalSystemMap = new Map<
+      string,
+      {
+        educationalSystemId: string;
+        educationLevels: string;
+        studentCategory: string;
+        tuitions: string;
+        totalLecturers: number;
+        totalProjectHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      for (const es of lecturer.educationalSystems) {
+        const educationalSystemId = es?.educationalSystemId;
+        if (!educationalSystemId) continue;
+
+        if (!educationalSystemMap.has(educationalSystemId)) {
+          educationalSystemMap.set(educationalSystemId, {
+            educationalSystemId: educationalSystemId,
+            educationLevels: es?.educationLevels || '',
+            studentCategory: es?.studentCategory || '',
+            tuitions: es?.tuitions || '',
+            totalLecturers: 0,
+            totalProjectHours: 0,
+            totalMoney: 0,
+            lecturers: [],
+          });
+        }
+
+        const educationalSystem =
+          educationalSystemMap.get(educationalSystemId)!;
+        educationalSystem.totalLecturers++;
+        educationalSystem.totalProjectHours = round2(
+          educationalSystem.totalProjectHours +
+            parseFloat(es?.totalStandardHours || '0'),
+        );
+        educationalSystem.totalMoney = round2(
+          educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'),
+        );
+        educationalSystem.lecturers.push(lecturer);
+      }
+    }
+
+    const data = Array.from(educationalSystemMap.values()).sort(
+      (a, b) => a.totalMoney - b.totalMoney,
+    );
+
+    // Tính tổng
+    const summary = {
+      totalLecturers: lecturers.length,
+      totalProjectHours: round2(
+        lecturers.reduce(
+          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM_PROJECTS,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder
+   */
+  private async getStatisticsByVisitingLecturer(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
+      .withMinOneStandard()
+      .withTotalStandardHours()
+      .withStandardsGroupByEducationalSystem()
+      .build();
+
+    const data = await builder.getRawMany();
+
+    // Tính tổng
+    const summary = {
+      totalLecturers: data.length,
+      totalStandardHours: round2(
+        data.reduce(
+          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
+          0,
+        ),
+      ),
+      totalMoney: round2(
+        data.reduce(
+          (acc, item) =>
+            acc +
+            parseFloat(
+              item.educationalSystems?.reduce(
+                (acc: number, item: any) =>
+                  acc + parseFloat(item.totalMoney || '0'),
+                0,
+              ) || '0',
+            ),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_VISITING_LECTURER,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder cho projects
+   */
+  private async getStatisticsByVisitingLecturerProjects(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
+      .withMinOneProject()
+      .withTotalProjectHours()
+      .withProjectsGroupByEducationalSystem()
+      .build();
+
+    const data = await builder.getRawMany();
+
+    // Tính tổng
+    const summary = {
+      totalLecturers: data.length,
+      totalProjectHours: round2(
+        data.reduce(
+          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
+          0,
+        ),
+      ),
+      totalMoney: round2(
+        data.reduce(
+          (acc, item) =>
+            acc +
+            parseFloat(
+              item.educationalSystems?.reduce(
+                (acc: number, item: any) =>
+                  acc + parseFloat(item.totalMoney || '0'),
+                0,
+              ) || '0',
+            ),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_VISITING_LECTURER_PROJECTS,
+      data,
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê theo kỳ học - sử dụng builder với các kỳ khác nhau
+   */
+  private async getStatisticsBySemester(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    // Lấy danh sách các kỳ học từ enum KyHoc
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
+      .withMinOneStandard()
+      .withTotalStandardHours()
+      .withStandardsGroupBySemester()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+
+    const semesterMap = new Map<
+      string,
+      {
+        semester: string;
+        totalLecturers: number;
+        totalStandardHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      for (const s of lecturer.standardsBySemester) {
+        const semesterName = s?.semester;
+        if (!semesterName) continue;
+
+        if (!semesterMap.has(semesterName)) {
+          semesterMap.set(semesterName, {
+            semester: semesterName,
+            totalLecturers: 0,
+            totalStandardHours: 0,
+            totalMoney: 0,
+            lecturers: [],
+          });
+        }
+
+        const semester = semesterMap.get(semesterName)!;
+        semester.totalLecturers++;
+        semester.totalStandardHours = round2(
+          semester.totalStandardHours +
+            parseFloat(s?.totalStandardHours || '0'),
+        );
+        semester.totalMoney = round2(
+          semester.totalMoney + parseFloat(s?.totalMoney || '0'),
+        );
+        semester.lecturers.push(lecturer);
+      }
+    }
+
+    // Tính tổng
+    const summary = {
+      totalSemesters: semesterMap.size,
+      totalLecturers: lecturers.length,
+      totalStandardHours: round2(
+        lecturers.reduce(
+          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_SEMESTER,
+      data: Array.from(semesterMap.values()).sort((a, b) =>
+        a.semester.localeCompare(b.semester),
+      ),
+      summary,
+    };
+  }
+
+  /**
+   * Thống kê theo đợt đồ án - sử dụng builder với các đợt đồ án khác nhau cho projects
+   */
+  private async getStatisticsByProjectBatch(
+    filters: QueryFilters & { withContractNumber?: boolean },
+  ) {
+    // Lấy danh sách các đợt đồ án từ enum ProjectBatch
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
+      .withMinOneProject()
+      .withTotalProjectHours()
+      .withProjectsGroupByProjectBatch()
+      .build();
+
+    const lecturers = await builder.getRawMany();
+
+    const projectBatchMap = new Map<
+      string,
+      {
+        projectBatch: string;
+        totalLecturers: number;
+        totalProjectHours: number;
+        totalMoney: number;
+        lecturers: any[];
+      }
+    >();
+
+    for (const lecturer of lecturers) {
+      for (const s of lecturer.projectsByBatch) {
+        const projectBatchName = s?.projectBatch;
+        if (!projectBatchName) continue;
+
+        if (!projectBatchMap.has(projectBatchName)) {
+          projectBatchMap.set(projectBatchName, {
+            projectBatch: projectBatchName,
+            totalLecturers: 0,
+            totalProjectHours: 0,
+            totalMoney: 0,
+            lecturers: [],
+          });
+        }
+
+        const projectBatch = projectBatchMap.get(projectBatchName)!;
+        projectBatch.totalLecturers++;
+        projectBatch.totalProjectHours = round2(
+          projectBatch.totalProjectHours +
+            parseFloat(s?.totalProjectHours || '0'),
+        );
+        projectBatch.totalMoney = round2(
+          projectBatch.totalMoney + parseFloat(s?.totalMoney || '0'),
+        );
+        projectBatch.lecturers.push(lecturer);
+      }
+    }
+
+    // Tính tổng
+    const summary = {
+      totalProjectBatches: projectBatchMap.size,
+      totalLecturers: lecturers.length,
+      totalProjectHours: round2(
+        lecturers.reduce(
+          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
+          0,
+        ),
+      ),
+    };
+
+    return {
+      type: VisitingLecturerStatisticsType.BY_PROJECT_BATCH,
+      data: Array.from(projectBatchMap.values()).sort((a, b) =>
+        a.projectBatch.localeCompare(b.projectBatch),
+      ),
+      summary,
+    };
   }
 }

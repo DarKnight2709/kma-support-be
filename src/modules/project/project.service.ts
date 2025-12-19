@@ -1295,6 +1295,7 @@ export class ProjectService {
       );
 
       const builder = newQueryBuilder
+        .selectDetailLecturer()
         .withMinOneProject()
         .withProjectStartEndDate()
         .withTotalProjectHours()

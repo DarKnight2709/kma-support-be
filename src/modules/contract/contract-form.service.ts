@@ -450,6 +450,7 @@ export class ContractFormService {
     });
 
     const builder = newQueryBuilder
+      .selectDetailLecturer()
       .withStandardsGroupByEducationalSystem()
       .withTotalStandardHoursInYear()
       .withMinOneStandard()

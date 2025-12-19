@@ -568,13 +568,14 @@ export function calculateCrowdClassCoefficientWithConvention(
   return 1.0;
 }
 
+export const round2 = (value: number) =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
+
 export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
   const startDate = normalizeToPgDate(startDateStr);
   const endDate = normalizeToPgDate(endDateStr);
 
   const startMonth = startDate.getMonth() + 1;
-  const endMonth = endDate.getMonth() + 1;
-  const startDay = startDate.getDate();
 
   // Tính điểm giữa của khoảng thời gian để xác định kỳ học chính
   const midDate = new Date((startDate.getTime() + endDate.getTime()) / 2);
