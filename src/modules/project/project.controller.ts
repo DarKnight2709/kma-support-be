@@ -486,9 +486,8 @@ export class ProjectController {
   }
 
 
-
   @Post('batch-approve')
-    @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
+    @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng đồ án' })
     batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
       return this.projectService.batchApproveContracts(batchApproveDto);
     }
