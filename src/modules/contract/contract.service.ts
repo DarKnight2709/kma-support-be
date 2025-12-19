@@ -797,7 +797,6 @@ export class ContractService {
             .withAllTrainingApprovedStandards()
             .build();
           const lecturerData = await query.getRawMany();
-          console.log("$$$$$$###", JSON.stringify(lecturerData, null, 2));
 
           // Check if no data found
           if (lecturerData.length === 0) {
@@ -852,7 +851,7 @@ export class ContractService {
           return {
             success: false,
             visitingLecturerId: item.visitingLecturerId,
-            reason: 'PROCESSING_ERROR',
+            reason: 'PROCESSING_ERROR (check approved of training standards)',
             failedStandardIds: failedStandardIds,
           };
         }

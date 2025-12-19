@@ -2019,13 +2019,13 @@ export class ProjectService {
             return {
               success: false,
               visitingLecturer: item.visitingLecturerId,
-              reason: 'PROCESSING_ERROR',
+              reason: 'PROCESSING_ERROR (check approved of training projects)',
               failedProjectIds: failedProjectIds,
             };
           }
         }),
       );
-  
+      
       // Aggregate results
       const successItems = results.filter((r) => r.success);
       const errorItems = results.filter((r) => !r.success);
