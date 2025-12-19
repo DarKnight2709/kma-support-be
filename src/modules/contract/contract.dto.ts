@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class PreviewContractNumberDto {
   @ApiProperty({
@@ -32,6 +33,7 @@ export class PreviewContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   firstCharacter?: string;
@@ -42,6 +44,7 @@ export class PreviewContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;
@@ -108,6 +111,7 @@ export class CreateContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   firstCharacter?: string;
@@ -118,6 +122,7 @@ export class CreateContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;

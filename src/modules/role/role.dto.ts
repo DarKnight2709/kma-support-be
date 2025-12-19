@@ -11,13 +11,16 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateRoleDto {
   @IsNotEmpty()
+  @Trim()
   @IsString()
   name: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -42,10 +45,12 @@ export class CreateRoleDto {
 
 export class UpdateRoleDto {
   @IsOptional()
+  @Trim()
   @IsString()
   name?: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 
@@ -112,6 +117,7 @@ export class GetRolesQueryDto {
   limit?: number = 24;
 
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

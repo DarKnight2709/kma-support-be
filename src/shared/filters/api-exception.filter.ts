@@ -1,5 +1,6 @@
 import {
   ArgumentsHost,
+  BadRequestException,
   Catch,
   ExceptionFilter,
   HttpException,
@@ -7,6 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { QueryFailedError } from 'typeorm';
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -15,6 +17,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: any, host: ArgumentsHost) {
     Logger.error(exception);
     if (!exception) return;
+    if (exception instanceof QueryFailedError) {
+      exception = new BadRequestException(
+        'Lỗi khi thực hiện truy vấn cơ sở dữ liệu',
+      );
+    }
     const apiResponse = ApiExceptionFilter.handleException(exception);
     Logger.error(apiResponse);
     const ctx = host.switchToHttp();

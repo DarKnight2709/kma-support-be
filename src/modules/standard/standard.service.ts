@@ -127,6 +127,14 @@ export class StandardService {
         );
     }
 
+    // Load educationalSystem if educationalSystemId is provided
+    let educationalSystem: EducationalSystemEntity | null = null;
+    if (standardData.educationalSystemId) {
+      educationalSystem = await manager.findOne(EducationalSystemEntity, {
+        where: { id: standardData.educationalSystemId },
+      });
+    }
+
     // Calculate standardHours if all required fields are present
     if (
       standardData.actualHours &&
@@ -135,10 +143,13 @@ export class StandardService {
       standardData.overtimeCoefficient &&
       standardData.overtimeCoefficient > 0
     ) {
+      const educationalSystemCoefficient =
+        educationalSystem?.coefficient ?? 1.0;
       standardData.standardHours =
         standardData.actualHours *
         standardData.crowdClassCoefficient *
-        standardData.overtimeCoefficient;
+        standardData.overtimeCoefficient *
+        educationalSystemCoefficient;
     }
 
     // Create and save standard
@@ -585,10 +596,12 @@ export class StandardService {
       );
     }
 
+    let educationalSystemChanged = false;
     if (
       educationalSystemId &&
       educationalSystemId !== standard.educationalSystemId
     ) {
+      educationalSystemChanged = true;
       entitiesToCheck.push(
         this.educationalSystemRepository
           .findOne({ where: { id: educationalSystemId } })
@@ -610,6 +623,17 @@ export class StandardService {
       standard.actualHours = actualHours;
     }
 
+    // Load educationalSystem if not already loaded and educationalSystemId exists
+    if (!standard.educationalSystem && standard.educationalSystemId) {
+      standard.educationalSystem =
+        await this.educationalSystemRepository.findOne({
+          where: { id: standard.educationalSystemId },
+        });
+    }
+
+    // Note: Khi cập nhật hệ đào tạo, KHÔNG tự động tính lại overtimeCoefficient
+    // Giữ nguyên hệ số ngoài giờ hiện tại
+
     // Recalculate standard hours if all required fields are available
     // Kiểm tra cả giá trị 0 vì 0 có thể là giá trị hợp lệ
     if (
@@ -620,10 +644,13 @@ export class StandardService {
       standard.overtimeCoefficient !== undefined &&
       standard.overtimeCoefficient !== null
     ) {
+      const educationalSystemCoefficient =
+        standard.educationalSystem?.coefficient ?? 1.0;
       standard.standardHours =
         standard.actualHours *
         standard.crowdClassCoefficient *
-        standard.overtimeCoefficient;
+        standard.overtimeCoefficient *
+        educationalSystemCoefficient;
     }
 
     // Update remaining fields
@@ -1247,10 +1274,13 @@ export class StandardService {
             item.overtimeCoefficient &&
             item.overtimeCoefficient > 0
           ) {
+            const educationalSystemCoefficient =
+              educationalSystem?.coefficient ?? 1.0;
             standardHours =
               item.actualHours *
               crowdClassCoefficient *
-              item.overtimeCoefficient;
+              item.overtimeCoefficient *
+              educationalSystemCoefficient;
           }
 
           const createDto: CreateStandardDto = {

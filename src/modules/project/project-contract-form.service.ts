@@ -220,6 +220,7 @@ export class ProjectContractFormService {
     });
 
     const builder = newQueryBuilder
+      .selectDetailLecturer()
       .withProjectsGroupByEducationalSystem()
       .withTotalStandardHoursInYear()
       .withMinOneProject()

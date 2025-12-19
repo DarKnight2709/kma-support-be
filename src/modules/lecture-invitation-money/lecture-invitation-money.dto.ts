@@ -11,6 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateLectureInvitationMoneyDto {
   @ApiProperty({
@@ -92,6 +93,7 @@ export class QueryLectureInvitationMoneyDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   educationalSystemId?: string;
 
@@ -158,6 +160,7 @@ export class QueryLectureInvitationMoneyDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

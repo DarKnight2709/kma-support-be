@@ -514,10 +514,12 @@ export class TimetableService {
       );
     }
 
+    let educationalSystemChanged = false;
     if (
       educationalSystemId &&
       educationalSystemId !== timetable.educationalSystemId
     ) {
+      educationalSystemChanged = true;
       entitiesToCheck.push(
         this.educationalSystemRepository
           .findOne({ where: { id: educationalSystemId } })
@@ -534,10 +536,46 @@ export class TimetableService {
       await Promise.all(entitiesToCheck);
     }
 
+    // Load educationalSystem if not already loaded and educationalSystemId exists
+    if (!timetable.educationalSystem && timetable.educationalSystemId) {
+      timetable.educationalSystem =
+        await this.educationalSystemRepository.findOne({
+          where: { id: timetable.educationalSystemId },
+        });
+    }
+
+    // Recalculate overtimeCoefficient if educationalSystem changed AND has timeSlots
+    if (educationalSystemChanged && timetable.educationalSystem) {
+      // Get timeSlots to determine isWeekend and isOverTime
+      const timeSlots = timetable.timeSlots || [];
+      const firstTimeSlot = timeSlots.length > 0 ? timeSlots[0] : null;
+      
+      if (firstTimeSlot) {
+        const isWeekend = [
+          DayOfWeek.SATURDAY,
+          DayOfWeek.SUNDAY,
+        ].includes(firstTimeSlot.dayOfWeek);
+        const isOverTime = ['13', '14', '15', '16'].some((t) =>
+          firstTimeSlot.timeSlot.includes(t),
+        );
+
+        const overtimeCoefficientConvention =
+          await this.settingsHelperService.getOvertimeCoefficient();
+        timetable.overtimeCoefficient =
+          this.calculateOverTimeCoefficientWithConvention(
+            overtimeCoefficientConvention,
+            timetable.educationalSystem.educationLevels,
+            isWeekend,
+            isOverTime,
+          );
+      }
+    }
+
     // Update standard hours if needed
     if (
       (actualHours && actualHours !== timetable.actualHours) ||
-      (studentCount && studentCount !== timetable.studentCount)
+      (studentCount && studentCount !== timetable.studentCount) ||
+      educationalSystemChanged
     ) {
       timetable.actualHours = actualHours || timetable.actualHours;
       // Kiểm tra null/undefined trước khi tính toán
@@ -546,10 +584,13 @@ export class TimetableService {
         timetable.crowdClassCoefficient &&
         timetable.overtimeCoefficient
       ) {
+        const educationalSystemCoefficient =
+          timetable.educationalSystem?.coefficient ?? 1.0;
         timetable.standardHours =
           timetable.actualHours *
           timetable.crowdClassCoefficient *
-          timetable.overtimeCoefficient;
+          timetable.overtimeCoefficient *
+          educationalSystemCoefficient;
       }
     }
 
@@ -884,8 +925,14 @@ export class TimetableService {
               crowdClassCoefficientConvention,
             );
 
+          const educationalSystemCoefficient =
+            educationalSystem?.coefficient ?? 1.0;
+
           const standardHours =
-            item.actualHours * crowdClassCoefficient * overtimeCoefficient;
+            item.actualHours *
+            crowdClassCoefficient *
+            overtimeCoefficient *
+            educationalSystemCoefficient;
 
           // Create timetable entity
           const timetable = manager.create(TimetableEntity, {

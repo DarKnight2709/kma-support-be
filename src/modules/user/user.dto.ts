@@ -15,6 +15,7 @@ import {
   Min,
 } from 'class-validator';
 import { Gender } from 'src/shared/enums/gender.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { FileUploadResponseDto } from '../files/files.dto';
 
 export class CreateUserDto {
@@ -22,6 +23,7 @@ export class CreateUserDto {
     description: 'Họ và tên',
     example: 'Nguyễn Văn A',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName: string;
@@ -30,6 +32,7 @@ export class CreateUserDto {
     description: 'Tên đăng nhập',
     example: 'nguyenvana',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   username: string;
@@ -38,6 +41,7 @@ export class CreateUserDto {
     description: 'Mật khẩu',
     example: 'password123',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   password: string;
@@ -67,6 +71,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   phone?: string;
 
@@ -85,6 +90,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   workPlace?: string;
 
@@ -94,6 +100,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenId?: string;
 
@@ -113,6 +120,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdIssuePlace?: string;
 
@@ -140,6 +148,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdAddress?: string;
 
@@ -149,6 +158,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   currentAddress?: string;
 
@@ -205,6 +215,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   position?: string = '';
 
@@ -214,6 +225,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankAccount?: string;
 
@@ -223,6 +235,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankName?: string;
 
@@ -232,6 +245,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankBranch?: string;
 
@@ -241,6 +255,7 @@ export class CreateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   taxCode?: string;
 
@@ -322,6 +337,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName?: string;
@@ -332,6 +348,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   password?: string;
@@ -362,6 +379,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   phone?: string;
 
@@ -380,6 +398,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   workPlace?: string;
 
@@ -389,6 +408,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenId?: string;
 
@@ -408,6 +428,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdIssuePlace?: string;
 
@@ -435,6 +456,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdAddress?: string;
 
@@ -444,6 +466,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   currentAddress?: string;
 
@@ -500,6 +523,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   position?: string;
 
@@ -509,6 +533,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankAccount?: string;
 
@@ -518,6 +543,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankName?: string;
 
@@ -527,6 +553,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankBranch?: string;
 
@@ -536,6 +563,7 @@ export class UpdateUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   taxCode?: string;
 
@@ -653,6 +681,7 @@ export class QueryUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -722,6 +751,7 @@ export class QueryUserDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   standardClassName?: string;
 }
@@ -758,6 +788,7 @@ export class QueryUserDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

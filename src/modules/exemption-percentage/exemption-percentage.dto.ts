@@ -11,6 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateExemptionPercentageDto {
   @ApiProperty({
@@ -25,6 +26,7 @@ export class CreateExemptionPercentageDto {
     description: 'Lý do miễn giảm',
     example: 'Giảng viên có bằng tiến sĩ',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   reason: string;
@@ -66,6 +68,7 @@ export class QueryExemptionPercentageDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -125,6 +128,7 @@ export class QueryExemptionPercentageDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

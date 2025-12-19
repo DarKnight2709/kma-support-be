@@ -10,11 +10,13 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateBuildingDto {
   @ApiProperty({
     description: 'Tên tòa nhà',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   name: string;
@@ -63,6 +65,7 @@ export class QueryBuildingDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -113,6 +116,7 @@ export class QueryBuildingDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

@@ -10,12 +10,14 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateAcademicYearDto {
   @ApiProperty({
     description: 'Mã năm học',
     example: '2023-2024',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   yearCode: string;
@@ -55,6 +57,7 @@ export class QueryAcademicYearDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -105,6 +108,7 @@ export class QueryAcademicYearDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

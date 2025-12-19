@@ -131,6 +131,7 @@ export class ContractService {
       );
 
       const builder = newQueryBuilder
+        .selectDetailLecturer()
         .withTotalStandardHoursInYear()
         .withTotalStandardHours()
         .withMinOneStandard()

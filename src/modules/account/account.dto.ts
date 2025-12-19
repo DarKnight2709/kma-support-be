@@ -10,6 +10,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class UpdateAccountDto {
   @ApiProperty({
@@ -18,6 +19,7 @@ export class UpdateAccountDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName?: string;
@@ -28,6 +30,7 @@ export class UpdateAccountDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   password?: string;
@@ -74,6 +77,7 @@ export class QueryAccountDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 

@@ -9,13 +9,16 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class UpdatePermissionDto {
   @IsNotEmpty()
+  @Trim()
   @IsString()
   name: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string;
 }
@@ -48,6 +51,7 @@ export class GetPermissionsQueryDto {
   limit?: number = 24;
 
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }
@@ -76,6 +80,7 @@ export class GetPermissionsByModuleDto {
     example: 'user',
   })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   module: string;
 }

@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class UpdateScientificResearchTypeDto {
   @ApiProperty({
@@ -18,6 +19,7 @@ export class UpdateScientificResearchTypeDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString({ message: 'Tên phải là chuỗi ký tự' })
   @IsNotEmpty({ message: 'Tên không được để trống' })
   name?: string;

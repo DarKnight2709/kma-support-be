@@ -16,13 +16,29 @@ import {
 } from 'class-validator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { FileUploadResponseDto } from '../files/files.dto';
+
+/**
+ * Enum định nghĩa các loại thống kê giảng viên mời
+ */
+export enum VisitingLecturerStatisticsType {
+  BY_FACULTY_DEPARTMENT = 'BY_FACULTY_DEPARTMENT',
+  BY_FACULTY_DEPARTMENT_PROJECTS = 'BY_FACULTY_DEPARTMENT_PROJECTS',
+  BY_EDUCATIONAL_SYSTEM = 'BY_EDUCATIONAL_SYSTEM',
+  BY_EDUCATIONAL_SYSTEM_PROJECTS = 'BY_EDUCATIONAL_SYSTEM_PROJECTS',
+  BY_VISITING_LECTURER = 'BY_VISITING_LECTURER',
+  BY_VISITING_LECTURER_PROJECTS = 'BY_VISITING_LECTURER_PROJECTS',
+  BY_SEMESTER = 'BY_SEMESTER',
+  BY_PROJECT_BATCH = 'BY_PROJECT_BATCH',
+}
 
 export class CreateVisitingLecturerDto {
   @ApiProperty({
     description: 'Họ và tên',
     example: 'Nguyễn Văn A',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName: string;
@@ -52,6 +68,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   phone?: string;
 
@@ -70,6 +87,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   workPlace?: string;
 
@@ -79,6 +97,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenId?: string;
 
@@ -98,6 +117,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdIssuePlace?: string;
 
@@ -125,6 +145,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdAddress?: string;
 
@@ -134,6 +155,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   currentAddress?: string;
 
@@ -190,6 +212,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   position?: string = '';
 
@@ -199,6 +222,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankAccount?: string;
 
@@ -208,6 +232,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankName?: string;
 
@@ -217,6 +242,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankBranch?: string;
 
@@ -226,6 +252,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   taxCode?: string;
 
@@ -289,6 +316,7 @@ export class CreateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
@@ -553,6 +581,7 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }
@@ -624,6 +653,7 @@ export class ExpectedContractDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }
@@ -696,6 +726,7 @@ export class ContractToApproveDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }
@@ -738,6 +769,7 @@ export class ExportContractsDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   where?: string;
 
@@ -788,6 +820,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @IsNotEmpty()
   fullName?: string;
@@ -818,6 +851,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   phone?: string;
 
@@ -836,6 +870,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   workPlace?: string;
 
@@ -845,6 +880,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenId?: string;
 
@@ -864,6 +900,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdIssuePlace?: string;
 
@@ -891,6 +928,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   citizenIdAddress?: string;
 
@@ -900,6 +938,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   currentAddress?: string;
 
@@ -955,6 +994,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   position?: string;
 
@@ -964,6 +1004,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankAccount?: string;
 
@@ -973,6 +1014,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankName?: string;
 
@@ -982,6 +1024,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   bankBranch?: string;
 
@@ -991,6 +1034,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   taxCode?: string;
 
@@ -1054,6 +1098,7 @@ export class UpdateVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
@@ -1135,6 +1180,7 @@ export class QueryVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -1246,6 +1292,7 @@ export class QueryVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   standardClassName?: string;
 }
@@ -1282,6 +1329,7 @@ export class QueryVisitingLecturerDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -1400,6 +1448,7 @@ export class ApprovalActionVisitingLecturerDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -1409,6 +1458,7 @@ export class RejectionActionVisitingLecturerDto {
     description: 'Lý do bỏ duyệt (bắt buộc)',
     example: 'Thiếu bằng cấp chứng minh trình độ chuyên môn',
   })
+  @Trim()
   @IsString()
   @IsNotEmpty()
   notes: string;
@@ -1443,6 +1493,7 @@ export class ExportVisitingLecturerAppendixDto {
   educationalSystemId?: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   @ApiProperty({
     description: 'ID khoa (không bắt buộc)',
@@ -1452,6 +1503,7 @@ export class ExportVisitingLecturerAppendixDto {
   facultyDepartmentId?: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   @ApiProperty({
     description: 'ID của giảng viên mời (không bắt buộc)',
@@ -1502,4 +1554,111 @@ export class QuerySupportingAppendixExportDto {
   @IsOptional()
   @IsEnum(KyHoc)
   semester?: KyHoc;
+}
+
+/**
+ * DTO cho API thống kê giảng viên mời
+ */
+export class QueryVisitingLecturerStatisticsDto {
+  @ApiProperty({
+    description: 'Loại thống kê',
+    enum: VisitingLecturerStatisticsType,
+    required: true,
+  })
+  @IsEnum(VisitingLecturerStatisticsType)
+  @IsNotEmpty()
+  type: VisitingLecturerStatisticsType;
+
+  @ApiProperty({
+    description: 'ID năm học (bắt buộc)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId: string;
+
+  @ApiPropertyOptional({
+    description: 'Kỳ học để lọc (cho thống kê standards)',
+    enum: KyHoc,
+  })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({
+    description: 'Đợt đồ án (cho thống kê projects)',
+    example: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  projectBatch?: number;
+
+  @ApiPropertyOptional({
+    description: 'ID hệ đào tạo để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID giảng viên mời để lọc chi tiết',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Lọc giảng viên thuộc quân đội',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  isMilitary?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Lọc giảng viên đã nghỉ hưu',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  isRetired?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Bao gồm số hợp đồng',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true' || val === '1' || val === 'yes') return true;
+    if (val === 'false' || val === '0' || val === 'no') return false;
+    return val;
+  })
+  withContractNumber?: boolean;
 }

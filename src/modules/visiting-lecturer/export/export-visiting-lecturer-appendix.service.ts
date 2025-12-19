@@ -92,6 +92,7 @@ export class ExportVisitingLecturerAppendixService {
       );
 
       const builder = newQueryBuilder
+        .selectDetailLecturer()
         .withStandards()
         .withMinOneStandard()
         .withTotalStandardHours()

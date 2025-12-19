@@ -30,6 +30,7 @@ import {
   PreviewVisitingLecturerCodeDto,
   QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
+  QueryVisitingLecturerStatisticsDto,
   QueryVisitingLecturerStatsWithPaginationDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
@@ -163,6 +164,30 @@ export class VisitingLecturerController {
   ) {
     return await this.visitingLecturerService.generateVisitingLecturerCode(
       queryDto.facultyDepartmentId,
+    );
+  }
+
+  @Get('statistics')
+  @ApiOperation({
+    summary: 'Thống kê giảng viên mời',
+    description: `API thống kê giảng viên mời với nhiều loại thống kê khác nhau (không phân trang):
+    - BY_FACULTY_DEPARTMENT: Thống kê theo khoa/phòng ban (nhóm giảng viên theo khoa)
+    - BY_EDUCATIONAL_SYSTEM: Thống kê theo hệ đào tạo (sử dụng VisitingLecturerQueryBuilder)
+    - BY_VISITING_LECTURER: Thống kê chi tiết theo từng giảng viên mời
+    - BY_ACADEMIC_CREDENTIAL: Thống kê theo học hàm/học vị
+    - BY_SEMESTER: Thống kê theo kỳ học (cho standards - lặp qua các kỳ HK1, HK2, HK3)
+    - BY_PROJECT_BATCH: Thống kê theo đợt đồ án (cho projects)
+    - SUMMARY: Thống kê tổng quan (tổng giảng viên, giờ chuẩn, đồ án)`,
+  })
+  getStatistics(
+    @Query() queryDto: QueryVisitingLecturerStatisticsDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.getStatistics(
+      queryDto,
+      permission,
+      isAdmin,
     );
   }
 

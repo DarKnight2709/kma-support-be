@@ -14,12 +14,14 @@ import {
 } from 'class-validator';
 import { EducationLevels } from '../../shared/enums/education-levels.enum';
 import { Tuitions } from '../../shared/enums/tuitions.enum';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateEducationalSystemDto {
   @ApiProperty({
     description: 'Mã hệ đào tạo',
     example: 'CQ',
   })
+  @Trim()
   @IsString()
   @IsOptional()
   code: string;
@@ -28,6 +30,7 @@ export class CreateEducationalSystemDto {
     description: 'Tên lớp',
     example: 'Lớp CQ2023',
   })
+  @Trim()
   @IsString()
   @IsOptional()
   nameClass: string;
@@ -71,6 +74,7 @@ export class CreateEducationalSystemDto {
     description: 'Loại sinh viên',
     example: 'Sinh viên chính quy',
   })
+  @Trim()
   @IsString()
   @IsOptional()
   studentCategory: string;
@@ -186,6 +190,7 @@ export class QueryEducationalSystemDeletedDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -249,6 +254,7 @@ export class QueryEducationalSystemOptionsDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 }

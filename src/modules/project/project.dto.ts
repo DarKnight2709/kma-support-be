@@ -13,15 +13,18 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   studentName!: string;
 
   @ApiProperty({ description: 'Mã sinh viên' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   studentCode!: string;
 
@@ -32,16 +35,19 @@ export class CreateProjectDto {
 
   @ApiProperty({ description: 'Tên đề tài' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   topicName!: string;
 
   @ApiProperty({ description: 'Tên cán bộ/giảng viên hướng dẫn' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   instructorName!: string;
 
   @ApiProperty({ description: 'Cơ quan/đơn vị công tác' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   workUnit!: string;
 
@@ -58,6 +64,7 @@ export class CreateProjectDto {
 
   @ApiProperty({ description: 'Số quyết định' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   decisionNumber!: string;
 
@@ -75,6 +82,7 @@ export class CreateProjectDto {
 
   @ApiPropertyOptional({ description: 'Ghi chú' })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
@@ -137,6 +145,7 @@ export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
 export class UpdateProjectNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -160,6 +169,7 @@ export class ProjectQueryDto {
     description: 'Tên sinh viên, mã sinh viên (tìm kiếm gần đúng)',
   })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -228,6 +238,7 @@ export class ProjectUploadDto {
 
   @ApiProperty({ description: 'Số quyết định' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   decisionNumber!: string;
 
@@ -245,6 +256,7 @@ export class ProjectUploadDto {
 
   @ApiPropertyOptional({ description: 'Ghi chú' })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
@@ -287,11 +299,13 @@ export class UpdateProjectDataDto {
 
   @ApiPropertyOptional({ description: 'Ghi chú' })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 
   @ApiPropertyOptional({ description: 'Số quyết định' })
   @IsOptional()
+  @Trim()
   @IsString()
   decisionNumber?: string;
 }
@@ -329,6 +343,7 @@ export class UpdateProjectsByFilterDto {
 export class ApprovalActionProjectDto {
   @ApiPropertyOptional({ description: 'Ghi chú' })
   @IsOptional()
+  @Trim()
   @IsString()
   notes?: string;
 }
@@ -336,6 +351,7 @@ export class ApprovalActionProjectDto {
 export class RejectionActionProjectDto {
   @ApiProperty({ description: 'Lý do bỏ duyệt' })
   @IsNotEmpty()
+  @Trim()
   @IsString()
   notes!: string;
 }
@@ -437,6 +453,7 @@ export class QueryProjectStatsWithPaginationDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên' })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -493,6 +510,7 @@ export class ExpectedProjectContractDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -540,6 +558,7 @@ export class ProjectContractToApproveDto {
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
   @IsOptional()
+  @Trim()
   @IsString()
   search?: string;
 
@@ -588,6 +607,7 @@ export class PreviewProjectContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   firstCharacter?: string;
@@ -598,6 +618,7 @@ export class PreviewProjectContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;
@@ -667,6 +688,7 @@ export class CreateProjectContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   firstCharacter?: string;
@@ -677,6 +699,7 @@ export class CreateProjectContractNumberDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;
@@ -864,6 +887,7 @@ export class ExportProjectContractsDto {
     required: false,
   })
   @IsOptional()
+  @Trim()
   @IsString()
   where?: string;
 
