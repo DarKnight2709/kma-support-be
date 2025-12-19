@@ -106,6 +106,7 @@ export class ProjectContractFormService {
         filters,
         isAdmin,
         permission,
+        false,
       );
 
       // Tạo stream zip để trả về
@@ -208,6 +209,7 @@ export class ProjectContractFormService {
     filters: ExportProjectContractsDto,
     isAdmin: boolean,
     permission: CurrentPermissionType,
+    isPreview: boolean = false,
   ) {
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
       ...filters,
@@ -219,14 +221,24 @@ export class ProjectContractFormService {
       withContractNumber: true,
     });
 
-    const builder = newQueryBuilder
-      .selectDetailLecturer()
-      .withProjectsGroupByEducationalSystem()
-      .withTotalStandardHoursInYear()
-      .withMinOneProject()
-      .withTotalProjectHours()
-      .withProjectStartEndDate()
-      .build();
+    const builder = isPreview
+      ? newQueryBuilder
+          .selectDetailLecturer()
+          .withProjectsGroupByEducationalSystem()
+          .withTotalStandardHoursInYear()
+          .withMinOneProject()
+          .withTotalProjectHours()
+          .withProjectStartEndDate()
+          .build()
+      : newQueryBuilder
+          .selectDetailLecturer()
+          .withProjectsGroupByEducationalSystem()
+          .withTotalStandardHoursInYear()
+          .withMinOneProject()
+          .withTotalProjectHours()
+          .withProjectStartEndDate()
+          .withAllOfficeApprovedProjects()
+          .build();
 
     const contractsData = await builder.getRawMany();
 
@@ -370,6 +382,7 @@ export class ProjectContractFormService {
         filters,
         isAdmin,
         permission,
+        true,
       );
 
       if (

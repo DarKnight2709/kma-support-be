@@ -46,7 +46,7 @@ export class ContractController {
   constructor(
     private readonly contractService: ContractService,
     private readonly contractFormService: ContractFormService,
-  ) { }
+  ) {}
 
   @Get('expected')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
@@ -62,7 +62,7 @@ export class ContractController {
     );
   }
 
-  @Post('batch-approve')
+  @Post('office-batch-approve')
   @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
   batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
     return this.contractService.batchApproveContracts(batchApproveDto);
@@ -109,8 +109,6 @@ export class ContractController {
       isAdmin,
     );
   }
-
-
 
   @Get('contract-form')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng mẫu' })

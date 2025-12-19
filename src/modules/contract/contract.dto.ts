@@ -12,8 +12,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class PreviewContractNumberDto {
   @ApiProperty({

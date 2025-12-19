@@ -12,6 +12,7 @@ import {
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, Repository } from 'typeorm';
 import {
   ContractToApproveDto,
@@ -23,9 +24,6 @@ import {
   LecturerContractInfoDto,
   PreviewContractNumberDto,
 } from './contract.dto';
-import { permission } from 'process';
-import { KyHoc } from 'src/shared/enums/semester.enum';
-import { stringify } from 'querystring';
 
 @Injectable()
 export class ContractService {
@@ -37,7 +35,7 @@ export class ContractService {
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   async getContractToApproveRefactored(
     queryDto: ContractToApproveDto,
@@ -649,17 +647,17 @@ export class ContractService {
         lecturerName: combination.lecturerName,
         currentContractNumber: existing
           ? formatContractNumber(
-            existing.contractNumber,
-            existing.firstCharacter,
-            existing.lastCharacter,
-          )
+              existing.contractNumber,
+              existing.firstCharacter,
+              existing.lastCharacter,
+            )
           : undefined,
         currentLiquidationNumber: existing
           ? formatContractNumber(
-            existing.liquidationNumber,
-            existing.firstCharacter,
-            existing.lastCharacter,
-          )
+              existing.liquidationNumber,
+              existing.firstCharacter,
+              existing.lastCharacter,
+            )
           : undefined,
         previewContractNumber: formatContractNumber(
           previewContractNumber,
@@ -830,10 +828,10 @@ export class ContractService {
           }
           await this.dataSource.query(
             `
-             UPDATE tbl_standards
-             SET office_approved = true, updated_at = NOW()
-             WHERE id = ANY($1::uuid[])
-             `,
+              UPDATE tbl_standards
+              SET office_approved = true, updated_at = NOW()
+              WHERE id = ANY($1::uuid[])
+            `,
             [standardIds],
           );
           return {

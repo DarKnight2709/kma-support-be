@@ -380,7 +380,8 @@ export class VisitingLecturerQueryBuilder {
           'studentCategory', es.student_category,
           'totalStandardHours', COALESCE(total_hours, 0),
           'money', COALESCE(lim.money, 0),
-          'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2)
+          'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2),
+          'allOfficeApproved', COALESCE(office_status.all_office_approved, false)
           ${contractNumberFields}
         ) as summary_data
       FROM tbl_educational_systems es
@@ -424,6 +425,21 @@ export class VisitingLecturerQueryBuilder {
           ${this.prefixFilterConditions(filterConditionsString, 's')}
         GROUP BY s.educational_system_id
       ) standards_summary ON standards_summary.educational_system_id = es.id
+      LEFT JOIN (
+      SELECT 
+        s.educational_system_id,
+        CASE
+          WHEN COUNT(*) = 0 THEN false
+          WHEN COUNT(*) FILTER (WHERE s.office_approved = false) > 0 THEN false
+          ELSE true
+        END as all_office_approved
+      FROM tbl_standards s
+      WHERE 
+        (s.first_visiting_lecturer_id = visiting_lecturer.id 
+          OR s.second_visiting_lecturer_id = visiting_lecturer.id)
+        ${this.prefixFilterConditions(filterConditionsString, 's')}
+      GROUP BY s.educational_system_id
+      ) office_status ON office_status.educational_system_id = es.id
       LEFT JOIN LATERAL (
         SELECT money FROM (
           (
@@ -526,7 +542,8 @@ export class VisitingLecturerQueryBuilder {
               'studentCategory', es.student_category,
               'totalStandardHours', COALESCE(total_hours, 0),
               'money', COALESCE(lim.money, 0),
-              'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2)
+              'totalMoney', ROUND(COALESCE(total_hours, 0) * COALESCE(lim.money, 0), 2),
+              'allOfficeApproved', COALESCE(office_status.all_office_approved, false)
               ${contractNumberFields}
             ) as summary_data
           FROM tbl_educational_systems es
@@ -556,6 +573,21 @@ export class VisitingLecturerQueryBuilder {
               ${this.prefixFilterConditions(filterConditionsString, 'p')}
             GROUP BY p.educational_system_id
           ) projects_summary ON projects_summary.educational_system_id = es.id
+          LEFT JOIN (
+          SELECT 
+            p.educational_system_id,
+            CASE
+              WHEN COUNT(*) = 0 THEN false
+              WHEN COUNT(*) FILTER (WHERE p.office_approved = false) > 0 THEN false
+              ELSE true
+            END as all_office_approved
+          FROM tbl_projects p
+          WHERE 
+            (p.first_visiting_lecturer_id = visiting_lecturer.id 
+              OR p.second_visiting_lecturer_id = visiting_lecturer.id)
+            ${this.prefixFilterConditions(filterConditionsString, 'p')}
+          GROUP BY p.educational_system_id
+          ) office_status ON office_status.educational_system_id = es.id
           LEFT JOIN LATERAL (
             SELECT money FROM (
               (

@@ -11,8 +11,8 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { SharedModule } from 'src/shared/shared.module';
 import { ExportProjectAppendixService } from './export/export-project-appendix.service';
 import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
-import { ProjectController } from './project.controller';
 import { ProjectContractFormService } from './project-contract-form.service';
+import { ProjectController } from './project.controller';
 import { ProjectService } from './project.service';
 import { ProjectWordParserService } from './word-parser.service';
 
