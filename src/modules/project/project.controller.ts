@@ -53,6 +53,7 @@ import {
   UpdateProjectDto,
   UpdateProjectNotesDto,
   UpdateProjectsByFilterDto,
+  BatchApproveDto,
 } from './project.dto';
 import { ProjectService } from './project.service';
 import { WordFileValidator } from './word-file.validator';
@@ -483,4 +484,12 @@ export class ProjectController {
   ) {
     return this.projectService.getProjectStatsByInstructor(queryDto);
   }
+
+
+
+  @Post('batch-approve')
+    @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
+    batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
+      return this.projectService.batchApproveContracts(batchApproveDto);
+    }
 }

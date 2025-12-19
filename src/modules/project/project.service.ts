@@ -1929,4 +1929,118 @@ export class ProjectService {
       (_m, col, op) => `${alias}.${col} ${op}`,
     );
   }
+
+  /**
+     * Batch approve visiting lecture contracts
+     * Sets office_approved = true for eligible standards
+     */
+    async batchApproveContracts(batchApproveDto: {
+      items: Array<{
+        visitingLecturerId: string;
+        academicYearId: string;
+        educationalSystemId: string;
+        projectBatch: number;
+      }>;
+    }) {
+      const { items } = batchApproveDto;
+      const failedProjectIds = [];
+      const results = await Promise.all(
+        items.map(async (item) => {
+          try {
+            // Create a new builder instance with filters matching QueryFilters interface
+            const newQueryBuilder = new VisitingLecturerQueryBuilder(
+              this.dataSource,
+              {
+                visitingLecturerId: item.visitingLecturerId,
+                academicYearId: item.academicYearId,
+                educationalSystemId: item.educationalSystemId,
+                projectBatch: item.projectBatch,
+              },
+            );
+  
+            const query = newQueryBuilder
+              .withMinOneProject()
+              .withProjects()
+              .withAllTrainingApprovedProjects()
+              .build();
+            const lecturerData = await query.getRawMany();
+  
+            // Check if no data found
+            if (lecturerData.length === 0) {
+              return {
+                success: false,
+                visitingLecturer: {
+                  id: item.visitingLecturerId,
+                  name: lecturerData[0].fullName,
+                },
+                reason: 'NO_STANDARD_FOUND',
+                failedProjectIds: failedProjectIds,
+              };
+            }
+  
+            // If we have data, use the raw SQL methods to check faculty approval and update
+            const projects = [
+              ...(lecturerData[0].firstVisitingProjects || []),
+              ...(lecturerData[0].secondVisitingProjects || []),
+            ];
+            // console.log("######", projects)
+            const projectIds = projects.map((s) => s.id);
+            if (projectIds.length === 0) {
+              return {
+                success: false,
+                visitingLecturer: {
+                  id: item.visitingLecturerId,
+                  name: lecturerData[0].fullName,
+                  test:"test"
+                },
+                reason: 'NO_STANDARD_FOUND',
+                failedProjectIds: failedProjectIds,
+              };
+            }
+            await this.dataSource.query(
+              `
+               UPDATE tbl_projects
+               SET office_approved = true, updated_at = NOW()
+               WHERE id = ANY($1::uuid[])
+               `,
+              [projectIds],
+            );
+            return {
+              success: true,
+              visitingLecturer: {
+                id: item.visitingLecturerId,
+                name: lecturerData[0].fullName,
+              },
+              updatedRecords: projectIds.length,
+            };
+          } catch (error) {
+            this.logger.error(
+              `Error processing visitingLecturerId: ${item.visitingLecturerId}`,
+              error,
+            );
+            return {
+              success: false,
+              visitingLecturerId: item.visitingLecturerId,
+              reason: 'PROCESSING_ERROR',
+              failedProjectIds: failedProjectIds,
+            };
+          }
+        }),
+      );
+  
+      // Aggregate results
+      const successItems = results.filter((r) => r.success);
+      const errorItems = results.filter((r) => !r.success);
+      // console.log(successItems);
+      return {
+        total: items.length,
+        successCount: successItems.length,
+        errorCount: errorItems.length,
+        errors: errorItems.map((r) => ({
+          visitingLecturer: r.visitingLecturer,
+          reason: (r as any).reason,
+          failedProjectIds: (r as any).failedProjectIds,
+        })),
+      };
+    }
 }
