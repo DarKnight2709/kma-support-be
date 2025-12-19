@@ -397,7 +397,7 @@ export class ProjectContractFormService {
       const entries = [...contractFiles.entries()];
       const [fileName, fileBuffer] = entries[0];
 
-      const sanitizedFileName = sanitizeFilename(fileName);
+      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
 
       const uploadResponse = await this.uploadToMinio(
         fileBuffer,
