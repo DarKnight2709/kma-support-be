@@ -459,6 +459,7 @@ export class ContractFormService {
           .withMinOneStandard()
           .withTotalStandardHours()
           .withStartEndDate()
+          .withAllTrainingApprovedStandards()
           .build()
       : newQueryBuilder
           .selectDetailLecturer()

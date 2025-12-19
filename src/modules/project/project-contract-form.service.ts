@@ -229,6 +229,7 @@ export class ProjectContractFormService {
           .withMinOneProject()
           .withTotalProjectHours()
           .withProjectStartEndDate()
+          .withAllTrainingApprovedProjects()
           .build()
       : newQueryBuilder
           .selectDetailLecturer()
