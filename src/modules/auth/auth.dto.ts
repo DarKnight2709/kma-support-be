@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDate,
   IsNotEmpty,
   IsNumber,
@@ -81,17 +82,6 @@ export class LogoutResponseDto {
 
 export class UpdatePersonalInfoDto {
   @ApiProperty({
-    description: 'Tên nhân viên',
-    example: 'Nguyễn Văn A',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  fullName?: string;
-
-  @ApiProperty({
     description: 'Ngày sinh',
     example: '1990-01-01',
     required: false,
@@ -170,5 +160,13 @@ export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
   newPassword: string;
-}
 
+  @ApiProperty({
+    description: 'Force logout',
+    example: false,
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  forceLogout?: boolean = false;
+}

@@ -8,7 +8,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError } from 'typeorm';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
@@ -20,7 +19,7 @@ import { CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { RsaKeyManager } from 'src/shared/utils/RsaKeyManager';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import {
   ChangePasswordDto,
   LoginDto,
@@ -49,20 +48,7 @@ export class AuthService {
   ) {}
 
   async getMe(user: CurrentUserType) {
-    const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-      where: { id: user.facultyDepartmentId },
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        isFaculty: true,
-      },
-    });
-
-    return {
-      ...user,
-      facultyDepartment,
-    };
+    return user;
   }
 
   async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string) {
@@ -302,9 +288,6 @@ export class AuthService {
       }
 
       // Cập nhật các trường được phép
-      if (updateDto.fullName !== undefined) {
-        user.fullName = updateDto.fullName;
-      }
       if (updateDto.dateOfBirth !== undefined) {
         user.dateOfBirth = updateDto.dateOfBirth;
       }
@@ -351,14 +334,17 @@ export class AuthService {
   async changePassword(
     userId: string,
     changePasswordDto: ChangePasswordDto,
-  ): Promise<{ message: string }> {
+  ): Promise<{ message: string; forceLogout: boolean }> {
     try {
-      const { oldPassword, newPassword } = changePasswordDto;
+      const { oldPassword, newPassword, forceLogout } = changePasswordDto;
 
       // Tìm user
       const user = await this.userRepository.findOne({
         where: { id: userId },
-        select: ['id', 'password'],
+        select: {
+          id: true,
+          password: true,
+        },
       });
 
       if (!user) {
@@ -382,9 +368,7 @@ export class AuthService {
       );
 
       if (isSamePassword) {
-        throw new BadRequestException(
-          'Mật khẩu mới phải khác với mật khẩu cũ',
-        );
+        throw new BadRequestException('Mật khẩu mới phải khác với mật khẩu cũ');
       }
 
       // Hash mật khẩu mới
@@ -394,16 +378,21 @@ export class AuthService {
       user.password = hashedNewPassword;
       await this.userRepository.save(user);
 
-      // Xóa tất cả refresh token của user
-      await this.refreshTokenRepository.delete({
-        userId: user.id,
-      });
+      if (forceLogout) {
+        // Xóa tất cả refresh token của user
+        await this.refreshTokenRepository.delete({
+          userId: user.id,
+        });
 
-      this.logger.log(
-        `Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`,
-      );
+        this.logger.log(
+          `Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`,
+        );
+      }
 
-      return { message: 'Đổi mật khẩu thành công' };
+      return {
+        message: 'Đổi mật khẩu thành công',
+        forceLogout: forceLogout === true,
+      };
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw error;
