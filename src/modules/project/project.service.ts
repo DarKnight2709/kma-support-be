@@ -1964,7 +1964,7 @@ export class ProjectService {
               .withAllTrainingApprovedProjects()
               .build();
             const lecturerData = await query.getRawMany();
-  
+
             // Check if no data found
             if (lecturerData.length === 0) {
               return {
@@ -1983,7 +1983,6 @@ export class ProjectService {
               ...(lecturerData[0].firstVisitingProjects || []),
               ...(lecturerData[0].secondVisitingProjects || []),
             ];
-            // console.log("######", projects)
             const projectIds = projects.map((s) => s.id);
             if (projectIds.length === 0) {
               return {
@@ -1991,7 +1990,6 @@ export class ProjectService {
                 visitingLecturer: {
                   id: item.visitingLecturerId,
                   name: lecturerData[0].fullName,
-                  test:"test"
                 },
                 reason: 'NO_STANDARD_FOUND',
                 failedProjectIds: failedProjectIds,
@@ -2020,7 +2018,7 @@ export class ProjectService {
             );
             return {
               success: false,
-              visitingLecturerId: item.visitingLecturerId,
+              visitingLecturer: item.visitingLecturerId,
               reason: 'PROCESSING_ERROR',
               failedProjectIds: failedProjectIds,
             };

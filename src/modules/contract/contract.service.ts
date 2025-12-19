@@ -803,19 +803,19 @@ export class ContractService {
           if (lecturerData.length === 0) {
             return {
               success: false,
-              visitingLecturerId: item.visitingLecturerId,
-              visitingLecturerName: lecturerData[0].fullName,
+              visitingLecturer: {
+                id: item.visitingLecturerId,
+                name: lecturerData[0].fullName,
+              },
               reason: 'NO_STANDARD_FOUND',
               failedStandardIds: failedStandardIds,
             };
           }
 
-          // If we have data, use the raw SQL methods to check faculty approval and update
           const standards = [
             ...(lecturerData[0].firstVisitingStandards || []),
             ...(lecturerData[0].secondVisitingStandards || []),
           ];
-          // console.log("######", standards)
           const standardIds = standards.map((s) => s.id);
           if (standardIds.length === 0) {
             return {
@@ -862,13 +862,12 @@ export class ContractService {
     // Aggregate results
     const successItems = results.filter((r) => r.success);
     const errorItems = results.filter((r) => !r.success);
-    // console.log(successItems);
     return {
       total: items.length,
       successCount: successItems.length,
       errorCount: errorItems.length,
       errors: errorItems.map((r) => ({
-        visitingLecturerId: r.visitingLecturerId,
+        visitingLecturer: r.visitingLecturer,
         reason: (r as any).reason,
         failedStandardIds: (r as any).failedStandardIds,
       })),
