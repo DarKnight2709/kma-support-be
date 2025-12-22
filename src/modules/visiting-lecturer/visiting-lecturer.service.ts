@@ -24,7 +24,7 @@ import {
   parseLecturerNames,
   round2,
 } from 'src/shared/utils/utils';
-import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
@@ -198,6 +198,7 @@ export class VisitingLecturerService {
       academyApproved,
       includeDeleted = false,
       standardClassName,
+      visitingLecturerIds,
     } = queryDto;
     const skip = (page - 1) * limit;
 
@@ -212,22 +213,121 @@ export class VisitingLecturerService {
     }
 
     try {
-      const whereConditions: any = {
-        subjectId: subjectId || undefined,
-        facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
-        academicCredentialId: academicCredentialId || undefined,
-        gender: gender || undefined,
-        areTeaching: areTeaching !== undefined ? areTeaching : undefined,
-        trainingApproved:
-          trainingApproved !== undefined ? trainingApproved : undefined,
-        facultyApproved:
-          facultyApproved !== undefined ? facultyApproved : undefined,
-        academyApproved:
-          academyApproved !== undefined ? academyApproved : undefined,
-      };
+      // Khởi tạo query builder
+      const queryBuilder = this.visitingLecturerRepository
+        .createQueryBuilder('visitingLecturer')
+        .leftJoinAndSelect(
+          'visitingLecturer.facultyDepartment',
+          'facultyDepartment',
+        )
+        .leftJoinAndSelect('visitingLecturer.subject', 'subject')
+        .leftJoinAndSelect(
+          'visitingLecturer.academicCredential',
+          'academicCredential',
+        )
+        .leftJoinAndSelect(
+          'visitingLecturer.professionalRank',
+          'professionalRank',
+        )
+        .select([
+          'visitingLecturer.id',
+          'visitingLecturer.fullName',
+          'visitingLecturer.code',
+          'visitingLecturer.email',
+          'visitingLecturer.phone',
+          'visitingLecturer.gender',
+          'visitingLecturer.createdAt',
+          'visitingLecturer.areTeaching',
+          'visitingLecturer.trainingApproved',
+          'visitingLecturer.facultyApproved',
+          'visitingLecturer.academyApproved',
+          'visitingLecturer.notes',
+          'facultyDepartment.id',
+          'facultyDepartment.name',
+          'facultyDepartment.code',
+          'subject.id',
+          'subject.code',
+          'subject.name',
+          'academicCredential.id',
+          'academicCredential.name',
+          'professionalRank.id',
+          'professionalRank.name',
+        ]);
+
+      // Thêm withDeleted nếu cần
+      if (includeDeleted) {
+        queryBuilder.withDeleted();
+      }
+
+      // Áp dụng các điều kiện where cơ bản
+      if (!isAdmin) {
+        queryBuilder.andWhere(
+          'visitingLecturer.facultyDepartmentId IN (:...scope)',
+          {
+            scope: permission.scope,
+          },
+        );
+      }
 
       if (facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = facultyDepartmentId;
+        queryBuilder.andWhere(
+          'visitingLecturer.facultyDepartmentId = :facultyDepartmentId',
+          {
+            facultyDepartmentId,
+          },
+        );
+      }
+
+      if (subjectId) {
+        queryBuilder.andWhere('visitingLecturer.subjectId = :subjectId', {
+          subjectId,
+        });
+      }
+
+      if (academicCredentialId) {
+        queryBuilder.andWhere(
+          'visitingLecturer.academicCredentialId = :academicCredentialId',
+          {
+            academicCredentialId,
+          },
+        );
+      }
+
+      if (gender) {
+        queryBuilder.andWhere('visitingLecturer.gender = :gender', { gender });
+      }
+
+      if (areTeaching !== undefined) {
+        queryBuilder.andWhere('visitingLecturer.areTeaching = :areTeaching', {
+          areTeaching,
+        });
+      }
+
+      if (trainingApproved !== undefined) {
+        queryBuilder.andWhere(
+          'visitingLecturer.trainingApproved = :trainingApproved',
+          {
+            trainingApproved,
+          },
+        );
+      }
+
+      if (facultyApproved !== undefined) {
+        queryBuilder.andWhere(
+          'visitingLecturer.facultyApproved = :facultyApproved',
+          {
+            facultyApproved,
+          },
+        );
+      }
+
+      if (academyApproved !== undefined) {
+        queryBuilder.andWhere(
+          'visitingLecturer.academyApproved = :academyApproved',
+          {
+            academyApproved,
+          },
+        );
       }
 
       // Lọc theo lecturerName từ Standard nếu có
@@ -243,71 +343,47 @@ export class VisitingLecturerService {
             meta: { page, limit, total: 0, totalPages: 0 },
           };
         }
-        (whereConditions as any).id = In(ids);
+        queryBuilder.andWhere('visitingLecturer.id IN (:...standardIds)', {
+          standardIds: ids,
+        });
       }
 
-      const [data, total] = await this.visitingLecturerRepository.findAndCount({
-        where: [
-          {
-            ...whereConditions,
-            fullName: search ? ILike(`%${search || ''}%`) : undefined,
-          },
-          {
-            ...whereConditions,
-            code: search ? ILike(`%${search || ''}%`) : undefined,
-          },
-        ].filter((condition) => {
-          if (!search) {
-            const { fullName, code, ...rest } = condition;
-            return Object.keys(rest).length > 0 ? rest : {};
-          }
-          return condition;
-        }),
-        skip,
-        take: limit,
-        order: {
-          fullName: 'ASC',
-        },
-        withDeleted: includeDeleted,
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-          professionalRank: true,
-        },
-        select: {
-          id: true,
-          fullName: true,
-          code: true,
-          email: true,
-          phone: true,
-          gender: true,
-          createdAt: true,
-          facultyDepartment: {
-            id: true,
-            name: true,
-            code: true,
-          },
-          subject: {
-            id: true,
-            code: true,
-            name: true,
-          },
-          academicCredential: {
-            id: true,
-            name: true,
-          },
-          areTeaching: true,
-          trainingApproved: true,
-          facultyApproved: true,
-          academyApproved: true,
-          notes: true,
-          professionalRank: {
-            id: true,
-            name: true,
-          },
-        },
-      });
+      // Áp dụng search với OR conditions
+      if (search) {
+        queryBuilder.andWhere(
+          '(LOWER(visitingLecturer.fullName) LIKE LOWER(:search) OR LOWER(visitingLecturer.code) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
+      }
+
+      // Lọc theo visitingLecturerIds
+      if (visitingLecturerIds && visitingLecturerIds.length > 0) {
+        console.log(
+          '🚀 ~ VisitingLecturerService ~ findAll ~ visitingLecturerIds:',
+          visitingLecturerIds,
+        );
+        queryBuilder.addSelect(
+          `CASE WHEN visitingLecturer.id IN (:...visitingLecturerIds) THEN 0 ELSE 1 END`,
+          'priority',
+        );
+        queryBuilder.setParameter('visitingLecturerIds', visitingLecturerIds);
+
+        // Sắp xếp theo priority trước, sau đó mới đến fullName
+        queryBuilder.orderBy('priority', 'ASC');
+        queryBuilder.addOrderBy('visitingLecturer.fullName', 'ASC');
+      } else {
+        // Nếu không có visitingLecturerIds, chỉ sắp xếp theo fullName
+        queryBuilder.orderBy('visitingLecturer.fullName', 'ASC');
+      }
+
+      // Đếm tổng số
+      const total = await queryBuilder.getCount();
+
+      // Áp dụng pagination
+      queryBuilder.skip(skip).take(limit);
+
+      // Lấy dữ liệu
+      const data = await queryBuilder.getMany();
 
       return {
         data,

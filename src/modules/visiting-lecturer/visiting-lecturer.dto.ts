@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDate,
   IsEmail,
@@ -14,9 +15,9 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { FileUploadResponseDto } from '../files/files.dto';
 
 /**
@@ -1295,6 +1296,19 @@ export class QueryVisitingLecturerDto {
   @Trim()
   @IsString()
   standardClassName?: string;
+
+  @ApiProperty({
+    description: 'Danh sách ID giảng viên mời',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsArray()
+  @IsUUID('4', { each: true })
+  @IsOptional()
+  @Type(() => String)
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  visitingLecturerIds?: string[];
 }
 
 export class QueryVisitingLecturerDeletedDto {

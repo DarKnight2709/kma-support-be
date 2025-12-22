@@ -200,16 +200,72 @@ export class UserService {
         areTeaching,
         includeDeleted = false,
         standardClassName,
+        userIds,
       } = queryDto;
       const skip = (page - 1) * limit;
 
-      const whereConditions: any = {
-        facultyDepartmentId: facultyDepartmentId || undefined,
-        subjectId: subjectId || undefined,
-        academicCredentialId: academicCredentialId || undefined,
-        gender: gender || undefined,
-        areTeaching: areTeaching !== undefined ? areTeaching : undefined,
-      };
+      // Khởi tạo query builder
+      const queryBuilder = this.userRepository
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.facultyDepartment', 'facultyDepartment')
+        .leftJoinAndSelect('user.subject', 'subject')
+        .leftJoinAndSelect('user.academicCredential', 'academicCredential')
+        .select([
+          'user.id',
+          'user.fullName',
+          'user.code',
+          'user.email',
+          'user.phone',
+          'user.createdAt',
+          'user.gender',
+          'user.areTeaching',
+          'facultyDepartment.id',
+          'facultyDepartment.name',
+          'facultyDepartment.code',
+          'subject.id',
+          'subject.code',
+          'subject.name',
+          'academicCredential.id',
+          'academicCredential.name',
+        ]);
+
+      // Thêm withDeleted nếu cần
+      if (includeDeleted) {
+        queryBuilder.withDeleted();
+      }
+
+      // Áp dụng các điều kiện where cơ bản
+      if (facultyDepartmentId) {
+        queryBuilder.andWhere(
+          'user.facultyDepartmentId = :facultyDepartmentId',
+          {
+            facultyDepartmentId,
+          },
+        );
+      }
+
+      if (subjectId) {
+        queryBuilder.andWhere('user.subjectId = :subjectId', { subjectId });
+      }
+
+      if (academicCredentialId) {
+        queryBuilder.andWhere(
+          'user.academicCredentialId = :academicCredentialId',
+          {
+            academicCredentialId,
+          },
+        );
+      }
+
+      if (gender) {
+        queryBuilder.andWhere('user.gender = :gender', { gender });
+      }
+
+      if (areTeaching !== undefined) {
+        queryBuilder.andWhere('user.areTeaching = :areTeaching', {
+          areTeaching,
+        });
+      }
 
       // Lọc theo className của Standard nếu có
       if (standardClassName) {
@@ -221,66 +277,43 @@ export class UserService {
             meta: { page, limit, total: 0, totalPages: 0 },
           };
         }
-        (whereConditions as any).id = In(ids);
+        queryBuilder.andWhere('user.id IN (:...standardUserIds)', {
+          standardUserIds: ids,
+        });
       }
 
-      const [data, total] = await this.userRepository.findAndCount({
-        where: [
-          {
-            ...whereConditions,
-            fullName: search ? ILike(`%${search}%`) : undefined,
-          },
-          {
-            ...whereConditions,
-            code: search ? ILike(`%${search}%`) : undefined,
-          },
-          {
-            ...whereConditions,
-            username: search ? ILike(`%${search}%`) : undefined,
-          },
-        ].filter((condition) => {
-          if (!search) {
-            const { fullName, code, username, ...rest } = condition;
-            return Object.keys(rest).length > 0 ? rest : {};
-          }
-          return condition;
-        }),
-        skip,
-        take: limit,
-        order: {
-          createdAt: 'DESC',
-        },
-        withDeleted: includeDeleted,
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-        },
-        select: {
-          id: true,
-          fullName: true,
-          code: true,
-          email: true,
-          phone: true,
-          createdAt: true,
-          gender: true,
-          facultyDepartment: {
-            id: true,
-            name: true,
-            code: true,
-          },
-          subject: {
-            id: true,
-            code: true,
-            name: true,
-          },
-          academicCredential: {
-            id: true,
-            name: true,
-          },
-          areTeaching: true,
-        },
-      });
+      // Áp dụng search với OR conditions
+      if (search) {
+        queryBuilder.andWhere(
+          '(LOWER(user.fullName) LIKE LOWER(:search) OR LOWER(user.code) LIKE LOWER(:search) OR LOWER(user.username) LIKE LOWER(:search))',
+          { search: `%${search}%` },
+        );
+      }
+
+      // Lọc theo userIds
+      if (userIds && userIds.length > 0) {
+        queryBuilder.addSelect(
+          `CASE WHEN user.id IN (:...userIds) THEN 0 ELSE 1 END`,
+          'priority',
+        );
+        queryBuilder.setParameter('userIds', userIds);
+
+        // Sắp xếp theo priority trước, sau đó mới đến code
+        queryBuilder.orderBy('priority', 'ASC');
+        queryBuilder.addOrderBy('user.code', 'ASC');
+      } else {
+        // Nếu không có userIds, chỉ sắp xếp theo code
+        queryBuilder.orderBy('user.code', 'ASC');
+      }
+
+      // Đếm tổng số
+      const total = await queryBuilder.getCount();
+
+      // Áp dụng pagination
+      queryBuilder.skip(skip).take(limit);
+
+      // Lấy dữ liệu
+      const data = await queryBuilder.getMany();
 
       return {
         data,

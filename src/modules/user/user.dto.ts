@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDate,
   IsEmail,
@@ -14,8 +15,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { Gender } from 'src/shared/enums/gender.enum';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { Gender } from 'src/shared/enums/gender.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
 
 export class CreateUserDto {
@@ -754,6 +755,19 @@ export class QueryUserDto {
   @Trim()
   @IsString()
   standardClassName?: string;
+
+  @ApiProperty({
+    description: 'Danh sách ID nhân viên',
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    required: false,
+    type: [String],
+  })
+  @IsArray()
+  @IsUUID('4', { each: true })
+  @IsOptional()
+  @Type(() => String)
+  @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
+  userIds?: string[];
 }
 
 export class QueryUserDeletedDto {
