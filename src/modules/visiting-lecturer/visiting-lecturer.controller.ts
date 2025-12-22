@@ -213,7 +213,6 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    console.log(updateVisitingLecturerDto.salaryCoefficient);
     return this.visitingLecturerService.update(
       params.id,
       updateVisitingLecturerDto,

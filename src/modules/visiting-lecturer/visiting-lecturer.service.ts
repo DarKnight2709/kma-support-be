@@ -435,6 +435,12 @@ export class VisitingLecturerService {
         throw new NotFoundException('Không tìm thấy giảng viên mời');
       }
 
+      if (visitingLecturer.academyApproved) {
+        throw new BadRequestException(
+          'Giảng viên mời đã được duyệt bởi Học viện. Không thể cập nhật',
+        );
+      }
+
       if (
         !isAdmin &&
         !permission.scope.includes(visitingLecturer.facultyDepartmentId)

@@ -1466,7 +1466,7 @@ export class StandardService {
 
     return await this.dataSource.transaction(async (manager) => {
       // Lấy tất cả quy chuẩn dự kiến theo filter
-      const whereConditions: any = {
+      const whereConditions: FindOptionsWhere<StandardEntity> = {
         isOfficialStandard: false,
       };
 
@@ -1476,6 +1476,10 @@ export class StandardService {
 
       if (dto.semester) {
         whereConditions.semester = dto.semester;
+      }
+
+      if (dto.facultyDepartmentId) {
+        whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
       }
 
       const standards = await manager.find(StandardEntity, {

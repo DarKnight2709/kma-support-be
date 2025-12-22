@@ -20,8 +20,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
@@ -379,6 +379,15 @@ export class PublishOfficialStandardsDto {
   @IsOptional()
   @IsEnum(KyHoc)
   semester?: KyHoc;
+
+  @ApiPropertyOptional({
+    description:
+      'ID khoa/phòng ban để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả khoa/phòng ban)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
 }
 
 export class UpdateOfficialStandardDto {
