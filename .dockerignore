@@ -124,11 +124,6 @@ keys
 *.sqlite
 *.sqlite3
 
-# TypeScript config (không cần trong runtime)
-tsconfig.json
-tsconfig.build.json
-tsconfig.*.json
-
 # ESLint and other configs
 .eslintrc*
 .eslintignore
