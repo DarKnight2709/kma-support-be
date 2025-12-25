@@ -173,7 +173,11 @@ export class ScientificResearchQueryBuilder {
   }
 
   private initialize(): this {
-    this.withBasicFilters().selectBasicFields().withType();
+    this.withBasicFilters()
+      .selectBasicFields()
+      .withType()
+      .withExternalMainAuthors()
+      .withExternalMembers();
 
     return this;
   }

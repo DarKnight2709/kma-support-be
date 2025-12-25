@@ -516,17 +516,18 @@ export class ScientificResearchService {
       Object.assign(existing, {
         ...(updateDto.name !== undefined && { name: updateDto.name }),
         ...(updateDto.typeId !== undefined && { typeId: updateDto.typeId }),
-        mainAuthors,
+        mainAuthors: updateDto.mainAuthorIds !== undefined ? mainAuthors : null,
         externalMainAuthors:
           updateDto.externalMainAuthors !== undefined
             ? updateDto.externalMainAuthors
-            : existing.externalMainAuthors,
-        members,
+            : null,
+        members: updateDto.memberIds !== undefined ? members : null,
         externalMembers:
           updateDto.externalMembers !== undefined
             ? updateDto.externalMembers
-            : existing.externalMembers,
-        academicYears,
+            : null,
+        academicYears:
+          updateDto.academicYearIds !== undefined ? academicYears : null,
         facultyDepartment: type.parent?.withFacultyDepartment
           ? (facultyDepartment ?? undefined)
           : undefined,

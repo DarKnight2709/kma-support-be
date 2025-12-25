@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -9,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 // import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
@@ -62,6 +64,8 @@ export class CreateScientificResearchDto {
   })
   @IsOptional()
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
   externalMainAuthors?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
@@ -81,17 +85,20 @@ export class CreateScientificResearchDto {
   })
   @IsOptional()
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
   externalMembers?: ScientificResearchMember[];
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Danh sách ID năm học',
     type: [String],
     example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
-  @IsOptional()
+  @IsNotEmpty()
   @IsArray()
+  @ArrayMinSize(1, { message: 'Danh sách năm học không được để trống' })
   @IsUUID(undefined, { each: true })
-  academicYearIds?: string[];
+  academicYearIds: string[];
 
   @ApiPropertyOptional({
     description: 'ID khoa/phòng ban',
@@ -209,6 +216,8 @@ export class UpdateScientificResearchDto {
   })
   @IsOptional()
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
   externalMainAuthors?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
@@ -228,17 +237,20 @@ export class UpdateScientificResearchDto {
   })
   @IsOptional()
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ScientificResearchMember)
   externalMembers?: ScientificResearchMember[];
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Danh sách ID năm học',
     type: [String],
     example: ['123e4567-e89b-12d3-a456-426614174000'],
   })
-  @IsOptional()
+  @IsNotEmpty()
   @IsArray()
   @IsUUID(undefined, { each: true })
-  academicYearIds?: string[];
+  @ArrayMinSize(1, { message: 'Danh sách năm học không được để trống' })
+  academicYearIds: string[];
 
   @ApiPropertyOptional({
     description: 'ID khoa/phòng ban',
