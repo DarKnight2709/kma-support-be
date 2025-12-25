@@ -40,10 +40,10 @@ services:
     ports:
       - '80:80'
     environment:
-      - JWT_ENABLED=false
-      - JWT_SECRET=1234567890
+      - JWT_ENABLED=true
+      - JWT_SECRET=${ONLYOFFICE_SECRET}
       - ALLOW_PRIVATE_IP_ADDRESS=true
-      #- JWT_HEADER=AuthorizationJwt   # nếu bạn muốn thay header
+      - JWT_HEADER=Authorization
     volumes:
       - onlyoffice_logs:/var/log/onlyoffice
       - onlyoffice_certs:/var/www/onlyoffice/Data

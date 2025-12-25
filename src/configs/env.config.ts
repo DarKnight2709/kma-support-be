@@ -123,6 +123,16 @@ export class EnvironmentValidation {
 
   @IsString()
   JWT_PUBLIC_REFRESH: string;
+
+  // Onlyoffice
+  @IsString()
+  ONLYOFFICE_SECRET: string;
+
+  @IsString()
+  ONLYOFFICE_CALLBACK_URL: string;
+
+  @IsString()
+  ONLYOFFICE_DOCUMENT_SERVER_URL: string;
 }
 
 export function validateConfig(config: Record<string, unknown>) {

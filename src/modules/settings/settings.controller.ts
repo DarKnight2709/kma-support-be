@@ -6,18 +6,24 @@ import {
   HttpStatus,
   Param,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
+import {
+  GetOnlyOfficeConfigDto,
+  OnlyOfficeDocumentConfig,
+} from './dto/onlyoffice-config.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 import {
   StandardHoursRatioDto,
   StandardLectureHoursDto,
 } from './dto/standard-lecture-hours.dto';
+import { OnlyOfficeConfigService } from './onlyoffice-config.service';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
 
@@ -27,6 +33,7 @@ export class SettingsController {
   constructor(
     private readonly settingsService: SettingsService,
     private readonly settingsHelperService: SettingsHelperService,
+    private readonly onlyOfficeConfigService: OnlyOfficeConfigService,
   ) {}
 
   @Get('standard-lecture-hours')
@@ -147,6 +154,18 @@ export class SettingsController {
   })
   async getAllSettings(): Promise<SettingsResponseDto[]> {
     return this.settingsService.getAllSettings();
+  }
+
+  /**
+   * Lấy cấu hình document cho OnlyOffice
+   */
+  @Get('onlyoffice-config')
+  @IsProtected()
+  @ApiOperation({ summary: 'Lấy cấu hình document cho OnlyOffice' })
+  async getOnlyOfficeConfig(
+    @Query() params: GetOnlyOfficeConfigDto,
+  ): Promise<OnlyOfficeDocumentConfig> {
+    return this.onlyOfficeConfigService.generateDocumentConfig(params);
   }
 
   /**
