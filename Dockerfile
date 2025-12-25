@@ -26,6 +26,11 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 
+# Tạo các thư mục cần thiết và set quyền trước khi chuyển user
+RUN mkdir -p /app/keys /app/backup && \
+    chown -R kma-training-support-be:kma-training-support-be /app/keys /app/backup && \
+    chmod -R 755 /app/keys /app/backup
+
 ENV NODE_ENV=production
 
 USER kma-training-support-be
