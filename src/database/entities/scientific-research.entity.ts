@@ -1,3 +1,4 @@
+import { ScientificResearchMember } from 'src/modules/scientific-research/scientific-research.dto';
 import {
   Column,
   Entity,
@@ -11,7 +12,6 @@ import { AcademicYearEntity } from './academic-years.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
-import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 export const ResultEnum = {
   PASS: 'Đạt',
@@ -55,22 +55,13 @@ export class ScientificResearchEntity extends AuditableEntity {
   })
   mainAuthors: UserEntity[];
 
-  @ManyToMany(
-    () => VisitingLecturerEntity,
-    (visitingLecturer) => visitingLecturer.externalMainScientificResearches,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
-  @JoinTable({
-    name: 'tbl_scientific_research_external_main_authors',
-    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
-    inverseJoinColumn: {
-      name: 'visiting_lecturer_id',
-      referencedColumnName: 'id',
-    },
+  @Column({
+    name: 'external_main_authors',
+    type: 'jsonb',
+    nullable: true,
+    comment: 'Các tác giả ngoài trường',
   })
-  externalMainAuthors: VisitingLecturerEntity[];
+  externalMainAuthors: ScientificResearchMember[];
 
   @ManyToMany(() => UserEntity, (user) => user.memberScientificResearches, {
     onDelete: 'CASCADE',
@@ -82,22 +73,13 @@ export class ScientificResearchEntity extends AuditableEntity {
   })
   members: UserEntity[];
 
-  @ManyToMany(
-    () => VisitingLecturerEntity,
-    (visitingLecturer) => visitingLecturer.externalMembersScientificResearches,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
-  @JoinTable({
-    name: 'tbl_scientific_research_external_members',
-    joinColumn: { name: 'scientific_research_id', referencedColumnName: 'id' },
-    inverseJoinColumn: {
-      name: 'visiting_lecturer_id',
-      referencedColumnName: 'id',
-    },
+  @Column({
+    name: 'external_members',
+    type: 'jsonb',
+    nullable: true,
+    comment: 'Các thành viên ngoài trường',
   })
-  externalMembers: VisitingLecturerEntity[];
+  externalMembers: ScientificResearchMember[];
 
   @Column({
     name: 'faculty_department_id',

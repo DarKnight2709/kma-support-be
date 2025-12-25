@@ -18,11 +18,10 @@ export interface ScientificResearchFilterResult {
  * Interface cho kết quả tính giờ chuẩn của một thành viên
  */
 export interface MemberStandardHoursResult {
-  participantId: string; // userId hoặc visitingLecturerId
+  participantId: string; // userId
   fullName: string;
   code: string;
   isMainAuthor: boolean;
-  isExternal: boolean; // true nếu là visiting lecturer (ngoài học viện)
   standardHours: number; // Giờ chuẩn được chia cho thành viên này
   scientificResearchId: string;
   scientificResearchName: string;
@@ -37,7 +36,6 @@ export interface ParticipantStandardHoursStats {
   participantId: string;
   fullName: string;
   code: string;
-  isExternal: boolean;
   totalStandardHours: number;
   researchCount: number;
   asMainAuthorCount: number;
@@ -48,8 +46,8 @@ export interface ParticipantStandardHoursStats {
  * Quy tắc tính giờ chuẩn cho nghiên cứu khoa học:
  *
  * - T = standardHours từ loại nghiên cứu khoa học (type)
- * - m = số chủ nhiệm/tác giả chính = mainAuthors + externalMainAuthors
- * - n = số thành viên còn lại = members + externalMembers (không bao gồm chủ nhiệm)
+ * - m = số chủ nhiệm/tác giả chính = mainAuthors (trong học viện) + externalMainAuthors (JSON)
+ * - n = số thành viên còn lại = members (trong học viện) + externalMembers (JSON)
  * - s = m + n = tổng số thành viên (chủ nhiệm + thành viên)
  *
  * ĐẶC BIỆT - divideEqually = true:
@@ -83,8 +81,10 @@ export interface ParticipantStandardHoursStats {
  *
  * THỐNG KÊ THEO KHOA:
  *    - Nếu type có withFacultyDepartment = true: thống kê theo khoa của ScientificResearch
- *    - Nếu withFacultyDepartment = false: thống kê theo khoa của TẤT CẢ thành viên
+ *    - Nếu withFacultyDepartment = false: thống kê theo khoa của TẤT CẢ thành viên trong học viện
  *      (một ScientificResearch được tính cho nhiều khoa nếu thành viên thuộc nhiều khoa khác nhau)
+ *
+ * LƯU Ý: externalMainAuthors và externalMembers là JSONB array, không phải relation
  */
 export class ScientificResearchQueryBuilder {
   private queryBuilder: SelectQueryBuilder<ScientificResearchEntity>;
@@ -101,12 +101,9 @@ export class ScientificResearchQueryBuilder {
     )`,
 
     /**
-     * Đếm số tác giả chính ngoài học viện (visiting lecturers)
+     * Đếm số tác giả chính ngoài học viện (từ JSONB)
      */
-    EXTERNAL_MAIN_AUTHORS_COUNT: `(
-      SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-      WHERE mae.scientific_research_id = sr.id
-    )`,
+    EXTERNAL_MAIN_AUTHORS_COUNT: `COALESCE(jsonb_array_length(sr.external_main_authors), 0)`,
 
     /**
      * Đếm tổng số tác giả chính (cả trong và ngoài học viện)
@@ -114,8 +111,7 @@ export class ScientificResearchQueryBuilder {
     MAIN_AUTHORS_COUNT: `(
       (SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
         WHERE ma.scientific_research_id = sr.id) +
-      (SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-        WHERE mae.scientific_research_id = sr.id)
+      COALESCE(jsonb_array_length(sr.external_main_authors), 0)
     )`,
 
     /**
@@ -127,12 +123,9 @@ export class ScientificResearchQueryBuilder {
     )`,
 
     /**
-     * Đếm số thành viên ngoài học viện (visiting lecturers)
+     * Đếm số thành viên ngoài học viện (từ JSONB)
      */
-    EXTERNAL_MEMBERS_COUNT: `(
-      SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-      WHERE me.scientific_research_id = sr.id
-    )`,
+    EXTERNAL_MEMBERS_COUNT: `COALESCE(jsonb_array_length(sr.external_members), 0)`,
 
     /**
      * Đếm tổng số thành viên (cả trong và ngoài học viện)
@@ -140,8 +133,7 @@ export class ScientificResearchQueryBuilder {
     MEMBERS_COUNT: `(
       (SELECT COUNT(*)::int FROM tbl_scientific_research_members m
         WHERE m.scientific_research_id = sr.id) +
-      (SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-        WHERE me.scientific_research_id = sr.id)
+      COALESCE(jsonb_array_length(sr.external_members), 0)
     )`,
 
     /**
@@ -280,7 +272,7 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
-   * Thêm điều kiện lọc theo user (là tác giả chính hoặc thành viên)
+   * Thêm điều kiện lọc theo user (là tác giả chính hoặc thành viên trong học viện)
    */
   withUserFilter(): this {
     if (!this.filters.userId) {
@@ -393,24 +385,11 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
-   * Thêm thông tin về tác giả chính ngoài học viện (visiting lecturers)
+   * Thêm thông tin về tác giả chính ngoài học viện (từ JSONB)
    */
   withExternalMainAuthors(): this {
     this.queryBuilder.addSelect(
-      `(
-        SELECT COALESCE(JSON_AGG(
-          JSON_BUILD_OBJECT(
-            'id', vl.id,
-            'fullName', vl.full_name,
-            'code', vl.code,
-            'email', vl.email,
-            'isExternal', true
-          ) ORDER BY vl.full_name
-        ), '[]')
-        FROM tbl_scientific_research_external_main_authors sremaa
-        LEFT JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-        WHERE sremaa.scientific_research_id = sr.id
-      )`,
+      `COALESCE(sr.external_main_authors, '[]'::jsonb)`,
       'externalMainAuthors',
     );
 
@@ -418,24 +397,11 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
-   * Thêm thông tin về thành viên ngoài học viện (visiting lecturers)
+   * Thêm thông tin về thành viên ngoài học viện (từ JSONB)
    */
   withExternalMembers(): this {
     this.queryBuilder.addSelect(
-      `(
-        SELECT COALESCE(JSON_AGG(
-          JSON_BUILD_OBJECT(
-            'id', vl.id,
-            'fullName', vl.full_name,
-            'code', vl.code,
-            'email', vl.email,
-            'isExternal', true
-          ) ORDER BY vl.full_name
-        ), '[]')
-        FROM tbl_scientific_research_external_members srem
-        LEFT JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-        WHERE srem.scientific_research_id = sr.id
-      )`,
+      `COALESCE(sr.external_members, '[]'::jsonb)`,
       'externalMembers',
     );
 
@@ -636,11 +602,8 @@ export class ScientificResearchQueryBuilder {
             WHERE ma.scientific_research_id = sr.id
           ) AS "internalMainAuthorsCount",
 
-          -- Đếm tác giả chính ngoài học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "externalMainAuthorsCount",
+          -- Đếm tác giả chính ngoài học viện (từ JSONB)
+          COALESCE(jsonb_array_length(sr.external_main_authors), 0) AS "externalMainAuthorsCount",
 
           -- Đếm thành viên trong học viện
           (
@@ -648,11 +611,8 @@ export class ScientificResearchQueryBuilder {
             WHERE m.scientific_research_id = sr.id
           ) AS "internalMembersCount",
 
-          -- Đếm thành viên ngoài học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "externalMembersCount",
+          -- Đếm thành viên ngoài học viện (từ JSONB)
+          COALESCE(jsonb_array_length(sr.external_members), 0) AS "externalMembersCount",
 
           -- Đếm số năm
           GREATEST((
@@ -720,7 +680,6 @@ export class ScientificResearchQueryBuilder {
         mh.m + mh.n AS "totalMembersCount",
         mh."yearsCount",
         mh."isMainAuthor",
-        false AS "isExternal",
 
         -- Tính giờ chuẩn
         CASE
@@ -743,158 +702,10 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
-   * Xây dựng query để lấy chi tiết giờ chuẩn cho một visiting lecturer (thành viên ngoài học viện)
-   * Hữu ích để thống kê giờ chuẩn cho giảng viên thỉnh giảng
-   */
-  async getStandardHoursForExternalUser(
-    visitingLecturerId: string,
-  ): Promise<any[]> {
-    const yearFilter = this.filters.academicYearId
-      ? `AND EXISTS (
-          SELECT 1 FROM tbl_scientific_research_academic_years sray
-          WHERE sray.scientific_research_id = sr.id
-          AND sray.academic_year_id = '${this.filters.academicYearId}'
-        )`
-      : '';
-
-    const typeFilter = this.filters.typeId
-      ? `AND (sr.type_id = '${this.filters.typeId}' OR srt.parent_id = '${this.filters.typeId}')`
-      : '';
-
-    const facultyFilter = this.filters.facultyDepartmentId
-      ? Array.isArray(this.filters.facultyDepartmentId)
-        ? `AND sr.faculty_department_id IN (${this.filters.facultyDepartmentId.map((id) => `'${id}'`).join(',')})`
-        : `AND sr.faculty_department_id = '${this.filters.facultyDepartmentId}'`
-      : '';
-
-    const query = `
-      WITH research_data AS (
-        SELECT
-          sr.id AS "scientificResearchId",
-          sr.name AS "scientificResearchName",
-          srt.standard_hours AS "typeStandardHours",
-          srt.name AS "typeName",
-          -- Kiểm tra divideEqually từ type parent
-          COALESCE(srtp.divide_equally, false) AS "divideEqually",
-
-          -- Đếm tác giả chính trong học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
-            WHERE ma.scientific_research_id = sr.id
-          ) AS "internalMainAuthorsCount",
-
-          -- Đếm tác giả chính ngoài học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "externalMainAuthorsCount",
-
-          -- Đếm thành viên trong học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_members m
-            WHERE m.scientific_research_id = sr.id
-          ) AS "internalMembersCount",
-
-          -- Đếm thành viên ngoài học viện
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "externalMembersCount",
-
-          -- Đếm số năm
-          GREATEST((
-            SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
-            WHERE ay.scientific_research_id = sr.id
-          ), 1) AS "yearsCount",
-
-          -- Kiểm tra visiting lecturer là tác giả chính hay thành viên
-          EXISTS (
-            SELECT 1 FROM tbl_scientific_research_external_main_authors sremaa
-            WHERE sremaa.scientific_research_id = sr.id
-            AND sremaa.visiting_lecturer_id = $1
-          ) AS "isMainAuthor"
-
-        FROM tbl_scientific_research sr
-        LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
-        LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
-        ${yearFilter}
-        ${typeFilter}
-        ${facultyFilter}
-        AND (
-          EXISTS (
-            SELECT 1 FROM tbl_scientific_research_external_main_authors sremaa
-            WHERE sremaa.scientific_research_id = sr.id
-            AND sremaa.visiting_lecturer_id = $1
-          )
-          OR EXISTS (
-            SELECT 1 FROM tbl_scientific_research_external_members srem
-            WHERE srem.scientific_research_id = sr.id
-            AND srem.visiting_lecturer_id = $1
-          )
-        )
-      ),
-      -- Tính giờ chuẩn mỗi thành viên (làm tròn trước để đảm bảo tổng = T)
-      -- Nếu divideEqually = true: T/s, ngược lại theo công thức
-      -- s = m + n = tổng số thành viên
-      member_hours AS (
-        SELECT
-          rd.*,
-          rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" AS m,
-          rd."internalMembersCount" + rd."externalMembersCount" AS n,
-          rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" + rd."internalMembersCount" + rd."externalMembersCount" AS s,
-          CASE
-            -- divideEqually = true: chia đều cho tất cả
-            WHEN rd."divideEqually" THEN 
-              ROUND(rd."typeStandardHours" / GREATEST(rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" + rd."internalMembersCount" + rd."externalMembersCount", 1), 2)
-            WHEN rd."internalMembersCount" + rd."externalMembersCount" = 0 THEN 0
-            WHEN rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" + rd."internalMembersCount" + rd."externalMembersCount" = 2 
-              THEN ROUND(rd."typeStandardHours" / (3.0 * (rd."internalMembersCount" + rd."externalMembersCount")), 2)
-            WHEN rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" + rd."internalMembersCount" + rd."externalMembersCount" = 3 
-              THEN ROUND(rd."typeStandardHours" / (2.0 * (rd."internalMembersCount" + rd."externalMembersCount")), 2)
-            ELSE ROUND((2.0 * rd."typeStandardHours") / (3 * (rd."internalMainAuthorsCount" + rd."externalMainAuthorsCount" + rd."internalMembersCount" + rd."externalMembersCount")), 2)
-          END AS "memberHoursPerPerson"
-        FROM research_data rd
-      )
-      SELECT
-        mh."scientificResearchId",
-        mh."scientificResearchName",
-        mh."typeName",
-        mh."typeStandardHours",
-        mh."divideEqually",
-        mh.m AS "mainAuthorsCount",
-        mh.n AS "membersCount",
-        mh.m + mh.n AS "totalMembersCount",
-        mh."yearsCount",
-        mh."isMainAuthor",
-        true AS "isExternal",
-
-        -- Tính giờ chuẩn
-        CASE
-          -- divideEqually = true: tất cả đều được chia đều
-          WHEN mh."divideEqually" THEN
-            ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-          WHEN mh."isMainAuthor" THEN
-            -- Visiting lecturer là tác giả chính: tổng chủ nhiệm = T - tổng thành viên, chia đều
-            ROUND((mh."typeStandardHours" - mh.n * mh."memberHoursPerPerson") / mh.m / mh."yearsCount", 2)
-          ELSE
-            -- Visiting lecturer là thành viên
-            ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-        END AS "standardHoursPerYear"
-
-      FROM member_hours mh
-      ORDER BY mh."scientificResearchName"
-    `;
-
-    return this.dataSource.query(query, [visitingLecturerId]);
-  }
-
-  /**
    * Thống kê tổng giờ chuẩn cho một user trong học viện theo năm học
    */
   async getTotalStandardHoursForUser(userId: string): Promise<{
     userId: string;
-    isExternal: boolean;
     totalStandardHours: number;
     researchCount: number;
     asMainAuthorCount: number;
@@ -914,43 +725,6 @@ export class ScientificResearchQueryBuilder {
 
     return {
       userId,
-      isExternal: false,
-      totalStandardHours: Math.round(totalStandardHours * 100) / 100,
-      researchCount: details.length,
-      asMainAuthorCount,
-      asMemberCount,
-    };
-  }
-
-  /**
-   * Thống kê tổng giờ chuẩn cho một visiting lecturer (ngoài học viện) theo năm học
-   */
-  async getTotalStandardHoursForExternalUser(
-    visitingLecturerId: string,
-  ): Promise<{
-    visitingLecturerId: string;
-    isExternal: boolean;
-    totalStandardHours: number;
-    researchCount: number;
-    asMainAuthorCount: number;
-    asMemberCount: number;
-  }> {
-    const details =
-      await this.getStandardHoursForExternalUser(visitingLecturerId);
-
-    const totalStandardHours = details.reduce(
-      (sum, item) => sum + parseFloat(item.standardHoursPerYear || 0),
-      0,
-    );
-
-    const asMainAuthorCount = details.filter(
-      (item) => item.isMainAuthor,
-    ).length;
-    const asMemberCount = details.filter((item) => !item.isMainAuthor).length;
-
-    return {
-      visitingLecturerId,
-      isExternal: true,
       totalStandardHours: Math.round(totalStandardHours * 100) / 100,
       researchCount: details.length,
       asMainAuthorCount,
@@ -994,19 +768,13 @@ export class ScientificResearchQueryBuilder {
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
             WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
+          ) + COALESCE(jsonb_array_length(sr.external_main_authors), 0) AS "mainAuthorsCount",
 
           -- Đếm thành viên (cả trong và ngoài)
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_members m
             WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
+          ) + COALESCE(jsonb_array_length(sr.external_members), 0) AS "membersCount",
 
           -- Đếm số năm
           GREATEST((
@@ -1035,8 +803,7 @@ export class ScientificResearchQueryBuilder {
           rd."mainAuthorsCount",
           rd."membersCount",
           rd."yearsCount",
-          TRUE AS "isMainAuthor",
-          FALSE AS "isExternal"
+          TRUE AS "isMainAuthor"
         FROM research_data rd
         INNER JOIN tbl_scientific_research_main_authors srma
           ON srma.scientific_research_id = rd."scientificResearchId"
@@ -1055,8 +822,7 @@ export class ScientificResearchQueryBuilder {
           rd."mainAuthorsCount",
           rd."membersCount",
           rd."yearsCount",
-          FALSE AS "isMainAuthor",
-          FALSE AS "isExternal"
+          FALSE AS "isMainAuthor"
         FROM research_data rd
         INNER JOIN tbl_scientific_research_members srm
           ON srm.scientific_research_id = rd."scientificResearchId"
@@ -1093,7 +859,6 @@ export class ScientificResearchQueryBuilder {
           mh."code",
           mh."scientificResearchId",
           mh."isMainAuthor",
-          mh."isExternal",
           CASE
             -- divideEqually = true: tất cả đều được chia đều
             WHEN mh."divideEqually" THEN
@@ -1115,394 +880,13 @@ export class ScientificResearchQueryBuilder {
         ch."participantId" AS "userId",
         ch."fullName",
         ch."code",
-        ch."isExternal",
         ROUND(SUM(ch."standardHoursPerYear"), 2) AS "totalStandardHours",
         COUNT(*) AS "researchCount",
         COUNT(*) FILTER (WHERE ch."isMainAuthor") AS "asMainAuthorCount",
         COUNT(*) FILTER (WHERE NOT ch."isMainAuthor") AS "asMemberCount"
       FROM calculated_hours ch
-      GROUP BY ch."participantId", ch."fullName", ch."code", ch."isExternal"
+      GROUP BY ch."participantId", ch."fullName", ch."code"
       ORDER BY "totalStandardHours" DESC
-    `;
-
-    return this.dataSource.query(query);
-  }
-
-  /**
-   * Thống kê tổng hợp giờ chuẩn cho tất cả visiting lecturers (ngoài học viện)
-   * Có thể lọc theo năm học, loại nghiên cứu, khoa/phòng ban
-   */
-  async getStandardHoursStatsByExternalUser(): Promise<any[]> {
-    const yearFilter = this.filters.academicYearId
-      ? `AND EXISTS (
-          SELECT 1 FROM tbl_scientific_research_academic_years sray
-          WHERE sray.scientific_research_id = sr.id
-          AND sray.academic_year_id = '${this.filters.academicYearId}'
-        )`
-      : '';
-
-    const typeFilter = this.filters.typeId
-      ? `AND (sr.type_id = '${this.filters.typeId}' OR srt.parent_id = '${this.filters.typeId}')`
-      : '';
-
-    const facultyFilter = this.filters.facultyDepartmentId
-      ? Array.isArray(this.filters.facultyDepartmentId)
-        ? `AND sr.faculty_department_id IN (${this.filters.facultyDepartmentId.map((id) => `'${id}'`).join(',')})`
-        : `AND sr.faculty_department_id = '${this.filters.facultyDepartmentId}'`
-      : '';
-
-    const query = `
-      WITH research_data AS (
-        SELECT
-          sr.id AS "scientificResearchId",
-          sr.name AS "scientificResearchName",
-          srt.standard_hours AS "typeStandardHours",
-          -- Kiểm tra divideEqually từ type parent
-          COALESCE(srtp.divide_equally, false) AS "divideEqually",
-
-          -- Đếm tác giả chính (cả trong và ngoài)
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
-            WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
-
-          -- Đếm thành viên (cả trong và ngoài)
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_members m
-            WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
-
-          -- Đếm số năm
-          GREATEST((
-            SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
-            WHERE ay.scientific_research_id = sr.id
-          ), 1) AS "yearsCount"
-
-        FROM tbl_scientific_research sr
-        LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
-        LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
-        ${yearFilter}
-        ${typeFilter}
-        ${facultyFilter}
-      ),
-      -- Lấy tất cả tác giả chính ngoài học viện (visiting lecturers)
-      external_main_authors AS (
-        SELECT
-          vl.id AS "participantId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          rd."scientificResearchId",
-          rd."scientificResearchName",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          TRUE AS "isMainAuthor",
-          TRUE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_main_authors sremaa
-          ON sremaa.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-      ),
-      -- Lấy tất cả thành viên ngoài học viện (visiting lecturers)
-      external_members AS (
-        SELECT
-          vl.id AS "participantId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          rd."scientificResearchId",
-          rd."scientificResearchName",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          FALSE AS "isMainAuthor",
-          TRUE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_members srem
-          ON srem.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-      ),
-      -- Kết hợp cả 2
-      all_external_participants AS (
-        SELECT * FROM external_main_authors
-        UNION ALL
-        SELECT * FROM external_members
-      ),
-      -- Tính giờ chuẩn mỗi thành viên trước (làm tròn để đảm bảo tổng = T)
-      -- Nếu divideEqually = true: T/s, ngược lại theo công thức
-      -- s = mainAuthorsCount + membersCount = tổng số thành viên
-      member_hours_calc AS (
-        SELECT
-          ap.*,
-          CASE
-            -- divideEqually = true: chia đều cho tất cả
-            WHEN ap."divideEqually" THEN 
-              ROUND(ap."typeStandardHours" / GREATEST(ap."mainAuthorsCount" + ap."membersCount", 1), 2)
-            WHEN ap."membersCount" = 0 THEN 0
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 2 THEN ROUND(ap."typeStandardHours" / (3.0 * ap."membersCount"), 2)
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 3 THEN ROUND(ap."typeStandardHours" / (2.0 * ap."membersCount"), 2)
-            ELSE ROUND((2.0 * ap."typeStandardHours") / (3 * (ap."mainAuthorsCount" + ap."membersCount")), 2)
-          END AS "memberHoursPerPerson"
-        FROM all_external_participants ap
-      ),
-      -- Tính giờ chuẩn cho từng người (tổng chủ nhiệm = T - tổng thành viên)
-      calculated_hours AS (
-        SELECT
-          mh."participantId",
-          mh."fullName",
-          mh."code",
-          mh."scientificResearchId",
-          mh."isMainAuthor",
-          mh."isExternal",
-          CASE
-            -- divideEqually = true: tất cả đều được chia đều
-            WHEN mh."divideEqually" THEN
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-            WHEN mh."isMainAuthor" THEN
-              -- Chủ nhiệm: tổng = T - n×memberHoursPerPerson, chia đều
-              ROUND(
-                (mh."typeStandardHours" - mh."membersCount" * mh."memberHoursPerPerson")
-                / mh."mainAuthorsCount"
-                / mh."yearsCount"
-              , 2)
-            ELSE
-              -- Thành viên
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-          END AS "standardHoursPerYear"
-        FROM member_hours_calc mh
-      )
-      SELECT
-        ch."participantId" AS "visitingLecturerId",
-        ch."fullName",
-        ch."code",
-        ch."isExternal",
-        ROUND(SUM(ch."standardHoursPerYear"), 2) AS "totalStandardHours",
-        COUNT(*) AS "researchCount",
-        COUNT(*) FILTER (WHERE ch."isMainAuthor") AS "asMainAuthorCount",
-        COUNT(*) FILTER (WHERE NOT ch."isMainAuthor") AS "asMemberCount"
-      FROM calculated_hours ch
-      GROUP BY ch."participantId", ch."fullName", ch."code", ch."isExternal"
-      ORDER BY "totalStandardHours" DESC
-    `;
-
-    return this.dataSource.query(query);
-  }
-
-  /**
-   * Thống kê tổng hợp giờ chuẩn cho TẤT CẢ thành viên (cả trong và ngoài học viện)
-   * Có thể lọc theo năm học, loại nghiên cứu, khoa/phòng ban
-   */
-  async getStandardHoursStatsByAllParticipants(): Promise<any[]> {
-    const yearFilter = this.filters.academicYearId
-      ? `AND EXISTS (
-          SELECT 1 FROM tbl_scientific_research_academic_years sray
-          WHERE sray.scientific_research_id = sr.id
-          AND sray.academic_year_id = '${this.filters.academicYearId}'
-        )`
-      : '';
-
-    const typeFilter = this.filters.typeId
-      ? `AND (sr.type_id = '${this.filters.typeId}' OR srt.parent_id = '${this.filters.typeId}')`
-      : '';
-
-    const facultyFilter = this.filters.facultyDepartmentId
-      ? Array.isArray(this.filters.facultyDepartmentId)
-        ? `AND sr.faculty_department_id IN (${this.filters.facultyDepartmentId.map((id) => `'${id}'`).join(',')})`
-        : `AND sr.faculty_department_id = '${this.filters.facultyDepartmentId}'`
-      : '';
-
-    const query = `
-      WITH research_data AS (
-        SELECT
-          sr.id AS "scientificResearchId",
-          sr.name AS "scientificResearchName",
-          srt.standard_hours AS "typeStandardHours",
-          -- Kiểm tra divideEqually từ type parent
-          COALESCE(srtp.divide_equally, false) AS "divideEqually",
-
-          -- Đếm tác giả chính (cả trong và ngoài)
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
-            WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
-
-          -- Đếm thành viên (cả trong và ngoài)
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_members m
-            WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
-
-          -- Đếm số năm
-          GREATEST((
-            SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
-            WHERE ay.scientific_research_id = sr.id
-          ), 1) AS "yearsCount"
-
-        FROM tbl_scientific_research sr
-        LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
-        LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
-        ${yearFilter}
-        ${typeFilter}
-        ${facultyFilter}
-      ),
-      -- Lấy tất cả tác giả chính trong học viện
-      internal_main_authors AS (
-        SELECT
-          u.id AS "participantId",
-          u.full_name AS "fullName",
-          u.code AS "code",
-          rd."scientificResearchId",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          TRUE AS "isMainAuthor",
-          FALSE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_main_authors srma
-          ON srma.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_users u ON u.id = srma.user_id
-      ),
-      -- Lấy tất cả thành viên trong học viện
-      internal_members AS (
-        SELECT
-          u.id AS "participantId",
-          u.full_name AS "fullName",
-          u.code AS "code",
-          rd."scientificResearchId",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          FALSE AS "isMainAuthor",
-          FALSE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_members srm
-          ON srm.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_users u ON u.id = srm.user_id
-      ),
-      -- Lấy tất cả tác giả chính ngoài học viện
-      external_main_authors AS (
-        SELECT
-          vl.id AS "participantId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          rd."scientificResearchId",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          TRUE AS "isMainAuthor",
-          TRUE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_main_authors sremaa
-          ON sremaa.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-      ),
-      -- Lấy tất cả thành viên ngoài học viện
-      external_members AS (
-        SELECT
-          vl.id AS "participantId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          rd."scientificResearchId",
-          rd."typeStandardHours",
-          rd."divideEqually",
-          rd."mainAuthorsCount",
-          rd."membersCount",
-          rd."yearsCount",
-          FALSE AS "isMainAuthor",
-          TRUE AS "isExternal"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_members srem
-          ON srem.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-      ),
-      -- Kết hợp tất cả
-      all_participants AS (
-        SELECT * FROM internal_main_authors
-        UNION ALL
-        SELECT * FROM internal_members
-        UNION ALL
-        SELECT * FROM external_main_authors
-        UNION ALL
-        SELECT * FROM external_members
-      ),
-      -- Tính giờ chuẩn mỗi thành viên trước (làm tròn để đảm bảo tổng = T)
-      -- Nếu divideEqually = true: T/s, ngược lại theo công thức
-      -- s = mainAuthorsCount + membersCount = tổng số thành viên
-      member_hours_calc AS (
-        SELECT
-          ap.*,
-          CASE
-            -- divideEqually = true: chia đều cho tất cả
-            WHEN ap."divideEqually" THEN 
-              ROUND(ap."typeStandardHours" / GREATEST(ap."mainAuthorsCount" + ap."membersCount", 1), 2)
-            WHEN ap."membersCount" = 0 THEN 0
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 2 THEN ROUND(ap."typeStandardHours" / (3.0 * ap."membersCount"), 2)
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 3 THEN ROUND(ap."typeStandardHours" / (2.0 * ap."membersCount"), 2)
-            ELSE ROUND((2.0 * ap."typeStandardHours") / (3 * (ap."mainAuthorsCount" + ap."membersCount")), 2)
-          END AS "memberHoursPerPerson"
-        FROM all_participants ap
-      ),
-      -- Tính giờ chuẩn cho từng người (tổng chủ nhiệm = T - tổng thành viên)
-      calculated_hours AS (
-        SELECT
-          mh."participantId",
-          mh."fullName",
-          mh."code",
-          mh."scientificResearchId",
-          mh."isMainAuthor",
-          mh."isExternal",
-          CASE
-            -- divideEqually = true: tất cả đều được chia đều
-            WHEN mh."divideEqually" THEN
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-            WHEN mh."isMainAuthor" THEN
-              -- Chủ nhiệm: tổng = T - n×memberHoursPerPerson, chia đều
-              ROUND(
-                (mh."typeStandardHours" - mh."membersCount" * mh."memberHoursPerPerson")
-                / mh."mainAuthorsCount"
-                / mh."yearsCount"
-              , 2)
-            ELSE
-              -- Thành viên
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-          END AS "standardHoursPerYear"
-        FROM member_hours_calc mh
-      )
-      SELECT
-        ch."participantId",
-        ch."fullName",
-        ch."code",
-        ch."isExternal",
-        ROUND(SUM(ch."standardHoursPerYear"), 2) AS "totalStandardHours",
-        COUNT(*) AS "researchCount",
-        COUNT(*) FILTER (WHERE ch."isMainAuthor") AS "asMainAuthorCount",
-        COUNT(*) FILTER (WHERE NOT ch."isMainAuthor") AS "asMemberCount"
-      FROM calculated_hours ch
-      GROUP BY ch."participantId", ch."fullName", ch."code", ch."isExternal"
-      ORDER BY ch."isExternal", "totalStandardHours" DESC
     `;
 
     return this.dataSource.query(query);
@@ -1537,6 +921,8 @@ export class ScientificResearchQueryBuilder {
           sr.id AS "scientificResearchId",
           sr.name AS "scientificResearchName",
           sr.dynamic_fields AS "dynamicFields",
+          sr.external_main_authors AS "externalMainAuthorsJson",
+          sr.external_members AS "externalMembersJson",
           srt.id AS "typeId",
           srt.name AS "typeName",
           srt.standard_hours AS "typeStandardHours",
@@ -1578,22 +964,6 @@ export class ScientificResearchQueryBuilder {
             WHERE srma.scientific_research_id = sr.id
           ) AS "mainAuthors",
 
-          -- External Main Authors
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', vl.id,
-                'fullName', vl.full_name,
-                'code', vl.code,
-                'email', vl.email,
-                'isExternal', true
-              ) ORDER BY vl.full_name
-            ), '[]')
-            FROM tbl_scientific_research_external_main_authors sremaa
-            LEFT JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-            WHERE sremaa.scientific_research_id = sr.id
-          ) AS "externalMainAuthors",
-
           -- Members (Internal)
           (
             SELECT COALESCE(JSON_AGG(
@@ -1609,37 +979,15 @@ export class ScientificResearchQueryBuilder {
             WHERE srm.scientific_research_id = sr.id
           ) AS "members",
 
-          -- External Members
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', vl.id,
-                'fullName', vl.full_name,
-                'code', vl.code,
-                'email', vl.email,
-                'isExternal', true
-              ) ORDER BY vl.full_name
-            ), '[]')
-            FROM tbl_scientific_research_external_members srem
-            LEFT JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-            WHERE srem.scientific_research_id = sr.id
-          ) AS "externalMembers",
-
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
             WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
+          ) + COALESCE(jsonb_array_length(sr.external_main_authors), 0) AS "mainAuthorsCount",
 
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_members m
             WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
+          ) + COALESCE(jsonb_array_length(sr.external_members), 0) AS "membersCount",
 
           GREATEST((
             SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
@@ -1713,6 +1061,8 @@ export class ScientificResearchQueryBuilder {
           mh."scientificResearchId",
           mh."scientificResearchName",
           mh."dynamicFields",
+          mh."externalMainAuthorsJson",
+          mh."externalMembersJson",
           mh."typeId",
           mh."typeName",
           mh."typeStandardHours",
@@ -1724,9 +1074,7 @@ export class ScientificResearchQueryBuilder {
           mh."researchFacultyDepartmentCode",
           mh."academicYears",
           mh."mainAuthors",
-          mh."externalMainAuthors",
           mh."members",
-          mh."externalMembers",
           mh."mainAuthorsCount",
           mh."membersCount",
           mh."yearsCount",
@@ -1779,9 +1127,9 @@ export class ScientificResearchQueryBuilder {
             ELSE NULL END,
             'academicYears', ch."academicYears",
             'mainAuthors', ch."mainAuthors",
-            'externalMainAuthors', ch."externalMainAuthors",
+            'externalMainAuthors', ch."externalMainAuthorsJson",
             'members', ch."members",
-            'externalMembers', ch."externalMembers",
+            'externalMembers', ch."externalMembersJson",
             'isMainAuthor', ch."isMainAuthor",
             'standardHoursPerYear', ch."standardHoursPerYear",
             'totalMembersCount', ch."mainAuthorsCount" + ch."membersCount",
@@ -1790,294 +1138,6 @@ export class ScientificResearchQueryBuilder {
         ) AS "researches"
       FROM calculated_hours ch
       GROUP BY ch."userId", ch."fullName", ch."code", ch."facultyDepartmentId", ch."facultyDepartmentName"
-      ORDER BY "totalStandardHours" DESC
-    `;
-
-    return this.dataSource.query(query);
-  }
-
-  /**
-   * Lấy danh sách NCKH của từng visiting lecturer (ngoài học viện) kèm giờ chuẩn
-   * Trả về danh sách visiting lecturer với các NCKH đầy đủ thông tin mà họ tham gia
-   */
-  async getResearchListByExternalUser(): Promise<any[]> {
-    const yearFilter = this.filters.academicYearId
-      ? `AND EXISTS (
-          SELECT 1 FROM tbl_scientific_research_academic_years sray
-          WHERE sray.scientific_research_id = sr.id
-          AND sray.academic_year_id = '${this.filters.academicYearId}'
-        )`
-      : '';
-
-    const typeFilter = this.filters.typeId
-      ? `AND (sr.type_id = '${this.filters.typeId}' OR srt.parent_id = '${this.filters.typeId}')`
-      : '';
-
-    const facultyFilter = this.filters.facultyDepartmentId
-      ? Array.isArray(this.filters.facultyDepartmentId)
-        ? `AND sr.faculty_department_id IN (${this.filters.facultyDepartmentId.map((id) => `'${id}'`).join(',')})`
-        : `AND sr.faculty_department_id = '${this.filters.facultyDepartmentId}'`
-      : '';
-
-    const query = `
-      WITH research_data AS (
-        SELECT
-          sr.id AS "scientificResearchId",
-          sr.name AS "scientificResearchName",
-          sr.dynamic_fields AS "dynamicFields",
-          srt.id AS "typeId",
-          srt.name AS "typeName",
-          srt.standard_hours AS "typeStandardHours",
-          srtp.id AS "parentTypeId",
-          srtp.name AS "parentTypeName",
-          srtp.dynamic_fields_schema AS "parentDynamicFieldsSchema",
-          COALESCE(srtp.divide_equally, false) AS "divideEqually",
-          
-          -- Faculty Department của NCKH
-          fd.id AS "researchFacultyDepartmentId",
-          fd.name AS "researchFacultyDepartmentName",
-          fd.code AS "researchFacultyDepartmentCode",
-
-          -- Academic Years
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', ay.id,
-                'yearCode', ay.year_code
-              ) ORDER BY ay.year_code
-            ), '[]')
-            FROM tbl_scientific_research_academic_years sray
-            LEFT JOIN tbl_academic_years ay ON ay.id = sray.academic_year_id
-            WHERE sray.scientific_research_id = sr.id
-          ) AS "academicYears",
-
-          -- Main Authors (Internal)
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', u.id,
-                'fullName', u.full_name,
-                'code', u.code,
-                'email', u.email
-              ) ORDER BY u.full_name
-            ), '[]')
-            FROM tbl_scientific_research_main_authors srma
-            LEFT JOIN tbl_users u ON u.id = srma.user_id
-            WHERE srma.scientific_research_id = sr.id
-          ) AS "mainAuthors",
-
-          -- External Main Authors
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', vl.id,
-                'fullName', vl.full_name,
-                'code', vl.code,
-                'email', vl.email,
-                'isExternal', true
-              ) ORDER BY vl.full_name
-            ), '[]')
-            FROM tbl_scientific_research_external_main_authors sremaa
-            LEFT JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-            WHERE sremaa.scientific_research_id = sr.id
-          ) AS "externalMainAuthors",
-
-          -- Members (Internal)
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', u.id,
-                'fullName', u.full_name,
-                'code', u.code,
-                'email', u.email
-              ) ORDER BY u.full_name
-            ), '[]')
-            FROM tbl_scientific_research_members srm
-            LEFT JOIN tbl_users u ON u.id = srm.user_id
-            WHERE srm.scientific_research_id = sr.id
-          ) AS "members",
-
-          -- External Members
-          (
-            SELECT COALESCE(JSON_AGG(
-              JSON_BUILD_OBJECT(
-                'id', vl.id,
-                'fullName', vl.full_name,
-                'code', vl.code,
-                'email', vl.email,
-                'isExternal', true
-              ) ORDER BY vl.full_name
-            ), '[]')
-            FROM tbl_scientific_research_external_members srem
-            LEFT JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-            WHERE srem.scientific_research_id = sr.id
-          ) AS "externalMembers",
-
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
-            WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
-
-          (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_members m
-            WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
-
-          GREATEST((
-            SELECT COUNT(*)::int FROM tbl_scientific_research_academic_years ay
-            WHERE ay.scientific_research_id = sr.id
-          ), 1) AS "yearsCount"
-
-        FROM tbl_scientific_research sr
-        LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
-        LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
-        WHERE sr.deleted_at IS NULL
-        ${yearFilter}
-        ${typeFilter}
-        ${facultyFilter}
-      ),
-      external_main_authors AS (
-        SELECT
-          vl.id AS "visitingLecturerId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          vlfd.id AS "facultyDepartmentId",
-          vlfd.name AS "facultyDepartmentName",
-          rd.*,
-          TRUE AS "isMainAuthor"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_main_authors sremaa
-          ON sremaa.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-      ),
-      external_members AS (
-        SELECT
-          vl.id AS "visitingLecturerId",
-          vl.full_name AS "fullName",
-          vl.code AS "code",
-          vlfd.id AS "facultyDepartmentId",
-          vlfd.name AS "facultyDepartmentName",
-          rd.*,
-          FALSE AS "isMainAuthor"
-        FROM research_data rd
-        INNER JOIN tbl_scientific_research_external_members srem
-          ON srem.scientific_research_id = rd."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-      ),
-      all_external_participants AS (
-        SELECT * FROM external_main_authors
-        UNION ALL
-        SELECT * FROM external_members
-      ),
-      member_hours_calc AS (
-        SELECT
-          ap.*,
-          CASE
-            WHEN ap."divideEqually" THEN 
-              ROUND(ap."typeStandardHours" / GREATEST(ap."mainAuthorsCount" + ap."membersCount", 1), 2)
-            WHEN ap."membersCount" = 0 THEN 0
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 2 THEN ROUND(ap."typeStandardHours" / (3.0 * ap."membersCount"), 2)
-            WHEN ap."mainAuthorsCount" + ap."membersCount" = 3 THEN ROUND(ap."typeStandardHours" / (2.0 * ap."membersCount"), 2)
-            ELSE ROUND((2.0 * ap."typeStandardHours") / (3 * (ap."mainAuthorsCount" + ap."membersCount")), 2)
-          END AS "memberHoursPerPerson"
-        FROM all_external_participants ap
-      ),
-      calculated_hours AS (
-        SELECT
-          mh."visitingLecturerId",
-          mh."fullName",
-          mh."code",
-          mh."facultyDepartmentId",
-          mh."facultyDepartmentName",
-          mh."scientificResearchId",
-          mh."scientificResearchName",
-          mh."dynamicFields",
-          mh."typeId",
-          mh."typeName",
-          mh."typeStandardHours",
-          mh."parentTypeId",
-          mh."parentTypeName",
-          mh."parentDynamicFieldsSchema",
-          mh."researchFacultyDepartmentId",
-          mh."researchFacultyDepartmentName",
-          mh."researchFacultyDepartmentCode",
-          mh."academicYears",
-          mh."mainAuthors",
-          mh."externalMainAuthors",
-          mh."members",
-          mh."externalMembers",
-          mh."mainAuthorsCount",
-          mh."membersCount",
-          mh."yearsCount",
-          mh."isMainAuthor",
-          CASE
-            WHEN mh."divideEqually" THEN
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-            WHEN mh."isMainAuthor" THEN
-              ROUND(
-                (mh."typeStandardHours" - mh."membersCount" * mh."memberHoursPerPerson")
-                / mh."mainAuthorsCount"
-                / mh."yearsCount"
-              , 2)
-            ELSE
-              ROUND(mh."memberHoursPerPerson" / mh."yearsCount", 2)
-          END AS "standardHoursPerYear"
-        FROM member_hours_calc mh
-      )
-      SELECT
-        ch."visitingLecturerId",
-        ch."fullName",
-        ch."code",
-        ch."facultyDepartmentId",
-        ch."facultyDepartmentName",
-        ROUND(SUM(ch."standardHoursPerYear"), 2) AS "totalStandardHours",
-        COUNT(*) AS "researchCount",
-        COUNT(*) FILTER (WHERE ch."isMainAuthor") AS "asMainAuthorCount",
-        COUNT(*) FILTER (WHERE NOT ch."isMainAuthor") AS "asMemberCount",
-        JSON_AGG(
-          JSON_BUILD_OBJECT(
-            'scientificResearchId', ch."scientificResearchId",
-            'scientificResearchName', ch."scientificResearchName",
-            'dynamicFields', ch."dynamicFields",
-            'type', JSON_BUILD_OBJECT(
-              'id', ch."typeId",
-              'name', ch."typeName",
-              'standardHours', ch."typeStandardHours",
-              'parent', JSON_BUILD_OBJECT(
-                'id', ch."parentTypeId",
-                'name', ch."parentTypeName",
-                'dynamicFieldsSchema', ch."parentDynamicFieldsSchema"
-              )
-            ),
-            'facultyDepartment', CASE WHEN ch."researchFacultyDepartmentId" IS NOT NULL THEN
-              JSON_BUILD_OBJECT(
-                'id', ch."researchFacultyDepartmentId",
-                'name', ch."researchFacultyDepartmentName",
-                'code', ch."researchFacultyDepartmentCode"
-              )
-            ELSE NULL END,
-            'academicYears', ch."academicYears",
-            'mainAuthors', ch."mainAuthors",
-            'externalMainAuthors', ch."externalMainAuthors",
-            'members', ch."members",
-            'externalMembers', ch."externalMembers",
-            'isMainAuthor', ch."isMainAuthor",
-            'standardHoursPerYear', ch."standardHoursPerYear",
-            'totalMembersCount', ch."mainAuthorsCount" + ch."membersCount",
-            'yearsCount', ch."yearsCount"
-          ) ORDER BY ch."scientificResearchName"
-        ) AS "researches"
-      FROM calculated_hours ch
-      GROUP BY ch."visitingLecturerId", ch."fullName", ch."code", ch."facultyDepartmentId", ch."facultyDepartmentName"
       ORDER BY "totalStandardHours" DESC
     `;
 
@@ -2147,7 +1207,7 @@ export class ScientificResearchQueryBuilder {
    *
    * Logic filter theo khoa:
    * - Nếu type parent có withFacultyDepartment = true: filter theo khoa của NCKH
-   * - Nếu withFacultyDepartment = false: filter theo khoa của thành viên
+   * - Nếu withFacultyDepartment = false: filter theo khoa của thành viên trong học viện
    */
   async getDetailedStatsByType(): Promise<any[]> {
     const yearFilter = this.filters.academicYearId
@@ -2172,6 +1232,8 @@ export class ScientificResearchQueryBuilder {
           sr.name AS "scientificResearchName",
           sr.dynamic_fields AS "dynamicFields",
           sr.faculty_department_id AS "researchFacultyDepartmentId",
+          sr.external_main_authors AS "externalMainAuthorsJson",
+          sr.external_members AS "externalMembersJson",
           
           -- Type info
           srt.id AS "typeId",
@@ -2213,19 +1275,13 @@ export class ScientificResearchQueryBuilder {
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
             WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
+          ) + COALESCE(jsonb_array_length(sr.external_main_authors), 0) AS "mainAuthorsCount",
 
           -- Đếm thành viên (cả trong và ngoài)
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_members m
             WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount"
+          ) + COALESCE(jsonb_array_length(sr.external_members), 0) AS "membersCount"
 
         FROM tbl_scientific_research sr
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
@@ -2245,7 +1301,7 @@ export class ScientificResearchQueryBuilder {
             -- Nếu withFacultyDepartment = true: filter theo khoa của NCKH
             (rb."withFacultyDepartment" = TRUE AND rb."researchFacultyDepartmentId" IN (${facultyIds}))
             OR
-            -- Nếu withFacultyDepartment = false: filter theo khoa của thành viên
+            -- Nếu withFacultyDepartment = false: filter theo khoa của thành viên trong học viện
             (rb."withFacultyDepartment" = FALSE AND (
               EXISTS (
                 SELECT 1 FROM tbl_scientific_research_main_authors srma
@@ -2318,7 +1374,6 @@ export class ScientificResearchQueryBuilder {
               'fullName', u.full_name,
               'code', u.code,
               'email', u.email,
-              'isExternal', false,
               'isMainAuthor', true,
               'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
               'totalStandardHours', mah."mainAuthorHoursPerPerson",
@@ -2338,36 +1393,6 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
         GROUP BY mah."scientificResearchId"
       ),
-      -- Lấy thông tin chi tiết các chủ biên ngoài
-      external_main_authors AS (
-        SELECT
-          mah."scientificResearchId",
-          JSON_AGG(
-            JSON_BUILD_OBJECT(
-              'id', vl.id,
-              'fullName', vl.full_name,
-              'code', vl.code,
-              'email', vl.email,
-              'isExternal', true,
-              'isMainAuthor', true,
-              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
-              'totalStandardHours', mah."mainAuthorHoursPerPerson",
-              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
-                JSON_BUILD_OBJECT(
-                  'id', vlfd.id,
-                  'name', vlfd.name,
-                  'code', vlfd.code
-                )
-              ELSE NULL END
-            ) ORDER BY vl.full_name
-          ) AS "externalMainAuthors"
-        FROM main_author_hours mah
-        INNER JOIN tbl_scientific_research_external_main_authors srema 
-          ON srema.scientific_research_id = mah."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srema.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-        GROUP BY mah."scientificResearchId"
-      ),
       -- Lấy thông tin chi tiết các thành viên nội bộ
       internal_members AS (
         SELECT
@@ -2378,7 +1403,6 @@ export class ScientificResearchQueryBuilder {
               'fullName', u.full_name,
               'code', u.code,
               'email', u.email,
-              'isExternal', false,
               'isMainAuthor', false,
               'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
               'totalStandardHours', mah."memberHoursPerPerson",
@@ -2398,42 +1422,14 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
         GROUP BY mah."scientificResearchId"
       ),
-      -- Lấy thông tin chi tiết các thành viên ngoài
-      external_members AS (
-        SELECT
-          mah."scientificResearchId",
-          JSON_AGG(
-            JSON_BUILD_OBJECT(
-              'id', vl.id,
-              'fullName', vl.full_name,
-              'code', vl.code,
-              'email', vl.email,
-              'isExternal', true,
-              'isMainAuthor', false,
-              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
-              'totalStandardHours', mah."memberHoursPerPerson",
-              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
-                JSON_BUILD_OBJECT(
-                  'id', vlfd.id,
-                  'name', vlfd.name,
-                  'code', vlfd.code
-                )
-              ELSE NULL END
-            ) ORDER BY vl.full_name
-          ) AS "externalMembers"
-        FROM main_author_hours mah
-        INNER JOIN tbl_scientific_research_external_members srem 
-          ON srem.scientific_research_id = mah."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-        GROUP BY mah."scientificResearchId"
-      ),
       -- Gộp tất cả thông tin NCKH
       research_with_participants AS (
         SELECT
           mah."scientificResearchId",
           mah."scientificResearchName",
           mah."dynamicFields",
+          mah."externalMainAuthorsJson",
+          mah."externalMembersJson",
           mah."typeId",
           mah."typeName",
           mah."typeStandardHours",
@@ -2451,14 +1447,10 @@ export class ScientificResearchQueryBuilder {
           mah."membersCount",
           ROUND(mah."typeStandardHours" / mah."yearsCount", 2) AS "standardHoursPerYear",
           COALESCE(ima."internalMainAuthors", '[]'::json) AS "mainAuthors",
-          COALESCE(ema."externalMainAuthors", '[]'::json) AS "externalMainAuthors",
-          COALESCE(im."internalMembers", '[]'::json) AS "members",
-          COALESCE(em."externalMembers", '[]'::json) AS "externalMembers"
+          COALESCE(im."internalMembers", '[]'::json) AS "members"
         FROM main_author_hours mah
         LEFT JOIN internal_main_authors ima ON ima."scientificResearchId" = mah."scientificResearchId"
-        LEFT JOIN external_main_authors ema ON ema."scientificResearchId" = mah."scientificResearchId"
         LEFT JOIN internal_members im ON im."scientificResearchId" = mah."scientificResearchId"
-        LEFT JOIN external_members em ON em."scientificResearchId" = mah."scientificResearchId"
       )
       -- Nhóm theo loại nghiên cứu
       SELECT
@@ -2490,9 +1482,9 @@ export class ScientificResearchQueryBuilder {
             'membersCount', rwp."membersCount",
             'totalParticipantsCount', rwp."mainAuthorsCount" + rwp."membersCount",
             'mainAuthors', rwp."mainAuthors",
-            'externalMainAuthors', rwp."externalMainAuthors",
+            'externalMainAuthors', rwp."externalMainAuthorsJson",
             'members', rwp."members",
-            'externalMembers', rwp."externalMembers"
+            'externalMembers', rwp."externalMembersJson"
           ) ORDER BY rwp."scientificResearchName"
         ) AS "researches"
       FROM research_with_participants rwp
@@ -2508,7 +1500,7 @@ export class ScientificResearchQueryBuilder {
    *
    * Logic:
    * - Nếu type có withFacultyDepartment = true: thống kê theo khoa của ScientificResearch
-   * - Nếu withFacultyDepartment = false: thống kê theo khoa của TẤT CẢ thành viên
+   * - Nếu withFacultyDepartment = false: thống kê theo khoa của TẤT CẢ thành viên trong học viện
    *   (một ScientificResearch được tính cho nhiều khoa nếu thành viên thuộc nhiều khoa khác nhau)
    * - Nếu divideEqually = true: chia đều giờ chuẩn cho tất cả thành viên
    */
@@ -2532,6 +1524,8 @@ export class ScientificResearchQueryBuilder {
           sr.name AS "scientificResearchName",
           sr.dynamic_fields AS "dynamicFields",
           sr.faculty_department_id AS "researchFacultyDepartmentId",
+          sr.external_main_authors AS "externalMainAuthorsJson",
+          sr.external_members AS "externalMembersJson",
           
           -- Type info
           srt.id AS "typeId",
@@ -2570,19 +1564,13 @@ export class ScientificResearchQueryBuilder {
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_main_authors ma
             WHERE ma.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_main_authors mae
-            WHERE mae.scientific_research_id = sr.id
-          ) AS "mainAuthorsCount",
+          ) + COALESCE(jsonb_array_length(sr.external_main_authors), 0) AS "mainAuthorsCount",
 
           -- Đếm thành viên (cả trong và ngoài)
           (
             SELECT COUNT(*)::int FROM tbl_scientific_research_members m
             WHERE m.scientific_research_id = sr.id
-          ) + (
-            SELECT COUNT(*)::int FROM tbl_scientific_research_external_members me
-            WHERE me.scientific_research_id = sr.id
-          ) AS "membersCount",
+          ) + COALESCE(jsonb_array_length(sr.external_members), 0) AS "membersCount",
 
           -- Đếm số năm
           GREATEST((
@@ -2599,7 +1587,7 @@ export class ScientificResearchQueryBuilder {
         ${typeFilter}
       ),
       -- TH1: withFacultyDepartment = true -> TẤT CẢ giờ chuẩn gán cho khoa của research
-      -- Cần liệt kê TẤT CẢ tác giả/thành viên (bất kể khoa nào) và gán cho khoa của research
+      -- Cần liệt kê TẤT CẢ tác giả/thành viên trong học viện và gán cho khoa của research
       research_faculty_main_authors AS (
         SELECT
           rb."scientificResearchId",
@@ -2634,41 +1622,7 @@ export class ScientificResearchQueryBuilder {
         WHERE rb."withFacultyDepartment" = TRUE
         AND rb."researchFacultyDepartmentId" IS NOT NULL
       ),
-      research_faculty_external_main_authors AS (
-        SELECT
-          rb."scientificResearchId",
-          rb."researchFacultyDepartmentId" AS "facultyDepartmentId",
-          rb."typeStandardHours",
-          rb."divideEqually",
-          rb."mainAuthorsCount",
-          rb."membersCount",
-          rb."yearsCount",
-          TRUE AS "isMainAuthor",
-          1 AS "participantCount"
-        FROM research_base rb
-        INNER JOIN tbl_scientific_research_external_main_authors sremaa
-          ON sremaa.scientific_research_id = rb."scientificResearchId"
-        WHERE rb."withFacultyDepartment" = TRUE
-        AND rb."researchFacultyDepartmentId" IS NOT NULL
-      ),
-      research_faculty_external_members AS (
-        SELECT
-          rb."scientificResearchId",
-          rb."researchFacultyDepartmentId" AS "facultyDepartmentId",
-          rb."typeStandardHours",
-          rb."divideEqually",
-          rb."mainAuthorsCount",
-          rb."membersCount",
-          rb."yearsCount",
-          FALSE AS "isMainAuthor",
-          1 AS "participantCount"
-        FROM research_base rb
-        INNER JOIN tbl_scientific_research_external_members srem
-          ON srem.scientific_research_id = rb."scientificResearchId"
-        WHERE rb."withFacultyDepartment" = TRUE
-        AND rb."researchFacultyDepartmentId" IS NOT NULL
-      ),
-      -- TH2: withFacultyDepartment = false -> lấy khoa từ thành viên
+      -- TH2: withFacultyDepartment = false -> lấy khoa từ thành viên trong học viện
       -- Lấy tất cả tác giả chính trong học viện với khoa của họ
       internal_main_authors AS (
         SELECT
@@ -2707,61 +1661,15 @@ export class ScientificResearchQueryBuilder {
         WHERE rb."withFacultyDepartment" = FALSE
         AND u.faculty_department_id IS NOT NULL
       ),
-      -- Lấy tất cả tác giả chính ngoài học viện với khoa của họ
-      external_main_authors AS (
-        SELECT
-          rb."scientificResearchId",
-          vl.faculty_department_id AS "facultyDepartmentId",
-          rb."typeStandardHours",
-          rb."divideEqually",
-          rb."mainAuthorsCount",
-          rb."membersCount",
-          rb."yearsCount",
-          TRUE AS "isMainAuthor",
-          1 AS "participantCount"
-        FROM research_base rb
-        INNER JOIN tbl_scientific_research_external_main_authors sremaa
-          ON sremaa.scientific_research_id = rb."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = sremaa.visiting_lecturer_id
-        WHERE rb."withFacultyDepartment" = FALSE
-        AND vl.faculty_department_id IS NOT NULL
-      ),
-      -- Lấy tất cả thành viên ngoài học viện với khoa của họ
-      external_members AS (
-        SELECT
-          rb."scientificResearchId",
-          vl.faculty_department_id AS "facultyDepartmentId",
-          rb."typeStandardHours",
-          rb."divideEqually",
-          rb."mainAuthorsCount",
-          rb."membersCount",
-          rb."yearsCount",
-          FALSE AS "isMainAuthor",
-          1 AS "participantCount"
-        FROM research_base rb
-        INNER JOIN tbl_scientific_research_external_members srem
-          ON srem.scientific_research_id = rb."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-        WHERE rb."withFacultyDepartment" = FALSE
-        AND vl.faculty_department_id IS NOT NULL
-      ),
       -- Kết hợp tất cả
       all_faculty_participants AS (
         SELECT * FROM research_faculty_main_authors
         UNION ALL
         SELECT * FROM research_faculty_members
         UNION ALL
-        SELECT * FROM research_faculty_external_main_authors
-        UNION ALL
-        SELECT * FROM research_faculty_external_members
-        UNION ALL
         SELECT * FROM internal_main_authors
         UNION ALL
         SELECT * FROM internal_members
-        UNION ALL
-        SELECT * FROM external_main_authors
-        UNION ALL
-        SELECT * FROM external_members
       ),
       -- Tính giờ chuẩn cho mỗi người theo khoa
       calculated_hours AS (
@@ -2876,7 +1784,6 @@ export class ScientificResearchQueryBuilder {
               'fullName', u.full_name,
               'code', u.code,
               'email', u.email,
-              'isExternal', false,
               'isMainAuthor', true,
               'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
               'totalStandardHours', mah."mainAuthorHoursPerPerson",
@@ -2896,36 +1803,6 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
         GROUP BY mah."scientificResearchId"
       ),
-      -- Chi tiết chủ biên ngoài
-      detail_external_main_authors AS (
-        SELECT
-          mah."scientificResearchId",
-          JSON_AGG(
-            JSON_BUILD_OBJECT(
-              'id', vl.id,
-              'fullName', vl.full_name,
-              'code', vl.code,
-              'email', vl.email,
-              'isExternal', true,
-              'isMainAuthor', true,
-              'standardHoursPerYear', mah."mainAuthorHoursPerPersonPerYear",
-              'totalStandardHours', mah."mainAuthorHoursPerPerson",
-              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
-                JSON_BUILD_OBJECT(
-                  'id', vlfd.id,
-                  'name', vlfd.name,
-                  'code', vlfd.code
-                )
-              ELSE NULL END
-            ) ORDER BY vl.full_name
-          ) AS "externalMainAuthors"
-        FROM main_author_hours mah
-        INNER JOIN tbl_scientific_research_external_main_authors srema 
-          ON srema.scientific_research_id = mah."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srema.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-        GROUP BY mah."scientificResearchId"
-      ),
       -- Chi tiết thành viên nội bộ
       detail_internal_members AS (
         SELECT
@@ -2936,7 +1813,6 @@ export class ScientificResearchQueryBuilder {
               'fullName', u.full_name,
               'code', u.code,
               'email', u.email,
-              'isExternal', false,
               'isMainAuthor', false,
               'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
               'totalStandardHours', mah."memberHoursPerPerson",
@@ -2956,42 +1832,14 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_faculty_departments ufd ON ufd.id = u.faculty_department_id
         GROUP BY mah."scientificResearchId"
       ),
-      -- Chi tiết thành viên ngoài
-      detail_external_members AS (
-        SELECT
-          mah."scientificResearchId",
-          JSON_AGG(
-            JSON_BUILD_OBJECT(
-              'id', vl.id,
-              'fullName', vl.full_name,
-              'code', vl.code,
-              'email', vl.email,
-              'isExternal', true,
-              'isMainAuthor', false,
-              'standardHoursPerYear', mah."memberHoursPerPersonPerYear",
-              'totalStandardHours', mah."memberHoursPerPerson",
-              'facultyDepartment', CASE WHEN vlfd.id IS NOT NULL THEN
-                JSON_BUILD_OBJECT(
-                  'id', vlfd.id,
-                  'name', vlfd.name,
-                  'code', vlfd.code
-                )
-              ELSE NULL END
-            ) ORDER BY vl.full_name
-          ) AS "externalMembers"
-        FROM main_author_hours mah
-        INNER JOIN tbl_scientific_research_external_members srem 
-          ON srem.scientific_research_id = mah."scientificResearchId"
-        INNER JOIN tbl_visiting_lecturers vl ON vl.id = srem.visiting_lecturer_id
-        LEFT JOIN tbl_faculty_departments vlfd ON vlfd.id = vl.faculty_department_id
-        GROUP BY mah."scientificResearchId"
-      ),
       -- Gộp thông tin chi tiết
       research_details_full AS (
         SELECT
           mah."scientificResearchId",
           mah."scientificResearchName",
           mah."dynamicFields",
+          mah."externalMainAuthorsJson",
+          mah."externalMembersJson",
           mah."typeId",
           mah."typeName",
           mah."typeStandardHours",
@@ -3009,14 +1857,10 @@ export class ScientificResearchQueryBuilder {
           mah."membersCount",
           ROUND(mah."typeStandardHours" / mah."yearsCount", 2) AS "standardHoursPerYear",
           COALESCE(ima."internalMainAuthors", '[]'::json) AS "mainAuthors",
-          COALESCE(ema."externalMainAuthors", '[]'::json) AS "externalMainAuthors",
-          COALESCE(im."internalMembers", '[]'::json) AS "members",
-          COALESCE(em."externalMembers", '[]'::json) AS "externalMembers"
+          COALESCE(im."internalMembers", '[]'::json) AS "members"
         FROM main_author_hours mah
         LEFT JOIN detail_internal_main_authors ima ON ima."scientificResearchId" = mah."scientificResearchId"
-        LEFT JOIN detail_external_main_authors ema ON ema."scientificResearchId" = mah."scientificResearchId"
         LEFT JOIN detail_internal_members im ON im."scientificResearchId" = mah."scientificResearchId"
-        LEFT JOIN detail_external_members em ON em."scientificResearchId" = mah."scientificResearchId"
       ),
       -- Aggregate researches per faculty matched in distinct_researches
       faculty_researches_agg AS (
@@ -3043,9 +1887,9 @@ export class ScientificResearchQueryBuilder {
               'membersCount', rdf."membersCount",
               'totalParticipantsCount', rdf."mainAuthorsCount" + rdf."membersCount",
               'mainAuthors', rdf."mainAuthors",
-              'externalMainAuthors', rdf."externalMainAuthors",
+              'externalMainAuthors', rdf."externalMainAuthorsJson",
               'members', rdf."members",
-              'externalMembers', rdf."externalMembers"
+              'externalMembers', rdf."externalMembersJson"
             ) ORDER BY rdf."scientificResearchName"
           ) AS "scientificResearches"
         FROM distinct_researches dr

@@ -14,19 +14,13 @@ import { Trim } from 'src/shared/decorators/string-trim.decorator';
 // import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
 
 export class ScientificResearchMember {
-  @ApiProperty()
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  id: string;
-
-  @ApiProperty()
+  @ApiProperty({ description: 'Họ tên' })
   @Trim()
   @IsString()
   @IsNotEmpty()
   fullName: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Đơn vị công tác' })
   @Trim()
   @IsString()
   @IsNotEmpty()
@@ -62,14 +56,13 @@ export class CreateScientificResearchDto {
   mainAuthorIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách ID tác giả chính ngoài học viện',
-    type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    description: 'Danh sách tác giả chính ngoài học viện',
+    type: [ScientificResearchMember],
+    example: [{ fullName: 'Nguyễn Văn A', workUnit: 'Đại học ABC' }],
   })
   @IsOptional()
   @IsArray()
-  @IsUUID(undefined, { each: true })
-  externalMainAuthorIds?: string[];
+  externalMainAuthors?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID thành viên (trong học viện)',
@@ -82,14 +75,13 @@ export class CreateScientificResearchDto {
   memberIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách ID thành viên ngoài học viện',
-    type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    description: 'Danh sách thành viên ngoài học viện',
+    type: [ScientificResearchMember],
+    example: [{ fullName: 'Trần Văn B', workUnit: 'Viện XYZ' }],
   })
   @IsOptional()
   @IsArray()
-  @IsUUID(undefined, { each: true })
-  externalMemberIds?: string[];
+  externalMembers?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID năm học',
@@ -211,14 +203,13 @@ export class UpdateScientificResearchDto {
   mainAuthorIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách ID tác giả chính ngoài học viện',
-    type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    description: 'Danh sách tác giả chính ngoài học viện',
+    type: [ScientificResearchMember],
+    example: [{ fullName: 'Nguyễn Văn A', workUnit: 'Đại học ABC' }],
   })
   @IsOptional()
   @IsArray()
-  @IsUUID(undefined, { each: true })
-  externalMainAuthorIds?: string[];
+  externalMainAuthors?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID thành viên (trong học viện)',
@@ -231,14 +222,13 @@ export class UpdateScientificResearchDto {
   memberIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh sách ID thành viên ngoài học viện',
-    type: [String],
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
+    description: 'Danh sách thành viên ngoài học viện',
+    type: [ScientificResearchMember],
+    example: [{ fullName: 'Trần Văn B', workUnit: 'Viện XYZ' }],
   })
   @IsOptional()
   @IsArray()
-  @IsUUID(undefined, { each: true })
-  externalMemberIds?: string[];
+  externalMembers?: ScientificResearchMember[];
 
   @ApiPropertyOptional({
     description: 'Danh sách ID năm học',
@@ -277,8 +267,6 @@ export const StatsScientificRearchType = {
   TYPE: 'type',
   FACULTY_DEPARTMENT: 'facultyDepartment',
   USER: 'user',
-  EXTERNAL_USER: 'externalUser',
-  ALL_PARTICIPANTS: 'allParticipants',
 } as const;
 
 export type StatsScientificRearchType =
@@ -332,13 +320,4 @@ export class GetStatsScientificResearchDto {
   @IsOptional()
   @IsUUID()
   userId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'ID khách mời/thỉnh giảng (để lấy thống kê chi tiết của một visiting lecturer)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  visitingLecturerId?: string;
 }
