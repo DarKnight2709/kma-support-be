@@ -43,7 +43,7 @@ lerna-debug.log*
 .settings/
 *.sublime-workspace
 
-excel-templates
+/excel-templates/
 
 # IDE - VSCode
 .vscode/*

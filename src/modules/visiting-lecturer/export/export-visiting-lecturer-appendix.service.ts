@@ -38,7 +38,6 @@ interface LecturerData {
 @Injectable()
 export class ExportVisitingLecturerAppendixService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
-  private readonly FILENAME_MAX_LENGTH = 50;
 
   private readonly COLUMN_WIDTHS = [
     5, 20, 25, 20, 10, 20, 8, 35, 8, 8, 10, 15, 15, 15,

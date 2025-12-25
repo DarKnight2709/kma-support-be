@@ -58,7 +58,8 @@ export class ScientificResearchEntity extends AuditableEntity {
   @Column({
     name: 'external_main_authors',
     type: 'jsonb',
-    nullable: true,
+    nullable: false,
+    default: '[]',
     comment: 'Các tác giả ngoài trường',
   })
   externalMainAuthors: ScientificResearchMember[];
@@ -76,7 +77,8 @@ export class ScientificResearchEntity extends AuditableEntity {
   @Column({
     name: 'external_members',
     type: 'jsonb',
-    nullable: true,
+    nullable: false,
+    default: '[]',
     comment: 'Các thành viên ngoài trường',
   })
   externalMembers: ScientificResearchMember[];

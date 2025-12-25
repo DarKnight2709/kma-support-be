@@ -517,17 +517,10 @@ export class ScientificResearchService {
         ...(updateDto.name !== undefined && { name: updateDto.name }),
         ...(updateDto.typeId !== undefined && { typeId: updateDto.typeId }),
         mainAuthors: updateDto.mainAuthorIds !== undefined ? mainAuthors : null,
-        externalMainAuthors:
-          updateDto.externalMainAuthors !== undefined
-            ? updateDto.externalMainAuthors
-            : null,
+        externalMainAuthors: updateDto.externalMainAuthors ?? [],
         members: updateDto.memberIds !== undefined ? members : null,
-        externalMembers:
-          updateDto.externalMembers !== undefined
-            ? updateDto.externalMembers
-            : null,
-        academicYears:
-          updateDto.academicYearIds !== undefined ? academicYears : null,
+        externalMembers: updateDto.externalMembers ?? [],
+        academicYears: updateDto.academicYearIds,
         facultyDepartment: type.parent?.withFacultyDepartment
           ? (facultyDepartment ?? undefined)
           : undefined,
