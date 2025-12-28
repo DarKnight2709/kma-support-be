@@ -249,7 +249,7 @@ export class ScientificResearchTypesService {
         });
       }
 
-      await queryRunner.manager.delete(ScientificResearchTypesEntity, item);
+      await queryRunner.manager.remove(ScientificResearchTypesEntity, item);
       await queryRunner.commitTransaction();
 
       return {
