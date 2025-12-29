@@ -118,9 +118,14 @@ export class ScientificResearchTypesService {
       return {
         statusCode: HttpStatus.OK,
         message: 'Lấy danh sách loại nghiên cứu khoa học thành công',
-        data: trees.sort(
-          (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-        ),
+        data: trees
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .map((tree) => ({
+            ...tree,
+            children: tree.children.sort(
+              (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+            ),
+          })),
       };
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách loại nghiên cứu khoa học', error);
