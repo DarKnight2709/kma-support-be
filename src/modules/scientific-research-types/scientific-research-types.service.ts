@@ -169,9 +169,6 @@ export class ScientificResearchTypesService {
         }
       }
 
-      // Handle parentId update
-      await this.handleParentUpdate(item, updateDto.parentId, queryRunner);
-
       // Validate and update dynamicFieldsSchema (only for level 0)
       if (updateDto.dynamicFieldsSchema !== undefined) {
         if (item.level !== 0) {
@@ -336,59 +333,6 @@ export class ScientificResearchTypesService {
     }
 
     return parents;
-  }
-
-  /**
-   * Handle parent update logic
-   */
-  private async handleParentUpdate(
-    item: ScientificResearchTypesEntity,
-    parentId: string | undefined,
-    queryRunner: any,
-  ): Promise<void> {
-    if (parentId) {
-      if (parentId !== item.parentId) {
-        if (item.children && item.children.length > 0) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message:
-              'Không thể cập nhật loại cha có loại con đang tồn tại vào 1 loại cha khác',
-          });
-        }
-
-        const parent = await queryRunner.manager.findOne(
-          ScientificResearchTypesEntity,
-          {
-            where: { id: parentId },
-          },
-        );
-
-        if (!parent) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy loại cha',
-          });
-        }
-
-        if (parent.level !== 0) {
-          throw new BadRequestException({
-            statusCode: HttpStatus.BAD_REQUEST,
-            message: 'Loại cha phải là level 0',
-          });
-        }
-
-        item.parent = parent;
-        item.level = 1;
-        item.parentId = parent.id;
-        item.dynamicFieldsSchema = null;
-        item.withFacultyDepartment = false;
-        item.divideEqually = false;
-      }
-    } else {
-      item.parent = null;
-      item.level = 0;
-      item.parentId = null;
-    }
   }
 
   /**

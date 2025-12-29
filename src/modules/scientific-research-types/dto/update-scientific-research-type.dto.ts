@@ -6,7 +6,6 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUUID,
   Min,
 } from 'class-validator';
 import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
@@ -52,15 +51,6 @@ export class UpdateScientificResearchTypeDto {
   @IsNumber({}, { message: 'standardHours phải là số' })
   @Min(0, { message: 'Số giờ tiêu chuẩn phải lớn hơn hoặc bằng 0' })
   standardHours?: number;
-
-  @ApiProperty({
-    description: 'ID của loại cha',
-    example: 'uuid-parent-id',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID('4', { message: 'ID cha phải là UUID hợp lệ' })
-  parentId?: string;
 
   @ApiPropertyOptional({
     description:
