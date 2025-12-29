@@ -16,6 +16,10 @@ export class DefaultSettingDto {
   @IsUUID()
   educationalSystemProjectId: string;
 
+  @ApiProperty({ description: 'ID hạng chứ danh nghề nghiệp mặc định' })
+  @IsUUID()
+  professionalRankId: string;
+
   @ApiProperty({ description: 'Kỳ học mặc định' })
   @IsEnum(KyHoc)
   semester: KyHoc;

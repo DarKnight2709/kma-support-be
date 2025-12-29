@@ -36,6 +36,7 @@ export const SETTINGS_DEFAULT_VALUES = {
     semester: KyHoc.KI_1_1,
     educationalSystemId: '8d696b6b-0e5d-44fd-ac4a-3d5c71b7a893',
     limit: 50,
+    professionalRankId: 'f051f9c1-3493-490c-bf49-f2f689114fb1',
   },
   STANDARD_HOURS_RATIO: {
     numerator: 7.0,
