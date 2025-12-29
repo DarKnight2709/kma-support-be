@@ -126,13 +126,13 @@ export class EnvironmentValidation {
 
   // Onlyoffice
   @IsString()
-  ONLYOFFICE_SECRET: string;
+  ONLYOFFICE_JWT_SECRET: string;
 
   @IsString()
   ONLYOFFICE_CALLBACK_URL: string;
 
   @IsString()
-  ONLYOFFICE_DOCUMENT_SERVER_URL: string;
+  ONLYOFFICE_URL: string;
 }
 
 export function validateConfig(config: Record<string, unknown>) {

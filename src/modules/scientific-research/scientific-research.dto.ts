@@ -163,7 +163,7 @@ export class QueryScientificResearchDto {
   })
   @IsOptional()
   @IsUUID()
-  mainAuthorId?: string;
+  memberId?: string;
 
   @ApiPropertyOptional({
     description: 'Bao gồm các bản ghi đã xóa mềm',

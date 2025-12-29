@@ -151,6 +151,28 @@ export class ScientificResearchService {
           message: 'Khoa/phòng ban không tồn tại',
         });
       }
+      if (academicYears.length === 0) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Danh sách năm học không được để trống',
+        });
+      }
+      if (
+        type.parent?.withFacultyDepartment === true &&
+        (!createDto.facultyDepartmentId || !facultyDepartment)
+      ) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Khoa/phòng ban không được để trống',
+        });
+      }
+
+      if ([...mainAuthors, ...members].length === 0) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Phải có ít nhất 1 thành viên thuộc học viện',
+        });
+      }
 
       // Validate external main authors và external members các thành viên không được trùng nhau cả tên và đơn vị làm việc
       const externalMainAuthors = createDto.externalMainAuthors ?? [];
@@ -236,7 +258,7 @@ export class ScientificResearchService {
         typeId,
         academicYearId,
         facultyDepartmentId,
-        mainAuthorId,
+        memberId,
         includeDeleted = false,
       } = queryDto;
 
@@ -246,13 +268,30 @@ export class ScientificResearchService {
       if (facultyDepartmentId)
         baseWhere.facultyDepartmentId = facultyDepartmentId;
       if (academicYearId) baseWhere.academicYears = { id: academicYearId };
-      if (mainAuthorId) baseWhere.mainAuthors = { id: mainAuthorId };
 
       // Find matching IDs (direct type or child type)
       const matchingItems = await this.scientificResearchRepository.find({
         where: [
-          { ...baseWhere, typeId },
-          { ...baseWhere, type: { parentId: typeId } },
+          {
+            ...baseWhere,
+            typeId,
+            ...(memberId && { members: { id: memberId } }),
+          },
+          {
+            ...baseWhere,
+            ...(typeId && { type: { parentId: typeId } }),
+            ...(memberId && { members: { id: memberId } }),
+          },
+          {
+            ...baseWhere,
+            typeId,
+            ...(memberId && { mainAuthors: { id: memberId } }),
+          },
+          {
+            ...baseWhere,
+            ...(typeId && { type: { parentId: typeId } }),
+            ...(memberId && { mainAuthors: { id: memberId } }),
+          },
         ],
         relations: { type: true },
         select: { id: true, type: { id: true, parentId: true } },
@@ -418,11 +457,16 @@ export class ScientificResearchService {
 
       // Handle facultyDepartmentId based on type settings
       let facultyDepartmentId = updateDto.facultyDepartmentId;
-      if (type.parent?.withFacultyDepartment === false && facultyDepartmentId) {
+      if (type.parent?.withFacultyDepartment === false) {
         facultyDepartmentId = undefined;
-      } else if (facultyDepartmentId === undefined) {
-        // Keep existing if not provided
-        facultyDepartmentId = existing.facultyDepartmentId;
+      } else if (
+        type.parent?.withFacultyDepartment === true &&
+        !facultyDepartmentId
+      ) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Khoa/phòng ban không được để trống',
+        });
       }
 
       // Validate and process dynamic fields if provided
@@ -489,10 +533,25 @@ export class ScientificResearchService {
           'Một hoặc nhiều năm học không tồn tại',
         );
       }
-      if (facultyDepartmentId && !facultyDepartment) {
+      if (
+        type.parent?.withFacultyDepartment === true &&
+        (!facultyDepartmentId || !facultyDepartment)
+      ) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
-          message: 'Khoa/phòng ban không tồn tại',
+          message: 'Khoa/phòng ban không được để trống',
+        });
+      }
+      if (academicYears.length === 0) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Danh sách năm học không được để trống',
+        });
+      }
+      if ([...mainAuthors, ...members].length === 0) {
+        throw new BadRequestException({
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: 'Phải có ít nhất 1 thành viên thuộc học viện',
         });
       }
 
@@ -516,11 +575,11 @@ export class ScientificResearchService {
       Object.assign(existing, {
         ...(updateDto.name !== undefined && { name: updateDto.name }),
         ...(updateDto.typeId !== undefined && { typeId: updateDto.typeId }),
-        mainAuthors: updateDto.mainAuthorIds !== undefined ? mainAuthors : null,
+        mainAuthors,
         externalMainAuthors: updateDto.externalMainAuthors ?? [],
-        members: updateDto.memberIds !== undefined ? members : null,
+        members,
         externalMembers: updateDto.externalMembers ?? [],
-        academicYears: updateDto.academicYearIds,
+        academicYears,
         facultyDepartment: type.parent?.withFacultyDepartment
           ? (facultyDepartment ?? undefined)
           : undefined,

@@ -121,7 +121,7 @@ export class OnlyOfficeConfigService {
     params: GetOnlyOfficeConfigDto,
   ): Promise<OnlyOfficeDocumentConfig> {
     // Get secret key from environment
-    const secret = this.configService.get('ONLYOFFICE_SECRET');
+    const secret = this.configService.get('ONLYOFFICE_JWT_SECRET');
 
     if (!secret) {
       throw new InternalServerErrorException(
@@ -146,9 +146,7 @@ export class OnlyOfficeConfigService {
 
     // Build the configuration object
     const config: Omit<OnlyOfficeDocumentConfig, 'token'> = {
-      documentServerUrl: this.configService.get(
-        'ONLYOFFICE_DOCUMENT_SERVER_URL',
-      ),
+      documentServerUrl: this.configService.get('ONLYOFFICE_URL'),
       document: {
         fileType,
         key: params.documentKey,
