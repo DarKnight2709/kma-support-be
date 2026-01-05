@@ -52,40 +52,6 @@ export class ProjectContractFormService {
       this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
   }
 
-  /**
-   * Hàm helper để chuyển đổi Stream thành Buffer
-   */
-  private streamToBuffer(stream: Stream): Promise<Buffer> {
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
-  }
-
-  /**
-   * Tải contract form từ MinIO
-   */
-  private async getContractFormFromMinio(
-    fileName: string,
-  ): Promise<Buffer | null> {
-    try {
-      const stream = await this.minioClient.getObject(
-        this.bucketName,
-        fileName,
-      );
-      const buffer = await this.streamToBuffer(stream);
-      return buffer;
-    } catch (error) {
-      this.logger.error(
-        `Lỗi khi tải contract form từ MinIO: ${fileName}`,
-        error,
-      );
-      return null;
-    }
-  }
-
   async generateContractsZipRefactored(
     filters: ExportProjectContractsDto,
     permission: CurrentPermissionType,
@@ -205,6 +171,98 @@ export class ProjectContractFormService {
     }
   }
 
+  /**
+   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
+   */
+  async generateAndUploadContractForLecturerRefactored(
+    filters: PreviewContractProjectDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<FileUploadResponseDto> {
+    try {
+      const { contractFiles, contractsData } = await this.generateContractFiles(
+        filters,
+        isAdmin,
+        permission,
+        true,
+      );
+
+      if (
+        !contractsData ||
+        contractsData.length === 0 ||
+        !Array.isArray(contractsData)
+      ) {
+        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
+      }
+
+      const entries = [...contractFiles.entries()];
+      const [fileName, fileBuffer] = entries[0];
+
+      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
+
+      const uploadResponse = await this.uploadToMinio(
+        fileBuffer,
+        sanitizedFileName,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        sanitizedFileName,
+        this.bucketNameTemp,
+      );
+
+      return {
+        fileName: uploadResponse,
+        url: uploadResponse,
+        fileType: 'document',
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        originalName: fileName,
+        size: fileBuffer.length,
+        uploadedAt: new Date(),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
+      throw new BadRequestException(
+        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
+      );
+    }
+  }
+
+  /**
+   * Hàm helper để chuyển đổi Stream thành Buffer
+   */
+  private streamToBuffer(stream: Stream): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+      stream.on('error', reject);
+      stream.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+  }
+
+  /**
+   * Tải contract form từ MinIO
+   */
+  private async getContractFormFromMinio(
+    fileName: string,
+  ): Promise<Buffer | null> {
+    try {
+      const stream = await this.minioClient.getObject(
+        this.bucketName,
+        fileName,
+      );
+      const buffer = await this.streamToBuffer(stream);
+      return buffer;
+    } catch (error) {
+      this.logger.error(
+        `Lỗi khi tải contract form từ MinIO: ${fileName}`,
+        error,
+      );
+      return null;
+    }
+  }
+
   private async generateContractFiles(
     filters: ExportProjectContractsDto,
     isAdmin: boolean,
@@ -288,8 +346,8 @@ export class ProjectContractFormService {
             Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
             Ngày_bắt_đầu: formatDate(contractData.startDate),
             Số_hợp_đồng: formatContractNumber(
-              eduSystem.contractNumber,
               eduSystem.firstCharacter,
+              eduSystem.contractNumber,
               eduSystem.lastCharacter,
             ),
             Đợt: filters.projectBatch?.toString() || '',
@@ -325,8 +383,8 @@ export class ProjectContractFormService {
             Bằng_chữ_của_thực_nhận: numberToVietnameseWords(netAmount),
             Ngày_kết_thúc: formatDate(contractData.endDate),
             Số_thanh_lý: formatContractNumber(
-              eduSystem.liquidationNumber,
               eduSystem.firstCharacter,
+              eduSystem.liquidationNumber,
               eduSystem.lastCharacter,
             ),
             Ngành: contractData.facultyDepartment?.name || 'Không xác định',
@@ -358,7 +416,6 @@ export class ProjectContractFormService {
             `Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`,
             err,
           );
-          continue;
         }
       }
     }
@@ -368,64 +425,6 @@ export class ProjectContractFormService {
       contractFiles,
       contractsData,
     };
-  }
-
-  /**
-   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
-   */
-  async generateAndUploadContractForLecturerRefactored(
-    filters: PreviewContractProjectDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<FileUploadResponseDto> {
-    try {
-      const { contractFiles, contractsData } = await this.generateContractFiles(
-        filters,
-        isAdmin,
-        permission,
-        true,
-      );
-
-      if (
-        !contractsData ||
-        contractsData.length === 0 ||
-        !Array.isArray(contractsData)
-      ) {
-        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
-      }
-
-      const entries = [...contractFiles.entries()];
-      const [fileName, fileBuffer] = entries[0];
-
-      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
-
-      const uploadResponse = await this.uploadToMinio(
-        fileBuffer,
-        sanitizedFileName,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        sanitizedFileName,
-        this.bucketNameTemp,
-      );
-
-      return {
-        fileName: uploadResponse,
-        url: uploadResponse,
-        fileType: 'document',
-        mimeType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        originalName: fileName,
-        size: fileBuffer.length,
-        uploadedAt: new Date(),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException(
-        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
-      );
-    }
   }
 
   private async uploadToMinio(

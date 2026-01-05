@@ -45,6 +45,9 @@ export class ContractFormService {
   private readonly logger = new Logger(ContractFormService.name);
   private readonly bucketName: string;
   private readonly bucketNameTemp: string;
+  private readonly unsafeAgent = new https.Agent({
+    rejectUnauthorized: false,
+  });
 
   constructor(
     @InjectMinio()
@@ -67,54 +70,6 @@ export class ContractFormService {
     this.bucketNameTemp =
       this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
     this.initializeBucket();
-  }
-
-  private async initializeBucket(): Promise<void> {
-    try {
-      const bucketExists = await this.minioClient.bucketExists(this.bucketName);
-      const bucketTempExists = await this.minioClient.bucketExists(
-        this.bucketNameTemp,
-      );
-      if (!bucketExists) {
-        await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
-        this.logger.log(
-          `✅ Bucket "${this.bucketName}" đã được tạo thành công`,
-        );
-
-        await this.setBucketPublic(this.bucketName);
-        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
-      }
-      if (!bucketTempExists) {
-        await this.minioClient.makeBucket(this.bucketNameTemp, 'us-east-1');
-        this.logger.log(
-          `✅ Bucket "${this.bucketNameTemp}" đã được tạo thành công`,
-        );
-
-        await this.setBucketPublic(this.bucketNameTemp);
-        this.logger.log(
-          `🌐 Bucket "${this.bucketNameTemp}" đã được set PUBLIC`,
-        );
-      }
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
-      throw new Error('Không thể khởi tạo bucket MinIO');
-    }
-  }
-
-  private async setBucketPublic(bucketName: string): Promise<void> {
-    const policy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: [`arn:aws:s3:::${bucketName}/*`],
-        },
-      ],
-    };
-
-    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
   }
 
   async getAllContractForm() {
@@ -160,73 +115,6 @@ export class ContractFormService {
       throw new BadRequestException('Không thể tải lên hợp đồng mẫu');
     }
   }
-
-  private async uploadFile(
-    file: Express.Multer.File,
-  ): Promise<FileUploadResponseDto> {
-    const mimeType = file.mimetype;
-    const buffer = file.buffer;
-    const originalName = file.originalname;
-    const fileName = this.generateFileName(originalName);
-    const url = await this.uploadToMinio(
-      buffer,
-      fileName,
-      mimeType,
-      originalName,
-    );
-    return {
-      originalName,
-      fileName,
-      url,
-      size: buffer.length,
-      mimeType,
-      fileType: 'document',
-      uploadedAt: new Date(),
-    };
-  }
-
-  private generateFileName(originalName: string): string {
-    const sanitizedName = sanitizeFilename(originalName);
-    const timestamp = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace(/[-:]/g, '')
-      .replace('T', '-');
-    const randomSuffix = Math.random().toString(36).substring(2, 8);
-    const extension = originalName.split('.').pop();
-    const filename = `${sanitizedName}-${timestamp}-${randomSuffix}.${extension}`;
-    return filename;
-  }
-
-  private async uploadToMinio(
-    buffer: Buffer,
-    fileName: string,
-    mimeType: string,
-    originalName: string,
-    bucketName: string = this.bucketName,
-  ): Promise<string> {
-    try {
-      await this.minioClient.putObject(
-        bucketName,
-        fileName,
-        buffer,
-        buffer.length,
-        {
-          'Content-Type': mimeType,
-          'original-name': originalName,
-        },
-      );
-
-      return fileName;
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi upload file lên MinIO:', error);
-      throw new Error('Không thể upload file lên MinIO');
-    }
-  }
-
-  private readonly unsafeAgent = new https.Agent({
-    rejectUnauthorized: false,
-  });
 
   /**
    * Tải file từ một URL và ghi đè (replace) lên MinIO
@@ -279,40 +167,6 @@ export class ContractFormService {
         error.stack,
       );
       throw new Error('Không thể thay thế file trên MinIO');
-    }
-  }
-
-  /**
-   * Hàm helper để chuyển đổi Stream thành Buffer
-   */
-  private streamToBuffer(stream: Stream): Promise<Buffer> {
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      stream.on('error', reject);
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    });
-  }
-
-  /**
-   * Tải contract form từ MinIO
-   */
-  private async getContractFormFromMinio(
-    fileName: string,
-  ): Promise<Buffer | null> {
-    try {
-      const stream = await this.minioClient.getObject(
-        this.bucketName,
-        fileName,
-      );
-      const buffer = await this.streamToBuffer(stream);
-      return buffer;
-    } catch (error) {
-      this.logger.error(
-        `Lỗi khi tải contract form từ MinIO: ${fileName}`,
-        error,
-      );
-      return null;
     }
   }
 
@@ -435,6 +289,209 @@ export class ContractFormService {
     }
   }
 
+  /**
+   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
+   */
+  async generateAndUploadContractForLecturer(
+    filters: PreviewContractDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<FileUploadResponseDto> {
+    try {
+      const { contractFiles, contractsData } = await this.generateContractFiles(
+        filters,
+        isAdmin,
+        permission,
+        true,
+      );
+
+      if (
+        !contractsData ||
+        contractsData.length === 0 ||
+        !Array.isArray(contractsData)
+      ) {
+        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
+      }
+
+      const entries = [...contractFiles.entries()];
+      const [fileName, fileBuffer] = entries[0];
+
+      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
+
+      const uploadResponse = await this.uploadToMinio(
+        fileBuffer,
+        sanitizedFileName,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        sanitizedFileName,
+        this.bucketNameTemp,
+      );
+
+      return {
+        fileName: uploadResponse,
+        url: uploadResponse,
+        fileType: 'document',
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        originalName: fileName,
+        size: fileBuffer.length,
+        uploadedAt: new Date(),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
+      throw new BadRequestException(
+        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
+      );
+    }
+  }
+
+  private async initializeBucket(): Promise<void> {
+    try {
+      const bucketExists = await this.minioClient.bucketExists(this.bucketName);
+      const bucketTempExists = await this.minioClient.bucketExists(
+        this.bucketNameTemp,
+      );
+      if (!bucketExists) {
+        await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
+        this.logger.log(
+          `✅ Bucket "${this.bucketName}" đã được tạo thành công`,
+        );
+
+        await this.setBucketPublic(this.bucketName);
+        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
+      }
+      if (!bucketTempExists) {
+        await this.minioClient.makeBucket(this.bucketNameTemp, 'us-east-1');
+        this.logger.log(
+          `✅ Bucket "${this.bucketNameTemp}" đã được tạo thành công`,
+        );
+
+        await this.setBucketPublic(this.bucketNameTemp);
+        this.logger.log(
+          `🌐 Bucket "${this.bucketNameTemp}" đã được set PUBLIC`,
+        );
+      }
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
+      throw new Error('Không thể khởi tạo bucket MinIO');
+    }
+  }
+
+  private async setBucketPublic(bucketName: string): Promise<void> {
+    const policy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: ['*'] },
+          Action: ['s3:GetObject'],
+          Resource: [`arn:aws:s3:::${bucketName}/*`],
+        },
+      ],
+    };
+
+    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
+  }
+
+  private async uploadFile(
+    file: Express.Multer.File,
+  ): Promise<FileUploadResponseDto> {
+    const mimeType = file.mimetype;
+    const buffer = file.buffer;
+    const originalName = file.originalname;
+    const fileName = this.generateFileName(originalName);
+    const url = await this.uploadToMinio(
+      buffer,
+      fileName,
+      mimeType,
+      originalName,
+    );
+    return {
+      originalName,
+      fileName,
+      url,
+      size: buffer.length,
+      mimeType,
+      fileType: 'document',
+      uploadedAt: new Date(),
+    };
+  }
+
+  private generateFileName(originalName: string): string {
+    const sanitizedName = sanitizeFilename(originalName);
+    const timestamp = new Date()
+      .toISOString()
+      .slice(0, 19)
+      .replace(/[-:]/g, '')
+      .replace('T', '-');
+    const randomSuffix = Math.random().toString(36).substring(2, 8);
+    const extension = originalName.split('.').pop();
+    const filename = `${sanitizedName}-${timestamp}-${randomSuffix}.${extension}`;
+    return filename;
+  }
+
+  private async uploadToMinio(
+    buffer: Buffer,
+    fileName: string,
+    mimeType: string,
+    originalName: string,
+    bucketName: string = this.bucketName,
+  ): Promise<string> {
+    try {
+      await this.minioClient.putObject(
+        bucketName,
+        fileName,
+        buffer,
+        buffer.length,
+        {
+          'Content-Type': mimeType,
+          'original-name': originalName,
+        },
+      );
+
+      return fileName;
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi upload file lên MinIO:', error);
+      throw new Error('Không thể upload file lên MinIO');
+    }
+  }
+
+  /**
+   * Hàm helper để chuyển đổi Stream thành Buffer
+   */
+  private streamToBuffer(stream: Stream): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+      stream.on('error', reject);
+      stream.on('end', () => resolve(Buffer.concat(chunks)));
+    });
+  }
+
+  /**
+   * Tải contract form từ MinIO
+   */
+  private async getContractFormFromMinio(
+    fileName: string,
+  ): Promise<Buffer | null> {
+    try {
+      const stream = await this.minioClient.getObject(
+        this.bucketName,
+        fileName,
+      );
+      const buffer = await this.streamToBuffer(stream);
+      return buffer;
+    } catch (error) {
+      this.logger.error(
+        `Lỗi khi tải contract form từ MinIO: ${fileName}`,
+        error,
+      );
+      return null;
+    }
+  }
+
   private async generateContractFiles(
     filters: ExportContractsDto,
     isAdmin: boolean,
@@ -518,8 +575,8 @@ export class ContractFormService {
             Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
             Ngày_bắt_đầu: formatDate(contractData.startDate),
             Số_hợp_đồng: formatContractNumber(
-              eduSystem.contractNumber,
               eduSystem.firstCharacter,
+              eduSystem.contractNumber,
               eduSystem.lastCharacter,
             ),
             Kỳ: filters.semester || '',
@@ -555,8 +612,8 @@ export class ContractFormService {
             Bằng_chữ_của_thực_nhận: numberToVietnameseWords(netAmount),
             Ngày_kết_thúc: formatDate(contractData.endDate),
             Số_thanh_lý: formatContractNumber(
-              eduSystem.liquidationNumber,
               eduSystem.firstCharacter,
+              eduSystem.liquidationNumber,
               eduSystem.lastCharacter,
             ),
           };
@@ -584,7 +641,6 @@ export class ContractFormService {
             `Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`,
             err,
           );
-          continue;
         }
       }
     }
@@ -594,64 +650,6 @@ export class ContractFormService {
       contractFiles,
       contractsData,
     };
-  }
-
-  /**
-   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
-   */
-  async generateAndUploadContractForLecturer(
-    filters: PreviewContractDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<FileUploadResponseDto> {
-    try {
-      const { contractFiles, contractsData } = await this.generateContractFiles(
-        filters,
-        isAdmin,
-        permission,
-        true,
-      );
-
-      if (
-        !contractsData ||
-        contractsData.length === 0 ||
-        !Array.isArray(contractsData)
-      ) {
-        throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
-      }
-
-      const entries = [...contractFiles.entries()];
-      const [fileName, fileBuffer] = entries[0];
-
-      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
-
-      const uploadResponse = await this.uploadToMinio(
-        fileBuffer,
-        sanitizedFileName,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        sanitizedFileName,
-        this.bucketNameTemp,
-      );
-
-      return {
-        fileName: uploadResponse,
-        url: uploadResponse,
-        fileType: 'document',
-        mimeType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        originalName: fileName,
-        size: fileBuffer.length,
-        uploadedAt: new Date(),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException(
-        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
-      );
-    }
   }
 
   /**
