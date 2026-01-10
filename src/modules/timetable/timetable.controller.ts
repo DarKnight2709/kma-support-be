@@ -72,6 +72,16 @@ export class TimetableController {
           enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
           description: 'Địa điểm',
         },
+        academicYearId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'ID năm học',
+        },
+        semester: {
+          type: 'string',
+          enum: ['Kỳ 1 đợt 1', 'Kỳ 1 đợt 2', 'Kỳ 2 đợt 1', 'Kỳ 2 đợt 2'],
+          description: 'Kỳ học',
+        },
       },
       required: ['file', 'location'],
     },
@@ -104,6 +114,8 @@ export class TimetableController {
     const uploadDto: TimetableUploadDto = {
       data: excelData,
       location: uploadFormDto.location,
+      academicYearId: uploadFormDto.academicYearId,
+      semester: uploadFormDto.semester,
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto);

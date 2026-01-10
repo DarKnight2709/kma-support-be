@@ -11,6 +11,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -19,10 +20,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class DetailTimeSlotsDto {
   @ApiProperty({
@@ -168,8 +169,6 @@ export class UpdateTimetableDto extends PartialType(
     'crowdClassCoefficient',
     'standardHours',
     'detailTimeSlots',
-    'overtimeCoefficient',
-    'lecturerName',
   ] as const),
 ) {}
 
@@ -416,6 +415,16 @@ export class TimetableUploadDto {
   })
   @IsEnum(Location)
   location!: Location;
+
+  @ApiProperty({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiProperty({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  @IsNotEmpty()
+  semester!: KyHoc;
 }
 
 export class TimetableUploadFormDto {
@@ -426,4 +435,14 @@ export class TimetableUploadFormDto {
   })
   @IsEnum(Location)
   location!: Location;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  @IsNotEmpty()
+  semester!: KyHoc;
 }

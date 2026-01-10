@@ -20,11 +20,9 @@ import { CreateStandardDto } from 'src/modules/standard/standard.dto';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Location } from 'src/shared/enums/location.enum';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   calculateCrowdClassCoefficientWithConvention,
   extractEducationalSystem,
-  getSemester,
   normalizeToPgDate,
 } from 'src/shared/utils/utils';
 import {
@@ -428,6 +426,8 @@ export class TimetableService {
       studentCount,
       className,
       semester,
+      overtimeCoefficient,
+      lecturerName,
       ...rest
     } = updateTimetableDto;
 
@@ -545,37 +545,51 @@ export class TimetableService {
     }
 
     // Recalculate overtimeCoefficient if educationalSystem changed AND has timeSlots
+    const overtimeCoefficientChanged =
+      overtimeCoefficient !== undefined &&
+      overtimeCoefficient !== null &&
+      overtimeCoefficient > 0 &&
+      overtimeCoefficient !== timetable.overtimeCoefficient;
+
     if (educationalSystemChanged && timetable.educationalSystem) {
       // Get timeSlots to determine isWeekend and isOverTime
       const timeSlots = timetable.timeSlots || [];
       const firstTimeSlot = timeSlots.length > 0 ? timeSlots[0] : null;
-      
+
       if (firstTimeSlot) {
-        const isWeekend = [
-          DayOfWeek.SATURDAY,
-          DayOfWeek.SUNDAY,
-        ].includes(firstTimeSlot.dayOfWeek);
+        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(
+          firstTimeSlot.dayOfWeek,
+        );
         const isOverTime = ['13', '14', '15', '16'].some((t) =>
           firstTimeSlot.timeSlot.includes(t),
         );
 
-        const overtimeCoefficientConvention =
-          await this.settingsHelperService.getOvertimeCoefficient();
-        timetable.overtimeCoefficient =
-          this.calculateOverTimeCoefficientWithConvention(
-            overtimeCoefficientConvention,
-            timetable.educationalSystem.educationLevels,
-            isWeekend,
-            isOverTime,
-          );
+        if (overtimeCoefficientChanged) {
+          timetable.overtimeCoefficient = overtimeCoefficient;
+        } else {
+          const overtimeCoefficientConvention =
+            await this.settingsHelperService.getOvertimeCoefficient();
+          timetable.overtimeCoefficient =
+            this.calculateOverTimeCoefficientWithConvention(
+              overtimeCoefficientConvention,
+              timetable.educationalSystem.educationLevels,
+              isWeekend,
+              isOverTime,
+            );
+        }
       }
+    }
+
+    if (overtimeCoefficientChanged) {
+      timetable.overtimeCoefficient = overtimeCoefficient;
     }
 
     // Update standard hours if needed
     if (
       (actualHours && actualHours !== timetable.actualHours) ||
       (studentCount && studentCount !== timetable.studentCount) ||
-      educationalSystemChanged
+      educationalSystemChanged ||
+      overtimeCoefficientChanged
     ) {
       timetable.actualHours = actualHours || timetable.actualHours;
       // Kiểm tra null/undefined trước khi tính toán
@@ -597,6 +611,7 @@ export class TimetableService {
     // Update remaining fields
     if (className) timetable.className = className;
     if (semester) timetable.semester = semester;
+    if (lecturerName) timetable.lecturerName = lecturerName;
 
     Object.assign(timetable, rest);
     return await this.timetableRepository.save(timetable);
@@ -721,19 +736,22 @@ export class TimetableService {
     await this.dataSource.transaction(async (manager) => {
       // PHASE 1: Collect all unique identifiers
       const courseCodeSet = new Set<string>();
-      const yearCodeSet = new Set<string>();
       const buildingRoomMap = new Map<string, Set<string>>();
-      const classNameSemesterYearSet = new Set<string>();
+      const classNameSet = new Set<string>();
+
+      const academicYear = await this.academicYearRepository.findOne({
+        where: { id: uploadDto.academicYearId },
+      });
+
+      if (!academicYear) {
+        throw new NotFoundException('Năm học không tồn tại');
+      }
+
+      const semester = uploadDto.semester;
 
       for (const item of uploadDto.data) {
         courseCodeSet.add(item.courseCode);
-        const yearCode = this.extractSchoolYear(item.startDate);
-        yearCodeSet.add(yearCode);
-
-        const semester = getSemester(item.startDate, item.endDate);
-        classNameSemesterYearSet.add(
-          `${item.className}|${semester}|${yearCode}`,
-        );
+        classNameSet.add(item.className);
 
         // Collect building and room names
         for (const slot of item.detailTimeSlots || []) {
@@ -754,7 +772,6 @@ export class TimetableService {
         overtimeCoefficientConvention,
         crowdClassCoefficientConvention,
         existingCourses,
-        existingYears,
         existingBuildings,
         existingTimetables,
       ] = await Promise.all([
@@ -765,29 +782,22 @@ export class TimetableService {
         manager.find(CourseEntity, {
           where: { courseCode: In(Array.from(courseCodeSet)) },
         }),
-        manager.find(AcademicYearEntity, {
-          where: { yearCode: In(Array.from(yearCodeSet)) },
-        }),
         manager.find(BuildingEntity, {
           where: { name: In(Array.from(buildingRoomMap.keys())) },
           relations: { classrooms: true },
         }),
+        // Query existing timetables for the same academicYear & semester
         manager.find(TimetableEntity, {
-          where: Array.from(classNameSemesterYearSet).map((key) => {
-            const [className, semester, yearCode] = key.split('|');
-            return {
-              className,
-              semester: semester as KyHoc,
-              academicYear: { yearCode },
-            };
-          }),
-          relations: { academicYear: true },
+          where: {
+            className: In(Array.from(classNameSet)),
+            semester,
+            academicYearId: academicYear.id,
+          },
         }),
       ]);
 
       // PHASE 3: Build lookup maps
       const courseMap = new Map(existingCourses.map((c) => [c.courseCode, c]));
-      const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
       const buildingMap = new Map(existingBuildings.map((b) => [b.name, b]));
 
       const educationalSystemMap = new Map<string, EducationalSystemEntity>();
@@ -797,10 +807,9 @@ export class TimetableService {
         });
       });
 
+      // Build existing timetable set using className only (since academicYear & semester are fixed)
       const existingTimetableSet = new Set(
-        existingTimetables.map(
-          (t) => `${t.className}|${t.semester}|${t.academicYear.yearCode}`,
-        ),
+        existingTimetables.map((t) => t.className),
       );
 
       // Build classroom lookup
@@ -830,7 +839,6 @@ export class TimetableService {
 
       // PHASE 5: Prepare entities for batch insert
       const coursesToInsert: CourseEntity[] = [];
-      const yearsToInsert: AcademicYearEntity[] = [];
       const buildingsToInsert: BuildingEntity[] = [];
       const classroomsToInsert: ClassroomEntity[] = [];
       const timetablesToInsert: TimetableEntity[] = [];
@@ -845,15 +853,12 @@ export class TimetableService {
       // PHASE 6: Process and validate all data
       for (const [index, item] of uploadDto.data.entries()) {
         try {
-          const semester = getSemester(item.startDate, item.endDate);
-          const yearCode = this.extractSchoolYear(item.startDate);
           const classType = item.classType.toUpperCase();
 
-          // Check duplicate timetable
-          const timetableKey = `${item.className}|${semester}|${yearCode}`;
-          if (existingTimetableSet.has(timetableKey)) {
+          // Check duplicate timetable (using className only since academicYear & semester are fixed from body)
+          if (existingTimetableSet.has(item.className)) {
             throw new Error(
-              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester} năm học này`,
+              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester} năm học ${academicYear.yearCode}`,
             );
           }
 
@@ -883,14 +888,6 @@ export class TimetableService {
             });
             coursesToInsert.push(course);
             courseMap.set(item.courseCode, course);
-          }
-
-          // Get or create academic year
-          let year = yearMap.get(yearCode);
-          if (!year) {
-            year = manager.create(AcademicYearEntity, { yearCode });
-            yearsToInsert.push(year);
-            yearMap.set(yearCode, year);
           }
 
           // Calculate coefficients
@@ -948,14 +945,14 @@ export class TimetableService {
             startDate: normalizeToPgDate(item.startDate),
             endDate: normalizeToPgDate(item.endDate),
             courseId: course.id,
-            academicYearId: year.id,
+            academicYearId: academicYear.id,
             facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
           });
 
           timetablesToInsert.push(timetable);
           validatedData.push({ index, item, timetable });
-          existingTimetableSet.add(timetableKey);
+          existingTimetableSet.add(item.className);
         } catch (error: any) {
           results.errors.push({
             row: index + 1,
@@ -965,18 +962,10 @@ export class TimetableService {
         }
       }
 
-      // PHASE 7: Batch insert courses and years first
+      // PHASE 7: Batch insert courses first
       if (coursesToInsert.length > 0) {
         const savedCourses = await manager.save(CourseEntity, coursesToInsert);
         savedCourses.forEach((c) => courseMap.set(c.courseCode, c));
-      }
-
-      if (yearsToInsert.length > 0) {
-        const savedYears = await manager.save(
-          AcademicYearEntity,
-          yearsToInsert,
-        );
-        savedYears.forEach((y) => yearMap.set(y.yearCode, y));
       }
 
       // PHASE 8: Prepare buildings and classrooms
@@ -1047,11 +1036,9 @@ export class TimetableService {
         });
       }
 
-      // PHASE 9: Update timetable IDs and prepare timeslots
+      // PHASE 9: Update timetable course IDs (academicYearId is already set from body)
       for (const { item, timetable } of validatedData) {
-        const yearCode = this.extractSchoolYear(item.startDate);
         timetable.courseId = courseMap.get(item.courseCode)!.id;
-        timetable.academicYearId = yearMap.get(yearCode)!.id;
       }
 
       // PHASE 10: Batch insert timetables
@@ -1125,9 +1112,9 @@ export class TimetableService {
         overTimeCoefficientConvention[educationLevels].officeHours;
     }
 
-    if (isWeekend && isOverTime) {
-      overtimeCoefficient *= overtimeCoefficient;
-    }
+    // if (isWeekend && isOverTime) {
+    //   overtimeCoefficient *= overtimeCoefficient;
+    // }
     return overtimeCoefficient;
   }
 
