@@ -243,7 +243,7 @@ export class AccountService {
       }
 
       // Xử lý password nếu có cập nhật
-      if (updateAccountDto.password) {
+      if (updateAccountDto.password && updateAccountDto.password.length > 0) {
         const isPasswordChanged = this.hashingService.compare(
           updateAccountDto.password,
           user.password,
