@@ -574,7 +574,7 @@ export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLe
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -646,7 +646,7 @@ export class ExpectedContractDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -719,7 +719,7 @@ export class ContractToApproveDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -1173,7 +1173,7 @@ export class QueryVisitingLecturerDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -1335,7 +1335,7 @@ export class QueryVisitingLecturerDeletedDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({

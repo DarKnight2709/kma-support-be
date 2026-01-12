@@ -12,8 +12,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class CreateCourseDto {
   @ApiProperty({
@@ -109,7 +109,7 @@ export class QueryCourseDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -185,7 +185,7 @@ export class QueryCourseDeletedDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({

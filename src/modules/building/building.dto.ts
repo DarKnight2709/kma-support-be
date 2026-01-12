@@ -57,7 +57,7 @@ export class QueryBuildingDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -108,7 +108,7 @@ export class QueryBuildingDeletedDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({

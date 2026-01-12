@@ -12,9 +12,9 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { EducationLevels } from '../../shared/enums/education-levels.enum';
 import { Tuitions } from '../../shared/enums/tuitions.enum';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateEducationalSystemDto {
   @ApiProperty({
@@ -108,7 +108,7 @@ export class QueryEducationalSystemDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -182,7 +182,7 @@ export class QueryEducationalSystemDeletedDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -246,7 +246,7 @@ export class QueryEducationalSystemOptionsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({

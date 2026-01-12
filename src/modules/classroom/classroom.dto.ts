@@ -74,7 +74,7 @@ export class QueryClassroomDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
@@ -133,7 +133,7 @@ export class QueryClassroomDeletedDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit?: number = 24;
 
   @ApiProperty({
