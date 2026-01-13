@@ -32,6 +32,7 @@ import {
   FindOptionsWhere,
   ILike,
   In,
+  IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
   Not,
@@ -1611,6 +1612,22 @@ export class StandardService {
         error: string;
       }>,
     };
+
+    // Kiểm tra xem các quy chuẩn đã có đầy đủ thông tin của giảng viên giảng dạy chưa
+    const standardsWithLecturerInfo = await this.standardRepository.exists({
+      where: [
+        {
+          firstLecturerId: IsNull(),
+          firstVisitingLecturerId: IsNull(),
+        },
+      ],
+    });
+
+    if (standardsWithLecturerInfo) {
+      throw new BadRequestException(
+        'Các quy chuẩn chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách quy chuẩn',
+      );
+    }
 
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));

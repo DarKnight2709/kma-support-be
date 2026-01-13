@@ -21,7 +21,14 @@ import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/Visitin
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
-import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
+import {
+  DataSource,
+  FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  Repository,
+} from 'typeorm';
 import {
   CreateProjectContractNumberDto,
   ExpectedProjectContractDto,
@@ -339,6 +346,22 @@ export class ProjectService {
         error: string;
       }>,
     };
+
+    // Kiểm tra xem các đồ án đã có đầy đủ thông tin của giảng viên giảng dạy chưa
+    const projectsWithLecturerInfo = await this.projectRepository.exists({
+      where: [
+        {
+          firstLecturerId: IsNull(),
+          firstVisitingLecturerId: IsNull(),
+        },
+      ],
+    });
+
+    if (projectsWithLecturerInfo) {
+      throw new BadRequestException(
+        'Các đồ án chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách đồ án',
+      );
+    }
 
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));
