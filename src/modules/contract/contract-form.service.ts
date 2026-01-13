@@ -519,7 +519,7 @@ export class ContractFormService {
           ? permission.scope
           : undefined,
       withContractNumber: true,
-      isVisitingLecturerApproved: true,
+      isVisitingLecturerApproved: isPreview === true ? undefined : true,
     });
 
     const builder = isPreview
