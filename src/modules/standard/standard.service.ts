@@ -1616,10 +1616,8 @@ export class StandardService {
     // Kiểm tra xem các quy chuẩn đã có đầy đủ thông tin của giảng viên giảng dạy chưa
     const standardsWithLecturerInfo = await this.standardRepository.exists({
       where: [
-        {
-          firstLecturerId: IsNull(),
-          firstVisitingLecturerId: IsNull(),
-        },
+        { firstLecturerId: IsNull() },
+        { firstVisitingLecturerId: IsNull() },
       ],
     });
 
