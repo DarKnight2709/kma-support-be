@@ -772,10 +772,11 @@ export class ContractService {
       academicYearId: string;
       educationalSystemId: string;
       semester: string;
+      isApproved: boolean;
+      notes?: string;
     }>;
   }) {
     const { items } = batchApproveDto;
-    const failedStandardIds = [];
     const results = await Promise.all(
       items.map(async (item) => {
         try {
@@ -805,8 +806,7 @@ export class ContractService {
                 id: item.visitingLecturerId,
                 name: lecturerData[0].fullName,
               },
-              reason: 'NO_STANDARD_FOUND',
-              failedStandardIds: failedStandardIds,
+              reason: 'Không tìm thấy quy chuẩn nào',
             };
           }
 
@@ -822,17 +822,16 @@ export class ContractService {
                 id: item.visitingLecturerId,
                 name: lecturerData[0].fullName,
               },
-              reason: 'NO_STANDARD_FOUND',
-              failedStandardIds: failedStandardIds,
+              reason: 'Không tìm thấy quy chuẩn nào',
             };
           }
           await this.dataSource.query(
             `
               UPDATE tbl_standards
-              SET office_approved = true, updated_at = NOW()
+              SET office_approved = $2, training_approved = $2, notes = $3, updated_at = NOW()
               WHERE id = ANY($1::uuid[])
             `,
-            [standardIds],
+            [standardIds, item.isApproved, item.notes],
           );
           return {
             success: true,
@@ -850,8 +849,7 @@ export class ContractService {
           return {
             success: false,
             visitingLecturerId: item.visitingLecturerId,
-            reason: 'PROCESSING_ERROR (check approved of training standards)',
-            failedStandardIds: failedStandardIds,
+            reason: 'Lỗi khi duyệt quy chuẩn',
           };
         }
       }),
@@ -866,8 +864,7 @@ export class ContractService {
       errorCount: errorItems.length,
       errors: errorItems.map((r) => ({
         visitingLecturer: r.visitingLecturer,
-        reason: (r as any).reason,
-        failedStandardIds: (r as any).failedStandardIds,
+        reason: r.reason,
       })),
     };
   }

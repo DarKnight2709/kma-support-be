@@ -333,9 +333,7 @@ export class VisitingLecturerService {
       // Lọc theo lecturerName từ Standard nếu có
       if (
         standardClassName &&
-        standardClassName.trim().toLowerCase() !== 'giảng viên mời' &&
-        !standardClassName.trim().toLowerCase().includes('giảng viên mời') &&
-        !standardClassName.trim().toLowerCase().includes('gvm')
+        !standardClassName.trim().toLowerCase().includes('giảng viên mời')
       ) {
         const ids =
           await this.findVisitingLecturerIdsByLecturerName(standardClassName);

@@ -429,6 +429,19 @@ export class ProjectService {
       }>,
     };
 
+    // Kiểm tra xem khoa đã duyệt toàn bộ chưa
+    const facultyApprovedAll = await this.projectRepository.exists({
+      where: {
+        facultyApproved: false,
+      },
+    });
+
+    if (facultyApprovedAll) {
+      throw new BadRequestException(
+        'Khoa chưa duyệt toàn bộ đồ án. Vui lòng kiểm tra lại danh sách đồ án',
+      );
+    }
+
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));
       const projects = await manager.find(ProjectEntity, {
@@ -622,27 +635,6 @@ export class ProjectService {
 
       return results;
     });
-  }
-
-  private async findOne(id: string): Promise<ProjectEntity> {
-    const project = await this.projectRepository.findOne({
-      where: { id },
-      relations: {
-        academicYear: true,
-        facultyDepartment: true,
-        firstLecturer: true,
-        secondLecturer: true,
-        firstVisitingLecturer: true,
-        secondVisitingLecturer: true,
-        educationalSystem: true,
-      },
-    });
-
-    if (!project) {
-      throw new NotFoundException('Không tìm thấy đồ án');
-    }
-
-    return project;
   }
 
   async update(
@@ -1005,7 +997,7 @@ export class ProjectService {
 
     return await this.dataSource.transaction(async (manager) => {
       // Lấy tất cả đồ án dự kiến theo filter
-      const whereConditions: any = {
+      const whereConditions: FindOptionsWhere<ProjectEntity> = {
         isPublished: false,
       };
 
@@ -1033,8 +1025,45 @@ export class ProjectService {
         return results;
       }
 
+      // Lấy tất cả đồ án chính thức của sinh viên đã tồn tại tránh duplicate
+      const existingProjects = await manager.find(ProjectEntity, {
+        where: projects.map((p) => ({
+          studentCode: p.studentCode,
+          academicYearId: p.academicYearId,
+          projectBatch: p.projectBatch,
+          isPublished: true,
+        })),
+      });
+
+      const existingProjectMap = new Map(
+        existingProjects.map((p) => [
+          p.studentCode + p.academicYearId + p.projectBatch,
+          p,
+        ]),
+      );
+
+      // Lọc đồ án chưa tồn tại
+      const projectsToPublish = projects.filter(
+        (p) =>
+          !existingProjectMap.has(
+            p.studentCode + p.academicYearId + p.projectBatch,
+          ),
+      );
+
+      // Lọc đồ án đã tồn tại nhưng chưa ban hành
+      const projectsToDelete = projects.filter((p) =>
+        existingProjectMap.has(
+          p.studentCode + p.academicYearId + p.projectBatch,
+        ),
+      );
+
+      // Xoá các đồ án dự kiến đã tồn tại
+      await manager.delete(ProjectEntity, {
+        id: In(projectsToDelete.map((p) => p.id)),
+      });
+
       // Kiểm tra xem có đồ án nào chưa có giảng viên hoặc chưa có khoa không
-      const projectsNeedParsing = projects.filter(
+      const projectsNeedParsing = projectsToPublish.filter(
         (p) =>
           !p.firstLecturerId &&
           !p.firstVisitingLecturerId &&
@@ -1042,7 +1071,7 @@ export class ProjectService {
           !p.secondVisitingLecturerId,
       );
 
-      const projectsNeedFaculty = projects.filter(
+      const projectsNeedFaculty = projectsToPublish.filter(
         (p) =>
           !p.facultyDepartmentId &&
           (p.firstLecturerId || p.firstVisitingLecturerId),
@@ -1057,10 +1086,18 @@ export class ProjectService {
       if (projectsNeedParsing.length > 0 || projectsNeedFaculty.length > 0) {
         [users, visitingLecturers] = await Promise.all([
           manager.find(UserEntity, {
-            select: ['id', 'fullName', 'facultyDepartmentId'],
+            select: {
+              id: true,
+              fullName: true,
+              facultyDepartmentId: true,
+            },
           }),
           manager.find(VisitingLecturerEntity, {
-            select: ['id', 'fullName', 'facultyDepartmentId'],
+            select: {
+              id: true,
+              fullName: true,
+              facultyDepartmentId: true,
+            },
           }),
         ]);
 
@@ -1075,7 +1112,7 @@ export class ProjectService {
       // Xử lý từng đồ án
       const projectsToUpdate: ProjectEntity[] = [];
 
-      for (const project of projects) {
+      for (const project of projectsToPublish) {
         try {
           // Parse giảng viên nếu chưa có
           if (
@@ -1250,6 +1287,8 @@ export class ProjectService {
         {
           ...filters,
           visitingLecturerId: filters.instructorId,
+          isApproved: true,
+          isPublished: true,
         },
       );
 
@@ -1922,124 +1961,111 @@ export class ProjectService {
     return results.filter((r: any) => r.educationalSystemId != null);
   }
 
-  private prefixFilterConditions(conditions: string, alias: string): string {
-    if (!conditions) return conditions;
-    // dùng replacement function để giữ tên cột và operator ( '=' hoặc 'IN' )
-    return conditions.replace(
-      /(\w+)\s*(=|IN)/g,
-      (_m, col, op) => `${alias}.${col} ${op}`,
-    );
-  }
-
   /**
-     * Batch approve visiting lecture contracts
-     * Sets office_approved = true for eligible standards
-     */
-    async batchApproveContracts(batchApproveDto: {
-      items: Array<{
-        visitingLecturerId: string;
-        academicYearId: string;
-        educationalSystemId: string;
-        projectBatch: number;
-      }>;
-    }) {
-      const { items } = batchApproveDto;
-      const failedProjectIds = [];
-      const results = await Promise.all(
-        items.map(async (item) => {
-          try {
-            // Create a new builder instance with filters matching QueryFilters interface
-            const newQueryBuilder = new VisitingLecturerQueryBuilder(
-              this.dataSource,
-              {
-                visitingLecturerId: item.visitingLecturerId,
-                academicYearId: item.academicYearId,
-                educationalSystemId: item.educationalSystemId,
-                projectBatch: item.projectBatch,
-              },
-            );
-  
-            const query = newQueryBuilder
-              .withMinOneProject()
-              .withProjects()
-              .withAllTrainingApprovedProjects()
-              .build();
-            const lecturerData = await query.getRawMany();
+   * Batch approve visiting lecture contracts
+   * Sets office_approved = true for eligible standards
+   */
+  async batchApproveContracts(batchApproveDto: {
+    items: Array<{
+      visitingLecturerId: string;
+      academicYearId: string;
+      educationalSystemId: string;
+      projectBatch: number;
+      isApproved: boolean;
+      notes?: string;
+    }>;
+  }) {
+    const { items } = batchApproveDto;
+    const results = await Promise.all(
+      items.map(async (item) => {
+        try {
+          // Create a new builder instance with filters matching QueryFilters interface
+          const newQueryBuilder = new VisitingLecturerQueryBuilder(
+            this.dataSource,
+            {
+              visitingLecturerId: item.visitingLecturerId,
+              academicYearId: item.academicYearId,
+              educationalSystemId: item.educationalSystemId,
+              projectBatch: item.projectBatch,
+            },
+          );
 
-            // Check if no data found
-            if (lecturerData.length === 0) {
-              return {
-                success: false,
-                visitingLecturer: {
-                  id: item.visitingLecturerId,
-                  name: lecturerData[0].fullName,
-                },
-                reason: 'NO_STANDARD_FOUND',
-                failedProjectIds: failedProjectIds,
-              };
-            }
-  
-            // If we have data, use the raw SQL methods to check faculty approval and update
-            const projects = [
-              ...(lecturerData[0].firstVisitingProjects || []),
-              ...(lecturerData[0].secondVisitingProjects || []),
-            ];
-            const projectIds = projects.map((s) => s.id);
-            if (projectIds.length === 0) {
-              return {
-                success: false,
-                visitingLecturer: {
-                  id: item.visitingLecturerId,
-                  name: lecturerData[0].fullName,
-                },
-                reason: 'NO_STANDARD_FOUND',
-                failedProjectIds: failedProjectIds,
-              };
-            }
-            await this.dataSource.query(
-              `
-               UPDATE tbl_projects
-               SET office_approved = true, updated_at = NOW()
-               WHERE id = ANY($1::uuid[])
-               `,
-              [projectIds],
-            );
+          const query = newQueryBuilder
+            .withMinOneProject()
+            .withProjects()
+            .withAllTrainingApprovedProjects()
+            .build();
+          const lecturerData = await query.getRawMany();
+
+          // Check if no data found
+          if (lecturerData.length === 0) {
             return {
-              success: true,
+              success: false,
               visitingLecturer: {
                 id: item.visitingLecturerId,
                 name: lecturerData[0].fullName,
               },
-              updatedRecords: projectIds.length,
-            };
-          } catch (error) {
-            this.logger.error(
-              `Error processing visitingLecturerId: ${item.visitingLecturerId}`,
-              error,
-            );
-            return {
-              success: false,
-              visitingLecturer: item.visitingLecturerId,
-              reason: 'PROCESSING_ERROR (check approved of training projects)',
-              failedProjectIds: failedProjectIds,
+              reason: 'Không tìm thấy đồ án nào',
             };
           }
-        }),
-      );
-      
-      // Aggregate results
-      const successItems = results.filter((r) => r.success);
-      const errorItems = results.filter((r) => !r.success);
-      // console.log(successItems);
-      return {
-        total: items.length,
-        successCount: successItems.length,
-        errorCount: errorItems.length,
-        errors: errorItems.map((r) => ({
-          visitingLecturer: r.visitingLecturer,
-          reason: (r as any).reason,
-          failedProjectIds: (r as any).failedProjectIds,
-        })),
-      };
-    }
+
+          // If we have data, use the raw SQL methods to check faculty approval and update
+          const projects = [
+            ...(lecturerData[0].firstVisitingProjects || []),
+            ...(lecturerData[0].secondVisitingProjects || []),
+          ];
+          const projectIds = projects.map((s) => s.id);
+          if (projectIds.length === 0) {
+            return {
+              success: false,
+              visitingLecturer: {
+                id: item.visitingLecturerId,
+                name: lecturerData[0].fullName,
+              },
+              reason: 'Không tìm thấy đồ án nào',
+            };
+          }
+          await this.dataSource.query(
+            `
+                UPDATE tbl_projects
+                SET office_approved = $2, training_approved = $2, notes = $3, updated_at = NOW()
+                WHERE id = ANY($1::uuid[])
+                `,
+            [projectIds, item.isApproved, item.notes],
+          );
+          return {
+            success: true,
+            visitingLecturer: {
+              id: item.visitingLecturerId,
+              name: lecturerData[0].fullName,
+            },
+            updatedRecords: projectIds.length,
+          };
+        } catch (error) {
+          this.logger.error(
+            `Error processing visitingLecturerId: ${item.visitingLecturerId}`,
+            error,
+          );
+          return {
+            success: false,
+            visitingLecturer: item.visitingLecturerId,
+            reason: 'Lỗi khi duyệt đồ án',
+          };
+        }
+      }),
+    );
+
+    // Aggregate results
+    const successItems = results.filter((r) => r.success);
+    const errorItems = results.filter((r) => !r.success);
+    return {
+      total: items.length,
+      successCount: successItems.length,
+      errorCount: errorItems.length,
+      errors: errorItems.map((r) => ({
+        visitingLecturer: r.visitingLecturer,
+        reason: r.reason,
+      })),
+    };
+  }
 }

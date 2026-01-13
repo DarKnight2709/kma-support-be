@@ -452,23 +452,6 @@ export class ProjectController {
     );
   }
 
-  @Post('published/batch-office-reject')
-  @ApiOperation({
-    summary: 'Văn phòng bỏ duyệt đào tạo hàng loạt đồ án chính thức',
-  })
-  @HttpCode(HttpStatus.OK)
-  async officeReject(
-    @Body() dto: BatchApprovalActionDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return await this.projectService.batchOfficeReject(
-      dto,
-      permission,
-      isAdmin,
-    );
-  }
-
   // ============ STATISTICS ENDPOINTS ============
 
   @Get('statistics/by-instructor')

@@ -12,8 +12,11 @@ export interface QueryFilters {
   educationalSystemId?: string;
   withContractNumber?: boolean;
   projectBatch?: number;
+  isPublished?: boolean;
+  isStandardPublished?: boolean;
   isMilitary?: boolean;
   isRetired?: boolean;
+  isApproved?: boolean;
 }
 
 export interface FilterResult {
@@ -256,6 +259,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -287,6 +292,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch || 1,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -334,6 +341,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -496,6 +505,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -643,6 +654,8 @@ export class VisitingLecturerQueryBuilder {
     const { filterConditions, whereParams } = this.getFilterWhereClause({
       academicYearId: this.filters.academicYearId,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -888,6 +901,8 @@ export class VisitingLecturerQueryBuilder {
     const { filterConditions, whereParams } = this.getFilterWhereClause({
       academicYearId: this.filters.academicYearId,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1091,6 +1106,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1458,6 +1475,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1799,6 +1818,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1864,6 +1885,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1919,6 +1942,7 @@ export class VisitingLecturerQueryBuilder {
 
     const { filterConditions, whereParams } = this.getFilterWhereClause({
       academicYearId: this.filters.academicYearId,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -1947,6 +1971,7 @@ export class VisitingLecturerQueryBuilder {
             FROM tbl_standards vs1
             LEFT JOIN tbl_settings settings_1 ON settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
             WHERE vs1.first_visiting_lecturer_id = visiting_lecturer.id
+            ${this.filters.isStandardPublished !== undefined ? `AND vs1.is_official_standard = ${this.filters.isStandardPublished}` : ''}
             ${this.prefixFilterConditions(filterConditionsString, 'vs1')}
           ), 0) +
           COALESCE((
@@ -1964,6 +1989,7 @@ export class VisitingLecturerQueryBuilder {
             FROM tbl_standards vs2
             LEFT JOIN tbl_settings settings_2 ON settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'
             WHERE vs2.second_visiting_lecturer_id = visiting_lecturer.id
+            ${this.filters.isStandardPublished !== undefined ? `AND vs2.is_official_standard = ${this.filters.isStandardPublished}` : ''}
             ${this.prefixFilterConditions(filterConditionsString, 'vs2')}
           ), 0) +
           COALESCE((
@@ -1979,6 +2005,7 @@ export class VisitingLecturerQueryBuilder {
             LEFT JOIN tbl_educational_systems es1 ON p1.educational_system_id = es1.id
             LEFT JOIN tbl_project_lecturer_hours plh ON plh.educational_system_id = es1.id
             WHERE p1.first_visiting_lecturer_id = visiting_lecturer.id
+            ${this.filters.isPublished !== undefined ? `AND p1.is_published = ${this.filters.isPublished}` : ''}
             ${this.prefixFilterConditions(filterConditionsString, 'p1')}
           ), 0) +
           COALESCE((
@@ -1987,6 +2014,7 @@ export class VisitingLecturerQueryBuilder {
             LEFT JOIN tbl_educational_systems es2 ON p2.educational_system_id = es2.id
             LEFT JOIN tbl_project_lecturer_hours plh2 ON plh2.educational_system_id = es2.id
             WHERE p2.second_visiting_lecturer_id = visiting_lecturer.id
+            ${this.filters.isPublished !== undefined ? `AND p2.is_published = ${this.filters.isPublished}` : ''}
             ${this.prefixFilterConditions(filterConditionsString, 'p2')}
           ), 0)
         , 2)
@@ -2019,6 +2047,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       educationalSystemId: this.filters.educationalSystemId,
       semester: this.filters.semester,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -2070,6 +2100,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       educationalSystemId: this.filters.educationalSystemId,
       projectBatch: this.filters.projectBatch,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -2111,6 +2143,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isStandardPublished: this.filters.isStandardPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -2149,6 +2183,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -2187,6 +2223,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       semester: this.filters.semester,
       educationalSystemId: this.filters.educationalSystemId,
+      isApproved: this.filters.isApproved,
+      isStandardPublished: this.filters.isStandardPublished,
     });
 
     const filterConditionsString =
@@ -2225,6 +2263,8 @@ export class VisitingLecturerQueryBuilder {
       academicYearId: this.filters.academicYearId,
       projectBatch: this.filters.projectBatch,
       educationalSystemId: this.filters.educationalSystemId,
+      isPublished: this.filters.isPublished,
+      isApproved: this.filters.isApproved,
     });
 
     const filterConditionsString =
@@ -2279,6 +2319,9 @@ export class VisitingLecturerQueryBuilder {
     projectBatch?: number;
     isMilitary?: boolean;
     isRetired?: boolean;
+    isPublished?: boolean;
+    isStandardPublished?: boolean;
+    isApproved?: boolean;
   }): FilterResult {
     const filterConditions: string[] = [];
     const whereParams: Record<string, any> = {};
@@ -2320,6 +2363,20 @@ export class VisitingLecturerQueryBuilder {
     if (filters?.isRetired !== undefined) {
       filterConditions.push(`is_retired = :isRetired`);
       whereParams.isRetired = filters.isRetired;
+    }
+    if (filters?.isPublished !== undefined) {
+      filterConditions.push(`is_published = :isPublished`);
+      whereParams.isPublished = filters.isPublished;
+    }
+
+    if (filters?.isStandardPublished !== undefined) {
+      filterConditions.push(`is_official_standard = :isStandardPublished`);
+      whereParams.isStandardPublished = filters.isStandardPublished;
+    }
+
+    if (filters?.isApproved !== undefined) {
+      filterConditions.push(`office_approved = :isApproved`);
+      whereParams.isApproved = filters.isApproved;
     }
 
     return {

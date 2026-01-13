@@ -263,24 +263,4 @@ export class StandardController {
       isAdmin,
     );
   }
-
-  @Post('official/batch-office-reject')
-  @ApiOperation({
-    summary: 'Văn phòng bỏ duyệt đào tạo hàng loạt quy chuẩn chính thức',
-    description:
-      'Bỏ duyệt tất cả quy chuẩn đã được đào tạo duyệt theo filter (năm học, kỳ học, khoa). ' +
-      'Nếu không truyền filter sẽ bỏ duyệt tất cả quy chuẩn đã được đào tạo duyệt.',
-  })
-  @HttpCode(HttpStatus.OK)
-  async officeReject(
-    @Body() dto: BatchApprovalActionDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return await this.standardService.batchOfficeReject(
-      dto,
-      permission,
-      isAdmin,
-    );
-  }
 }

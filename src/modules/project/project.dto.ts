@@ -967,6 +967,23 @@ export class BatchApproveItemDto {
   @Min(1)
   @IsNotEmpty()
   projectBatch!: number;
+
+  @ApiProperty({
+    description: 'Trạng thái duyệt',
+    example: true,
+  })
+  @IsBoolean()
+  @IsNotEmpty()
+  isApproved!: boolean;
+
+  @ApiProperty({
+    description: 'Ghi chú',
+    example: 'Đã duyệt',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class BatchApproveDto {

@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -307,6 +308,23 @@ export class BatchApproveItemDto {
   @IsNotEmpty()
   @IsEnum(KyHoc)
   semester!: KyHoc;
+
+  @ApiProperty({
+    description: 'Trạng thái duyệt',
+    example: true,
+  })
+  @IsBoolean()
+  @IsNotEmpty()
+  isApproved!: boolean;
+
+  @ApiProperty({
+    description: 'Ghi chú',
+    example: 'Đã duyệt',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class BatchApproveDto {
