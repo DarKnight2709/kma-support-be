@@ -34,6 +34,7 @@ import {
   PublishOfficialStandardsDto,
   StandardQueryDto,
   StandardUploadDto,
+  StandardUploadFormDto,
   UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
@@ -103,7 +104,23 @@ export class StandardController {
           type: 'string',
           format: 'binary',
         },
+        location: {
+          type: 'string',
+          enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
+          description: 'Địa điểm',
+        },
+        academicYearId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'ID năm học',
+        },
+        semester: {
+          type: 'string',
+          enum: ['Kỳ 1 đợt 1', 'Kỳ 1 đợt 2', 'Kỳ 2 đợt 1', 'Kỳ 2 đợt 2'],
+          description: 'Kỳ học',
+        },
       },
+      required: ['file', 'location'],
     },
   })
   @UseInterceptors(
@@ -126,11 +143,15 @@ export class StandardController {
       }),
     )
     file: Express.Multer.File,
+    @Body() uploadFormDto: StandardUploadFormDto,
   ) {
     // Parse Word file and convert to DTO
     const wordData = await this.wordParserService.parseWordFile(file.buffer);
     const uploadDto: StandardUploadDto = {
       data: wordData,
+      location: uploadFormDto.location,
+      academicYearId: uploadFormDto.academicYearId,
+      semester: uploadFormDto.semester,
     };
 
     return await this.standardService.uploadFromWord(uploadDto);

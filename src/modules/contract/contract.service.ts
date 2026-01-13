@@ -9,6 +9,7 @@ import {
   ContractNumberEntity,
   ContractNumberType,
 } from 'src/database/entities/contract-number.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -34,6 +35,8 @@ export class ContractService {
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -777,6 +780,19 @@ export class ContractService {
     }>;
   }) {
     const { items } = batchApproveDto;
+
+    // Kiểm tra xem đào tạo đã duyệt toàn bộ các quy chuẩn chưa
+    const trainingApprovedAll = await this.standardRepository.exists({
+      where: {
+        trainingApproved: false,
+      },
+    });
+    if (trainingApprovedAll) {
+      throw new BadRequestException(
+        'Đào tạo chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn',
+      );
+    }
+
     const results = await Promise.all(
       items.map(async (item) => {
         try {

@@ -17,6 +17,7 @@ export interface QueryFilters {
   isMilitary?: boolean;
   isRetired?: boolean;
   isApproved?: boolean;
+  isVisitingLecturerApproved?: boolean;
 }
 
 export interface FilterResult {
@@ -67,6 +68,10 @@ export class VisitingLecturerQueryBuilder {
         this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
       isRetired:
         this.filters.isRetired !== undefined ? this.filters.isRetired : false,
+      isVisitingLecturerApproved:
+        this.filters.isVisitingLecturerApproved !== undefined
+          ? this.filters.isVisitingLecturerApproved
+          : undefined,
     });
 
     if (filterConditions.length > 0) {
@@ -2312,6 +2317,7 @@ export class VisitingLecturerQueryBuilder {
    */
   private getFilterWhereClause(filters?: {
     academicYearId?: string;
+    isVisitingLecturerApproved?: boolean;
     semester?: KyHoc;
     educationalSystemId?: string;
     facultyDepartmentId?: string | string[];
@@ -2377,6 +2383,12 @@ export class VisitingLecturerQueryBuilder {
     if (filters?.isApproved !== undefined) {
       filterConditions.push(`office_approved = :isApproved`);
       whereParams.isApproved = filters.isApproved;
+    }
+
+    if (filters?.isVisitingLecturerApproved !== undefined) {
+      filterConditions.push(`academy_approved = :isVisitingLecturerApproved`);
+      whereParams.isVisitingLecturerApproved =
+        filters.isVisitingLecturerApproved;
     }
 
     return {

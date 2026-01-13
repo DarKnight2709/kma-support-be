@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import * as ExcelJS from 'exceljs';
+import { ProjectEntity } from 'src/database/entities/project.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import {
@@ -13,7 +16,7 @@ import {
   numberToVietnameseWords,
   sanitizeFilename,
 } from 'src/shared/utils/utils';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { ExportProjectAppendixDto } from '../project.dto';
 
 interface ProjectContractData {
@@ -83,11 +86,10 @@ interface LecturerData {
 @Injectable()
 export class ExportProjectAppendixService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
-  private readonly FILENAME_MAX_LENGTH = 50;
 
   // Column widths matching template: STT, Họ tên GV, Tên đồ án, Sinh viên thực hiện, Số tiết, Thời gian, Địa chỉ, Học vị, HS lương, Mức thanh toán, Thành tiền, Trừ thuế, Còn lại
   private readonly COLUMN_WIDTHS = [
-    5, 20, 35, 20, 10, 20, 35, 8, 8, 12, 15, 15, 15,
+    5, 20, 35, 20, 10, 25, 35, 8, 8, 12, 15, 15, 15,
   ];
   private readonly HEADERS = [
     'STT',
@@ -105,7 +107,11 @@ export class ExportProjectAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(ProjectEntity)
+    private readonly projectRepository: Repository<ProjectEntity>,
+  ) {}
 
   async exportProjectContract(
     dto: ExportProjectAppendixDto,
@@ -122,6 +128,20 @@ export class ExportProjectAppendixService {
       );
     }
 
+    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
+    const projectsApprovedAll = await this.projectRepository.exists({
+      where: {
+        academicYearId: dto.academicYearId,
+        projectBatch: dto.projectBatch,
+        officeApproved: false,
+      },
+    });
+    if (projectsApprovedAll) {
+      throw new BadRequestException(
+        'Không có phụ lục hợp đồng đồ án nào hoặc phụ lục hợp đồng đồ án chưa được duyệt toàn bộ.',
+      );
+    }
+
     try {
       const newQueryBuilder = new VisitingLecturerQueryBuilder(
         this.dataSource,
@@ -133,6 +153,7 @@ export class ExportProjectAppendixService {
               ? permission.scope
               : undefined,
           withContractNumber: true,
+          isVisitingLecturerApproved: true,
         },
       );
 
@@ -141,6 +162,8 @@ export class ExportProjectAppendixService {
         .withProjects()
         .withMinOneProject()
         .withTotalProjectHours()
+        .withAllOfficeApprovedProjects()
+        .withProjectStartEndDate()
         .build();
 
       const projectsData = await builder.getRawMany();
@@ -187,12 +210,19 @@ export class ExportProjectAppendixService {
   }
 
   private transformLecturerData(lecturer: any[]) {
-    const result = new Map<string, LecturerData[]>();
+    const result = new Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >();
     lecturer.forEach((item) => {
       const sheetName = item.fullName;
 
       if (!result.has(sheetName)) {
-        result.set(sheetName, []);
+        result.set(sheetName, {
+          data: [],
+          startDate: item.startDate,
+          endDate: item.endDate,
+        });
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
@@ -240,7 +270,7 @@ export class ExportProjectAppendixService {
           ), // Số thanh lý
         };
 
-        result.get(sheetName)!.push(lecturerData);
+        result.get(sheetName)!.data.push(lecturerData);
       });
     });
 
@@ -248,7 +278,10 @@ export class ExportProjectAppendixService {
   }
 
   private createWorkbook(
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportProjectAppendixDto,
   ): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
@@ -264,7 +297,10 @@ export class ExportProjectAppendixService {
 
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportProjectAppendixDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
@@ -276,26 +312,29 @@ export class ExportProjectAppendixService {
       dto,
       false,
     );
-    const allContracts = Array.from(lecturerGroups.values()).flat();
+    const allContracts = Array.from(lecturerGroups.values()).flatMap(
+      (contract) => contract.data,
+    );
     this.addTotalRow(summarySheet, lastRow + 1, allContracts);
   }
 
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportProjectAppendixDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
-      const [day, month, year] = contracts[0].startDate.split('/');
-
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts[0].contractNumber} ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Hợp đồng số: ${contracts.data[0].contractNumber || '                 '}/HĐ-ĐT ${formatDate(contracts.startDate, 'text')}`,
         },
         {
           suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts[0].liquidationNumber} ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts.data[0].liquidationNumber || '                 '}/HĐNT-ĐT ${formatDate(contracts.endDate, 'text')}`,
         },
       ];
       // Sheet name format: {tên} - {mã}
@@ -319,7 +358,7 @@ export class ExportProjectAppendixService {
 
   private setupIndividualLecturerSheet(
     sheet: ExcelJS.Worksheet,
-    contracts: LecturerData[],
+    contracts: { data: LecturerData[]; startDate: string; endDate: string },
     lecturerName: string,
     title: string,
     dto: ExportProjectAppendixDto,
@@ -329,8 +368,8 @@ export class ExportProjectAppendixService {
     const individualGroup = new Map([[lecturerName, contracts]]);
     const lastRow = this.addAllLecturerData(sheet, individualGroup, dto, true);
 
-    this.addTotalRow(sheet, lastRow + 1, contracts);
-    this.addNote(sheet, lastRow + 3, contracts);
+    this.addTotalRow(sheet, lastRow + 1, contracts.data);
+    this.addNote(sheet, lastRow + 3, contracts.data);
   }
 
   private sanitizeSheetName(name: string): string {
@@ -522,7 +561,10 @@ export class ExportProjectAppendixService {
 
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportProjectAppendixDto,
     isIndividualSheet: boolean,
   ): number {
@@ -531,7 +573,7 @@ export class ExportProjectAppendixService {
       let rowIndex = 1;
 
       lecturerGroups.forEach((contracts) => {
-        contracts.forEach((contract) => {
+        contracts.data.forEach((contract) => {
           this.addContractRow(worksheet, currentRow, contract, rowIndex++, dto);
           currentRow++;
         });
@@ -580,7 +622,7 @@ export class ExportProjectAppendixService {
 
   private styleDataRow(row: ExcelJS.Row): void {
     // Center alignment for specific columns
-    [1, 5, 8, 9, 10].forEach((col) => {
+    [1, 5, 6, 8, 9, 10].forEach((col) => {
       row.getCell(col).alignment = {
         horizontal: 'center',
         vertical: 'middle',

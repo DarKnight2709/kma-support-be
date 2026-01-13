@@ -61,6 +61,8 @@ export class TimetableService {
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
@@ -732,6 +734,29 @@ export class TimetableService {
         error: string;
       }>,
     };
+
+    // Kiểm tra xem quy chuẩn của kì học này đã được học viện duyệt hết chưa
+    const [standardsApproved, existingTimetables] = await Promise.all([
+      this.standardRepository.exists({
+        where: {
+          academicYearId: uploadDto.academicYearId,
+          semester: uploadDto.semester,
+          officeApproved: false,
+        },
+      }),
+      this.standardRepository.exists({
+        where: {
+          academicYearId: uploadDto.academicYearId,
+          semester: uploadDto.semester,
+        },
+      }),
+    ]);
+
+    if (!standardsApproved && existingTimetables) {
+      throw new BadRequestException(
+        `Thời khoá biểu ${uploadDto.semester} đã được chuyển sang quy chuẩn chính thức và đã được học viện duyệt toàn bộ nên không thể thêm thời khóa biểu mới vào kì học này`,
+      );
+    }
 
     await this.dataSource.transaction(async (manager) => {
       // PHASE 1: Collect all unique identifiers

@@ -21,6 +21,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class CreateStandardDto {
@@ -258,6 +259,26 @@ export class StandardQueryDto {
   limit: number = 20;
 }
 
+export class StandardUploadFormDto {
+  @ApiProperty({
+    description: 'Địa điểm',
+    enum: Location,
+    example: Location.ACADEMY,
+  })
+  @IsEnum(Location)
+  location!: Location;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  @IsNotEmpty()
+  semester!: KyHoc;
+}
+
 // DTO cho upload Word quy chuẩn
 export class StandardUploadDataDto {
   @ApiPropertyOptional({ description: 'Mã học phần' })
@@ -359,6 +380,24 @@ export class StandardUploadDto {
   @ValidateNested({ each: true })
   @Type(() => StandardUploadDataDto)
   data!: StandardUploadDataDto[];
+
+  @ApiProperty({
+    description: 'Địa điểm',
+    enum: Location,
+    example: Location.ACADEMY,
+  })
+  @IsEnum(Location)
+  location!: Location;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsEnum(KyHoc)
+  @IsNotEmpty()
+  semester!: KyHoc;
 }
 
 export class PublishOfficialStandardsDto {

@@ -750,10 +750,29 @@ export function normalizeToPgDate(input: string | Date | number): Date {
   throw new BadRequestException(`Invalid date format: ${input}`);
 }
 
-export function formatDate(date: Date | null | undefined): string {
+export type DateFormatStyle = 'numeric' | 'text';
+
+export function formatDate(
+  date: Date | string | null | undefined,
+  style: DateFormatStyle = 'numeric',
+): string {
   if (!date) return '';
+
   try {
-    const dateObj = new Date(date);
+    const dateObj =
+      typeof date === 'string' ? normalizeToPgDate(date) : new Date(date);
+
+    if (isNaN(dateObj.getTime())) return '';
+
+    const day = dateObj.getDate().toString().padStart(2, '0');
+    const month = (dateObj.getMonth() + 1).toString().padStart(2, '0');
+    const year = dateObj.getFullYear();
+
+    if (style === 'text') {
+      return `ngày ${day} tháng ${month} năm ${year}`;
+    }
+
+    // numeric (dd/MM/yyyy)
     return dateObj.toLocaleDateString('vi-VN', {
       day: '2-digit',
       month: '2-digit',

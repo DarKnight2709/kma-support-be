@@ -12,6 +12,7 @@ import * as ExcelJS from 'exceljs';
 import { Client } from 'minio';
 import PizZip from 'pizzip';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { ProjectEntity } from 'src/database/entities/project.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
@@ -46,6 +47,8 @@ export class ProjectContractFormService {
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     private readonly dataSource: DataSource,
+    @InjectRepository(ProjectEntity)
+    private readonly projectRepository: Repository<ProjectEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.bucketNameTemp =
@@ -64,6 +67,20 @@ export class ProjectContractFormService {
     ) {
       throw new ForbiddenException(
         'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
+    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
+    const projectsApprovedAll = await this.projectRepository.exists({
+      where: {
+        academicYearId: filters.academicYearId,
+        projectBatch: filters.projectBatch,
+        officeApproved: false,
+      },
+    });
+    if (projectsApprovedAll) {
+      throw new BadRequestException(
+        'Không có hợp đồng đồ án nào hoặc hợp đồng đồ án chưa được duyệt toàn bộ.',
       );
     }
 
@@ -277,6 +294,7 @@ export class ProjectContractFormService {
           ? permission.scope
           : undefined,
       withContractNumber: true,
+      isVisitingLecturerApproved: true,
     });
 
     const builder = isPreview
@@ -336,6 +354,11 @@ export class ProjectContractFormService {
             contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
           }
 
+          const startDateString = formatDate(contractData.startDate, 'text');
+          const endDateString = formatDate(contractData.endDate, 'text');
+          const startDateNumeric = formatDate(contractData.startDate);
+          const endDateNumeric = formatDate(contractData.endDate);
+
           // --- Tính toán ---
           const totalMoney = eduSystem.totalMoney || 0;
           const taxAmount = totalMoney > 2000000 ? totalMoney * 0.1 : 0;
@@ -344,7 +367,10 @@ export class ProjectContractFormService {
 
           const templateData = {
             Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
-            Ngày_bắt_đầu: formatDate(contractData.startDate),
+            Ngày_bắt_đầu: startDateNumeric,
+            Ngày_bắt_đầu_text: startDateString,
+            Ngày_kết_thúc: endDateNumeric,
+            Ngày_kết_thúc_text: endDateString,
             Số_hợp_đồng: formatContractNumber(
               eduSystem.firstCharacter,
               eduSystem.contractNumber,
@@ -371,7 +397,7 @@ export class ProjectContractFormService {
               : '0.00',
             Điện_thoại: contractData.phone || '',
             Email: contractData.email || '',
-            Thời_gian_thực_hiện: `${formatDate(contractData.startDate)} - ${formatDate(contractData.endDate)}`,
+            Thời_gian_thực_hiện: `${startDateNumeric} - ${endDateNumeric}`,
             Số_tiết: eduSystem.totalStandardHours
               ? Number(eduSystem.totalStandardHours).toFixed(2)
               : '0.00',
@@ -381,7 +407,6 @@ export class ProjectContractFormService {
             Tiền_thuế_Text: formatMoney(taxAmount),
             Tiền_thực_nhận_Text: formatMoney(netAmount),
             Bằng_chữ_của_thực_nhận: numberToVietnameseWords(netAmount),
-            Ngày_kết_thúc: formatDate(contractData.endDate),
             Số_thanh_lý: formatContractNumber(
               eduSystem.firstCharacter,
               eduSystem.liquidationNumber,

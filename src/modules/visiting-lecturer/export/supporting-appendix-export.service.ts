@@ -11,6 +11,7 @@ import { Client } from 'minio';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
@@ -38,6 +39,8 @@ export class SupportingAppendixExportService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
     private readonly dataSource: DataSource,
@@ -66,6 +69,20 @@ export class SupportingAppendixExportService {
       );
     }
 
+    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
+    const standardsApprovedAll = await this.standardRepository.exists({
+      where: {
+        academicYearId: queryDto.academicYearId,
+        semester: queryDto.semester,
+        officeApproved: false,
+      },
+    });
+    if (standardsApprovedAll) {
+      throw new BadRequestException(
+        'Không có phụ lục minh chứng giảng viên mời nào hoặc phụ lục minh chứng giảng viên mời chưa được duyệt toàn bộ.',
+      );
+    }
+
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
       ...queryDto,
       facultyDepartmentId: queryDto.facultyDepartmentId
@@ -73,11 +90,13 @@ export class SupportingAppendixExportService {
         : !isAdmin
           ? permission.scope
           : undefined,
+      isVisitingLecturerApproved: true,
     });
 
     const builder = newQueryBuilder
       .withMinOneStandard()
       .withProfileFile()
+      .withAllOfficeApprovedStandards()
       .build();
 
     const lecturers = await builder.getRawMany();

@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import * as ExcelJS from 'exceljs';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import {
@@ -13,7 +16,7 @@ import {
   numberToVietnameseWords,
   sanitizeFilename,
 } from 'src/shared/utils/utils';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
 interface LecturerData {
@@ -40,7 +43,7 @@ export class ExportVisitingLecturerAppendixService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
 
   private readonly COLUMN_WIDTHS = [
-    5, 20, 25, 20, 10, 20, 8, 35, 8, 8, 10, 15, 15, 15,
+    5, 20, 25, 20, 10, 25, 12, 35, 8, 8, 10, 15, 15, 15,
   ];
   private readonly HEADERS = [
     'STT',
@@ -59,7 +62,11 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
+  ) {}
 
   async exportVisitingLecturerContract(
     dto: ExportVisitingLecturerAppendixDto,
@@ -76,6 +83,20 @@ export class ExportVisitingLecturerAppendixService {
       );
     }
 
+    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
+    const standardsApprovedAll = await this.standardRepository.exists({
+      where: {
+        academicYearId: dto.academicYearId,
+        semester: dto.semester,
+        officeApproved: false,
+      },
+    });
+    if (standardsApprovedAll) {
+      throw new BadRequestException(
+        'Không có phụ lục hợp đồng giảng viên mời nào hoặc phụ lục hợp đồng giảng viên mời chưa được duyệt toàn bộ.',
+      );
+    }
+
     try {
       const newQueryBuilder = new VisitingLecturerQueryBuilder(
         this.dataSource,
@@ -87,6 +108,7 @@ export class ExportVisitingLecturerAppendixService {
               ? permission.scope
               : undefined,
           withContractNumber: true,
+          isVisitingLecturerApproved: true,
         },
       );
 
@@ -95,6 +117,8 @@ export class ExportVisitingLecturerAppendixService {
         .withStandards()
         .withMinOneStandard()
         .withTotalStandardHours()
+        .withAllOfficeApprovedStandards()
+        .withStartEndDate()
         .build();
 
       const res = await builder.getRawMany();
@@ -145,12 +169,19 @@ export class ExportVisitingLecturerAppendixService {
   }
 
   private transformLecturerData(lecturer: any[]) {
-    const result = new Map<string, LecturerData[]>();
+    const result = new Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >();
     lecturer.forEach((item) => {
       const sheetName = item.fullName;
 
       if (!result.has(sheetName)) {
-        result.set(sheetName, []);
+        result.set(sheetName, {
+          data: [],
+          startDate: item.startDate,
+          endDate: item.endDate,
+        });
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
@@ -198,7 +229,7 @@ export class ExportVisitingLecturerAppendixService {
           ), // Số thanh lý
         };
 
-        result.get(sheetName)!.push(lecturerData);
+        result.get(sheetName)!.data.push(lecturerData);
       });
     });
 
@@ -206,7 +237,10 @@ export class ExportVisitingLecturerAppendixService {
   }
 
   private createWorkbook(
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportVisitingLecturerAppendixDto,
   ): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
@@ -222,7 +256,10 @@ export class ExportVisitingLecturerAppendixService {
 
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
@@ -234,29 +271,29 @@ export class ExportVisitingLecturerAppendixService {
       dto,
       false,
     );
-    const allContracts = Array.from(lecturerGroups.values()).flat();
+    const allContracts = Array.from(lecturerGroups.values()).flatMap(
+      (contract) => contract.data,
+    );
     this.addTotalRow(summarySheet, lastRow + 1, allContracts);
   }
 
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
-      const startDate = new Date(contracts[0].startDate);
-      const day = String(startDate.getDate()).padStart(2, '0');
-      const month = String(startDate.getMonth() + 1).padStart(2, '0');
-      const year = String(startDate.getFullYear());
-
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts[0].contractNumber}/HĐ-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Hợp đồng số: ${contracts.data[0].contractNumber || '                 '} /HĐ-ĐT ${formatDate(contracts.startDate, 'text')}`,
         },
         {
           suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts[0].liquidationNumber}/HĐNT-ĐT ngày ${day || ''} tháng ${month || ''} năm ${year || ''}`,
+          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts.data[0].liquidationNumber || '                 '}/HĐNT-ĐT ${formatDate(contracts.endDate, 'text')}`,
         },
       ];
       const sanitizedName = this.sanitizeSheetName(lecturerName);
@@ -276,7 +313,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private setupIndividualLecturerSheet(
     sheet: ExcelJS.Worksheet,
-    contracts: LecturerData[],
+    contracts: { data: LecturerData[]; startDate: string; endDate: string },
     lecturerName: string,
     title: string,
     dto: ExportVisitingLecturerAppendixDto,
@@ -286,8 +323,8 @@ export class ExportVisitingLecturerAppendixService {
     const individualGroup = new Map([[lecturerName, contracts]]);
     const lastRow = this.addAllLecturerData(sheet, individualGroup, dto, true);
 
-    this.addTotalRow(sheet, lastRow + 1, contracts);
-    this.addNote(sheet, lastRow + 3, contracts);
+    this.addTotalRow(sheet, lastRow + 1, contracts.data);
+    this.addNote(sheet, lastRow + 3, contracts.data);
   }
 
   private setupSummaryHeader(worksheet: ExcelJS.Worksheet): void {
@@ -425,7 +462,10 @@ export class ExportVisitingLecturerAppendixService {
 
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
-    lecturerGroups: Map<string, LecturerData[]>,
+    lecturerGroups: Map<
+      string,
+      { data: LecturerData[]; startDate: string; endDate: string }
+    >,
     dto: ExportVisitingLecturerAppendixDto,
     isIndividualSheet: boolean,
   ): number {
@@ -434,7 +474,7 @@ export class ExportVisitingLecturerAppendixService {
       let rowIndex = 1;
 
       lecturerGroups.forEach((contracts) => {
-        contracts.forEach((contract) => {
+        contracts.data.forEach((contract) => {
           this.addContractRow(worksheet, currentRow, contract, rowIndex++, dto);
           currentRow++;
         });
@@ -484,7 +524,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private styleDataRow(row: ExcelJS.Row): void {
     // Center alignment for specific columns
-    [1, 5, 7, 9, 10].forEach((col) => {
+    [1, 5, 6, 7, 9, 10].forEach((col) => {
       row.getCell(col).alignment = {
         horizontal: 'center',
         vertical: 'middle',

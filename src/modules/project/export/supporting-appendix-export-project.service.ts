@@ -11,6 +11,7 @@ import { Client } from 'minio';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { ProjectEntity } from 'src/database/entities/project.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -43,6 +44,8 @@ export class SupportingAppendixExportProjectService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    @InjectRepository(ProjectEntity)
+    private readonly projectRepository: Repository<ProjectEntity>,
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
     private readonly dataSource: DataSource,
@@ -71,6 +74,20 @@ export class SupportingAppendixExportProjectService {
       );
     }
 
+    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
+    const projectsApprovedAll = await this.projectRepository.exists({
+      where: {
+        academicYearId: queryDto.academicYearId,
+        projectBatch: queryDto.projectBatch,
+        officeApproved: false,
+      },
+    });
+    if (projectsApprovedAll) {
+      throw new BadRequestException(
+        'Không có phụ lục minh chứng đồ án nào hoặc phụ lục minh chứng đồ án chưa được duyệt toàn bộ.',
+      );
+    }
+
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
       ...queryDto,
       facultyDepartmentId: queryDto.facultyDepartmentId
@@ -78,11 +95,13 @@ export class SupportingAppendixExportProjectService {
         : !isAdmin
           ? permission.scope
           : undefined,
+      isVisitingLecturerApproved: true,
     });
 
     const builder = newQueryBuilder
       .withMinOneProject()
       .withProfileFile()
+      .withAllOfficeApprovedProjects()
       .build();
 
     // 1. Lấy danh sách giảng viên có profileFile với filter theo Projects

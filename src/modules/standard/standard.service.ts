@@ -16,12 +16,12 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import {
   assignLecturers,
   calculateCrowdClassCoefficientWithConvention,
   extractEducationalSystem,
-  getSemester,
   isLecturerAllowed,
   normalizeLecturerName,
   parseAllowedLecturers,
@@ -502,6 +502,12 @@ export class StandardService {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
 
+    if (standard.officeApproved) {
+      throw new BadRequestException(
+        'Không thể cập nhật quy chuẩn đã được duyệt',
+      );
+    }
+
     const {
       courseId,
       academicYearId,
@@ -804,6 +810,12 @@ export class StandardService {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
 
+    if (standard.officeApproved) {
+      throw new BadRequestException(
+        'Không thể cập nhật quy chuẩn đã được duyệt',
+      );
+    }
+
     // Kiểm tra xem có phải quy chuẩn chính thức không
     if (!standard.isOfficialStandard) {
       throw new ConflictException(
@@ -1087,19 +1099,51 @@ export class StandardService {
       }>,
     };
 
+    // Kiểm tra xem quy chuẩn của kì học này đã được học viện duyệt hết chưa
+    const standardsApproved = await this.standardRepository.exists({
+      where: {
+        academicYearId: uploadDto.academicYearId,
+        semester: uploadDto.semester,
+        officeApproved: false,
+      },
+    });
+
+    const existingStandards = await this.standardRepository.exists({
+      where: {
+        academicYearId: uploadDto.academicYearId,
+        semester: uploadDto.semester,
+      },
+    });
+
+    if (!standardsApproved && existingStandards) {
+      throw new BadRequestException(
+        `Quy chuẩn ${uploadDto.semester} đã được chuyển sang quy chuẩn chính thức và đã được học viện duyệt toàn bộ nên không thể thêm quy chuẩn mới vào kì học này`,
+      );
+    }
+
     await this.dataSource.transaction(async (manager) => {
-      // Pre-load all needed data to minimize queries
+      // PHASE 1: Collect all unique identifiers
       const courseCodeSet = new Set<string>();
       const courseNameSet = new Set<string>();
-      const yearIdSet = new Set<string>();
+      const classNameSet = new Set<string>();
+
+      // Get academic year from uploadDto
+      const academicYear = await this.academicYearRepository.findOne({
+        where: { id: uploadDto.academicYearId },
+      });
+
+      if (!academicYear) {
+        throw new NotFoundException('Năm học không tồn tại');
+      }
+
+      const semester = uploadDto.semester;
 
       for (const item of uploadDto.data) {
         if (item.courseCode) {
           courseCodeSet.add(item.courseCode);
         }
-        if (item.academicYearId) {
-          yearIdSet.add(item.academicYearId);
-        }
+        classNameSet.add(item.className);
+
         // Extract course name for pre-loading
         const courseName = item.className
           .replace(/(-\d+-\d+.*|\(.*)$/, '')
@@ -1107,30 +1151,44 @@ export class StandardService {
         courseNameSet.add(courseName);
       }
 
-      // Batch load existing courses and academic years
-      const [existingCoursesByCodes, existingCoursesByNames, existingYears] =
-        await Promise.all([
-          courseCodeSet.size > 0
-            ? manager.find(CourseEntity, {
-                where: { courseCode: In(Array.from(courseCodeSet)) },
-              })
-            : Promise.resolve([]),
-          courseNameSet.size > 0
-            ? manager.find(CourseEntity, {
-                where: { courseName: In(Array.from(courseNameSet)) },
-                order: { createdAt: 'ASC' },
-              })
-            : Promise.resolve([]),
-          yearIdSet.size > 0
-            ? manager.find(AcademicYearEntity, {
-                where: { yearCode: In(Array.from(yearIdSet)) },
-              })
-            : Promise.resolve([]),
-        ]);
+      // PHASE 2: Batch load ALL needed data in parallel
+      const [
+        allEducationalSystems,
+        allFacultyDepartments,
+        crowdClassCoefficientConvention,
+        existingCoursesByCodes,
+        existingCoursesByNames,
+        existingStandards,
+      ] = await Promise.all([
+        manager.find(EducationalSystemEntity),
+        manager.find(FacultyDepartmentEntity),
+        this.settingsHelperService.getCrowdedClassCoefficient(),
+        courseCodeSet.size > 0
+          ? manager.find(CourseEntity, {
+              where: { courseCode: In(Array.from(courseCodeSet)) },
+            })
+          : Promise.resolve([]),
+        courseNameSet.size > 0
+          ? manager.find(CourseEntity, {
+              where: { courseName: In(Array.from(courseNameSet)) },
+              order: { createdAt: 'ASC' },
+            })
+          : Promise.resolve([]),
+        // Query existing standards for the same academicYear & semester
+        manager.find(StandardEntity, {
+          where: {
+            className: In(Array.from(classNameSet)),
+            semester,
+            academicYearId: academicYear.id,
+          },
+        }),
+      ]);
 
+      // PHASE 3: Build lookup maps
       const courseByCodeMap = new Map(
         existingCoursesByCodes.map((c) => [c.courseCode, c]),
       );
+
       // Create a map for courses by name+semester+credits
       const courseByNameMap = new Map<string, CourseEntity[]>();
       existingCoursesByNames.forEach((c) => {
@@ -1140,28 +1198,7 @@ export class StandardService {
         }
         courseByNameMap.get(key)!.push(c);
       });
-      const yearMap = new Map(existingYears.map((y) => [y.yearCode, y]));
 
-      // Load crowd class coefficient convention once (used for all rows)
-      const crowdClassCoefficientConvention =
-        await this.settingsHelperService.getCrowdedClassCoefficient();
-
-      // Prepare entities to batch insert
-      const coursesToInsert: CourseEntity[] = [];
-      const yearsToInsert: AcademicYearEntity[] = [];
-      const standardsToProcess: Array<{
-        index: number;
-        data: StandardUploadDataDto;
-        dto: CreateStandardDto;
-      }> = [];
-
-      // Pre-load educational systems, faculty departments và settings một lần (không load trong loop)
-      const [allEducationalSystems, allFacultyDepartments] = await Promise.all([
-        manager.find(EducationalSystemEntity),
-        manager.find(FacultyDepartmentEntity),
-      ]);
-
-      // Tạo map để tra cứu nhanh theo code
       const educationalSystemMap = new Map<string, EducationalSystemEntity>();
       allEducationalSystems.forEach((sys) => {
         sys.code.forEach((code) => {
@@ -1169,17 +1206,41 @@ export class StandardService {
         });
       });
 
-      // Process each row
+      // Build existing standard set using className only (since academicYear & semester are fixed)
+      const existingStandardSet = new Set(
+        existingStandards.map((s) => s.className),
+      );
+
+      // PHASE 4: Prepare branch department lookup
+      let branchDepartmentId: string | undefined;
+      if (uploadDto.location === Location.BRANCH) {
+        const branchDepartment = allFacultyDepartments.find(
+          (fd) => fd.symbol?.toUpperCase() === 'P',
+        );
+        if (!branchDepartment) {
+          throw new Error(
+            'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
+          );
+        }
+        branchDepartmentId = branchDepartment.id;
+      }
+
+      // PHASE 5: Prepare entities for batch insert
+      const coursesToInsert: CourseEntity[] = [];
+      const standardsToProcess: Array<{
+        index: number;
+        data: StandardUploadDataDto;
+        dto: CreateStandardDto;
+      }> = [];
+
+      // PHASE 6: Process and validate all data
       for (const [index, item] of uploadDto.data.entries()) {
         try {
-          // Parse semester from item.semester string or calculate from dates
-          let semester: KyHoc;
-          if (item.semester) {
-            semester = this.parseSemesterString(item.semester);
-          } else if (item.startDate && item.endDate) {
-            semester = getSemester(item.startDate, item.endDate);
-          } else {
-            throw new Error('Thiếu thông tin kỳ học');
+          // Check duplicate standard (using className only since academicYear & semester are fixed from body)
+          if (existingStandardSet.has(item.className)) {
+            throw new Error(
+              `Quy chuẩn đã tồn tại cho lớp "${item.className}" trong kì học ${semester} năm học ${academicYear.yearCode}`,
+            );
           }
 
           // lấy education system
@@ -1189,7 +1250,6 @@ export class StandardService {
           );
 
           let courseId: string | undefined;
-          let academicYearId: string | undefined;
 
           // Extract course name from className
           const courseName = item.className
@@ -1206,13 +1266,16 @@ export class StandardService {
             course = coursesByName[0]; // Take the first one
           }
 
-          // Lấy facultyDepartmentId từ department
-          let facultyDepartment: FacultyDepartmentEntity | undefined;
-          if (item.department) {
+          // Determine faculty department
+          let facultyDepartmentId: string | undefined;
+          if (uploadDto.location === Location.BRANCH) {
+            facultyDepartmentId = branchDepartmentId;
+          } else if (item.department) {
             // Tìm khoa theo code hoặc name
-            facultyDepartment = allFacultyDepartments.find(
+            const facultyDepartment = allFacultyDepartments.find(
               (fd) => fd.code?.toUpperCase() === item.department!.toUpperCase(),
             );
+            facultyDepartmentId = facultyDepartment?.id || undefined;
           }
 
           // If not found by name and courseCode is provided, try by courseCode
@@ -1225,7 +1288,7 @@ export class StandardService {
                 courseName,
                 credits: item.credits || 0,
                 semester,
-                facultyDepartmentId: facultyDepartment?.id || undefined,
+                facultyDepartmentId,
               });
               coursesToInsert.push(course);
               courseByCodeMap.set(item.courseCode, course);
@@ -1240,19 +1303,6 @@ export class StandardService {
           // Set courseId if course is found
           if (course) {
             courseId = course.id;
-          }
-
-          // Handle academic year - only if academicYearId is provided
-          if (item.academicYearId) {
-            let year = yearMap.get(item.academicYearId);
-            if (!year) {
-              year = manager.create(AcademicYearEntity, {
-                yearCode: item.academicYearId,
-              });
-              yearsToInsert.push(year);
-              yearMap.set(item.academicYearId, year);
-            }
-            academicYearId = year.id;
           }
 
           // Calculate crowdClassCoefficient and standardHours
@@ -1297,12 +1347,13 @@ export class StandardService {
             startDate: item.startDate,
             endDate: item.endDate,
             courseId,
-            academicYearId,
-            facultyDepartmentId: facultyDepartment?.id || undefined,
+            academicYearId: academicYear.id,
+            facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
           };
 
           standardsToProcess.push({ index, data: item, dto: createDto });
+          existingStandardSet.add(item.className);
         } catch (error: any) {
           results.errors.push({
             row: index + 1,
@@ -1312,7 +1363,7 @@ export class StandardService {
         }
       }
 
-      // Batch insert new courses and years
+      // PHASE 7: Batch insert new courses
       if (coursesToInsert.length > 0) {
         const savedCourses = await manager.save(CourseEntity, coursesToInsert);
         savedCourses.forEach((c) => {
@@ -1327,72 +1378,19 @@ export class StandardService {
         });
       }
 
-      if (yearsToInsert.length > 0) {
-        const savedYears = await manager.save(
-          AcademicYearEntity,
-          yearsToInsert,
-        );
-        savedYears.forEach((y) => yearMap.set(y.yearCode, y));
-      }
-
-      // Update academicYearId first for all items
+      // PHASE 8: Update course IDs (academicYearId is already set from body)
       for (const { data, dto } of standardsToProcess) {
-        if (data.academicYearId && yearMap.has(data.academicYearId)) {
-          dto.academicYearId = yearMap.get(data.academicYearId)!.id;
+        if (data.courseCode) {
+          const course = courseByCodeMap.get(data.courseCode);
+          if (course) {
+            dto.courseId = course.id;
+          }
         }
       }
 
-      // Batch check for existing standards to avoid duplicates
-      const existingStandardsMap = new Map<string, StandardEntity>();
-
-      if (standardsToProcess.length > 0) {
-        const standardsToCheck = standardsToProcess.map((item) => ({
-          className: item.dto.className,
-          semester: item.dto.semester,
-          academicYearId: item.dto.academicYearId,
-        }));
-
-        // Build query to check all at once
-        const existingStandards = await manager
-          .createQueryBuilder(StandardEntity, 'standard')
-          .where(
-            standardsToCheck
-              .map(
-                (_, i) =>
-                  `(standard.className = :className${i} AND standard.semester = :semester${i} AND standard.academicYearId ${standardsToCheck[i].academicYearId ? `= :academicYearId${i}` : 'IS NULL'})`,
-              )
-              .join(' OR '),
-            standardsToCheck.reduce(
-              (params, item, i) => ({
-                ...params,
-                [`className${i}`]: item.className,
-                [`semester${i}`]: item.semester,
-                ...(item.academicYearId
-                  ? { [`academicYearId${i}`]: item.academicYearId }
-                  : {}),
-              }),
-              {},
-            ),
-          )
-          .getMany();
-
-        // Map existing standards for quick lookup
-        existingStandards.forEach((standard) => {
-          const key = `${standard.className}|${standard.semester}|${standard.academicYearId || 'null'}`;
-          existingStandardsMap.set(key, standard);
-        });
-      }
-
-      // Create standards (skip if exists)
+      // PHASE 9: Create standards (skip if exists)
       for (const { index, data, dto } of standardsToProcess) {
         try {
-          // Check if already exists
-          const existingKey = `${dto.className}|${dto.semester}|${dto.academicYearId || 'null'}`;
-          if (existingStandardsMap.has(existingKey)) {
-            results.skipped++;
-            continue; // Skip this record
-          }
-
           await this.createWithManager(dto, manager);
           results.success++;
         } catch (error: any) {
@@ -1464,6 +1462,30 @@ export class StandardService {
         error: string;
       }>,
     };
+
+    // Kiểm tra xem các quy chuẩn cần chuyển sang chính thức đã được điền đầy đủ thông tin về khoa, ngày bắt đầu ngày kết thúc chưa (chỉ cần 1 trong 3 trường này không được điền đầy đủ thì không được chuyển sang chính thức)
+    const standardsWithMissingInfo = await this.standardRepository.exists({
+      where: [
+        {
+          isOfficialStandard: false,
+          facultyDepartmentId: IsNull(),
+        },
+        {
+          isOfficialStandard: false,
+          startDate: IsNull(),
+        },
+        {
+          isOfficialStandard: false,
+          endDate: IsNull(),
+        },
+      ],
+    });
+
+    if (standardsWithMissingInfo) {
+      throw new BadRequestException(
+        'Các quy chuẩn chưa được điền đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc. Vui lòng kiểm tra lại danh sách quy chuẩn',
+      );
+    }
 
     return await this.dataSource.transaction(async (manager) => {
       // Lấy tất cả quy chuẩn dự kiến theo filter

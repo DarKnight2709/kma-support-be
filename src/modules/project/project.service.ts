@@ -550,114 +550,6 @@ export class ProjectService {
     });
   }
 
-  // Văn phòng có thể bỏ duyệt đồ án khi đào tạo đã duyệt trước đó
-  async batchOfficeReject(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        projectId: string;
-        studentName: string;
-        error: string;
-      }>,
-    };
-
-    return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
-      const projects = await manager.find(ProjectEntity, {
-        where: {
-          id: In(Array.from(ids)),
-          isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          officeApproved: false,
-        },
-        select: {
-          id: true,
-          isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          officeApproved: true,
-          studentName: true,
-          facultyDepartmentId: true,
-          notes: true,
-        },
-      });
-
-      if (projects.length === 0) {
-        throw new NotFoundException(
-          'Không tìm thấy đồ án nào hoặc đồ án chưa được đào tạo duyệt trước đó',
-        );
-      }
-
-      if (projects.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách đồ án không hợp lệ. Chỉ có thể bỏ duyệt khi đào tạo đã duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
-        );
-      }
-
-      const projectsToUpdate: ProjectEntity[] = [];
-      for (const project of projects) {
-        const projectDto = dto.data.find((s) => s.id === project.id);
-        if (
-          projectDto?.trainingApproved === false &&
-          projectDto?.officeApproved === true
-        ) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error:
-              'Không thể bỏ duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
-          });
-          continue;
-        }
-        if (
-          !isAdmin &&
-          project.facultyDepartmentId &&
-          !permission.scope.includes(project.facultyDepartmentId)
-        ) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: 'Không có quyền truy cập đồ án này',
-          });
-          continue;
-        }
-        try {
-          project.facultyApproved = true;
-          project.trainingApproved = false;
-          project.officeApproved = false;
-          project.notes = projectDto?.notes || project.notes;
-          projectsToUpdate.push(project);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: error.message,
-          });
-        }
-      }
-
-      if (projectsToUpdate.length > 0) {
-        await manager.save(ProjectEntity, projectsToUpdate);
-      }
-
-      return results;
-    });
-  }
-
   async update(
     id: string,
     updateProjectDto: UpdateProjectDto,
@@ -670,6 +562,10 @@ export class ProjectService {
       throw new NotFoundException(
         'Không tìm thấy đồ án hoặc đồ án đã được ban hành',
       );
+    }
+
+    if (project.officeApproved) {
+      throw new BadRequestException('Không thể cập nhật đồ án đã được duyệt');
     }
 
     // Validate relationships if IDs are provided
@@ -1016,6 +912,20 @@ export class ProjectService {
       }>,
     };
 
+    // Kiểm tra xem đã đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc chưa
+    const projectsWithMissingInfo = await this.projectRepository.exists({
+      where: [
+        { facultyDepartmentId: IsNull() },
+        { startDate: IsNull() },
+        { endDate: IsNull() },
+      ],
+    });
+    if (projectsWithMissingInfo) {
+      throw new BadRequestException(
+        'Các đồ án chưa đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc. Vui lòng kiểm tra lại danh sách đồ án',
+      );
+    }
+
     return await this.dataSource.transaction(async (manager) => {
       // Lấy tất cả đồ án dự kiến theo filter
       const whereConditions: FindOptionsWhere<ProjectEntity> = {
@@ -1318,6 +1228,7 @@ export class ProjectService {
         .withMinOneProject()
         .withTotalProjectHours()
         .withTotalStandardHoursInYear()
+        .withAllOfficeApprovedProjects()
         .build();
 
       const [paginatedResults, totalLecturers] = await Promise.all([
@@ -1930,56 +1841,83 @@ export class ProjectService {
       tuitions: string;
     }>
   > {
-    // Build query to get distinct combinations of lecturer and educational system
-    let query = `
-      SELECT DISTINCT
-        lecturer.id as "lecturerId",
-        lecturer.code as "lecturerCode",
-        lecturer.full_name as "lecturerName",
-        lecturer.faculty_department_id as "facultyDepartmentId",
-        fd.code as "facultyDepartmentCode",
-        fd.name as "facultyDepartmentName",
-        COALESCE(firstProjects.educational_system_id, secondProjects.educational_system_id) as "educationalSystemId",
-        COALESCE(firstEduSys.education_levels, secondEduSys.education_levels) as "educationLevels",
-        COALESCE(firstEduSys.tuitions, secondEduSys.tuitions) as "tuitions"
-      FROM tbl_visiting_lecturers lecturer
-      LEFT JOIN tbl_faculty_departments fd ON fd.id = lecturer.faculty_department_id
-      LEFT JOIN tbl_projects firstProjects ON firstProjects.first_visiting_lecturer_id = lecturer.id
-        AND firstProjects.academic_year_id = $1
-        AND firstProjects.project_batch = $2
-        AND firstProjects.is_published = true
-        AND firstProjects.is_first_visiting_lecturer = true
-      LEFT JOIN tbl_educational_systems firstEduSys ON firstEduSys.id = firstProjects.educational_system_id
-      LEFT JOIN tbl_projects secondProjects ON secondProjects.second_visiting_lecturer_id = lecturer.id
-        AND secondProjects.academic_year_id = $1
-        AND secondProjects.project_batch = $2
-        AND secondProjects.is_published = true
-        AND secondProjects.is_second_visiting_lecturer = true
-      LEFT JOIN tbl_educational_systems secondEduSys ON secondEduSys.id = secondProjects.educational_system_id
-      WHERE (firstProjects.id IS NOT NULL OR secondProjects.id IS NOT NULL)
-    `;
+    // Use VisitingLecturerQueryBuilder to get lecturer-educational system combinations
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, {
+      academicYearId,
+      projectBatch,
+      facultyDepartmentId: facultyDepartmentIds,
+      isPublished: true,
+    });
 
-    const params: any[] = [academicYearId, projectBatch];
-    let paramIndex = 3;
+    // Add filters to get only lecturers with at least one project
+    builder
+      .withMinOneProject()
+      .withProjectsGroupByEducationalSystem()
+      .withAllOfficeApprovedProjects();
 
-    if (educationalSystemIds && educationalSystemIds.length > 0) {
-      query += ` AND (firstProjects.educational_system_id = ANY($${paramIndex}::uuid[]) OR secondProjects.educational_system_id = ANY($${paramIndex}::uuid[]))`;
-      params.push(educationalSystemIds);
-      paramIndex++;
+    const queryBuilder = builder.build();
+    const results = await queryBuilder.getRawMany();
+
+    // Transform results to flat combination format
+    const combinations: Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }> = [];
+
+    for (const result of results) {
+      // Parse educationalSystems if it's a string, otherwise use as is
+      const educationalSystems =
+        typeof result.educationalSystems === 'string'
+          ? JSON.parse(result.educationalSystems || '[]')
+          : result.educationalSystems || [];
+
+      // Filter by educationalSystemIds if provided
+      const filteredEducationalSystems =
+        educationalSystemIds && educationalSystemIds.length > 0
+          ? educationalSystems.filter((es: any) =>
+              educationalSystemIds.includes(es.educationalSystemId),
+            )
+          : educationalSystems;
+
+      // Parse facultyDepartment if it's a string, otherwise use as is
+      const facultyDepartment =
+        typeof result.facultyDepartment === 'string'
+          ? JSON.parse(result.facultyDepartment || '{}')
+          : result.facultyDepartment || {};
+
+      // Create combination for each educational system
+      for (const eduSystem of filteredEducationalSystems) {
+        if (eduSystem.educationalSystemId) {
+          combinations.push({
+            lecturerId: result.id,
+            lecturerCode: result.code,
+            lecturerName: result.fullName,
+            educationalSystemId: eduSystem.educationalSystemId,
+            facultyDepartmentId: result.facultyDepartmentId,
+            facultyDepartmentCode: facultyDepartment.code || '',
+            facultyDepartmentName: facultyDepartment.name || '',
+            educationLevels: eduSystem.educationLevels,
+            tuitions: eduSystem.tuitions,
+          });
+        }
+      }
     }
 
-    if (facultyDepartmentIds && facultyDepartmentIds.length > 0) {
-      query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
-      params.push(facultyDepartmentIds);
-      paramIndex++;
-    }
+    // Sort by lecturer code and educational system ID
+    combinations.sort((a, b) => {
+      const codeCompare = a.lecturerCode.localeCompare(b.lecturerCode);
+      if (codeCompare !== 0) return codeCompare;
+      return a.educationalSystemId.localeCompare(b.educationalSystemId);
+    });
 
-    query += ` ORDER BY lecturer.code ASC, "educationalSystemId" ASC`;
-
-    const results = await this.visitingLecturerRepository.query(query, params);
-
-    // Filter out null educational system IDs
-    return results.filter((r: any) => r.educationalSystemId != null);
+    return combinations;
   }
 
   /**

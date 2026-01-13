@@ -1021,6 +1021,7 @@ export class VisitingLecturerService {
         .withTotalStandardHoursInYear()
         .withMinOneStandard()
         .withTotalStandardHours()
+        .withAllOfficeApprovedStandards()
         .build();
 
       const [totalLecturers, paginatedResults] = await Promise.all([

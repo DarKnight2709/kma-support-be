@@ -18,6 +18,7 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -60,10 +61,8 @@ export class ContractFormService {
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     private readonly httpService: HttpService,
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
-    @InjectRepository(LectureInvitationMoneyEntity)
-    private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
     private readonly dataSource: DataSource,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
@@ -182,6 +181,20 @@ export class ContractFormService {
     ) {
       throw new ForbiddenException(
         'Bạn không có quyền thực hiện hành động này',
+      );
+    }
+
+    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
+    const standardsApprovedAll = await this.standardRepository.exists({
+      where: {
+        academicYearId: filters.academicYearId,
+        semester: filters.semester,
+        officeApproved: false,
+      },
+    });
+    if (standardsApprovedAll) {
+      throw new BadRequestException(
+        'Không có hợp đồng nào hoặc hợp đồng chưa được duyệt toàn bộ.',
       );
     }
 
@@ -506,6 +519,7 @@ export class ContractFormService {
           ? permission.scope
           : undefined,
       withContractNumber: true,
+      isVisitingLecturerApproved: true,
     });
 
     const builder = isPreview
@@ -565,6 +579,12 @@ export class ContractFormService {
             contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
           }
 
+          // Date string
+          const startDateString = formatDate(contractData.startDate, 'text');
+          const endDateString = formatDate(contractData.endDate, 'text');
+          const startDateNumeric = formatDate(contractData.startDate);
+          const endDateNumeric = formatDate(contractData.endDate);
+
           // --- Tính toán ---
           const totalMoney = eduSystem.totalMoney || 0;
           const taxAmount = totalMoney > 2000000 ? totalMoney * 0.1 : 0;
@@ -573,7 +593,10 @@ export class ContractFormService {
 
           const templateData = {
             Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
-            Ngày_bắt_đầu: formatDate(contractData.startDate),
+            Ngày_bắt_đầu: startDateNumeric,
+            Ngày_bắt_đầu_text: startDateString,
+            Ngày_kết_thúc: endDateNumeric,
+            Ngày_kết_thúc_text: endDateString,
             Số_hợp_đồng: formatContractNumber(
               eduSystem.firstCharacter,
               eduSystem.contractNumber,
@@ -600,7 +623,7 @@ export class ContractFormService {
               : '0.00',
             Điện_thoại: contractData.phone || '',
             Email: contractData.email || '',
-            Thời_gian_thực_hiện: `${formatDate(contractData.startDate)} - ${formatDate(contractData.endDate)}`,
+            Thời_gian_thực_hiện: `${startDateNumeric} - ${endDateNumeric}`,
             Số_tiết: eduSystem.totalStandardHours
               ? Number(eduSystem.totalStandardHours).toFixed(2)
               : '0.00',
@@ -610,7 +633,6 @@ export class ContractFormService {
             Tiền_thuế_Text: formatMoney(taxAmount),
             Tiền_thực_nhận_Text: formatMoney(netAmount),
             Bằng_chữ_của_thực_nhận: numberToVietnameseWords(netAmount),
-            Ngày_kết_thúc: formatDate(contractData.endDate),
             Số_thanh_lý: formatContractNumber(
               eduSystem.firstCharacter,
               eduSystem.liquidationNumber,
