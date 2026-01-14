@@ -1228,7 +1228,6 @@ export class ProjectService {
         .withMinOneProject()
         .withTotalProjectHours()
         .withTotalStandardHoursInYear()
-        .withAllOfficeApprovedProjects()
         .build();
 
       const [paginatedResults, totalLecturers] = await Promise.all([
