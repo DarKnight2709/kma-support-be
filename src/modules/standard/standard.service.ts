@@ -1478,12 +1478,16 @@ export class StandardService {
           isOfficialStandard: false,
           endDate: IsNull(),
         },
+        {
+          isOfficialStandard: false,
+          standardHours: LessThanOrEqual(0),
+        },
       ],
     });
 
     if (standardsWithMissingInfo) {
       throw new BadRequestException(
-        'Các quy chuẩn chưa được điền đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc. Vui lòng kiểm tra lại danh sách quy chuẩn',
+        'Các quy chuẩn chưa được điền đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc, hoặc có lớp có số tiết quy chuẩn bằng 0. Vui lòng kiểm tra lại danh sách quy chuẩn.',
       );
     }
 
