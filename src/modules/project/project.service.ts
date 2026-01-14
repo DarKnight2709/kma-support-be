@@ -350,8 +350,14 @@ export class ProjectService {
     // Kiểm tra xem các đồ án đã có đầy đủ thông tin của giảng viên giảng dạy chưa
     const projectsWithLecturerInfo = await this.projectRepository.exists({
       where: [
-        { firstLecturerId: IsNull() },
-        { firstVisitingLecturerId: IsNull() },
+        {
+          firstLecturerId: IsNull(),
+          facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
+        },
+        {
+          firstVisitingLecturerId: IsNull(),
+          facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
+        },
       ],
     });
 
@@ -1218,7 +1224,6 @@ export class ProjectService {
         {
           ...filters,
           visitingLecturerId: filters.instructorId,
-          isApproved: true,
           isPublished: true,
         },
       );
