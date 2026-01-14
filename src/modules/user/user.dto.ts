@@ -30,6 +30,16 @@ export class CreateUserDto {
   fullName: string;
 
   @ApiProperty({
+    description: 'Mã nhân viên trong học viện',
+    example: 'HV001',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  academyCode?: string;
+
+  @ApiProperty({
     description: 'Tên đăng nhập',
     example: 'nguyenvana',
   })
@@ -342,6 +352,16 @@ export class UpdateUserDto {
   @IsString()
   @IsNotEmpty()
   fullName?: string;
+
+  @ApiProperty({
+    description: 'Mã nhân viên trong học viện',
+    example: 'HV001',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  academyCode?: string;
 
   @ApiProperty({
     description: 'Mật khẩu',

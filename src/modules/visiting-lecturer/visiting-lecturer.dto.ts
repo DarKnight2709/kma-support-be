@@ -45,6 +45,16 @@ export class CreateVisitingLecturerDto {
   fullName: string;
 
   @ApiProperty({
+    description: 'Mã nhân viên trong học viện',
+    example: 'HV001',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  academyCode?: string;
+
+  @ApiProperty({
     description: 'Giới tính',
     enum: Gender,
     example: Gender.MALE,
@@ -825,6 +835,16 @@ export class UpdateVisitingLecturerDto {
   @IsString()
   @IsNotEmpty()
   fullName?: string;
+
+  @ApiProperty({
+    description: 'Mã nhân viên trong học viện',
+    example: 'HV001',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  academyCode?: string;
 
   @ApiProperty({
     description: 'Giới tính',

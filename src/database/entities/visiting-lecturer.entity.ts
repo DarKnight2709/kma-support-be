@@ -35,6 +35,14 @@ export class VisitingLecturerEntity extends AuditableEntity {
   code!: string;
 
   @Column({
+    name: 'academy_code',
+    length: 50,
+    comment: 'Mã nhân viên trong học viện',
+    default: '',
+  })
+  academyCode: string;
+
+  @Column({
     name: 'gender',
     type: 'enum',
     enum: Gender,

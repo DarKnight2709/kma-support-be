@@ -13,7 +13,6 @@ import {
 } from 'src/database/entities/contract-number.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
-import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
@@ -64,8 +63,6 @@ export class ProjectService {
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
-    @InjectRepository(LectureInvitationMoneyEntity)
-    private readonly lectureInvitationMoneyRepository: Repository<LectureInvitationMoneyEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -104,6 +101,50 @@ export class ProjectService {
           facultyDepartmentId: filters.facultyDepartmentId || undefined,
           isPublished:
             filters.isPublished !== undefined ? filters.isPublished : false,
+        },
+        {
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+          firstLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+          secondLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+          firstVisitingLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished:
+            filters.isPublished !== undefined ? filters.isPublished : false,
+          secondVisitingLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
         },
       ].filter((condition) => {
         if (!filters.search) {
@@ -177,7 +218,18 @@ export class ProjectService {
       skip,
       take: limit,
       order: {
-        studentCode: 'ASC',
+        firstLecturer: {
+          fullName: 'ASC',
+        },
+        secondLecturer: {
+          fullName: 'ASC',
+        },
+        firstVisitingLecturer: {
+          fullName: 'ASC',
+        },
+        secondVisitingLecturer: {
+          fullName: 'ASC',
+        },
       },
     });
 
@@ -240,6 +292,30 @@ export class ProjectService {
           ...whereConditions,
           topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
         },
+        {
+          ...whereConditions,
+          firstLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          ...whereConditions,
+          secondLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          ...whereConditions,
+          firstVisitingLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
+        {
+          ...whereConditions,
+          secondVisitingLecturer: {
+            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
+          },
+        },
       ].filter((condition) => {
         if (!filters.search) {
           const { studentName, studentCode, topicName, ...rest } = condition;
@@ -312,7 +388,18 @@ export class ProjectService {
       skip,
       take: limit,
       order: {
-        studentCode: 'ASC',
+        firstLecturer: {
+          fullName: 'ASC',
+        },
+        secondLecturer: {
+          fullName: 'ASC',
+        },
+        firstVisitingLecturer: {
+          fullName: 'ASC',
+        },
+        secondVisitingLecturer: {
+          fullName: 'ASC',
+        },
       },
     });
 
@@ -349,16 +436,11 @@ export class ProjectService {
 
     // Kiểm tra xem các đồ án đã có đầy đủ thông tin của giảng viên giảng dạy chưa
     const projectsWithLecturerInfo = await this.projectRepository.exists({
-      where: [
-        {
-          firstLecturerId: IsNull(),
-          facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
-        },
-        {
-          firstVisitingLecturerId: IsNull(),
-          facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
-        },
-      ],
+      where: {
+        firstVisitingLecturerId: IsNull(),
+        firstLecturerId: IsNull(),
+        facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
+      },
     });
 
     if (projectsWithLecturerInfo) {

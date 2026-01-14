@@ -37,6 +37,14 @@ export class UserEntity extends AuditableEntity {
   })
   code!: string;
 
+  @Column({
+    name: 'academy_code',
+    length: 50,
+    comment: 'Mã nhân viên trong học viện',
+    default: '',
+  })
+  academyCode: string;
+
   @Exclude()
   @ApiHideProperty()
   @Column({ type: 'varchar', comment: 'Mật khẩu' })

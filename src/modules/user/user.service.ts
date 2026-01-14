@@ -214,6 +214,7 @@ export class UserService {
           'user.id',
           'user.fullName',
           'user.code',
+          'user.academyCode',
           'user.email',
           'user.phone',
           'user.createdAt',
