@@ -184,6 +184,10 @@ export class ClassroomService {
 
       Object.assign(classroom, updateClassroomDto);
 
+      if (!updateClassroomDto.description) {
+        classroom.description = '';
+      }
+
       const updatedClassroom = await this.classroomRepository.save(classroom);
 
       return updatedClassroom;
@@ -252,7 +256,13 @@ export class ClassroomService {
       const queryDate = new Date(date);
       const dayOfWeek = queryDate.getDay(); // Chủ nhật = 0, thứ 2 = 1
 
+      // Parse timeSlot để lấy tiết bắt đầu và kết thúc (format: "X->Y")
+      const timeSlotParts = timeSlot.split('->');
+      const queryStartSlot = parseInt(timeSlotParts[0], 10);
+      const queryEndSlot = parseInt(timeSlotParts[1], 10);
+
       // Tìm các timeslot đang được sử dụng trong ngày và ca đó
+      // Kiểm tra overlap: queryStart <= existingEnd AND queryEnd >= existingStart
       const timeSlotQuery = this.timeSlotRepository
         .createQueryBuilder('timeslot')
         .leftJoinAndSelect('timeslot.classroom', 'classroom')
@@ -262,15 +272,28 @@ export class ClassroomService {
         })
         .andWhere('timeslot.dayOfWeek = :dayOfWeek', {
           dayOfWeek: dayOfWeek + 1,
-        });
-
-      // Bắt buộc lọc theo ca học cụ thể
-      timeSlotQuery.andWhere('timeslot.timeSlot = :timeSlot', { timeSlot });
+        })
+        // Lọc các timeslot có overlap với khoảng thời gian query
+        // Sử dụng SPLIT_PART để parse timeSlot format "X->Y" và kiểm tra overlap
+        .andWhere(
+          `CAST(SPLIT_PART(timeslot.timeSlot, '->', 1) AS INTEGER) <= :queryEndSlot 
+            AND CAST(SPLIT_PART(timeslot.timeSlot, '->', 2) AS INTEGER) >= :queryStartSlot`,
+          { queryStartSlot, queryEndSlot },
+        );
 
       const occupiedTimeSlots = await timeSlotQuery.getMany();
 
       // Map thông tin phòng đang được sử dụng
-      const occupiedClassroomMap = new Map<string, any>();
+      const occupiedClassroomMap = new Map<
+        string,
+        {
+          timeSlot: string;
+          startDate: Date;
+          endDate: Date;
+          dayOfWeek: number;
+          timetableId: string;
+        }[]
+      >();
       occupiedTimeSlots.forEach((slot) => {
         if (!occupiedClassroomMap.has(slot.classroomId)) {
           occupiedClassroomMap.set(slot.classroomId, []);
@@ -296,7 +319,7 @@ export class ClassroomService {
             type: classroom.type,
             description: classroom.description,
             isOccupied: !!isOccupied,
-            occupancyDetails: isOccupied ? occupancyInfo[0] : undefined, // Lấy thông tin đầu tiên nếu có nhiều
+            occupancyDetails: isOccupied ? occupancyInfo : undefined,
           };
         });
 

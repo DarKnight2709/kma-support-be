@@ -190,6 +190,19 @@ export class QueryClassroomAvailabilityDto {
   timeSlot: string;
 }
 
+export class OccupancyDetailsDto {
+  @ApiProperty({ description: 'Tiết học' })
+  timeSlot: string;
+  @ApiProperty({ description: 'Ngày bắt đầu' })
+  startDate: Date;
+  @ApiProperty({ description: 'Ngày kết thúc' })
+  endDate: Date;
+  @ApiProperty({ description: 'Thứ trong tuần' })
+  dayOfWeek: number;
+  @ApiProperty({ description: 'ID thời khóa biểu' })
+  timetableId: string;
+}
+
 // Response DTOs
 export class ClassroomAvailabilityResponseDto {
   @ApiProperty({ description: 'ID phòng học' })
@@ -213,13 +226,8 @@ export class ClassroomAvailabilityResponseDto {
     description: 'Thông tin chi tiết nếu phòng đang được sử dụng',
     required: false,
   })
-  occupancyDetails?: {
-    timeSlot: string;
-    startDate: Date;
-    endDate: Date;
-    dayOfWeek: number;
-    timetableId: string;
-  };
+  @Type(() => OccupancyDetailsDto)
+  occupancyDetails?: OccupancyDetailsDto[];
 }
 
 export class BuildingClassroomAvailabilityResponseDto {

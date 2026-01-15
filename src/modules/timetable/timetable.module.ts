@@ -4,16 +4,16 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { SettingsModule } from '../settings/settings.module';
 import { ExcelParserService } from './excel-parser.service';
 import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
-import { SettingsModule } from '../settings/settings.module';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 
 @Module({
   imports: [
@@ -27,7 +27,7 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
       FacultyDepartmentEntity,
       UserEntity,
       StandardEntity,
-      EducationalSystemEntity
+      EducationalSystemEntity,
     ]),
     SettingsModule,
   ],
