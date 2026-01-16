@@ -433,12 +433,15 @@ export class ProjectService {
         error: string;
       }>,
     };
+    const ids = new Set(dto.data.map((s) => s.id));
 
     // Kiểm tra xem các đồ án đã có đầy đủ thông tin của giảng viên giảng dạy chưa
     const projectsWithLecturerInfo = await this.projectRepository.exists({
       where: {
+        id: In(Array.from(ids)),
         firstVisitingLecturerId: IsNull(),
         firstLecturerId: IsNull(),
+        isPublished: true,
         facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
       },
     });
@@ -450,7 +453,6 @@ export class ProjectService {
     }
 
     return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const projects = await manager.find(ProjectEntity, {
         where: {
           id: In(Array.from(ids)),
@@ -538,10 +540,13 @@ export class ProjectService {
       }>,
     };
 
+    const ids = new Set(dto.data.map((s) => s.id));
+
     // Kiểm tra xem khoa đã duyệt toàn bộ chưa
     const facultyApprovedAll = await this.projectRepository.exists({
       where: {
         facultyApproved: false,
+        isPublished: true,
       },
     });
 
@@ -552,7 +557,6 @@ export class ProjectService {
     }
 
     return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const projects = await manager.find(ProjectEntity, {
         where: {
           id: In(Array.from(ids)),

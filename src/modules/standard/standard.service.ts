@@ -1639,23 +1639,29 @@ export class StandardService {
       }>,
     };
 
-    // Kiểm tra xem các quy chuẩn đã có đầy đủ thông tin của giảng viên giảng dạy chưa
-    const standardsWithLecturerInfo = await this.standardRepository.exists({
-      where: {
-        firstLecturerId: IsNull(),
-        firstVisitingLecturerId: IsNull(),
-        facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
-      },
-    });
+    const ids = new Set(dto.data.map((s) => s.id));
 
-    if (standardsWithLecturerInfo) {
+    // Kiểm tra xem các quy chuẩn đã có đầy đủ thông tin của giảng viên giảng dạy chưa
+    const standardsWithLecturerInfo = await this.standardRepository
+      .createQueryBuilder('s')
+      .where('s.firstLecturerId IS NULL')
+      .andWhere('s.firstVisitingLecturerId IS NULL')
+      .andWhere('s.facultyDepartmentId = :facultyDepartmentId', {
+        facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
+      })
+      .andWhere('s.isOfficialStandard = :isOfficialStandard', {
+        isOfficialStandard: true,
+      })
+      .andWhere('s.id = ANY(:ids)', { ids: Array.from(ids) })
+      .getMany();
+
+    if (standardsWithLecturerInfo.length > 0) {
       throw new BadRequestException(
         'Các quy chuẩn chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách quy chuẩn',
       );
     }
 
     return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const standards = await manager.find(StandardEntity, {
         where: {
           id: In(Array.from(ids)),
@@ -1747,6 +1753,7 @@ export class StandardService {
     const facultyApprovedAll = await this.standardRepository.exists({
       where: {
         facultyApproved: false,
+        isOfficialStandard: true,
       },
     });
 

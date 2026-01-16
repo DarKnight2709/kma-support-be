@@ -69,20 +69,6 @@ export class SupportingAppendixExportService {
       );
     }
 
-    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
-    const standardsApprovedAll = await this.standardRepository.exists({
-      where: {
-        academicYearId: queryDto.academicYearId,
-        semester: queryDto.semester,
-        officeApproved: false,
-      },
-    });
-    if (standardsApprovedAll) {
-      throw new BadRequestException(
-        'Không có phụ lục minh chứng giảng viên mời nào hoặc phụ lục minh chứng giảng viên mời chưa được duyệt toàn bộ.',
-      );
-    }
-
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
       ...queryDto,
       facultyDepartmentId: queryDto.facultyDepartmentId

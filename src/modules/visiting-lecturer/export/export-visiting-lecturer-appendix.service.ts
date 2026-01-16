@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -80,20 +79,6 @@ export class ExportVisitingLecturerAppendixService {
     ) {
       throw new ForbiddenException(
         'Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này',
-      );
-    }
-
-    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
-    const standardsApprovedAll = await this.standardRepository.exists({
-      where: {
-        academicYearId: dto.academicYearId,
-        semester: dto.semester,
-        officeApproved: false,
-      },
-    });
-    if (standardsApprovedAll) {
-      throw new BadRequestException(
-        'Không có phụ lục hợp đồng giảng viên mời nào hoặc phụ lục hợp đồng giảng viên mời chưa được duyệt toàn bộ.',
       );
     }
 

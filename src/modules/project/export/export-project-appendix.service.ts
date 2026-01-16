@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -125,20 +124,6 @@ export class ExportProjectAppendixService {
     ) {
       throw new ForbiddenException(
         'Bạn không có quyền xuất phụ lục hợp đồng đồ án ở khoa này',
-      );
-    }
-
-    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
-    const projectsApprovedAll = await this.projectRepository.exists({
-      where: {
-        academicYearId: dto.academicYearId,
-        projectBatch: dto.projectBatch,
-        officeApproved: false,
-      },
-    });
-    if (projectsApprovedAll) {
-      throw new BadRequestException(
-        'Không có phụ lục hợp đồng đồ án nào hoặc phụ lục hợp đồng đồ án chưa được duyệt toàn bộ.',
       );
     }
 

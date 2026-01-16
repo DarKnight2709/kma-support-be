@@ -723,9 +723,6 @@ export class VisitingLecturerService {
 
       const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
       for (const visitingLecturer of visitingLecturers) {
-        const visitingLecturerDto = dto.data.find(
-          (s) => s.id === visitingLecturer.id,
-        );
         if (
           !isAdmin &&
           !permission.scope.includes(visitingLecturer.facultyDepartmentId)

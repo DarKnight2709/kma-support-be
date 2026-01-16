@@ -74,20 +74,6 @@ export class SupportingAppendixExportProjectService {
       );
     }
 
-    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
-    const projectsApprovedAll = await this.projectRepository.exists({
-      where: {
-        academicYearId: queryDto.academicYearId,
-        projectBatch: queryDto.projectBatch,
-        officeApproved: false,
-      },
-    });
-    if (projectsApprovedAll) {
-      throw new BadRequestException(
-        'Không có phụ lục minh chứng đồ án nào hoặc phụ lục minh chứng đồ án chưa được duyệt toàn bộ.',
-      );
-    }
-
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
       ...queryDto,
       facultyDepartmentId: queryDto.facultyDepartmentId

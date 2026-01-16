@@ -1,8 +1,8 @@
 import {
-    ClassSerializerInterceptor,
-    MiddlewareConsumer,
-    Module,
-    NestModule,
+  ClassSerializerInterceptor,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
 } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule } from './database/database.module';
@@ -23,6 +23,7 @@ import { FacultyDepartmentModule } from './modules/faculty-department/faculty-de
 import { FilesModule } from './modules/files/files.module';
 import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money/lecture-invitation-money.module';
 import { PermissionModule } from './modules/permission/permission.module';
+import { ProfessionalRankModule } from './modules/professional-rank/professional-rank.module';
 import { ProjectLecturerHoursModule } from './modules/project-lecturer-hours/project-lecturer-hours.module';
 import { ProjectModule } from './modules/project/project.module';
 import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
@@ -44,7 +45,6 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { ProfessionalRankModule } from './modules/professional-rank/professional-rank.module';
 
 @Module({
   imports: [

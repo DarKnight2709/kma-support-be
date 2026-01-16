@@ -684,6 +684,7 @@ export class ContractService {
   /**
    * Get all unique combinations of visiting lecturer and educational system
    * for the given academic year, semester, and optional filters
+   * Using VisitingLecturerQueryBuilder for optimized query
    */
   private async getVisitingLecturerEducationalSystemCombinations(
     academicYearId: string,
@@ -705,64 +706,90 @@ export class ContractService {
       tuitions: string;
     }>
   > {
-    // Build query to get distinct combinations of lecturer and educational system
-    let query = `
-      SELECT DISTINCT
-        lecturer.id as "lecturerId",
-        lecturer.code as "lecturerCode",
-        lecturer.full_name as "lecturerName",
-        lecturer.faculty_department_id as "facultyDepartmentId",
-        fd.code as "facultyDepartmentCode",
-        fd.name as "facultyDepartmentName",
-        COALESCE(firstStandards.educational_system_id, secondStandards.educational_system_id) as "educationalSystemId",
-        COALESCE(firstEduSys.education_levels, secondEduSys.education_levels) as "educationLevels",
-        COALESCE(firstEduSys.tuitions, secondEduSys.tuitions) as "tuitions"
-      FROM tbl_visiting_lecturers lecturer
-      LEFT JOIN tbl_faculty_departments fd ON fd.id = lecturer.faculty_department_id
-      LEFT JOIN tbl_standards firstStandards ON firstStandards.first_visiting_lecturer_id = lecturer.id
-        AND firstStandards.academic_year_id = $1
-        AND firstStandards.semester = $2
-      LEFT JOIN tbl_educational_systems firstEduSys ON firstEduSys.id = firstStandards.educational_system_id
-      LEFT JOIN tbl_standards secondStandards ON secondStandards.second_visiting_lecturer_id = lecturer.id
-        AND secondStandards.academic_year_id = $1
-        AND secondStandards.semester = $2
-      LEFT JOIN tbl_educational_systems secondEduSys ON secondEduSys.id = secondStandards.educational_system_id
-      WHERE (firstStandards.id IS NOT NULL OR secondStandards.id IS NOT NULL)
-    `;
+    // Determine faculty department filter based on admin status and permissions
+    const facultyDepartmentFilter = !isAdmin
+      ? facultyDepartmentIds && facultyDepartmentIds.length > 0
+        ? facultyDepartmentIds
+        : permission.scope
+      : facultyDepartmentIds;
 
-    const params: any[] = [academicYearId, semester];
-    let paramIndex = 3;
+    // Use VisitingLecturerQueryBuilder to get lecturer-educational system combinations
+    const builder = new VisitingLecturerQueryBuilder(this.dataSource, {
+      academicYearId,
+      semester: semester as KyHoc,
+      facultyDepartmentId: facultyDepartmentFilter,
+      isStandardPublished: true,
+    });
 
-    if (educationalSystemIds && educationalSystemIds.length > 0) {
-      query += ` AND (firstStandards.educational_system_id = ANY($${paramIndex}::uuid[]) OR secondStandards.educational_system_id = ANY($${paramIndex}::uuid[]))`;
-      params.push(educationalSystemIds);
-      paramIndex++;
-    }
+    // Add filters to get only lecturers with at least one standard
+    builder
+      .withMinOneStandard()
+      .withStandardsGroupByEducationalSystem()
+      .withAllOfficeApprovedStandards();
 
-    if (!isAdmin) {
-      query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
-      params.push(
-        facultyDepartmentIds
-          ? facultyDepartmentIds.length > 0
-            ? facultyDepartmentIds
-            : permission.scope
-          : permission.scope,
-      );
-      paramIndex++;
-    } else {
-      if (facultyDepartmentIds && facultyDepartmentIds.length > 0) {
-        query += ` AND lecturer.faculty_department_id = ANY($${paramIndex}::uuid[])`;
-        params.push(facultyDepartmentIds);
-        paramIndex++;
+    const queryBuilder = builder.build();
+    const results = await queryBuilder.getRawMany();
+
+    // Transform results to flat combination format
+    const combinations: Array<{
+      lecturerId: string;
+      lecturerCode: string;
+      lecturerName: string;
+      educationalSystemId: string;
+      facultyDepartmentId: string;
+      facultyDepartmentCode: string;
+      facultyDepartmentName: string;
+      educationLevels: string;
+      tuitions: string;
+    }> = [];
+
+    for (const result of results) {
+      // Parse educationalSystems if it's a string, otherwise use as is
+      const educationalSystems =
+        typeof result.educationalSystems === 'string'
+          ? JSON.parse(result.educationalSystems || '[]')
+          : result.educationalSystems || [];
+
+      // Filter by educationalSystemIds if provided
+      const filteredEducationalSystems =
+        educationalSystemIds && educationalSystemIds.length > 0
+          ? educationalSystems.filter((es: any) =>
+              educationalSystemIds.includes(es.educationalSystemId),
+            )
+          : educationalSystems;
+
+      // Parse facultyDepartment if it's a string, otherwise use as is
+      const facultyDepartment =
+        typeof result.facultyDepartment === 'string'
+          ? JSON.parse(result.facultyDepartment || '{}')
+          : result.facultyDepartment || {};
+
+      // Create combination for each educational system
+      for (const eduSystem of filteredEducationalSystems) {
+        if (eduSystem.educationalSystemId) {
+          combinations.push({
+            lecturerId: result.id,
+            lecturerCode: result.code,
+            lecturerName: result.fullName,
+            educationalSystemId: eduSystem.educationalSystemId,
+            facultyDepartmentId: result.facultyDepartmentId,
+            facultyDepartmentCode: facultyDepartment.code || '',
+            facultyDepartmentName: facultyDepartment.name || '',
+            educationLevels: eduSystem.educationLevels,
+            tuitions: eduSystem.tuitions,
+          });
+        }
       }
     }
 
-    query += ` ORDER BY lecturer.code ASC, "educationalSystemId" ASC`;
+    // Sort by lecturer code and educational system ID
+    combinations.sort((a, b) => {
+      const codeCompare = a.lecturerCode.localeCompare(b.lecturerCode);
+      if (codeCompare !== 0) return codeCompare;
+      return a.educationalSystemId.localeCompare(b.educationalSystemId);
+    });
 
-    const results = await this.visitingLecturerRepository.query(query, params);
-
-    // Filter out null educational system IDs
-    return results.filter((r: any) => r.educationalSystemId != null);
+    return combinations;
   }
 
   /**
