@@ -861,11 +861,15 @@ export class ContractService {
     const trainingApprovedAll = await this.standardRepository.exists({
       where: [
         {
+          academicYearId: items[0].academicYearId,
+          semester: items[0].semester as KyHoc,
           trainingApproved: false,
           isOfficialStandard: true,
           firstVisitingLecturerId: Not(IsNull()),
         },
         {
+          academicYearId: items[0].academicYearId,
+          semester: items[0].semester as KyHoc,
           trainingApproved: false,
           isOfficialStandard: true,
           secondVisitingLecturerId: Not(IsNull()),
