@@ -859,9 +859,18 @@ export class ContractService {
 
     // Kiểm tra xem đào tạo đã duyệt toàn bộ các quy chuẩn chưa
     const trainingApprovedAll = await this.standardRepository.exists({
-      where: {
-        trainingApproved: false,
-      },
+      where: [
+        {
+          trainingApproved: false,
+          isOfficialStandard: true,
+          firstVisitingLecturerId: Not(IsNull()),
+        },
+        {
+          trainingApproved: false,
+          isOfficialStandard: true,
+          secondVisitingLecturerId: Not(IsNull()),
+        },
+      ],
     });
     if (trainingApprovedAll) {
       throw new BadRequestException(
