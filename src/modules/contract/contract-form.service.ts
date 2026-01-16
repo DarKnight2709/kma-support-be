@@ -764,8 +764,8 @@ export class ContractFormService {
 
         // Format số hợp đồng với ký tự đầu/cuối
         const contractNumberFormatted = formatContractNumber(
-          eduSystem.contractNumber,
           eduSystem.firstCharacter,
+          eduSystem.contractNumber,
           eduSystem.lastCharacter,
         );
         const contractNumberDisplay = eduSystem.contractNumber
@@ -940,8 +940,8 @@ export class ContractFormService {
 
         // Format số hợp đồng với ký tự đầu/cuối
         const contractNumberFormatted = formatContractNumber(
-          eduSystem.contractNumber,
           eduSystem.firstCharacter,
+          eduSystem.contractNumber,
           eduSystem.lastCharacter,
         );
         const contractNumberDisplay = eduSystem.contractNumber
