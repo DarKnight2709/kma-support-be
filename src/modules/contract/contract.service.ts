@@ -10,11 +10,10 @@ import {
   ContractNumberType,
 } from 'src/database/entities/contract-number.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Not, Repository } from 'typeorm';
 import {
   ContractToApproveDto,
   ExpectedContractDto,
@@ -31,8 +30,6 @@ export class ContractService {
   private readonly logger = new Logger(ContractService.name);
 
   constructor(
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
     @InjectRepository(StandardEntity)
@@ -186,6 +183,32 @@ export class ContractService {
         }
       }
     }
+
+    // Kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa
+    const standardsApprovedAll = await this.standardRepository.find({
+      where: [
+        {
+          academicYearId: academicYearId,
+          semester: semester,
+          officeApproved: false,
+          isOfficialStandard: true,
+          firstVisitingLecturerId: Not(IsNull()),
+        },
+        {
+          academicYearId: academicYearId,
+          semester: semester,
+          officeApproved: false,
+          isOfficialStandard: true,
+          secondVisitingLecturerId: Not(IsNull()),
+        },
+      ],
+    });
+    if (standardsApprovedAll.length > 0) {
+      throw new BadRequestException(
+        'Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.',
+      );
+    }
+
     try {
       // Get all lecturer-educational system combinations
       const combinations =
@@ -263,6 +286,32 @@ export class ContractService {
         }
       }
     }
+
+    // Kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa
+    const standardsApprovedAll = await this.standardRepository.find({
+      where: [
+        {
+          academicYearId: academicYearId,
+          semester: semester,
+          officeApproved: false,
+          isOfficialStandard: true,
+          firstVisitingLecturerId: Not(IsNull()),
+        },
+        {
+          academicYearId: academicYearId,
+          semester: semester,
+          officeApproved: false,
+          isOfficialStandard: true,
+          secondVisitingLecturerId: Not(IsNull()),
+        },
+      ],
+    });
+    if (standardsApprovedAll.length > 0) {
+      throw new BadRequestException(
+        'Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.',
+      );
+    }
+
     try {
       // Get all lecturer-educational system combinations
       const combinations =

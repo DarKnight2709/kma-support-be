@@ -4,9 +4,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import * as ExcelJS from 'exceljs';
-import { ProjectEntity } from 'src/database/entities/project.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import {
@@ -15,7 +13,7 @@ import {
   numberToVietnameseWords,
   sanitizeFilename,
 } from 'src/shared/utils/utils';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { ExportProjectAppendixDto } from '../project.dto';
 
 interface ProjectContractData {
@@ -106,11 +104,7 @@ export class ExportProjectAppendixService {
     'Còn lại',
   ];
 
-  constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(ProjectEntity)
-    private readonly projectRepository: Repository<ProjectEntity>,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   async exportProjectContract(
     dto: ExportProjectAppendixDto,

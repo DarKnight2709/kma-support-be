@@ -510,7 +510,7 @@ export function parseAllowedLecturers(
   if (
     !lecturerName ||
     lecturerName.trim() === '' ||
-    lecturerName.trim().toLowerCase() === 'giảng viên mời'
+    lecturerName.trim().toLowerCase().includes('giảng viên mời')
   ) {
     // Nếu là "Giảng viên mời" thì cho phép tất cả
     return [];

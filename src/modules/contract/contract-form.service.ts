@@ -184,32 +184,6 @@ export class ContractFormService {
       );
     }
 
-    // Kiểm tra xem tất cả các quy chuẩn đã được duyệt chưa
-    const standardsApprovedAll = await this.standardRepository
-      .createQueryBuilder('s')
-      .where('s.academicYearId = :academicYearId', {
-        academicYearId: filters.academicYearId,
-      })
-      .andWhere('s.semester = :semester', {
-        semester: filters.semester,
-      })
-      .andWhere('s.officeApproved = :officeApproved', {
-        officeApproved: false,
-      })
-      .andWhere('s.isOfficialStandard = :isOfficialStandard', {
-        isOfficialStandard: true,
-      })
-      .andWhere(
-        '(s.firstVisitingLecturerId IS NOT NULL OR s.secondVisitingLecturerId IS NOT NULL)',
-      )
-      .getExists();
-
-    if (standardsApprovedAll) {
-      throw new BadRequestException(
-        'Không có hợp đồng nào hoặc hợp đồng chưa được duyệt toàn bộ.',
-      );
-    }
-
     try {
       const { contractFiles, contractsData } = await this.generateContractFiles(
         filters,

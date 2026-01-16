@@ -70,20 +70,6 @@ export class ProjectContractFormService {
       );
     }
 
-    // Kiểm tra xem tất cả các đồ án đã được duyệt chưa
-    const projectsApprovedAll = await this.projectRepository.exists({
-      where: {
-        academicYearId: filters.academicYearId,
-        projectBatch: filters.projectBatch,
-        officeApproved: false,
-      },
-    });
-    if (projectsApprovedAll) {
-      throw new BadRequestException(
-        'Không có hợp đồng đồ án nào hoặc hợp đồng đồ án chưa được duyệt toàn bộ.',
-      );
-    }
-
     try {
       const { contractFiles, contractsData } = await this.generateContractFiles(
         filters,
