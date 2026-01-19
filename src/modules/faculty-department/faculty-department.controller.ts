@@ -47,11 +47,8 @@ export class FacultyDepartmentController {
   @Get()
   @IsProtected()
   @ApiOperation({ summary: 'Lấy danh sách khoa/phòng ban' })
-  findAll(
-    @Query() queryDto: QueryFacultyDepartmentDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-  ) {
-    return this.facultyDepartmentService.findAll(queryDto, permission);
+  findAll(@Query() queryDto: QueryFacultyDepartmentDto) {
+    return this.facultyDepartmentService.findAll(queryDto);
   }
 
   @Put(':id')

@@ -7,9 +7,7 @@ import {
 import { CrowdedClassCoefficient } from '../dto/crowded-class-coefficient.dto';
 
 @ValidatorConstraint({ name: 'CrowdedClassCoefficientValidator', async: false })
-export class CrowdedClassCoefficientValidator
-  implements ValidatorConstraintInterface
-{
+export class CrowdedClassCoefficientValidator implements ValidatorConstraintInterface {
   validate(value: CrowdedClassCoefficient[], args: ValidationArguments) {
     if (!Array.isArray(value) || value.length === 0) return false;
 

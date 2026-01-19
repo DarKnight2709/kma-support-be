@@ -1,4 +1,4 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDateString,
@@ -44,7 +44,7 @@ export class CreateClassroomDto {
   buildingId: string;
 }
 
-export class UpdateClassroomDto extends PartialType(CreateClassroomDto) {}
+export class UpdateClassroomDto extends CreateClassroomDto {}
 
 export class QueryClassroomDto extends PaginationDto {
   @ApiProperty({

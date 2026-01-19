@@ -12,9 +12,7 @@ import {
 
 @Injectable()
 @EventSubscriber()
-export class AuditableSubscriber
-  implements EntitySubscriberInterface<AuditableEntity>
-{
+export class AuditableSubscriber implements EntitySubscriberInterface<AuditableEntity> {
   private readonly logger = new Logger(AuditableSubscriber.name);
 
   constructor(

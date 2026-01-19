@@ -75,7 +75,9 @@ export class ClassroomService {
         skip,
         take: limit,
         order: {
-          createdAt: 'DESC',
+          building: {
+            name: 'ASC',
+          },
         },
       });
 
