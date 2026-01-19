@@ -1,16 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class UpdateAccountDto {
   @ApiProperty({
@@ -45,33 +36,7 @@ export class UpdateAccountDto {
   roleIds?: string[];
 }
 
-export class QueryAccountDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
+export class QueryAccountDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',
     required: false,
@@ -88,20 +53,6 @@ export class QueryAccountDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
 }
 
 export class AccountParamDto {

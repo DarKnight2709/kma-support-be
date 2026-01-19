@@ -40,6 +40,18 @@ export class PermissionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<IRequest>();
     const user = request.user;
 
+    // Set giá trị mặc định cho permission và isAdmin
+    request.permission = {
+      id: '',
+      name: '',
+      method: '',
+      path: '',
+      module: '',
+      scope: [],
+      fullFacultyDepartmentIds: [],
+    };
+    request.isAdmin = false;
+
     // Nếu có role hệ thống thì không cần kiểm tra permission (role hệ thống có quyền truy cập tất cả)
     const hasSystemRole = user.roles.some(
       (role) => role.isSystemRole && role.name === SystemRole.ADMIN,

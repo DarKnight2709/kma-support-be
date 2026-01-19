@@ -1,0 +1,15 @@
+# Ignore artifacts:
+build
+coverage
+dist
+backup
+backups
+keys
+temp-export
+temp-export/*
+excel-templates
+excel-templates/*
+node_modules
+node_modules/*
+.vscode
+.vscode/*

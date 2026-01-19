@@ -19,6 +19,7 @@ import {
   QueryClassroomDto,
   UpdateClassroomDto,
 } from './classroom.dto';
+import merge from '../../shared/utils/merge';
 
 @Injectable()
 export class ClassroomService {
@@ -34,51 +35,31 @@ export class ClassroomService {
   ) {}
 
   async create(createClassroomDto: CreateClassroomDto) {
+    // Kiểm tra tòa nhà tồn tại
+    const building = await this.buildingRepository.findOne({
+      where: { id: createClassroomDto.buildingId },
+    });
+
+    if (!building) {
+      throw new NotFoundException('Không tìm thấy tòa nhà');
+    }
+
     try {
-      // Kiểm tra tòa nhà tồn tại
-      const building = await this.buildingRepository.findOne({
-        where: { id: createClassroomDto.buildingId },
-      });
-
-      if (!building) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy tòa nhà',
-        });
-      }
-
       const classroom = this.classroomRepository.create(createClassroomDto);
 
-      const newClassroom = await this.classroomRepository.save(classroom);
-
-      return newClassroom;
+      return await this.classroomRepository.save(classroom);
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi tạo phòng học', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Phòng học đã tồn tại trong tòa nhà này',
-        });
+        throw new ConflictException('Phòng học đã tồn tại trong tòa nhà này');
       }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể tạo phòng học',
-      });
+      throw new BadRequestException('Không thể tạo phòng học');
     }
   }
 
   async findAll(queryDto: QueryClassroomDto) {
     try {
-      const {
-        page = 1,
-        limit = 24,
-        search,
-        buildingId,
-        includeDeleted = false,
-      } = queryDto;
+      const { page, limit, search, buildingId } = queryDto;
       const skip = (page - 1) * limit;
 
       const whereCondition: any = {
@@ -86,22 +67,16 @@ export class ClassroomService {
         buildingId: buildingId || undefined,
       };
 
-      // Loại bỏ các điều kiện undefined
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
       const [data, total] = await this.classroomRepository.findAndCount({
         where: whereCondition,
-        relations: ['building'],
+        relations: {
+          building: true,
+        },
         skip,
         take: limit,
         order: {
           createdAt: 'DESC',
         },
-        withDeleted: includeDeleted,
       });
 
       return {
@@ -115,128 +90,29 @@ export class ClassroomService {
       };
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy danh sách phòng học',
-      });
-    }
-  }
-
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const classroom = await this.classroomRepository.findOne({
-        where: {
-          id,
-        },
-        relations: ['building'],
-        withDeleted: includeDeleted,
-      });
-
-      if (!classroom) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy phòng học',
-        });
-      }
-
-      return classroom;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy thông tin phòng học',
-      });
+      throw new BadRequestException('Không thể lấy danh sách phòng học');
     }
   }
 
   async update(id: string, updateClassroomDto: UpdateClassroomDto) {
-    try {
-      const classroom = await this.classroomRepository.findOne({
-        where: { id },
-        select: { id: true, name: true, buildingId: true },
-      });
+    const classroom = await this.classroomRepository.findOne({
+      where: { id },
+      select: { id: true, name: true, buildingId: true },
+    });
 
-      if (!classroom) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy phòng học',
-        });
-      }
-
-      if (
-        updateClassroomDto.buildingId &&
-        updateClassroomDto.buildingId !== classroom.buildingId
-      ) {
-        const building = await this.buildingRepository.findOne({
-          where: { id: updateClassroomDto.buildingId },
-        });
-
-        if (!building) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy tòa nhà',
-          });
-        }
-      }
-
-      Object.assign(classroom, updateClassroomDto);
-
-      if (!updateClassroomDto.description) {
-        classroom.description = '';
-      }
-
-      const updatedClassroom = await this.classroomRepository.save(classroom);
-
-      return updatedClassroom;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi cập nhật phòng học', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Tên phòng học đã tồn tại trong tòa nhà này',
-        });
-      }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể cập nhật phòng học',
+    if (!classroom) {
+      throw new NotFoundException({
+        statusCode: HttpStatus.NOT_FOUND,
+        message: 'Không tìm thấy phòng học',
       });
     }
-  }
 
-  async hardRemove(id: string) {
-    try {
-      const classroom = await this.findOne(id, true);
-
-      await this.classroomRepository.remove(classroom);
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa vĩnh viễn phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa vĩnh viễn phòng học',
-      });
-    }
-  }
-
-  async getClassroomAvailability(
-    queryDto: QueryClassroomAvailabilityDto,
-  ): Promise<BuildingClassroomAvailabilityResponseDto> {
-    try {
-      const { buildingId, date, timeSlot } = queryDto;
-
-      // Kiểm tra tòa nhà tồn tại
+    if (
+      updateClassroomDto.buildingId &&
+      updateClassroomDto.buildingId !== classroom.buildingId
+    ) {
       const building = await this.buildingRepository.findOne({
-        where: { id: buildingId },
+        where: { id: updateClassroomDto.buildingId },
       });
 
       if (!building) {
@@ -245,7 +121,75 @@ export class ClassroomService {
           message: 'Không tìm thấy tòa nhà',
         });
       }
+    }
 
+    try {
+      Object.assign(classroom, updateClassroomDto);
+
+      const updatedClassroom = merge(classroom, updateClassroomDto, [
+        'name',
+        'buildingId',
+        'type',
+        'description',
+      ]);
+
+      return await this.classroomRepository.save(updatedClassroom);
+    } catch (error) {
+      this.logger.error('Lỗi cập nhật phòng học', error);
+      if (error instanceof QueryFailedError) {
+        throw new ConflictException(
+          'Tên phòng học đã tồn tại trong tòa nhà này',
+        );
+      }
+      throw new BadRequestException('Không thể cập nhật phòng học');
+    }
+  }
+
+  async hardRemove(id: string) {
+    const classroom = await this.classroomRepository.findOne({
+      where: {
+        id,
+      },
+      relations: {
+        building: true,
+      },
+    });
+
+    if (!classroom) {
+      throw new NotFoundException({
+        statusCode: HttpStatus.NOT_FOUND,
+        message: 'Không tìm thấy phòng học',
+      });
+    }
+
+    try {
+      await this.classroomRepository.remove(classroom);
+
+      return { id };
+    } catch (error) {
+      this.logger.error('Lỗi xóa vĩnh viễn phòng học', error);
+      throw new BadRequestException('Không thể xóa vĩnh viễn phòng học');
+    }
+  }
+
+  async getClassroomAvailability(
+    queryDto: QueryClassroomAvailabilityDto,
+  ): Promise<BuildingClassroomAvailabilityResponseDto> {
+    const { buildingId, date, timeSlot } = queryDto;
+
+    // Kiểm tra tòa nhà tồn tại
+    const building = await this.buildingRepository.findOne({
+      where: { id: buildingId },
+    });
+
+    if (!building) {
+      throw new NotFoundException({
+        statusCode: HttpStatus.NOT_FOUND,
+        message: 'Không tìm thấy tòa nhà',
+      });
+    }
+
+    try {
       // Lấy tất cả phòng học của tòa nhà
       const classrooms = await this.classroomRepository.find({
         where: { buildingId },
@@ -346,14 +290,10 @@ export class ClassroomService {
         },
       };
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi lấy thông tin tình trạng phòng học', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy thông tin tình trạng phòng học',
-      });
+      throw new BadRequestException(
+        'Không thể lấy thông tin tình trạng phòng học',
+      );
     }
   }
 }

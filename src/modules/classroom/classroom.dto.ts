@@ -1,17 +1,14 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
-  IsBoolean,
   IsDateString,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class CreateClassroomDto {
   @ApiProperty({
@@ -36,8 +33,7 @@ export class CreateClassroomDto {
     required: false,
   })
   @IsString()
-  @IsOptional()
-  description?: string;
+  description: string;
 
   @ApiProperty({
     description: 'ID tòa nhà',
@@ -50,92 +46,7 @@ export class CreateClassroomDto {
 
 export class UpdateClassroomDto extends PartialType(CreateClassroomDto) {}
 
-export class QueryClassroomDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
-  @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong tên)',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
-
-  @ApiProperty({
-    description: 'ID tòa nhà để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  buildingId?: string;
-
-  @ApiProperty({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
-}
-
-export class QueryClassroomDeletedDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
+export class QueryClassroomDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
     required: false,
