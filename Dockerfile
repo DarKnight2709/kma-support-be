@@ -42,4 +42,4 @@ EXPOSE 4000 4001
 # Entrypoint sẽ fix quyền và chuyển sang user non-root
 # Chạy với root để có thể fix quyền, sau đó chuyển sang user non-root
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/src/main.js"]
