@@ -3,10 +3,7 @@ import { ConfigService as NestConfigService } from '@nestjs/config';
 import { EnvironmentVariables, NodeEnv } from 'src/configs/env.config';
 
 @Injectable()
-export class ConfigService extends NestConfigService<
-  EnvironmentVariables,
-  true
-> {
+export class ConfigService extends NestConfigService<EnvironmentVariables, true> {
   get<K extends keyof EnvironmentVariables>(key: K): EnvironmentVariables[K] {
     return super.get(key, { infer: true });
   }

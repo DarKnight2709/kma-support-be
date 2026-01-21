@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { RequestToChangeLecturerInfoInProjectEntity } from 'src/database/entities/request-to-change-lecturer-info-in-project.entity';
@@ -22,9 +16,7 @@ import {
 
 @Injectable()
 export class RequestToChangeLecturerInfoInProjectService {
-  private readonly logger = new Logger(
-    RequestToChangeLecturerInfoInProjectService.name,
-  );
+  private readonly logger = new Logger(RequestToChangeLecturerInfoInProjectService.name);
 
   constructor(
     @InjectRepository(RequestToChangeLecturerInfoInProjectEntity)
@@ -62,10 +54,7 @@ export class RequestToChangeLecturerInfoInProjectService {
           throw new NotFoundException(`Không tìm thấy đồ án`);
         }
 
-        if (
-          project?.instructorName?.toLowerCase().trim() ===
-          item.newLecturerName.toLowerCase().trim()
-        ) {
+        if (project?.instructorName?.toLowerCase().trim() === item.newLecturerName.toLowerCase().trim()) {
           throw new BadRequestException(
             `Tên giảng viên mới ${item.newLecturerName} đã tồn tại trong đồ án ${project?.studentName} - ${project?.topicName}`,
           );
@@ -80,24 +69,16 @@ export class RequestToChangeLecturerInfoInProjectService {
 
       return await this.requestRepository.save(requests);
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
-      this.logger.error(
-        'Lỗi tạo yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
+      this.logger.error('Lỗi tạo yêu cầu thay đổi thông tin giảng viên đồ án', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException(
           'Yêu cầu thay đổi thông tin giảng viên đã tồn tại vui lòng xoá bản ghi cũ để tạo mới',
         );
       }
-      throw new BadRequestException(
-        'Không thể tạo yêu cầu thay đổi thông tin giảng viên',
-      );
+      throw new BadRequestException('Không thể tạo yêu cầu thay đổi thông tin giảng viên');
     }
   }
 
@@ -116,12 +97,9 @@ export class RequestToChangeLecturerInfoInProjectService {
       const skip = (page - 1) * limit;
 
       const whereConditions: Record<string, boolean | undefined> = {
-        trainingApproved:
-          trainingApproved !== undefined ? trainingApproved : undefined,
-        facultyApproved:
-          facultyApproved !== undefined ? facultyApproved : undefined,
-        officeApproved:
-          officeApproved !== undefined ? officeApproved : undefined,
+        trainingApproved: trainingApproved !== undefined ? trainingApproved : undefined,
+        facultyApproved: facultyApproved !== undefined ? facultyApproved : undefined,
+        officeApproved: officeApproved !== undefined ? officeApproved : undefined,
         isPublished: isPublished !== undefined ? isPublished : undefined,
       };
 
@@ -188,13 +166,8 @@ export class RequestToChangeLecturerInfoInProjectService {
         },
       };
     } catch (error) {
-      this.logger.error(
-        'Lỗi lấy danh sách yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException(
-        'Không thể lấy danh sách yêu cầu thay đổi thông tin giảng viên',
-      );
+      this.logger.error('Lỗi lấy danh sách yêu cầu thay đổi thông tin giảng viên đồ án', error);
+      throw new BadRequestException('Không thể lấy danh sách yêu cầu thay đổi thông tin giảng viên');
     }
   }
 
@@ -213,9 +186,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       });
 
       if (!request) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-        );
+        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
       }
 
       return request;
@@ -223,35 +194,23 @@ export class RequestToChangeLecturerInfoInProjectService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(
-        'Lỗi lấy thông tin yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException(
-        'Không thể lấy thông tin yêu cầu thay đổi thông tin giảng viên',
-      );
+      this.logger.error('Lỗi lấy thông tin yêu cầu thay đổi thông tin giảng viên đồ án', error);
+      throw new BadRequestException('Không thể lấy thông tin yêu cầu thay đổi thông tin giảng viên');
     }
   }
 
-  async update(
-    id: string,
-    updateDto: UpdateRequestToChangeLecturerInfoInProjectDto,
-  ) {
+  async update(id: string, updateDto: UpdateRequestToChangeLecturerInfoInProjectDto) {
     try {
       const request = await this.requestRepository.findOne({
         where: { id },
       });
 
       if (!request) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-        );
+        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
       }
 
       if (request.isPublished) {
-        throw new BadRequestException(
-          'Không thể cập nhật yêu cầu đã được ban hành',
-        );
+        throw new BadRequestException('Không thể cập nhật yêu cầu đã được ban hành');
       }
 
       if (updateDto.projectId) {
@@ -268,25 +227,15 @@ export class RequestToChangeLecturerInfoInProjectService {
 
       return await this.requestRepository.save(request);
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
 
-      this.logger.error(
-        'Lỗi cập nhật yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
+      this.logger.error('Lỗi cập nhật yêu cầu thay đổi thông tin giảng viên đồ án', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Yêu cầu thay đổi thông tin giảng viên đã tồn tại',
-        );
+        throw new ConflictException('Yêu cầu thay đổi thông tin giảng viên đã tồn tại');
       }
-      throw new BadRequestException(
-        'Không thể cập nhật yêu cầu thay đổi thông tin giảng viên',
-      );
+      throw new BadRequestException('Không thể cập nhật yêu cầu thay đổi thông tin giảng viên');
     }
   }
 
@@ -295,9 +244,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       const request = await this.findOne(id, true);
 
       if (request.isPublished) {
-        throw new BadRequestException(
-          'Không thể xóa vĩnh viễn yêu cầu đã được ban hành',
-        );
+        throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu đã được ban hành');
       }
 
       await this.requestRepository.remove(request);
@@ -307,13 +254,8 @@ export class RequestToChangeLecturerInfoInProjectService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      this.logger.error(
-        'Lỗi xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException(
-        'Không thể xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên',
-      );
+      this.logger.error('Lỗi xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên đồ án', error);
+      throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên');
     }
   }
 
@@ -345,45 +287,38 @@ export class RequestToChangeLecturerInfoInProjectService {
 
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));
-      const requests = await manager.find(
-        RequestToChangeLecturerInfoInProjectEntity,
-        {
-          where: {
-            id: In(Array.from(ids)),
-            isPublished: false,
-            facultyApproved: false,
-            trainingApproved: false,
-            officeApproved: false,
-          },
-          select: {
+      const requests = await manager.find(RequestToChangeLecturerInfoInProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: false,
+          facultyApproved: false,
+          trainingApproved: false,
+          officeApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          notes: true,
+          project: {
             id: true,
-            isPublished: true,
-            facultyApproved: true,
-            trainingApproved: true,
-            officeApproved: true,
-            notes: true,
-            project: {
-              id: true,
-              studentName: true,
-              facultyDepartmentId: true,
-            },
-          },
-          relations: {
-            project: true,
+            studentName: true,
+            facultyDepartmentId: true,
           },
         },
-      );
+        relations: {
+          project: true,
+        },
+      });
 
       if (requests.length === 0) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào',
-        );
+        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào');
       }
 
       if (requests.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ',
-        );
+        throw new BadRequestException('Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ');
       }
 
       const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
@@ -399,8 +334,7 @@ export class RequestToChangeLecturerInfoInProjectService {
             projectId: request.projectId,
             requestId: request.id,
             studentName: request.project.studentName,
-            error:
-              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
           });
           continue;
         }
@@ -421,10 +355,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       }
 
       if (requestsToUpdate.length > 0) {
-        await manager.save(
-          RequestToChangeLecturerInfoInProjectEntity,
-          requestsToUpdate,
-        );
+        await manager.save(RequestToChangeLecturerInfoInProjectEntity, requestsToUpdate);
       }
 
       return results;
@@ -459,33 +390,30 @@ export class RequestToChangeLecturerInfoInProjectService {
 
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));
-      const requests = await manager.find(
-        RequestToChangeLecturerInfoInProjectEntity,
-        {
-          where: {
-            id: In(Array.from(ids)),
-            isPublished: false,
-            facultyApproved: true,
-            trainingApproved: false,
-          },
-          select: {
+      const requests = await manager.find(RequestToChangeLecturerInfoInProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: false,
+          facultyApproved: true,
+          trainingApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          notes: true,
+          project: {
             id: true,
-            isPublished: true,
-            facultyApproved: true,
-            trainingApproved: true,
-            officeApproved: true,
-            notes: true,
-            project: {
-              id: true,
-              studentName: true,
-              facultyDepartmentId: true,
-            },
-          },
-          relations: {
-            project: true,
+            studentName: true,
+            facultyDepartmentId: true,
           },
         },
-      );
+        relations: {
+          project: true,
+        },
+      });
 
       if (requests.length === 0) {
         throw new NotFoundException(
@@ -502,10 +430,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
       for (const request of requests) {
         const requestDto = dto.data.find((s) => s.id === request.id);
-        if (
-          requestDto?.facultyApproved === false &&
-          requestDto?.trainingApproved === true
-        ) {
+        if (requestDto?.facultyApproved === false && requestDto?.trainingApproved === true) {
           results.failed++;
           results.errors.push({
             projectId: request.projectId,
@@ -526,8 +451,7 @@ export class RequestToChangeLecturerInfoInProjectService {
             projectId: request.projectId,
             requestId: request.id,
             studentName: request.project.studentName,
-            error:
-              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
           });
           continue;
         }
@@ -549,10 +473,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       }
 
       if (requestsToUpdate.length > 0) {
-        await manager.save(
-          RequestToChangeLecturerInfoInProjectEntity,
-          requestsToUpdate,
-        );
+        await manager.save(RequestToChangeLecturerInfoInProjectEntity, requestsToUpdate);
       }
 
       return results;
@@ -587,34 +508,31 @@ export class RequestToChangeLecturerInfoInProjectService {
 
     return await this.dataSource.transaction(async (manager) => {
       const ids = new Set(dto.data.map((s) => s.id));
-      const requests = await manager.find(
-        RequestToChangeLecturerInfoInProjectEntity,
-        {
-          where: {
-            id: In(Array.from(ids)),
-            isPublished: false,
-            facultyApproved: true,
-            trainingApproved: true,
-            officeApproved: false,
-          },
-          select: {
+      const requests = await manager.find(RequestToChangeLecturerInfoInProjectEntity, {
+        where: {
+          id: In(Array.from(ids)),
+          isPublished: false,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: false,
+        },
+        select: {
+          id: true,
+          isPublished: true,
+          facultyApproved: true,
+          trainingApproved: true,
+          officeApproved: true,
+          notes: true,
+          project: {
             id: true,
-            isPublished: true,
-            facultyApproved: true,
-            trainingApproved: true,
-            officeApproved: true,
-            notes: true,
-            project: {
-              id: true,
-              studentName: true,
-              facultyDepartmentId: true,
-            },
-          },
-          relations: {
-            project: true,
+            studentName: true,
+            facultyDepartmentId: true,
           },
         },
-      );
+        relations: {
+          project: true,
+        },
+      });
 
       if (requests.length === 0) {
         throw new NotFoundException(
@@ -631,10 +549,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       const requestsToUpdate: RequestToChangeLecturerInfoInProjectEntity[] = [];
       for (const request of requests) {
         const requestDto = dto.data.find((s) => s.id === request.id);
-        if (
-          requestDto?.trainingApproved === false &&
-          requestDto?.officeApproved === true
-        ) {
+        if (requestDto?.trainingApproved === false && requestDto?.officeApproved === true) {
           results.failed++;
           results.errors.push({
             projectId: request.projectId,
@@ -655,8 +570,7 @@ export class RequestToChangeLecturerInfoInProjectService {
             projectId: request.projectId,
             requestId: request.id,
             studentName: request.project.studentName,
-            error:
-              'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
+            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
           });
           continue;
         }
@@ -679,10 +593,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       }
 
       if (requestsToUpdate.length > 0) {
-        await manager.save(
-          RequestToChangeLecturerInfoInProjectEntity,
-          requestsToUpdate,
-        );
+        await manager.save(RequestToChangeLecturerInfoInProjectEntity, requestsToUpdate);
       }
 
       return results;
@@ -690,8 +601,7 @@ export class RequestToChangeLecturerInfoInProjectService {
   }
 
   async publish() {
-    const queryRunner =
-      this.projectRepository.manager.connection.createQueryRunner();
+    const queryRunner = this.projectRepository.manager.connection.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
@@ -717,9 +627,7 @@ export class RequestToChangeLecturerInfoInProjectService {
         };
       }
 
-      this.logger.log(
-        `Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu đồ án`,
-      );
+      this.logger.log(`Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu đồ án`);
 
       const [users, visitingLecturers] = await Promise.all([
         this.userRepository.find({
@@ -771,9 +679,7 @@ export class RequestToChangeLecturerInfoInProjectService {
 
       for (const request of approvedRequests) {
         if (!request.project) {
-          this.logger.warn(
-            `Request ${request.id} không có thông tin đồ án, bỏ qua`,
-          );
+          this.logger.warn(`Request ${request.id} không có thông tin đồ án, bỏ qua`);
           continue;
         }
 
@@ -813,10 +719,7 @@ export class RequestToChangeLecturerInfoInProjectService {
           isSecondVisitingLecturer,
         } = update.lecturerAssignment;
 
-        const facultyDepartmentId =
-          update.calculatedFacultyDepartmentId ??
-          update.currentFacultyDepartmentId ??
-          null;
+        const facultyDepartmentId = update.calculatedFacultyDepartmentId ?? update.currentFacultyDepartmentId ?? null;
 
         await queryRunner.query(
           `
@@ -858,9 +761,7 @@ export class RequestToChangeLecturerInfoInProjectService {
           [requestIds],
         );
 
-        this.logger.log(
-          `Đã đánh dấu ${requestIds.length || 0} yêu cầu đồ án là đã ban hành`,
-        );
+        this.logger.log(`Đã đánh dấu ${requestIds.length || 0} yêu cầu đồ án là đã ban hành`);
       }
 
       await queryRunner.commitTransaction();
@@ -882,13 +783,8 @@ export class RequestToChangeLecturerInfoInProjectService {
       return result;
     } catch (error) {
       await queryRunner.rollbackTransaction();
-      this.logger.error(
-        'Lỗi ban hành yêu cầu thay đổi thông tin giảng viên đồ án',
-        error,
-      );
-      throw new BadRequestException(
-        'Không thể ban hành yêu cầu thay đổi thông tin giảng viên',
-      );
+      this.logger.error('Lỗi ban hành yêu cầu thay đổi thông tin giảng viên đồ án', error);
+      throw new BadRequestException('Không thể ban hành yêu cầu thay đổi thông tin giảng viên');
     } finally {
       await queryRunner.release();
     }
@@ -907,8 +803,7 @@ export class RequestToChangeLecturerInfoInProjectService {
     }
 
     if (assignment.firstVisitingLecturerId) {
-      return visitingById.get(assignment.firstVisitingLecturerId)
-        ?.facultyDepartmentId;
+      return visitingById.get(assignment.firstVisitingLecturerId)?.facultyDepartmentId;
     }
 
     return undefined;

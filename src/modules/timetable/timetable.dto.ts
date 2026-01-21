@@ -1,9 +1,4 @@
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  OmitType,
-  PartialType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
@@ -165,11 +160,7 @@ export class CreateTimetableDto {
 }
 
 export class UpdateTimetableDto extends PartialType(
-  OmitType(CreateTimetableDto, [
-    'crowdClassCoefficient',
-    'standardHours',
-    'detailTimeSlots',
-  ] as const),
+  OmitType(CreateTimetableDto, ['crowdClassCoefficient', 'standardHours', 'detailTimeSlots'] as const),
 ) {}
 
 export class UpdateTimetableNotesDto {

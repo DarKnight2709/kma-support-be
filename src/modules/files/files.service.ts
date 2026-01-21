@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  forwardRef,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { Client } from 'minio';
 import * as sharp from 'sharp';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -12,10 +6,7 @@ import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { UserService } from '../user/user.service';
-import {
-  FileUploadResponseDto,
-  MultipleFileUploadResponseDto,
-} from './files.dto';
+import { FileUploadResponseDto, MultipleFileUploadResponseDto } from './files.dto';
 
 @Injectable()
 export class FilesService {
@@ -55,9 +46,7 @@ export class FilesService {
       const bucketExists = await this.minioClient.bucketExists(this.bucketName);
       if (!bucketExists) {
         await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
-        this.logger.log(
-          `✅ Bucket "${this.bucketName}" đã được tạo thành công`,
-        );
+        this.logger.log(`✅ Bucket "${this.bucketName}" đã được tạo thành công`);
 
         // Set bucket public
         await this.setBucketPublic(this.bucketName);
@@ -86,11 +75,7 @@ export class FilesService {
   }
 
   private generateFileName(originalName: string, folderPath: string): string {
-    const timestamp = new Date()
-      .toISOString()
-      .slice(0, 19)
-      .replace(/[-:]/g, '')
-      .replace('T', '-');
+    const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
     const randomSuffix = Math.random().toString(36).substring(2, 8);
     const extension = originalName.split('.').pop();
     const filename = `${sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
@@ -175,16 +160,10 @@ export class FilesService {
     originalName: string,
   ): Promise<string> {
     try {
-      await this.minioClient.putObject(
-        this.bucketName,
-        fileName,
-        buffer,
-        buffer.length,
-        {
-          'Content-Type': mimeType,
-          'original-name': originalName,
-        },
-      );
+      await this.minioClient.putObject(this.bucketName, fileName, buffer, buffer.length, {
+        'Content-Type': mimeType,
+        'original-name': originalName,
+      });
 
       return fileName;
     } catch (error) {
@@ -193,10 +172,7 @@ export class FilesService {
     }
   }
 
-  async uploadFile(
-    file: Express.Multer.File,
-    userId: string,
-  ): Promise<FileUploadResponseDto> {
+  async uploadFile(file: Express.Multer.File, userId: string): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
     const originalName = file.originalname;
@@ -215,12 +191,7 @@ export class FilesService {
     }
 
     // Upload lên MinIO
-    const url = await this.uploadToMinio(
-      fileBuffer,
-      fileName,
-      mimeType,
-      sanitizeFilename(originalName),
-    );
+    const url = await this.uploadToMinio(fileBuffer, fileName, mimeType, sanitizeFilename(originalName));
 
     return {
       originalName,
@@ -233,10 +204,7 @@ export class FilesService {
     };
   }
 
-  async uploadMultipleFiles(
-    files: Express.Multer.File[],
-    userId: string,
-  ): Promise<MultipleFileUploadResponseDto> {
+  async uploadMultipleFiles(files: Express.Multer.File[], userId: string): Promise<MultipleFileUploadResponseDto> {
     if (!files || files.length === 0) {
       throw new BadRequestException('Không có file nào được upload');
     }
@@ -258,22 +226,13 @@ export class FilesService {
    * @param oldFolderPath Đường dẫn folder cũ
    * @param newFolderPath Đường dẫn folder mới
    */
-  async renameFolderOnMinio(
-    oldFolderPath: string,
-    newFolderPath: string,
-  ): Promise<void> {
+  async renameFolderOnMinio(oldFolderPath: string, newFolderPath: string): Promise<void> {
     try {
-      this.logger.log(
-        `🔄 Bắt đầu đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`,
-      );
+      this.logger.log(`🔄 Bắt đầu đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`);
 
       // Lấy danh sách tất cả objects trong folder cũ
       const objectsList: string[] = [];
-      const stream = this.minioClient.listObjectsV2(
-        this.bucketName,
-        oldFolderPath,
-        true,
-      );
+      const stream = this.minioClient.listObjectsV2(this.bucketName, oldFolderPath, true);
 
       for await (const obj of stream) {
         if (obj.name) {
@@ -282,15 +241,11 @@ export class FilesService {
       }
 
       if (objectsList.length === 0) {
-        this.logger.log(
-          `ℹ️ Không có file nào trong folder ${oldFolderPath}, bỏ qua việc đổi tên`,
-        );
+        this.logger.log(`ℹ️ Không có file nào trong folder ${oldFolderPath}, bỏ qua việc đổi tên`);
         return;
       }
 
-      this.logger.log(
-        `📦 Tìm thấy ${objectsList.length} file(s) cần di chuyển`,
-      );
+      this.logger.log(`📦 Tìm thấy ${objectsList.length} file(s) cần di chuyển`);
 
       // Copy từng file sang folder mới và xóa file cũ
       for (const oldObjectName of objectsList) {
@@ -298,11 +253,7 @@ export class FilesService {
         const newObjectName = `${newFolderPath}/${fileName}`;
 
         // Copy object sang vị trí mới
-        await this.minioClient.copyObject(
-          this.bucketName,
-          newObjectName,
-          `/${this.bucketName}/${oldObjectName}`,
-        );
+        await this.minioClient.copyObject(this.bucketName, newObjectName, `/${this.bucketName}/${oldObjectName}`);
 
         // Xóa object cũ
         await this.minioClient.removeObject(this.bucketName, oldObjectName);
@@ -310,9 +261,7 @@ export class FilesService {
         this.logger.log(`✅ Di chuyển: ${oldObjectName} -> ${newObjectName}`);
       }
 
-      this.logger.log(
-        `✅ Hoàn thành đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`,
-      );
+      this.logger.log(`✅ Hoàn thành đổi tên folder: ${oldFolderPath} -> ${newFolderPath}`);
     } catch (error) {
       this.logger.error('❌ Lỗi khi đổi tên folder trên MinIO:', error);
       throw new Error('Không thể đổi tên folder trên MinIO');
@@ -325,23 +274,13 @@ export class FilesService {
    * @param oldCode Mã nhân viên cũ
    * @param oldFullName Tên nhân viên cũ
    */
-  async handleUserInfoChange(
-    user: UserEntity,
-    oldCode: string,
-    oldFullName: string,
-  ): Promise<void> {
+  async handleUserInfoChange(user: UserEntity, oldCode: string, oldFullName: string): Promise<void> {
     try {
       const facultyDepartmentName = user.facultyDepartment.name;
       const oldFolderPath = `${facultyDepartmentName}/${oldCode} - ${oldFullName}`;
-      console.log(
-        '🚀 ~ FilesService ~ handleUserInfoChange ~ oldFolderPath:',
-        oldFolderPath,
-      );
+      console.log('🚀 ~ FilesService ~ handleUserInfoChange ~ oldFolderPath:', oldFolderPath);
       const newFolderPath = `${facultyDepartmentName}/${user.code} - ${user.fullName}`;
-      console.log(
-        '🚀 ~ FilesService ~ handleUserInfoChange ~ newFolderPath:',
-        newFolderPath,
-      );
+      console.log('🚀 ~ FilesService ~ handleUserInfoChange ~ newFolderPath:', newFolderPath);
 
       // Chỉ rename nếu folder path thực sự thay đổi
       if (oldFolderPath !== newFolderPath) {

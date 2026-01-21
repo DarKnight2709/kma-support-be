@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -41,10 +30,7 @@ export class AcademicYearsController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật năm học' })
-  update(
-    @Param() params: AcademicYearParamDto,
-    @Body() updateAcademicYearDto: UpdateAcademicYearDto,
-  ) {
+  update(@Param() params: AcademicYearParamDto, @Body() updateAcademicYearDto: UpdateAcademicYearDto) {
     return this.academicYearsService.update(params.id, updateAcademicYearDto);
   }
 

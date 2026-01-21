@@ -12,18 +12,8 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import {
-  FindOptionsWhere,
-  ILike,
-  In,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
-import {
-  CreateSubjectDto,
-  QuerySubjectDto,
-  UpdateSubjectDto,
-} from './subject.dto';
+import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { CreateSubjectDto, QuerySubjectDto, UpdateSubjectDto } from './subject.dto';
 
 @Injectable()
 export class SubjectService {
@@ -38,18 +28,9 @@ export class SubjectService {
     private readonly userRepository: Repository<UserEntity>,
   ) {}
 
-  async create(
-    createSubjectDto: CreateSubjectDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (
-      !isAdmin &&
-      !permission.scope.includes(createSubjectDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+  async create(createSubjectDto: CreateSubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    if (!isAdmin && !permission.scope.includes(createSubjectDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
@@ -65,10 +46,7 @@ export class SubjectService {
 
       return newSubject;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi tạo bộ môn', error);
@@ -85,35 +63,16 @@ export class SubjectService {
     }
   }
 
-  async findAll(
-    queryDto: QuerySubjectDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    const {
-      page = 1,
-      limit = 24,
-      search,
-      facultyDepartmentId,
-      includeDeleted = false,
-    } = queryDto;
+  async findAll(queryDto: QuerySubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const { page = 1, limit = 24, search, facultyDepartmentId, includeDeleted = false } = queryDto;
     const skip = (page - 1) * limit;
 
-    if (
-      facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
-      const whereConditions:
-        | FindOptionsWhere<SubjectEntity>
-        | FindOptionsWhere<SubjectEntity>[]
-        | undefined = {
+      const whereConditions: FindOptionsWhere<SubjectEntity> | FindOptionsWhere<SubjectEntity>[] | undefined = {
         facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
       };
 
@@ -193,41 +152,28 @@ export class SubjectService {
     }
   }
 
-  async update(
-    id: string,
-    updateSubjectDto: UpdateSubjectDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async update(id: string, updateSubjectDto: UpdateSubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (
       !isAdmin &&
       updateSubjectDto.facultyDepartmentId &&
       !permission.scope.includes(updateSubjectDto.facultyDepartmentId)
     ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
       const subject = await this.findOne(id);
 
       if (!isAdmin && !permission.scope.includes(subject.facultyDepartmentId)) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện hành động này',
-        );
+        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
       }
 
       if (updateSubjectDto.facultyDepartmentId) {
-        subject.facultyDepartment = await this.validateFaculty(
-          updateSubjectDto.facultyDepartmentId,
-        );
+        subject.facultyDepartment = await this.validateFaculty(updateSubjectDto.facultyDepartmentId);
       }
 
       if (updateSubjectDto.headOfDepartmentId) {
-        subject.headOfDepartment = await this.validateUser(
-          updateSubjectDto.headOfDepartmentId,
-        );
+        subject.headOfDepartment = await this.validateUser(updateSubjectDto.headOfDepartmentId);
       }
 
       Object.assign(subject, updateSubjectDto);
@@ -236,10 +182,7 @@ export class SubjectService {
 
       return updatedSubject;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi cập nhật bộ môn', error);

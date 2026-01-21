@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { VERSION_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
@@ -28,10 +23,10 @@ export class PermissionGuard implements CanActivate {
     ]);
 
     // Endpoint protected thì không cần kiểm tra permission (protected là có jwt nhưng không cần permission guard)
-    const isProtected = this.reflector.getAllAndOverride<boolean>(
-      IS_PROTECTED_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const isProtected = this.reflector.getAllAndOverride<boolean>(IS_PROTECTED_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     if (isPublic || isProtected) {
       return true;
@@ -53,28 +48,24 @@ export class PermissionGuard implements CanActivate {
     request.isAdmin = false;
 
     // Nếu có role hệ thống thì không cần kiểm tra permission (role hệ thống có quyền truy cập tất cả)
-    const hasSystemRole = user.roles.some(
-      (role) => role.isSystemRole && role.name === SystemRole.ADMIN,
-    );
+    const hasSystemRole = user.roles.some((role) => role.isSystemRole && role.name === SystemRole.ADMIN);
     if (hasSystemRole) {
       request.isAdmin = true;
       return true;
     }
 
     // Xử lý cho sub admin role (role này có quyền thao tác ở tất cả các khoa/phòng ban nhưng vẫn cần kiểm tra permission)
-    const hasSubAdminRole = user.roles.some(
-      (role) => role.isSystemRole && role.name === SystemRole.SUB_ADMIN,
-    );
+    const hasSubAdminRole = user.roles.some((role) => role.isSystemRole && role.name === SystemRole.SUB_ADMIN);
     if (hasSubAdminRole) {
       request.isAdmin = true;
     }
 
     const apiPrefix = this.configService.get('API_PREFIX');
     const defaultApiVersion = this.configService.get('API_DEFAULT_VERSION');
-    const apiVersion = this.reflector.getAllAndOverride<string>(
-      VERSION_METADATA,
-      [context.getHandler(), context.getClass()],
-    );
+    const apiVersion = this.reflector.getAllAndOverride<string>(VERSION_METADATA, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     // Danh sách permission (bao gồm scope)
     const permissionsSetWithScope = new Map<
@@ -89,9 +80,7 @@ export class PermissionGuard implements CanActivate {
       }
     >();
 
-    const fullFacultyDepartmentIds = new Set<string>(
-      user.facultyDepartmentId ? [user.facultyDepartmentId] : [],
-    );
+    const fullFacultyDepartmentIds = new Set<string>(user.facultyDepartmentId ? [user.facultyDepartmentId] : []);
 
     for (const role of user.roles) {
       for (const permission of role.permissions) {
@@ -105,9 +94,7 @@ export class PermissionGuard implements CanActivate {
             method: permission.method,
             module: permission.module,
             scope: new Set<string>(
-              role.scopeFacultyDepartmentId
-                ? [role.scopeFacultyDepartmentId]
-                : [user.facultyDepartmentId],
+              role.scopeFacultyDepartmentId ? [role.scopeFacultyDepartmentId] : [user.facultyDepartmentId],
             ),
           });
           if (role.scopeFacultyDepartmentId) {
@@ -128,14 +115,10 @@ export class PermissionGuard implements CanActivate {
     const defaultPath = buildFullPath(apiPrefix, `v${String(version)}`);
     const pathSerialized = request.route.path.replace(defaultPath, '');
 
-    const hasPermission = permissionsSetWithScope.get(
-      `${pathSerialized}-${request.method}`,
-    );
+    const hasPermission = permissionsSetWithScope.get(`${pathSerialized}-${request.method}`);
 
     if (!hasPermission) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     // Gán permission vào request để sử dụng trong controller nếu cần

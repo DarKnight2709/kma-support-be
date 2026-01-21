@@ -132,13 +132,9 @@ export class JwtGuard implements CanActivate {
       return true;
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
-        throw new UnauthorizedException(
-          'Token đã hết hạn, vui lòng đăng nhập lại',
-        );
+        throw new UnauthorizedException('Token đã hết hạn, vui lòng đăng nhập lại');
       } else if (error instanceof jwt.JsonWebTokenError) {
-        throw new UnauthorizedException(
-          'Token không hợp lệ, vui lòng đăng nhập lại',
-        );
+        throw new UnauthorizedException('Token không hợp lệ, vui lòng đăng nhập lại');
       } else if (error instanceof ForbiddenException) {
         throw error;
       } else if (error instanceof UnauthorizedException) {

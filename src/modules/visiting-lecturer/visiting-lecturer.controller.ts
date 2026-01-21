@@ -15,10 +15,7 @@ import {
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Readable } from 'node:stream';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
@@ -55,19 +52,17 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const { buffer, filename } =
-      await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
-        dto,
-        permission,
-        isAdmin,
-      );
+    const { buffer, filename } = await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
+      dto,
+      permission,
+      isAdmin,
+    );
 
     const stream = Readable.from(buffer);
 
     // Set response headers
     res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'Content-Length': buffer.length,
     });
@@ -84,11 +79,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.create(
-      createVisitingLecturerDto,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.create(createVisitingLecturerDto, permission, isAdmin);
   }
 
   @Get()
@@ -112,18 +103,14 @@ export class VisitingLecturerController {
     @IsAdmin() isAdmin: boolean,
   ) {
     try {
-      const { archive, filename, metadata } =
-        await this.supportingAppendixExportService.exportSupportingAppendix(
-          queryDto,
-          permission,
-          isAdmin,
-        );
+      const { archive, filename, metadata } = await this.supportingAppendixExportService.exportSupportingAppendix(
+        queryDto,
+        permission,
+        isAdmin,
+      );
 
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${encodeURIComponent(filename)}"`,
-      );
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
       res.setHeader('X-Total-Files', metadata.totalFiles.toString());
       res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
       res.setHeader('X-File-Size', metadata.size.toString());
@@ -141,30 +128,21 @@ export class VisitingLecturerController {
   @Get('class-stats')
   @ApiOperation({
     summary: 'Thống kê lớp mời theo giảng viên mời (có phân trang)',
-    description:
-      'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
+    description: 'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
   })
   getClassStatsByVisitingLecturer(
     @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.getClassStatsByVisitingLecturerRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.getClassStatsByVisitingLecturerRefactored(queryDto, permission, isAdmin);
   }
 
   @Get('preview-visiting-lecturer-code')
   @IsProtected()
   @ApiOperation({ summary: 'Xem trước mã giảng viên mời' })
-  async previewVisitingLecturerCode(
-    @Query() queryDto: PreviewVisitingLecturerCodeDto,
-  ) {
-    return await this.visitingLecturerService.generateVisitingLecturerCode(
-      queryDto.facultyDepartmentId,
-    );
+  async previewVisitingLecturerCode(@Query() queryDto: PreviewVisitingLecturerCodeDto) {
+    return await this.visitingLecturerService.generateVisitingLecturerCode(queryDto.facultyDepartmentId);
   }
 
   @Get('statistics')
@@ -184,11 +162,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.getStatistics(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.getStatistics(queryDto, permission, isAdmin);
   }
 
   @Get(':id')
@@ -198,11 +172,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.findOneWithPermission(
-      params.id,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.findOneWithPermission(params.id, permission, isAdmin);
   }
 
   @Put(':id')
@@ -213,12 +183,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.update(
-      params.id,
-      updateVisitingLecturerDto,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.update(params.id, updateVisitingLecturerDto, permission, isAdmin);
   }
 
   @Delete(':id/hard')
@@ -229,11 +194,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.visitingLecturerService.hardRemove(
-      params.id,
-      permission,
-      isAdmin,
-    );
+    return this.visitingLecturerService.hardRemove(params.id, permission, isAdmin);
   }
 
   // === APPROVAL ENDPOINTS ===
@@ -248,11 +209,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.visitingLecturerService.batchFacultyApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.visitingLecturerService.batchFacultyApprove(dto, permission, isAdmin);
   }
 
   @Post('batch-training-approve')
@@ -265,11 +222,7 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.visitingLecturerService.batchTrainingApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.visitingLecturerService.batchTrainingApprove(dto, permission, isAdmin);
   }
 
   @Post('batch-academy-approve')
@@ -282,10 +235,6 @@ export class VisitingLecturerController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.visitingLecturerService.batchAcademyApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.visitingLecturerService.batchAcademyApprove(dto, permission, isAdmin);
   }
 }

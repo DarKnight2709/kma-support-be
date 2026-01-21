@@ -30,9 +30,7 @@ async function cleanOrphanedFiles() {
 
   try {
     // 1. Thu thập tất cả file paths được reference trong database
-    console.log(
-      '📋 Đang thu thập danh sách file được liên kết trong database...',
-    );
+    console.log('📋 Đang thu thập danh sách file được liên kết trong database...');
     const referencedFiles = new Set<string>();
 
     // Lấy file paths từ users
@@ -59,9 +57,7 @@ async function cleanOrphanedFiles() {
     console.log(`✅ Tìm thấy ${users.length} users`);
 
     // Lấy file paths từ visiting lecturers
-    const visitingLecturerRepository = dataSource.getRepository(
-      VisitingLecturerEntity,
-    );
+    const visitingLecturerRepository = dataSource.getRepository(VisitingLecturerEntity);
     const visitingLecturers = await visitingLecturerRepository.find();
 
     for (const lecturer of visitingLecturers) {
@@ -106,9 +102,7 @@ async function cleanOrphanedFiles() {
       }
     }
 
-    console.log(
-      `📊 Tìm thấy ${orphanedFiles.length} file không được liên kết\n`,
-    );
+    console.log(`📊 Tìm thấy ${orphanedFiles.length} file không được liên kết\n`);
 
     if (orphanedFiles.length === 0) {
       console.log('✅ Không có file nào cần xóa. Hệ thống sạch sẽ!\n');

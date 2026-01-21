@@ -315,10 +315,7 @@ export class VisitingLecturerEntity extends AuditableEntity {
   @OneToMany(() => StandardEntity, (standard) => standard.firstVisitingLecturer)
   firstVisitingStandards: StandardEntity[];
 
-  @OneToMany(
-    () => StandardEntity,
-    (standard) => standard.secondVisitingLecturer,
-  )
+  @OneToMany(() => StandardEntity, (standard) => standard.secondVisitingLecturer)
   secondVisitingStandards: StandardEntity[];
 
   @OneToMany(() => ProjectEntity, (project) => project.firstVisitingLecturer)
@@ -327,10 +324,7 @@ export class VisitingLecturerEntity extends AuditableEntity {
   @OneToMany(() => ProjectEntity, (project) => project.secondVisitingLecturer)
   secondVisitingProjects: ProjectEntity[];
 
-  @OneToMany(
-    () => ContractNumberEntity,
-    (contractNumber) => contractNumber.visitingLecturer,
-  )
+  @OneToMany(() => ContractNumberEntity, (contractNumber) => contractNumber.visitingLecturer)
   contractNumbers: ContractNumberEntity[];
 
   @ApiHideProperty()

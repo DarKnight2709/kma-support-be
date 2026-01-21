@@ -1,9 +1,4 @@
-import {
-  ClassSerializerInterceptor,
-  MiddlewareConsumer,
-  Module,
-  NestModule,
-} from '@nestjs/common';
+import { ClassSerializerInterceptor, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule } from './database/database.module';
 import { AcademicCredentialModule } from './modules/academic-credential/academic-credential.module';
@@ -112,8 +107,6 @@ import { SharedModule } from './shared/shared.module';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(MorganMiddleware, HelmetMiddleware, CompressionMiddleware)
-      .forRoutes('*path');
+    consumer.apply(MorganMiddleware, HelmetMiddleware, CompressionMiddleware).forRoutes('*path');
   }
 }

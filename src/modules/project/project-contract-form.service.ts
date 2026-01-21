@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import Docxtemplater from 'docxtemplater';
@@ -29,10 +23,7 @@ import {
 import Stream from 'stream';
 import { DataSource, Repository } from 'typeorm';
 import { FileUploadResponseDto } from '../files/files.dto';
-import {
-  ExportProjectContractsDto,
-  PreviewContractProjectDto,
-} from './project.dto';
+import { ExportProjectContractsDto, PreviewContractProjectDto } from './project.dto';
 
 @Injectable()
 export class ProjectContractFormService {
@@ -51,8 +42,7 @@ export class ProjectContractFormService {
     private readonly projectRepository: Repository<ProjectEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
-    this.bucketNameTemp =
-      this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
+    this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
   }
 
   async generateContractsZipRefactored(
@@ -60,23 +50,12 @@ export class ProjectContractFormService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (
-      filters.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(filters.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
-      const { contractFiles, contractsData } = await this.generateContractFiles(
-        filters,
-        isAdmin,
-        permission,
-        false,
-      );
+      const { contractFiles, contractsData } = await this.generateContractFiles(filters, isAdmin, permission, false);
 
       // Tạo stream zip để trả về
       const archive = archiver('zip', {
@@ -95,34 +74,21 @@ export class ProjectContractFormService {
       // Tạo và thêm 3 file excel vào archive
       try {
         // 1. File thống kê chuyển khoản trước thuế
-        const beforeTaxExcelBuffer = await this.createTransferSummaryExcel(
-          contractsData,
-          filters,
-          false,
-        );
+        const beforeTaxExcelBuffer = await this.createTransferSummaryExcel(contractsData, filters, false);
         archive.append(beforeTaxExcelBuffer, {
           name: 'Thongke_chuyenkhoan_truocthue.xlsx',
         });
-        this.logger.log(
-          '✅ Đã thêm file Excel thống kê chuyển khoản trước thuế',
-        );
+        this.logger.log('✅ Đã thêm file Excel thống kê chuyển khoản trước thuế');
 
         // 2. File thống kê chuyển khoản sau thuế
-        const afterTaxExcelBuffer = await this.createTransferSummaryExcel(
-          contractsData,
-          filters,
-          true,
-        );
+        const afterTaxExcelBuffer = await this.createTransferSummaryExcel(contractsData, filters, true);
         archive.append(afterTaxExcelBuffer, {
           name: 'Thongke_chuyenkhoan_sauthue.xlsx',
         });
         this.logger.log('✅ Đã thêm file Excel thống kê chuyển khoản sau thuế');
 
         // 3. File bảng kê tổng hợp thuế
-        const taxSummaryExcelBuffer = await this.createTaxSummaryExcel(
-          contractsData,
-          filters,
-        );
+        const taxSummaryExcelBuffer = await this.createTaxSummaryExcel(contractsData, filters);
         archive.append(taxSummaryExcelBuffer, {
           name: 'BangKeTongHopThue.xlsx',
         });
@@ -183,18 +149,9 @@ export class ProjectContractFormService {
     isAdmin: boolean,
   ): Promise<FileUploadResponseDto> {
     try {
-      const { contractFiles, contractsData } = await this.generateContractFiles(
-        filters,
-        isAdmin,
-        permission,
-        true,
-      );
+      const { contractFiles, contractsData } = await this.generateContractFiles(filters, isAdmin, permission, true);
 
-      if (
-        !contractsData ||
-        contractsData.length === 0 ||
-        !Array.isArray(contractsData)
-      ) {
+      if (!contractsData || contractsData.length === 0 || !Array.isArray(contractsData)) {
         throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
       }
 
@@ -215,8 +172,7 @@ export class ProjectContractFormService {
         fileName: uploadResponse,
         url: uploadResponse,
         fileType: 'document',
-        mimeType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         originalName: fileName,
         size: fileBuffer.length,
         uploadedAt: new Date(),
@@ -226,9 +182,7 @@ export class ProjectContractFormService {
         throw error;
       }
       this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException(
-        'Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này',
-      );
+      throw new BadRequestException('Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này');
     }
   }
 
@@ -247,21 +201,13 @@ export class ProjectContractFormService {
   /**
    * Tải contract form từ MinIO
    */
-  private async getContractFormFromMinio(
-    fileName: string,
-  ): Promise<Buffer | null> {
+  private async getContractFormFromMinio(fileName: string): Promise<Buffer | null> {
     try {
-      const stream = await this.minioClient.getObject(
-        this.bucketName,
-        fileName,
-      );
+      const stream = await this.minioClient.getObject(this.bucketName, fileName);
       const buffer = await this.streamToBuffer(stream);
       return buffer;
     } catch (error) {
-      this.logger.error(
-        `Lỗi khi tải contract form từ MinIO: ${fileName}`,
-        error,
-      );
+      this.logger.error(`Lỗi khi tải contract form từ MinIO: ${fileName}`, error);
       return null;
     }
   }
@@ -305,11 +251,7 @@ export class ProjectContractFormService {
 
     const contractsData = await builder.getRawMany();
 
-    if (
-      !contractsData ||
-      contractsData.length === 0 ||
-      !Array.isArray(contractsData)
-    ) {
+    if (!contractsData || contractsData.length === 0 || !Array.isArray(contractsData)) {
       throw new BadRequestException(
         'Không tìm thấy hợp đồng nào để xuất! Lỗi hoặc bạn không có quyền thực hiện hành động này.',
       );
@@ -322,19 +264,12 @@ export class ProjectContractFormService {
       for (const eduSystem of contractData.educationalSystems || []) {
         try {
           // --- Lấy contract form từ cache hoặc MinIO ---
-          let templateBuffer = contractForms.get(
-            eduSystem.contractForm.fileName,
-          );
+          let templateBuffer = contractForms.get(eduSystem.contractForm.fileName);
 
           if (!templateBuffer) {
-            templateBuffer =
-              (await this.getContractFormFromMinio(
-                eduSystem.contractForm.fileName,
-              )) || undefined;
+            templateBuffer = (await this.getContractFormFromMinio(eduSystem.contractForm.fileName)) || undefined;
             if (!templateBuffer) {
-              this.logger.warn(
-                `Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`,
-              );
+              this.logger.warn(`Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`);
               continue;
             }
             contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
@@ -348,8 +283,7 @@ export class ProjectContractFormService {
           // --- Tính toán ---
           const totalMoney = eduSystem.totalMoney || 0;
           const taxAmount = totalMoney > 2000000 ? totalMoney * 0.1 : 0;
-          const netAmount =
-            totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
+          const netAmount = totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
 
           const templateData = {
             Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
@@ -373,20 +307,13 @@ export class ProjectContractFormService {
             Nơi_công_tác: contractData.workPlace || '',
             Mã_số_thuế: contractData.taxCode || '',
             Số_tài_khoản: contractData.bankAccount || '',
-            Tại_ngân_hàng: cleanBankNameAndBranch(
-              contractData.bankName,
-              contractData.bankBranch,
-            ),
+            Tại_ngân_hàng: cleanBankNameAndBranch(contractData.bankName, contractData.bankBranch),
             Cấp_bậc: contractData.academicCredential?.name || '',
-            Hệ_số_lương: contractData.salaryCoefficient
-              ? Number(contractData.salaryCoefficient).toFixed(2)
-              : '0.00',
+            Hệ_số_lương: contractData.salaryCoefficient ? Number(contractData.salaryCoefficient).toFixed(2) : '0.00',
             Điện_thoại: contractData.phone || '',
             Email: contractData.email || '',
             Thời_gian_thực_hiện: `${startDateNumeric} - ${endDateNumeric}`,
-            Số_tiết: eduSystem.totalStandardHours
-              ? Number(eduSystem.totalStandardHours).toFixed(2)
-              : '0.00',
+            Số_tiết: eduSystem.totalStandardHours ? Number(eduSystem.totalStandardHours).toFixed(2) : '0.00',
             Mức_tiền: formatMoney(eduSystem.money || 0),
             Tiền_text: formatMoney(totalMoney),
             Bằng_chữ_số_tiền: numberToVietnameseWords(totalMoney),
@@ -446,16 +373,10 @@ export class ProjectContractFormService {
     bucketName: string = this.bucketName,
   ): Promise<string> {
     try {
-      await this.minioClient.putObject(
-        bucketName,
-        fileName,
-        buffer,
-        buffer.length,
-        {
-          'Content-Type': mimeType,
-          'original-name': originalName,
-        },
-      );
+      await this.minioClient.putObject(bucketName, fileName, buffer, buffer.length, {
+        'Content-Type': mimeType,
+        'original-name': originalName,
+      });
 
       return fileName;
     } catch (error) {
@@ -473,9 +394,7 @@ export class ProjectContractFormService {
     isAfterTax: boolean,
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet(
-      'Thống kê chuyển khoản' + (isAfterTax ? ' sau thuế' : ' trước thuế'),
-    );
+    const worksheet = workbook.addWorksheet('Thống kê chuyển khoản' + (isAfterTax ? ' sau thuế' : ' trước thuế'));
 
     // Set column widths
     worksheet.columns = [
@@ -562,8 +481,7 @@ export class ProjectContractFormService {
       for (const eduSystem of contractData.educationalSystems || []) {
         const totalMoney = eduSystem.totalMoney || 0;
         const taxAmount = totalMoney > 2000000 ? totalMoney * 0.1 : 0;
-        const netAmount =
-          totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
+        const netAmount = totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
         const amount = isAfterTax ? netAmount : totalMoney;
 
         // Format số hợp đồng với ký tự đầu/cuối
@@ -572,9 +490,7 @@ export class ProjectContractFormService {
           eduSystem.contractNumber,
           eduSystem.lastCharacter,
         );
-        const contractNumberDisplay = eduSystem.contractNumber
-          ? `${contractNumberFormatted}/HĐ-ĐT`
-          : '/HĐ-ĐT';
+        const contractNumberDisplay = eduSystem.contractNumber ? `${contractNumberFormatted}/HĐ-ĐT` : '/HĐ-ĐT';
 
         const row = worksheet.getRow(rowIndex);
         row.values = [
@@ -584,10 +500,7 @@ export class ProjectContractFormService {
           contractData.phone || '',
           contractData.taxCode || '',
           contractData.bankAccount || '',
-          cleanBankNameAndBranch(
-            contractData.bankName,
-            contractData.bankBranch,
-          ),
+          cleanBankNameAndBranch(contractData.bankName, contractData.bankBranch),
           amount,
         ];
 
@@ -638,10 +551,7 @@ export class ProjectContractFormService {
   /**
    * Tạo file Excel bảng kê tổng hợp thuế
    */
-  private async createTaxSummaryExcel(
-    contractsData: any[],
-    filters: ExportProjectContractsDto,
-  ): Promise<Buffer> {
+  private async createTaxSummaryExcel(contractsData: any[], filters: ExportProjectContractsDto): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Bảng kê tổng hợp thuế');
 
@@ -731,8 +641,7 @@ export class ProjectContractFormService {
       for (const eduSystem of contractData.educationalSystems || []) {
         const totalMoney = eduSystem.totalMoney || 0;
         const taxAmount = totalMoney > 2000000 ? totalMoney * 0.1 : 0;
-        const netAmount =
-          totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
+        const netAmount = totalMoney > 2000000 ? totalMoney - taxAmount : totalMoney;
 
         // Format số hợp đồng với ký tự đầu/cuối
         const contractNumberFormatted = formatContractNumber(
@@ -740,9 +649,7 @@ export class ProjectContractFormService {
           eduSystem.contractNumber,
           eduSystem.lastCharacter,
         );
-        const contractNumberDisplay = eduSystem.contractNumber
-          ? `${contractNumberFormatted}/HĐ-ĐT`
-          : '/HĐ-ĐT';
+        const contractNumberDisplay = eduSystem.contractNumber ? `${contractNumberFormatted}/HĐ-ĐT` : '/HĐ-ĐT';
 
         const row = worksheet.getRow(rowIndex);
         row.values = [

@@ -12,18 +12,10 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import {
-  QueryFilters,
-  VisitingLecturerQueryBuilder,
-} from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { QueryFilters, VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import {
-  isNameMatch,
-  normalizeLecturerName,
-  parseLecturerNames,
-  round2,
-} from 'src/shared/utils/utils';
+import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
@@ -53,9 +45,7 @@ export class VisitingLecturerService {
   ) {}
 
   // Generate mã giảng viên mời dựa trên khoa
-  async generateVisitingLecturerCode(
-    facultyDepartmentId: string,
-  ): Promise<string> {
+  async generateVisitingLecturerCode(facultyDepartmentId: string): Promise<string> {
     const facultyDepartment = await this.facultyDepartmentRepository.findOne({
       where: { id: facultyDepartmentId },
       select: { id: true, code: true },
@@ -76,8 +66,7 @@ export class VisitingLecturerService {
     // Format: GVM_{facultyCode}_{number} (e.g., GVM_KH_MT_001)
     // Use last element of split to handle faculty codes with underscores
     const codeParts = existingLecturer?.code?.split('_') || [];
-    const maxNumber =
-      codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
+    const maxNumber = codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
     const nextNumber = Number(maxNumber) + 1;
 
     const prefix = `GVM_${facultyDepartment.code}_`;
@@ -93,13 +82,8 @@ export class VisitingLecturerService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (
-      !isAdmin &&
-      !permission.scope.includes(createVisitingLecturerDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thêm giảng viên mời ở khoa/phòng ban này',
-      );
+    if (!isAdmin && !permission.scope.includes(createVisitingLecturerDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thêm giảng viên mời ở khoa/phòng ban này');
     }
 
     try {
@@ -116,10 +100,9 @@ export class VisitingLecturerService {
       }
 
       // Kiểm tra academicCredentialId có tồn tại không
-      const academicCredential =
-        await this.academicCredentialRepository.findOne({
-          where: { id: createVisitingLecturerDto.academicCredentialId },
-        });
+      const academicCredential = await this.academicCredentialRepository.findOne({
+        where: { id: createVisitingLecturerDto.academicCredentialId },
+      });
 
       if (!academicCredential) {
         throw new NotFoundException('Không tìm thấy học hàm/học vị');
@@ -134,9 +117,7 @@ export class VisitingLecturerService {
       });
 
       if (!subject) {
-        throw new BadRequestException(
-          'Bộ môn không tồn tại hoặc không thuộc khoa được chọn',
-        );
+        throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
       }
 
       // Kiểm tra professionalRankId có tồn tại không
@@ -148,9 +129,7 @@ export class VisitingLecturerService {
       }
 
       // Generate mã giảng viên mời tự động (bỏ qua code từ DTO nếu có)
-      const generatedCode = await this.generateVisitingLecturerCode(
-        createVisitingLecturerDto.facultyDepartmentId,
-      );
+      const generatedCode = await this.generateVisitingLecturerCode(createVisitingLecturerDto.facultyDepartmentId);
 
       const visitingLecturer = this.visitingLecturerRepository.create({
         ...createVisitingLecturerDto,
@@ -158,32 +137,22 @@ export class VisitingLecturerService {
         professionalRankId: createVisitingLecturerDto.professionalRankId,
       });
 
-      const newVisitingLecturer =
-        await this.visitingLecturerRepository.save(visitingLecturer);
+      const newVisitingLecturer = await this.visitingLecturerRepository.save(visitingLecturer);
 
       return newVisitingLecturer;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi tạo giảng viên mời', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)',
-        );
+        throw new ConflictException('Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)');
       }
       throw new BadRequestException('Không thể tạo giảng viên mời');
     }
   }
 
-  async findAll(
-    queryDto: QueryVisitingLecturerDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async findAll(queryDto: QueryVisitingLecturerDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const {
       page = 1,
       limit = 24,
@@ -202,33 +171,18 @@ export class VisitingLecturerService {
     } = queryDto;
     const skip = (page - 1) * limit;
 
-    if (
-      facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
       // Khởi tạo query builder
       const queryBuilder = this.visitingLecturerRepository
         .createQueryBuilder('visitingLecturer')
-        .leftJoinAndSelect(
-          'visitingLecturer.facultyDepartment',
-          'facultyDepartment',
-        )
+        .leftJoinAndSelect('visitingLecturer.facultyDepartment', 'facultyDepartment')
         .leftJoinAndSelect('visitingLecturer.subject', 'subject')
-        .leftJoinAndSelect(
-          'visitingLecturer.academicCredential',
-          'academicCredential',
-        )
-        .leftJoinAndSelect(
-          'visitingLecturer.professionalRank',
-          'professionalRank',
-        )
+        .leftJoinAndSelect('visitingLecturer.academicCredential', 'academicCredential')
+        .leftJoinAndSelect('visitingLecturer.professionalRank', 'professionalRank')
         .select([
           'visitingLecturer.id',
           'visitingLecturer.fullName',
@@ -262,21 +216,15 @@ export class VisitingLecturerService {
 
       // Áp dụng các điều kiện where cơ bản
       if (!isAdmin) {
-        queryBuilder.andWhere(
-          'visitingLecturer.facultyDepartmentId IN (:...scope)',
-          {
-            scope: permission.scope,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.facultyDepartmentId IN (:...scope)', {
+          scope: permission.scope,
+        });
       }
 
       if (facultyDepartmentId) {
-        queryBuilder.andWhere(
-          'visitingLecturer.facultyDepartmentId = :facultyDepartmentId',
-          {
-            facultyDepartmentId,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.facultyDepartmentId = :facultyDepartmentId', {
+          facultyDepartmentId,
+        });
       }
 
       if (subjectId) {
@@ -286,12 +234,9 @@ export class VisitingLecturerService {
       }
 
       if (academicCredentialId) {
-        queryBuilder.andWhere(
-          'visitingLecturer.academicCredentialId = :academicCredentialId',
-          {
-            academicCredentialId,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.academicCredentialId = :academicCredentialId', {
+          academicCredentialId,
+        });
       }
 
       if (gender) {
@@ -305,39 +250,26 @@ export class VisitingLecturerService {
       }
 
       if (trainingApproved !== undefined) {
-        queryBuilder.andWhere(
-          'visitingLecturer.trainingApproved = :trainingApproved',
-          {
-            trainingApproved,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.trainingApproved = :trainingApproved', {
+          trainingApproved,
+        });
       }
 
       if (facultyApproved !== undefined) {
-        queryBuilder.andWhere(
-          'visitingLecturer.facultyApproved = :facultyApproved',
-          {
-            facultyApproved,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.facultyApproved = :facultyApproved', {
+          facultyApproved,
+        });
       }
 
       if (academyApproved !== undefined) {
-        queryBuilder.andWhere(
-          'visitingLecturer.academyApproved = :academyApproved',
-          {
-            academyApproved,
-          },
-        );
+        queryBuilder.andWhere('visitingLecturer.academyApproved = :academyApproved', {
+          academyApproved,
+        });
       }
 
       // Lọc theo lecturerName từ Standard nếu có
-      if (
-        standardClassName &&
-        !standardClassName.trim().toLowerCase().includes('giảng viên mời')
-      ) {
-        const ids =
-          await this.findVisitingLecturerIdsByLecturerName(standardClassName);
+      if (standardClassName && !standardClassName.trim().toLowerCase().includes('giảng viên mời')) {
+        const ids = await this.findVisitingLecturerIdsByLecturerName(standardClassName);
         if (ids.length === 0) {
           return {
             data: [],
@@ -359,10 +291,7 @@ export class VisitingLecturerService {
 
       // Lọc theo visitingLecturerIds
       if (visitingLecturerIds && visitingLecturerIds.length > 0) {
-        console.log(
-          '🚀 ~ VisitingLecturerService ~ findAll ~ visitingLecturerIds:',
-          visitingLecturerIds,
-        );
+        console.log('🚀 ~ VisitingLecturerService ~ findAll ~ visitingLecturerIds:', visitingLecturerIds);
         queryBuilder.addSelect(
           `CASE WHEN visitingLecturer.id IN (:...visitingLecturerIds) THEN 0 ELSE 1 END`,
           'priority',
@@ -401,9 +330,7 @@ export class VisitingLecturerService {
     }
   }
 
-  private async findVisitingLecturerIdsByLecturerName(
-    lecturerName: string,
-  ): Promise<string[]> {
+  private async findVisitingLecturerIdsByLecturerName(lecturerName: string): Promise<string[]> {
     const names = new Set<string>();
     const parsed = parseLecturerNames(lecturerName);
     for (const p of parsed) if (p.isVisiting && p.name) names.add(p.name);
@@ -425,11 +352,7 @@ export class VisitingLecturerService {
     return [...new Set(ids)];
   }
 
-  async findOneWithPermission(
-    id: string,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async findOneWithPermission(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
         where: {
@@ -449,9 +372,7 @@ export class VisitingLecturerService {
 
       if (!isAdmin && permission) {
         if (!permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-          throw new ForbiddenException(
-            'Không có quyền truy cập giảng viên mời này',
-          );
+          throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
         }
       }
 
@@ -513,65 +434,40 @@ export class VisitingLecturerService {
       }
 
       if (visitingLecturer.academyApproved) {
-        throw new BadRequestException(
-          'Giảng viên mời đã được duyệt bởi Học viện. Không thể cập nhật',
-        );
+        throw new BadRequestException('Giảng viên mời đã được duyệt bởi Học viện. Không thể cập nhật');
       }
 
-      if (
-        !isAdmin &&
-        !permission.scope.includes(visitingLecturer.facultyDepartmentId)
-      ) {
-        throw new ForbiddenException(
-          'Không có quyền truy cập giảng viên mời này',
-        );
+      if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+        throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
       }
 
-      const {
-        facultyDepartmentId,
-        subjectId,
-        academicCredentialId,
-        professionalRankId,
-        ...rest
-      } = updateVisitingLecturerDto;
+      const { facultyDepartmentId, subjectId, academicCredentialId, professionalRankId, ...rest } =
+        updateVisitingLecturerDto;
 
       /** =========================
        *  Kiểm tra facultyDepartmentId
        * ========================= */
-      if (
-        facultyDepartmentId &&
-        facultyDepartmentId !== visitingLecturer.facultyDepartmentId
-      ) {
+      if (facultyDepartmentId && facultyDepartmentId !== visitingLecturer.facultyDepartmentId) {
         if (!isAdmin && !permission.scope.includes(facultyDepartmentId)) {
-          throw new ForbiddenException(
-            'Không có quyền gán giảng viên mời cho khoa này',
-          );
+          throw new ForbiddenException('Không có quyền gán giảng viên mời cho khoa này');
         }
 
-        const facultyDepartment =
-          await this.facultyDepartmentRepository.findOne({
-            where: { id: facultyDepartmentId },
-            select: { id: true, isFaculty: true },
-          });
-        if (!facultyDepartment)
-          throw new NotFoundException('Không tìm thấy phòng ban/khoa');
+        const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+          where: { id: facultyDepartmentId },
+          select: { id: true, isFaculty: true },
+        });
+        if (!facultyDepartment) throw new NotFoundException('Không tìm thấy phòng ban/khoa');
 
         visitingLecturer.facultyDepartmentId = facultyDepartment.id;
         visitingLecturer.facultyDepartment = facultyDepartment;
 
-        if (!subjectId)
-          throw new BadRequestException(
-            'Giảng viên mời thuộc khoa phải chọn bộ môn',
-          );
+        if (!subjectId) throw new BadRequestException('Giảng viên mời thuộc khoa phải chọn bộ môn');
 
         const subject = await this.subjectRepository.findOne({
           where: { id: subjectId, facultyDepartmentId },
           select: { id: true },
         });
-        if (!subject)
-          throw new BadRequestException(
-            'Bộ môn không tồn tại hoặc không thuộc khoa được chọn',
-          );
+        if (!subject) throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
 
         visitingLecturer.subjectId = subject.id;
         visitingLecturer.subject = subject;
@@ -585,10 +481,7 @@ export class VisitingLecturerService {
           where: { id: professionalRankId },
           select: { id: true },
         });
-        if (!professionalRank)
-          throw new NotFoundException(
-            'Không tìm thấy hạng chứ danh nghề nghiệp',
-          );
+        if (!professionalRank) throw new NotFoundException('Không tìm thấy hạng chứ danh nghề nghiệp');
 
         visitingLecturer.professionalRankId = professionalRank.id;
         visitingLecturer.professionalRank = professionalRank;
@@ -598,13 +491,11 @@ export class VisitingLecturerService {
        *  Kiểm tra academicCredentialId
        * ========================= */
       if (academicCredentialId) {
-        const academicCredential =
-          await this.academicCredentialRepository.findOne({
-            where: { id: academicCredentialId },
-            select: { id: true },
-          });
-        if (!academicCredential)
-          throw new NotFoundException('Không tìm thấy học hàm/học vị');
+        const academicCredential = await this.academicCredentialRepository.findOne({
+          where: { id: academicCredentialId },
+          select: { id: true },
+        });
+        if (!academicCredential) throw new NotFoundException('Không tìm thấy học hàm/học vị');
 
         visitingLecturer.academicCredentialId = academicCredential.id;
         visitingLecturer.academicCredential = academicCredential;
@@ -626,39 +517,25 @@ export class VisitingLecturerService {
 
       this.logger.error('Lỗi cập nhật giảng viên mời', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)',
-        );
+        throw new ConflictException('Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)');
       }
       throw new BadRequestException('Không thể cập nhật giảng viên mời');
     }
   }
 
-  async hardRemove(
-    id: string,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
     try {
       const visitingLecturer = await this.findOne(id, true);
 
-      if (
-        !isAdmin &&
-        !permission.scope.includes(visitingLecturer.facultyDepartmentId)
-      ) {
-        throw new ForbiddenException(
-          'Không có quyền truy cập giảng viên mời này',
-        );
+      if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+        throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
       }
 
       await this.visitingLecturerRepository.remove(visitingLecturer);
 
       return { id };
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ForbiddenException
-      ) {
+      if (error instanceof NotFoundException || error instanceof ForbiddenException) {
         throw error;
       }
       this.logger.error('Lỗi xóa vĩnh viễn giảng viên mời', error);
@@ -716,17 +593,12 @@ export class VisitingLecturerService {
       }
 
       if (visitingLecturers.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách ID giảng viên mời không hợp lệ',
-        );
+        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
       }
 
       const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
       for (const visitingLecturer of visitingLecturers) {
-        if (
-          !isAdmin &&
-          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
-        ) {
+        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
           results.failed++;
           results.errors.push({
             visitingLecturerId: visitingLecturer.id,
@@ -805,33 +677,22 @@ export class VisitingLecturerService {
       }
 
       if (visitingLecturers.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách ID giảng viên mời không hợp lệ',
-        );
+        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
       }
 
       const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
       for (const visitingLecturer of visitingLecturers) {
-        const visitingLecturerDto = dto.data.find(
-          (s) => s.id === visitingLecturer.id,
-        );
-        if (
-          visitingLecturerDto?.facultyApproved === false &&
-          visitingLecturerDto?.trainingApproved === true
-        ) {
+        const visitingLecturerDto = dto.data.find((s) => s.id === visitingLecturer.id);
+        if (visitingLecturerDto?.facultyApproved === false && visitingLecturerDto?.trainingApproved === true) {
           results.failed++;
           results.errors.push({
             visitingLecturerId: visitingLecturer.id,
             fullName: visitingLecturer.fullName,
-            error:
-              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
+            error: 'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
           });
           continue;
         }
-        if (
-          !isAdmin &&
-          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
-        ) {
+        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
           results.failed++;
           results.errors.push({
             visitingLecturerId: visitingLecturer.id,
@@ -841,14 +702,10 @@ export class VisitingLecturerService {
           continue;
         }
         try {
-          visitingLecturer.facultyApproved =
-            visitingLecturerDto?.facultyApproved === true;
-          visitingLecturer.trainingApproved =
-            visitingLecturerDto?.trainingApproved === true;
+          visitingLecturer.facultyApproved = visitingLecturerDto?.facultyApproved === true;
+          visitingLecturer.trainingApproved = visitingLecturerDto?.trainingApproved === true;
           visitingLecturer.notes =
-            visitingLecturerDto?.trainingApproved === true
-              ? ''
-              : visitingLecturerDto?.notes || '';
+            visitingLecturerDto?.trainingApproved === true ? '' : visitingLecturerDto?.notes || '';
           visitingLecturersToUpdate.push(visitingLecturer);
           results.success++;
         } catch (error: any) {
@@ -926,26 +783,17 @@ export class VisitingLecturerService {
 
       const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
       for (const visitingLecturer of visitingLecturers) {
-        const visitingLecturerDto = dto.data.find(
-          (s) => s.id === visitingLecturer.id,
-        );
-        if (
-          visitingLecturerDto?.trainingApproved === false &&
-          visitingLecturerDto?.academyApproved === true
-        ) {
+        const visitingLecturerDto = dto.data.find((s) => s.id === visitingLecturer.id);
+        if (visitingLecturerDto?.trainingApproved === false && visitingLecturerDto?.academyApproved === true) {
           results.failed++;
           results.errors.push({
             visitingLecturerId: visitingLecturer.id,
             fullName: visitingLecturer.fullName,
-            error:
-              'Không thể duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
+            error: 'Không thể duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách giảng viên mời',
           });
           continue;
         }
-        if (
-          !isAdmin &&
-          !permission.scope.includes(visitingLecturer.facultyDepartmentId)
-        ) {
+        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
           results.failed++;
           results.errors.push({
             visitingLecturerId: visitingLecturer.id,
@@ -956,14 +804,10 @@ export class VisitingLecturerService {
         }
         try {
           visitingLecturer.facultyApproved = true;
-          visitingLecturer.trainingApproved =
-            visitingLecturerDto?.trainingApproved === true;
-          visitingLecturer.academyApproved =
-            visitingLecturerDto?.academyApproved === true;
+          visitingLecturer.trainingApproved = visitingLecturerDto?.trainingApproved === true;
+          visitingLecturer.academyApproved = visitingLecturerDto?.academyApproved === true;
           visitingLecturer.notes =
-            visitingLecturerDto?.academyApproved === true
-              ? ''
-              : visitingLecturerDto?.notes || '';
+            visitingLecturerDto?.academyApproved === true ? '' : visitingLecturerDto?.notes || '';
           visitingLecturersToUpdate.push(visitingLecturer);
           results.success++;
         } catch (error: any) {
@@ -989,30 +833,21 @@ export class VisitingLecturerService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (
-      queryDto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(queryDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
       const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(
-        this.dataSource,
-        {
-          ...filters,
-          facultyDepartmentId: filters.facultyDepartmentId
-            ? filters.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-        },
-      );
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+        ...filters,
+        facultyDepartmentId: filters.facultyDepartmentId
+          ? filters.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+      });
 
       const builder = newQueryBuilder
         .withStandards()
@@ -1038,9 +873,7 @@ export class VisitingLecturerService {
       };
     } catch (error) {
       this.logger.error('Lỗi khi lấy danh sách thống kê giảng viên mời', error);
-      throw new BadRequestException(
-        'Lỗi không xác định khi lấy danh sách thống kê giảng viên mời',
-      );
+      throw new BadRequestException('Lỗi không xác định khi lấy danh sách thống kê giảng viên mời');
     }
   }
 
@@ -1092,25 +925,19 @@ export class VisitingLecturerService {
           return await this.getStatisticsByFacultyDepartment(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_FACULTY_DEPARTMENT_PROJECTS:
-          return await this.getStatisticsByFacultyDepartmentProjects(
-            baseFilters,
-          );
+          return await this.getStatisticsByFacultyDepartmentProjects(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM:
           return await this.getStatisticsByEducationalSystem(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_EDUCATIONAL_SYSTEM_PROJECTS:
-          return await this.getStatisticsByEducationalSystemProjects(
-            baseFilters,
-          );
+          return await this.getStatisticsByEducationalSystemProjects(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_VISITING_LECTURER:
           return await this.getStatisticsByVisitingLecturer(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_VISITING_LECTURER_PROJECTS:
-          return await this.getStatisticsByVisitingLecturerProjects(
-            baseFilters,
-          );
+          return await this.getStatisticsByVisitingLecturerProjects(baseFilters);
 
         case VisitingLecturerStatisticsType.BY_SEMESTER:
           return await this.getStatisticsBySemester(baseFilters);
@@ -1122,10 +949,7 @@ export class VisitingLecturerService {
           throw new BadRequestException('Invalid statistics type');
       }
     } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof ForbiddenException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi khi lấy thống kê giảng viên mời', error);
@@ -1136,14 +960,9 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo khoa/phòng ban - sử dụng builder để lấy danh sách giảng viên theo khoa
    */
-  private async getStatisticsByFacultyDepartment(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsByFacultyDepartment(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách giảng viên với thông tin khoa
-    const queryBuilder = new VisitingLecturerQueryBuilder(
-      this.dataSource,
-      filters,
-    );
+    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
 
     const builder = queryBuilder
       .withMinOneStandard()
@@ -1185,9 +1004,7 @@ export class VisitingLecturerService {
 
       const faculty = facultyMap.get(facultyId)!;
       faculty.totalLecturers++;
-      faculty.totalStandardHours += parseFloat(
-        lecturer.totalStandardHours || '0',
-      );
+      faculty.totalStandardHours += parseFloat(lecturer.totalStandardHours || '0');
       faculty.lecturers.push(lecturer);
 
       for (const es of lecturer.educationalSystems) {
@@ -1203,10 +1020,7 @@ export class VisitingLecturerService {
     const summary = {
       totalFacultyDepartments: data.length,
       totalLecturers: data.reduce((acc, item) => acc + item.totalLecturers, 0),
-      totalStandardHours: data.reduce(
-        (acc, item) => acc + item.totalStandardHours,
-        0,
-      ),
+      totalStandardHours: data.reduce((acc, item) => acc + item.totalStandardHours, 0),
       totalMoney: data.reduce((acc, item) => acc + item.totalMoney, 0),
     };
 
@@ -1220,14 +1034,9 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo khoa/phòng ban - sử dụng builder để lấy danh sách giảng viên theo khoa cho projects
    */
-  private async getStatisticsByFacultyDepartmentProjects(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsByFacultyDepartmentProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách giảng viên với thông tin khoa
-    const queryBuilder = new VisitingLecturerQueryBuilder(
-      this.dataSource,
-      filters,
-    );
+    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
 
     const builder = queryBuilder
       .withMinOneProject()
@@ -1269,9 +1078,7 @@ export class VisitingLecturerService {
 
       const faculty = facultyMap.get(facultyId)!;
       faculty.totalLecturers++;
-      faculty.totalProjectHours += parseFloat(
-        lecturer.totalProjectHours || '0',
-      );
+      faculty.totalProjectHours += parseFloat(lecturer.totalProjectHours || '0');
       faculty.lecturers.push(lecturer);
 
       for (const es of lecturer.educationalSystems) {
@@ -1287,10 +1094,7 @@ export class VisitingLecturerService {
     const summary = {
       totalFacultyDepartments: data.length,
       totalLecturers: data.reduce((acc, item) => acc + item.totalLecturers, 0),
-      totalProjectHours: data.reduce(
-        (acc, item) => acc + item.totalProjectHours,
-        0,
-      ),
+      totalProjectHours: data.reduce((acc, item) => acc + item.totalProjectHours, 0),
       totalMoney: data.reduce((acc, item) => acc + item.totalMoney, 0),
     };
 
@@ -1304,13 +1108,8 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem
    */
-  private async getStatisticsByEducationalSystem(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
-    const queryBuilder = new VisitingLecturerQueryBuilder(
-      this.dataSource,
-      filters,
-    );
+  private async getStatisticsByEducationalSystem(filters: QueryFilters & { withContractNumber?: boolean }) {
+    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
 
     const builder = queryBuilder
       .withMinOneStandard()
@@ -1353,33 +1152,22 @@ export class VisitingLecturerService {
           });
         }
 
-        const educationalSystem =
-          educationalSystemMap.get(educationalSystemId)!;
+        const educationalSystem = educationalSystemMap.get(educationalSystemId)!;
         educationalSystem.totalLecturers++;
         educationalSystem.totalStandardHours = round2(
-          educationalSystem.totalStandardHours +
-            parseFloat(es?.totalStandardHours || '0'),
+          educationalSystem.totalStandardHours + parseFloat(es?.totalStandardHours || '0'),
         );
-        educationalSystem.totalMoney = round2(
-          educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'),
-        );
+        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'));
         educationalSystem.lecturers.push(lecturer);
       }
     }
 
-    const data = Array.from(educationalSystemMap.values()).sort(
-      (a, b) => a.totalMoney - b.totalMoney,
-    );
+    const data = Array.from(educationalSystemMap.values()).sort((a, b) => a.totalMoney - b.totalMoney);
 
     // Tính tổng
     const summary = {
       totalLecturers: lecturers.length,
-      totalStandardHours: round2(
-        lecturers.reduce(
-          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
-          0,
-        ),
-      ),
+      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
     };
 
     return {
@@ -1392,13 +1180,8 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem cho projects
    */
-  private async getStatisticsByEducationalSystemProjects(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
-    const queryBuilder = new VisitingLecturerQueryBuilder(
-      this.dataSource,
-      filters,
-    );
+  private async getStatisticsByEducationalSystemProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
+    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
 
     const builder = queryBuilder
       .withMinOneProject()
@@ -1445,33 +1228,22 @@ export class VisitingLecturerService {
           });
         }
 
-        const educationalSystem =
-          educationalSystemMap.get(educationalSystemId)!;
+        const educationalSystem = educationalSystemMap.get(educationalSystemId)!;
         educationalSystem.totalLecturers++;
         educationalSystem.totalProjectHours = round2(
-          educationalSystem.totalProjectHours +
-            parseFloat(es?.totalStandardHours || '0'),
+          educationalSystem.totalProjectHours + parseFloat(es?.totalStandardHours || '0'),
         );
-        educationalSystem.totalMoney = round2(
-          educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'),
-        );
+        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'));
         educationalSystem.lecturers.push(lecturer);
       }
     }
 
-    const data = Array.from(educationalSystemMap.values()).sort(
-      (a, b) => a.totalMoney - b.totalMoney,
-    );
+    const data = Array.from(educationalSystemMap.values()).sort((a, b) => a.totalMoney - b.totalMoney);
 
     // Tính tổng
     const summary = {
       totalLecturers: lecturers.length,
-      totalProjectHours: round2(
-        lecturers.reduce(
-          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
-          0,
-        ),
-      ),
+      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
     };
 
     return {
@@ -1484,9 +1256,7 @@ export class VisitingLecturerService {
   /**
    * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder
    */
-  private async getStatisticsByVisitingLecturer(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsByVisitingLecturer(filters: QueryFilters & { withContractNumber?: boolean }) {
     const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
       .withMinOneStandard()
       .withTotalStandardHours()
@@ -1498,20 +1268,14 @@ export class VisitingLecturerService {
     // Tính tổng
     const summary = {
       totalLecturers: data.length,
-      totalStandardHours: round2(
-        data.reduce(
-          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
-          0,
-        ),
-      ),
+      totalStandardHours: round2(data.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
       totalMoney: round2(
         data.reduce(
           (acc, item) =>
             acc +
             parseFloat(
               item.educationalSystems?.reduce(
-                (acc: number, item: any) =>
-                  acc + parseFloat(item.totalMoney || '0'),
+                (acc: number, item: any) => acc + parseFloat(item.totalMoney || '0'),
                 0,
               ) || '0',
             ),
@@ -1530,9 +1294,7 @@ export class VisitingLecturerService {
   /**
    * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder cho projects
    */
-  private async getStatisticsByVisitingLecturerProjects(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsByVisitingLecturerProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
     const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
       .withMinOneProject()
       .withTotalProjectHours()
@@ -1544,20 +1306,14 @@ export class VisitingLecturerService {
     // Tính tổng
     const summary = {
       totalLecturers: data.length,
-      totalProjectHours: round2(
-        data.reduce(
-          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
-          0,
-        ),
-      ),
+      totalProjectHours: round2(data.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
       totalMoney: round2(
         data.reduce(
           (acc, item) =>
             acc +
             parseFloat(
               item.educationalSystems?.reduce(
-                (acc: number, item: any) =>
-                  acc + parseFloat(item.totalMoney || '0'),
+                (acc: number, item: any) => acc + parseFloat(item.totalMoney || '0'),
                 0,
               ) || '0',
             ),
@@ -1576,9 +1332,7 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo kỳ học - sử dụng builder với các kỳ khác nhau
    */
-  private async getStatisticsBySemester(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsBySemester(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách các kỳ học từ enum KyHoc
     const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
       .withMinOneStandard()
@@ -1616,13 +1370,8 @@ export class VisitingLecturerService {
 
         const semester = semesterMap.get(semesterName)!;
         semester.totalLecturers++;
-        semester.totalStandardHours = round2(
-          semester.totalStandardHours +
-            parseFloat(s?.totalStandardHours || '0'),
-        );
-        semester.totalMoney = round2(
-          semester.totalMoney + parseFloat(s?.totalMoney || '0'),
-        );
+        semester.totalStandardHours = round2(semester.totalStandardHours + parseFloat(s?.totalStandardHours || '0'));
+        semester.totalMoney = round2(semester.totalMoney + parseFloat(s?.totalMoney || '0'));
         semester.lecturers.push(lecturer);
       }
     }
@@ -1631,19 +1380,12 @@ export class VisitingLecturerService {
     const summary = {
       totalSemesters: semesterMap.size,
       totalLecturers: lecturers.length,
-      totalStandardHours: round2(
-        lecturers.reduce(
-          (acc, item) => acc + parseFloat(item.totalStandardHours || '0'),
-          0,
-        ),
-      ),
+      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
     };
 
     return {
       type: VisitingLecturerStatisticsType.BY_SEMESTER,
-      data: Array.from(semesterMap.values()).sort((a, b) =>
-        a.semester.localeCompare(b.semester),
-      ),
+      data: Array.from(semesterMap.values()).sort((a, b) => a.semester.localeCompare(b.semester)),
       summary,
     };
   }
@@ -1651,9 +1393,7 @@ export class VisitingLecturerService {
   /**
    * Thống kê theo đợt đồ án - sử dụng builder với các đợt đồ án khác nhau cho projects
    */
-  private async getStatisticsByProjectBatch(
-    filters: QueryFilters & { withContractNumber?: boolean },
-  ) {
+  private async getStatisticsByProjectBatch(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách các đợt đồ án từ enum ProjectBatch
     const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
       .withMinOneProject()
@@ -1692,12 +1432,9 @@ export class VisitingLecturerService {
         const projectBatch = projectBatchMap.get(projectBatchName)!;
         projectBatch.totalLecturers++;
         projectBatch.totalProjectHours = round2(
-          projectBatch.totalProjectHours +
-            parseFloat(s?.totalProjectHours || '0'),
+          projectBatch.totalProjectHours + parseFloat(s?.totalProjectHours || '0'),
         );
-        projectBatch.totalMoney = round2(
-          projectBatch.totalMoney + parseFloat(s?.totalMoney || '0'),
-        );
+        projectBatch.totalMoney = round2(projectBatch.totalMoney + parseFloat(s?.totalMoney || '0'));
         projectBatch.lecturers.push(lecturer);
       }
     }
@@ -1706,19 +1443,12 @@ export class VisitingLecturerService {
     const summary = {
       totalProjectBatches: projectBatchMap.size,
       totalLecturers: lecturers.length,
-      totalProjectHours: round2(
-        lecturers.reduce(
-          (acc, item) => acc + parseFloat(item.totalProjectHours || '0'),
-          0,
-        ),
-      ),
+      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
     };
 
     return {
       type: VisitingLecturerStatisticsType.BY_PROJECT_BATCH,
-      data: Array.from(projectBatchMap.values()).sort((a, b) =>
-        a.projectBatch.localeCompare(b.projectBatch),
-      ),
+      data: Array.from(projectBatchMap.values()).sort((a, b) => a.projectBatch.localeCompare(b.projectBatch)),
       summary,
     };
   }

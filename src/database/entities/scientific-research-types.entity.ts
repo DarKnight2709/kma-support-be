@@ -1,11 +1,4 @@
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  Tree,
-  TreeChildren,
-  TreeParent,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { DynamicFieldsSchema } from '../interface/scientific-research-types.types';
 
@@ -31,8 +24,7 @@ export class ScientificResearchTypesEntity extends AuditableEntity {
     name: 'divide_equally',
     type: 'boolean',
     default: false,
-    comment:
-      'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành tham gia',
+    comment: 'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành tham gia',
   })
   divideEqually: boolean;
 
@@ -70,8 +62,7 @@ export class ScientificResearchTypesEntity extends AuditableEntity {
     name: 'dynamic_fields_schema',
     type: 'jsonb',
     nullable: true,
-    comment:
-      'Định nghĩa các trường động cho loại nghiên cứu khoa học (chỉ áp dụng cho level 0)',
+    comment: 'Định nghĩa các trường động cho loại nghiên cứu khoa học (chỉ áp dụng cho level 0)',
   })
   dynamicFieldsSchema?: DynamicFieldsSchema;
 }

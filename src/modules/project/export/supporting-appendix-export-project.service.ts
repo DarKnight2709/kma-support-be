@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { Client } from 'minio';
@@ -32,9 +26,7 @@ export interface SupportingAppendixExportProjectResult {
 
 @Injectable()
 export class SupportingAppendixExportProjectService {
-  private readonly logger = new Logger(
-    SupportingAppendixExportProjectService.name,
-  );
+  private readonly logger = new Logger(SupportingAppendixExportProjectService.name);
   private readonly bucketName: string;
 
   constructor(
@@ -64,14 +56,8 @@ export class SupportingAppendixExportProjectService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<SupportingAppendixExportProjectResult> {
-    if (
-      queryDto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(queryDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền xuất phụ lục minh chứng đồ án ở khoa này',
-      );
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng đồ án ở khoa này');
     }
 
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
@@ -84,19 +70,13 @@ export class SupportingAppendixExportProjectService {
       isVisitingLecturerApproved: true,
     });
 
-    const builder = newQueryBuilder
-      .withMinOneProject()
-      .withProfileFile()
-      .withAllOfficeApprovedProjects()
-      .build();
+    const builder = newQueryBuilder.withMinOneProject().withProfileFile().withAllOfficeApprovedProjects().build();
 
     // 1. Lấy danh sách giảng viên có profileFile với filter theo Projects
     const lecturers = await builder.getRawMany();
 
     if (lecturers.length === 0) {
-      throw new NotFoundException(
-        'Không có hồ sơ minh chứng nào của giảng viên mời để xuất',
-      );
+      throw new NotFoundException('Không có hồ sơ minh chứng nào của giảng viên mời để xuất');
     }
 
     // 2. Chuẩn bị danh sách files để download
@@ -116,20 +96,12 @@ export class SupportingAppendixExportProjectService {
       .filter((item): item is NonNullable<typeof item> => item !== null);
 
     if (filesToExport.length === 0) {
-      throw new NotFoundException(
-        'Không có file minh chứng .docx hợp lệ để xuất',
-      );
+      throw new NotFoundException('Không có file minh chứng .docx hợp lệ để xuất');
     }
 
-    this.logger.log(
-      `📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`,
-    );
+    this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
 
-    const {
-      academicYearId,
-      projectBatch = 'Tất cả các đợt',
-      educationalSystemId,
-    } = queryDto || {};
+    const { academicYearId, projectBatch = 'Tất cả các đợt', educationalSystemId } = queryDto || {};
 
     // academicYear
     const academicYearEntity = await this.academicYearRepository
@@ -143,10 +115,7 @@ export class SupportingAppendixExportProjectService {
     // educationalSystem
     const educationalSystemEntity = await this.educationalSystemRepository
       .createQueryBuilder('educationalSystem')
-      .select([
-        'educationalSystem.educationLevels',
-        'educationalSystem.tuitions',
-      ])
+      .select(['educationalSystem.educationLevels', 'educationalSystem.tuitions'])
       .where('educationalSystem.id = :educationalSystemId', {
         educationalSystemId,
       })
@@ -189,33 +158,20 @@ export class SupportingAppendixExportProjectService {
   private async getLecturersWithFilters(
     queryDto?: QuerySupportingAppendixExportProjectDto,
   ): Promise<VisitingLecturerEntity[]> {
-    const {
-      visitingLecturerId,
-      facultyDepartmentId,
-      academicYearId,
-      projectBatch,
-      educationalSystemId,
-    } = queryDto || {};
+    const { visitingLecturerId, facultyDepartmentId, academicYearId, projectBatch, educationalSystemId } =
+      queryDto || {};
 
     const queryBuilder = this.visitingLecturerRepository
       .createQueryBuilder('lecturer')
       .where('lecturer.profileFile IS NOT NULL')
-      .select([
-        'lecturer.id',
-        'lecturer.code',
-        'lecturer.fullName',
-        'lecturer.profileFile',
-      ])
+      .select(['lecturer.id', 'lecturer.code', 'lecturer.fullName', 'lecturer.profileFile'])
       .orderBy('lecturer.code', 'ASC');
 
     // Filter theo facultyDepartmentId
     if (facultyDepartmentId) {
-      queryBuilder.andWhere(
-        'lecturer.faculty_department_id = :facultyDepartmentId',
-        {
-          facultyDepartmentId,
-        },
-      );
+      queryBuilder.andWhere('lecturer.faculty_department_id = :facultyDepartmentId', {
+        facultyDepartmentId,
+      });
     }
 
     // Filter theo visitingLecturerId
@@ -240,9 +196,7 @@ export class SupportingAppendixExportProjectService {
     }
 
     if (educationalSystemId) {
-      filterConditions.push(
-        'project.educational_system_id = :educationalSystemId',
-      );
+      filterConditions.push('project.educational_system_id = :educationalSystemId');
       whereParams.educationalSystemId = educationalSystemId;
     }
 
@@ -288,10 +242,7 @@ export class SupportingAppendixExportProjectService {
       for (const file of files) {
         try {
           // Download file từ MinIO
-          const objectStream = await this.minioClient.getObject(
-            this.bucketName,
-            file.objectKey,
-          );
+          const objectStream = await this.minioClient.getObject(this.bucketName, file.objectKey);
 
           // Tạo tên file trong zip (chỉ dùng originalName, không có folder)
           // Làm sạch tên file để tránh ký tự không hợp lệ
@@ -313,9 +264,7 @@ export class SupportingAppendixExportProjectService {
 
           this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
         } catch (error: any) {
-          this.logger.warn(
-            `⚠️ Không thể download file ${file.objectKey}: ${error.message}`,
-          );
+          this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: ${error.message}`);
         }
       }
     } catch (error: any) {

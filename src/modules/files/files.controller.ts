@@ -11,10 +11,7 @@ import {
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentUser,
-  CurrentUserType,
-} from 'src/shared/decorators/current-user.decorator';
+import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { MultipleFileUploadResponseDto } from './files.dto';
@@ -32,9 +29,7 @@ export class FilesController {
   @UseInterceptors(
     FilesInterceptor('files', 10, {
       fileFilter: (req, file, callback) => {
-        file.originalname = Buffer.from(file.originalname, 'latin1')
-          .toString('utf8')
-          .normalize('NFC');
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
         callback(null, true);
       },
     }),
@@ -61,8 +56,7 @@ export class FilesController {
         validators: [
           new MaxFileSizeValidator({ maxSize: 50 * 1024 * 1024 }), // 50MB
           new FileTypeValidator({
-            fileType:
-              '.(jpg|jpeg|png|gif|webp|bmp|tiff|pdf|doc|docx|xls|xlsx|ppt|pptx)',
+            fileType: '.(jpg|jpeg|png|gif|webp|bmp|tiff|pdf|doc|docx|xls|xlsx|ppt|pptx)',
           }),
         ],
       }),

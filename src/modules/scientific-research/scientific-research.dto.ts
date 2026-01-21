@@ -109,8 +109,7 @@ export class CreateScientificResearchDto {
   facultyDepartmentId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Giá trị cho các trường động được định nghĩa trong loại nghiên cứu khoa học',
+    description: 'Giá trị cho các trường động được định nghĩa trong loại nghiên cứu khoa học',
     type: Object,
     example: {
       publicationDate: '2024-01-01',
@@ -261,8 +260,7 @@ export class UpdateScientificResearchDto {
   facultyDepartmentId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Giá trị cho các trường động được định nghĩa trong loại nghiên cứu khoa học',
+    description: 'Giá trị cho các trường động được định nghĩa trong loại nghiên cứu khoa học',
     type: Object,
     example: {
       publicationDate: '2024-01-01',
@@ -281,8 +279,7 @@ export const StatsScientificRearchType = {
   USER: 'user',
 } as const;
 
-export type StatsScientificRearchType =
-  (typeof StatsScientificRearchType)[keyof typeof StatsScientificRearchType];
+export type StatsScientificRearchType = (typeof StatsScientificRearchType)[keyof typeof StatsScientificRearchType];
 
 export class GetStatsScientificResearchDto {
   @ApiProperty({

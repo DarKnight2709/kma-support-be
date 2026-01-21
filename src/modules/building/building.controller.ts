@@ -1,23 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
-import {
-  BuildingParamDto,
-  CreateBuildingDto,
-  QueryBuildingDto,
-  UpdateBuildingDto,
-} from './building.dto';
+import { BuildingParamDto, CreateBuildingDto, QueryBuildingDto, UpdateBuildingDto } from './building.dto';
 import { BuildingService } from './building.service';
 
 @ApiTags('Tòa nhà')
@@ -41,10 +25,7 @@ export class BuildingController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật tòa nhà' })
-  update(
-    @Param() params: BuildingParamDto,
-    @Body() updateBuildingDto: UpdateBuildingDto,
-  ) {
+  update(@Param() params: BuildingParamDto, @Body() updateBuildingDto: UpdateBuildingDto) {
     return this.buildingService.update(params.id, updateBuildingDto);
   }
   @Delete(':id/hard')

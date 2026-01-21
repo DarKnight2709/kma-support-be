@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { Client } from 'minio';
@@ -59,14 +53,8 @@ export class SupportingAppendixExportService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<SupportingAppendixExportResult> {
-    if (
-      queryDto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(queryDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này',
-      );
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này');
     }
 
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
@@ -79,18 +67,12 @@ export class SupportingAppendixExportService {
       isVisitingLecturerApproved: true,
     });
 
-    const builder = newQueryBuilder
-      .withMinOneStandard()
-      .withProfileFile()
-      .withAllOfficeApprovedStandards()
-      .build();
+    const builder = newQueryBuilder.withMinOneStandard().withProfileFile().withAllOfficeApprovedStandards().build();
 
     const lecturers = await builder.getRawMany();
 
     if (lecturers.length === 0) {
-      throw new NotFoundException(
-        'Không có hồ sơ minh chứng nào của giảng viên mời để xuất',
-      );
+      throw new NotFoundException('Không có hồ sơ minh chứng nào của giảng viên mời để xuất');
     }
 
     // 2. Chuẩn bị danh sách files để download
@@ -111,20 +93,12 @@ export class SupportingAppendixExportService {
       .filter((item): item is NonNullable<typeof item> => item !== null);
 
     if (filesToExport.length === 0) {
-      throw new NotFoundException(
-        'Không có file minh chứng .docx hợp lệ để xuất',
-      );
+      throw new NotFoundException('Không có file minh chứng .docx hợp lệ để xuất');
     }
 
-    this.logger.log(
-      `📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`,
-    );
+    this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
 
-    const {
-      academicYearId,
-      semester = 'Tất cả các học kỳ',
-      educationalSystemId,
-    } = queryDto || {};
+    const { academicYearId, semester = 'Tất cả các học kỳ', educationalSystemId } = queryDto || {};
 
     // academicYear
     const academicYearEntity = await this.academicYearRepository
@@ -138,10 +112,7 @@ export class SupportingAppendixExportService {
     // educationalSystem
     const educationalSystemEntity = await this.educationalSystemRepository
       .createQueryBuilder('educationalSystem')
-      .select([
-        'educationalSystem.educationLevels',
-        'educationalSystem.tuitions',
-      ])
+      .select(['educationalSystem.educationLevels', 'educationalSystem.tuitions'])
       .where('educationalSystem.id = :educationalSystemId', {
         educationalSystemId,
       })
@@ -205,10 +176,7 @@ export class SupportingAppendixExportService {
           batch.map(async (file) => {
             try {
               // Download file từ MinIO
-              const objectStream = await this.minioClient.getObject(
-                this.bucketName,
-                file.objectKey,
-              );
+              const objectStream = await this.minioClient.getObject(this.bucketName, file.objectKey);
 
               const ext = path.extname(file.originalName);
               const finalZipEntryName = `${file.lecturerFacultyDepartmentCode}_${file.lecturerName}_${file.lecturerCode}${ext}`;
@@ -219,9 +187,7 @@ export class SupportingAppendixExportService {
               this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
               return { success: true, file: finalZipEntryName };
             } catch (error: any) {
-              this.logger.warn(
-                `⚠️ Không thể download file ${file.objectKey}: ${error.message}`,
-              );
+              this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: ${error.message}`);
               return {
                 success: false,
                 file: file.objectKey,
@@ -232,16 +198,10 @@ export class SupportingAppendixExportService {
         );
 
         // Log kết quả batch
-        const succeeded = results.filter(
-          (r) => r.status === 'fulfilled' && r.value.success,
-        ).length;
-        const failed = results.filter(
-          (r) => r.status === 'fulfilled' && !r.value.success,
-        ).length;
+        const succeeded = results.filter((r) => r.status === 'fulfilled' && r.value.success).length;
+        const failed = results.filter((r) => r.status === 'fulfilled' && !r.value.success).length;
 
-        this.logger.log(
-          `📦 Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${succeeded} thành công, ${failed} thất bại`,
-        );
+        this.logger.log(`📦 Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${succeeded} thành công, ${failed} thất bại`);
       }
 
       this.logger.log(`✅ Hoàn thành xử lý ${files.length} files`);

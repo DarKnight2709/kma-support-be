@@ -1,11 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { In } from 'typeorm';
 
-function resolveFacultyScope(
-  isAdmin: boolean,
-  scope: string[],
-  facultyDepartmentId?: string,
-) {
+function resolveFacultyScope(isAdmin: boolean, scope: string[], facultyDepartmentId?: string) {
   if (isAdmin) {
     return facultyDepartmentId ?? undefined;
   }

@@ -7,13 +7,7 @@ import { CourseController } from './course.controller';
 import { CourseService } from './course.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      CourseEntity,
-      FacultyDepartmentEntity,
-      SubjectEntity,
-    ]),
-  ],
+  imports: [TypeOrmModule.forFeature([CourseEntity, FacultyDepartmentEntity, SubjectEntity])],
   controllers: [CourseController],
   providers: [CourseService],
   exports: [CourseService],

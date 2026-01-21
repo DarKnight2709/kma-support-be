@@ -1,27 +1,8 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import {
-  CourseParamDto,
-  CreateCourseDto,
-  QueryCourseDto,
-  UpdateCourseDto,
-} from './course.dto';
+import { CourseParamDto, CreateCourseDto, QueryCourseDto, UpdateCourseDto } from './course.dto';
 import { CourseService } from './course.service';
 
 @ApiTags('Học phần')
@@ -70,12 +51,7 @@ export class CourseController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.courseService.update(
-      params.id,
-      updateCourseDto,
-      permission,
-      isAdmin,
-    );
+    return this.courseService.update(params.id, updateCourseDto, permission, isAdmin);
   }
 
   // @Delete(':id/soft')

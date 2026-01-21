@@ -39,10 +39,7 @@ export function validateDynamicFieldsSchema(schema: DynamicFieldsSchema): void {
     }
 
     // Validate required (optional, but must be boolean if provided)
-    if (
-      fieldDef.required !== undefined &&
-      typeof fieldDef.required !== 'boolean'
-    ) {
+    if (fieldDef.required !== undefined && typeof fieldDef.required !== 'boolean') {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: `Field "${fieldName}" có required phải là boolean`,
@@ -50,10 +47,7 @@ export function validateDynamicFieldsSchema(schema: DynamicFieldsSchema): void {
     }
 
     // Validate description (optional, but must be string if provided)
-    if (
-      fieldDef.description !== undefined &&
-      typeof fieldDef.description !== 'string'
-    ) {
+    if (fieldDef.description !== undefined && typeof fieldDef.description !== 'string') {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: `Field "${fieldName}" có description phải là string`,
@@ -71,19 +65,13 @@ export function validateDynamicFieldsSchema(schema: DynamicFieldsSchema): void {
 
       // Validate min/max for number type
       if (fieldDef.type === 'number') {
-        if (
-          fieldDef.validation.min !== undefined &&
-          typeof fieldDef.validation.min !== 'number'
-        ) {
+        if (fieldDef.validation.min !== undefined && typeof fieldDef.validation.min !== 'number') {
           throw new BadRequestException({
             statusCode: HttpStatus.BAD_REQUEST,
             message: `Field "${fieldName}" có validation.min phải là number`,
           });
         }
-        if (
-          fieldDef.validation.max !== undefined &&
-          typeof fieldDef.validation.max !== 'number'
-        ) {
+        if (fieldDef.validation.max !== undefined && typeof fieldDef.validation.max !== 'number') {
           throw new BadRequestException({
             statusCode: HttpStatus.BAD_REQUEST,
             message: `Field "${fieldName}" có validation.max phải là number`,
@@ -102,19 +90,13 @@ export function validateDynamicFieldsSchema(schema: DynamicFieldsSchema): void {
       }
 
       // Validate pattern for string type
-      if (
-        fieldDef.validation.pattern !== undefined &&
-        fieldDef.type !== 'string'
-      ) {
+      if (fieldDef.validation.pattern !== undefined && fieldDef.type !== 'string') {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Field "${fieldName}" chỉ có thể có pattern khi type là string`,
         });
       }
-      if (
-        fieldDef.validation.pattern !== undefined &&
-        typeof fieldDef.validation.pattern !== 'string'
-      ) {
+      if (fieldDef.validation.pattern !== undefined && typeof fieldDef.validation.pattern !== 'string') {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Field "${fieldName}" có validation.pattern phải là string`,
@@ -122,10 +104,7 @@ export function validateDynamicFieldsSchema(schema: DynamicFieldsSchema): void {
       }
 
       // Validate enum
-      if (
-        fieldDef.validation.enum !== undefined &&
-        !Array.isArray(fieldDef.validation.enum)
-      ) {
+      if (fieldDef.validation.enum !== undefined && !Array.isArray(fieldDef.validation.enum)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Field "${fieldName}" có validation.enum phải là array`,
@@ -160,9 +139,7 @@ export function validateAndProcessDynamicFields(
       .map(([key]) => key);
 
     if (requiredFields.length > 0) {
-      const fieldLabels = requiredFields
-        .map((key) => `${schema[key].label} (${key})`)
-        .join(', ');
+      const fieldLabels = requiredFields.map((key) => `${schema[key].label} (${key})`).join(', ');
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: `Các trường bắt buộc chưa được cung cấp: ${fieldLabels}`,
@@ -249,10 +226,7 @@ function validateFieldType(
           });
         }
       }
-      if (
-        fieldDef.validation?.enum &&
-        !fieldDef.validation.enum.includes(value)
-      ) {
+      if (fieldDef.validation?.enum && !fieldDef.validation.enum.includes(value)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Trường "${fieldDef.label}" phải là một trong các giá trị: ${fieldDef.validation.enum.join(', ')}`,
@@ -266,19 +240,13 @@ function validateFieldType(
           message: `Trường "${fieldDef.label}" phải là kiểu number`,
         });
       }
-      if (
-        fieldDef.validation?.min !== undefined &&
-        value < fieldDef.validation.min
-      ) {
+      if (fieldDef.validation?.min !== undefined && value < fieldDef.validation.min) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Trường "${fieldDef.label}" phải lớn hơn hoặc bằng ${fieldDef.validation.min}`,
         });
       }
-      if (
-        fieldDef.validation?.max !== undefined &&
-        value > fieldDef.validation.max
-      ) {
+      if (fieldDef.validation?.max !== undefined && value > fieldDef.validation.max) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Trường "${fieldDef.label}" phải nhỏ hơn hoặc bằng ${fieldDef.validation.max}`,
@@ -309,10 +277,7 @@ function validateFieldType(
           message: `Trường "${fieldDef.label}" phải là kiểu string`,
         });
       }
-      if (
-        fieldDef.validation?.enum &&
-        !fieldDef.validation.enum.includes(value)
-      ) {
+      if (fieldDef.validation?.enum && !fieldDef.validation.enum.includes(value)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: `Trường "${fieldDef.label}" phải là một trong các giá trị: ${fieldDef.validation.enum.join(', ')}`,

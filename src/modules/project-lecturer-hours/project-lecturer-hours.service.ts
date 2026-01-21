@@ -9,10 +9,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 import { QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateProjectLecturerHoursDto,
-  UpdateProjectLecturerHoursDto,
-} from './project-lecturer-hours.dto';
+import { CreateProjectLecturerHoursDto, UpdateProjectLecturerHoursDto } from './project-lecturer-hours.dto';
 
 @Injectable()
 export class ProjectLecturerHoursService {
@@ -53,11 +50,9 @@ export class ProjectLecturerHoursService {
         });
       }
 
-      const projectLecturerHours =
-        this.projectLecturerHoursRepository.create(createDto);
+      const projectLecturerHours = this.projectLecturerHoursRepository.create(createDto);
 
-      const newProjectLecturerHours =
-        await this.projectLecturerHoursRepository.save(projectLecturerHours);
+      const newProjectLecturerHours = await this.projectLecturerHoursRepository.save(projectLecturerHours);
 
       return newProjectLecturerHours;
     } catch (error) {
@@ -80,12 +75,11 @@ export class ProjectLecturerHoursService {
 
   async findOne(id: string, includeDeleted = false) {
     try {
-      const projectLecturerHours =
-        await this.projectLecturerHoursRepository.findOne({
-          where: { id },
-          withDeleted: includeDeleted,
-          relations: ['educationalSystem'],
-        });
+      const projectLecturerHours = await this.projectLecturerHoursRepository.findOne({
+        where: { id },
+        withDeleted: includeDeleted,
+        relations: ['educationalSystem'],
+      });
 
       if (!projectLecturerHours) {
         throw new NotFoundException({
@@ -112,11 +106,7 @@ export class ProjectLecturerHoursService {
       const projectLecturerHours = await this.findOne(id);
 
       // Check if updating to a different educational system that already has config
-      if (
-        updateDto.educationalSystemId &&
-        updateDto.educationalSystemId !==
-          projectLecturerHours.educationalSystemId
-      ) {
+      if (updateDto.educationalSystemId && updateDto.educationalSystemId !== projectLecturerHours.educationalSystemId) {
         const existing = await this.projectLecturerHoursRepository.findOne({
           where: { educationalSystemId: updateDto.educationalSystemId },
         });
@@ -131,15 +121,11 @@ export class ProjectLecturerHoursService {
 
       Object.assign(projectLecturerHours, updateDto);
 
-      const updatedProjectLecturerHours =
-        await this.projectLecturerHoursRepository.save(projectLecturerHours);
+      const updatedProjectLecturerHours = await this.projectLecturerHoursRepository.save(projectLecturerHours);
 
       return updatedProjectLecturerHours;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof ConflictException
-      ) {
+      if (error instanceof NotFoundException || error instanceof ConflictException) {
         throw error;
       }
       this.logger.error('Lỗi cập nhật cấu hình giờ giảng viên', error);

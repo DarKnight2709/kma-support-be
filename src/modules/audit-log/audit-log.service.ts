@@ -1,11 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ClsService } from 'nestjs-cls';
-import {
-  AuditAction,
-  AuditLogEntity,
-  AuditStatus,
-} from 'src/database/entities/audit-log.entity';
+import { AuditAction, AuditLogEntity, AuditStatus } from 'src/database/entities/audit-log.entity';
 import { HttpMethod } from 'src/shared/enums/http-method.enum';
 import { MyClsStore } from 'src/shared/interfaces/my-cls-store.interface';
 import { Repository } from 'typeorm';
@@ -15,11 +11,7 @@ import {
   GetAuditStatsResponseDto,
   PaginationMetaDto,
 } from './audit-log.dto';
-import {
-  ENTITY_NAME_MAPPING,
-  EXCLUDED_ENTITIES,
-  isEntityExcluded,
-} from './subscribers/audit-log.subscriber';
+import { ENTITY_NAME_MAPPING, EXCLUDED_ENTITIES, isEntityExcluded } from './subscribers/audit-log.subscriber';
 
 export interface ManualAuditLogParams {
   action: AuditAction;
@@ -50,14 +42,11 @@ export class AuditLogService {
       const context = this.clsService.get('auditContext') || {};
       const currentUser = context.user;
 
-      const vietnameseEntityName =
-        ENTITY_NAME_MAPPING[params.entityName] || params.entityName;
+      const vietnameseEntityName = ENTITY_NAME_MAPPING[params.entityName] || params.entityName;
 
       let description = params.description;
       if (!description) {
-        const userInfo = currentUser
-          ? ` bởi ${currentUser.fullName || currentUser.username}`
-          : '';
+        const userInfo = currentUser ? ` bởi ${currentUser.fullName || currentUser.username}` : '';
         description = `${this.getActionDescription(params.action)} ${vietnameseEntityName}${userInfo}`;
       }
 
@@ -79,9 +68,7 @@ export class AuditLogService {
       });
 
       await this.auditRepository.save(auditLog);
-      this.logger.log(
-        `Manual audit log created: ${params.action} on ${params.entityName}`,
-      );
+      this.logger.log(`Manual audit log created: ${params.action} on ${params.entityName}`);
     } catch (error) {
       this.logger.error('Error creating manual audit log', error);
       throw error;
@@ -101,16 +88,7 @@ export class AuditLogService {
     toDate?: Date;
     facultyDepartmentId?: string;
   }): Promise<GetAuditLogsResponseDto> {
-    const {
-      page = 1,
-      limit = 50,
-      entityName,
-      action,
-      userId,
-      fromDate,
-      toDate,
-      facultyDepartmentId,
-    } = params;
+    const { page = 1, limit = 50, entityName, action, userId, fromDate, toDate, facultyDepartmentId } = params;
 
     const query = this.auditRepository
       .createQueryBuilder('audit')
@@ -216,10 +194,7 @@ export class AuditLogService {
   /**
    * Lấy thống kê audit logs
    */
-  async getAuditStats(params: {
-    fromDate?: Date;
-    toDate?: Date;
-  }): Promise<GetAuditStatsResponseDto> {
+  async getAuditStats(params: { fromDate?: Date; toDate?: Date }): Promise<GetAuditStatsResponseDto> {
     const { fromDate, toDate } = params;
 
     const query = this.auditRepository.createQueryBuilder('audit');
@@ -234,11 +209,7 @@ export class AuditLogService {
 
     const [actionStats, entityStats, userStats] = await Promise.all([
       // Thống kê theo action
-      query
-        .select('audit.action', 'action')
-        .addSelect('COUNT(*)', 'count')
-        .groupBy('audit.action')
-        .getRawMany(),
+      query.select('audit.action', 'action').addSelect('COUNT(*)', 'count').groupBy('audit.action').getRawMany(),
 
       // Thống kê theo entity
       query
@@ -248,11 +219,7 @@ export class AuditLogService {
         .getRawMany(),
 
       // Thống kê theo user
-      query
-        .select('audit.userId', 'userId')
-        .addSelect('COUNT(*)', 'count')
-        .groupBy('audit.userId')
-        .getRawMany(),
+      query.select('audit.userId', 'userId').addSelect('COUNT(*)', 'count').groupBy('audit.userId').getRawMany(),
     ]);
 
     return {

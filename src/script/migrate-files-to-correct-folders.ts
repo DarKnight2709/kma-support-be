@@ -54,9 +54,7 @@ async function migrateFilesToCorrectFolders() {
 
     // 2. Lấy danh sách tất cả giảng viên mời
     console.log('📋 Đang tải danh sách giảng viên mời...');
-    const visitingLecturerRepository = dataSource.getRepository(
-      VisitingLecturerEntity,
-    );
+    const visitingLecturerRepository = dataSource.getRepository(VisitingLecturerEntity);
     const visitingLecturers = await visitingLecturerRepository.find({
       relations: ['facultyDepartment'],
     });
@@ -149,9 +147,7 @@ async function migrateFilesToCorrectFolders() {
     for (const entity of entitiesToProcess) {
       const correctFolderPath = `${entity.facultyDepartmentName}/${entity.code} - ${entity.fullName}`;
 
-      console.log(
-        `\n🔍 Đang xử lý ${entity.type}: ${entity.code} - ${entity.fullName}`,
-      );
+      console.log(`\n🔍 Đang xử lý ${entity.type}: ${entity.code} - ${entity.fullName}`);
       console.log(`   Thư mục đúng: ${correctFolderPath}`);
 
       for (const fileField of entity.files) {
@@ -160,23 +156,16 @@ async function migrateFilesToCorrectFolders() {
         const currentFilePath = file.fileName;
 
         // Kiểm tra xem file có đang ở đúng folder không
-        const currentFolder = currentFilePath.substring(
-          0,
-          currentFilePath.lastIndexOf('/'),
-        );
+        const currentFolder = currentFilePath.substring(0, currentFilePath.lastIndexOf('/'));
 
         if (currentFolder === correctFolderPath) {
-          console.log(
-            `   ✓ ${fileField.fieldName}: Đã ở đúng thư mục (${currentFilePath})`,
-          );
+          console.log(`   ✓ ${fileField.fieldName}: Đã ở đúng thư mục (${currentFilePath})`);
           totalFilesSkipped++;
           continue;
         }
 
         // File ở sai folder, cần di chuyển
-        const fileName = currentFilePath.substring(
-          currentFilePath.lastIndexOf('/') + 1,
-        );
+        const fileName = currentFilePath.substring(currentFilePath.lastIndexOf('/') + 1);
         const newFilePath = `${correctFolderPath}/${fileName}`;
 
         try {
@@ -184,11 +173,7 @@ async function migrateFilesToCorrectFolders() {
           await minioClient.statObject(bucketName, currentFilePath);
 
           // Copy file sang vị trí mới
-          await minioClient.copyObject(
-            bucketName,
-            newFilePath,
-            `/${bucketName}/${currentFilePath}`,
-          );
+          await minioClient.copyObject(bucketName, newFilePath, `/${bucketName}/${currentFilePath}`);
 
           // Xóa file cũ
           await minioClient.removeObject(bucketName, currentFilePath);

@@ -1,12 +1,5 @@
 import { ScientificResearchMember } from 'src/modules/scientific-research/scientific-research.dto';
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  JoinTable,
-  ManyToMany,
-  ManyToOne,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';

@@ -37,10 +37,7 @@ export class VisitingLecturerQueryBuilder {
     filters?: QueryFilters,
   ) {
     this.filters = filters || {};
-    this.queryBuilder = this.dataSource.createQueryBuilder(
-      VisitingLecturerEntity,
-      'visiting_lecturer',
-    );
+    this.queryBuilder = this.dataSource.createQueryBuilder(VisitingLecturerEntity, 'visiting_lecturer');
     this.initialize();
   }
 
@@ -64,22 +61,15 @@ export class VisitingLecturerQueryBuilder {
     const { filterConditions, whereParams } = this.getFilterWhereClause({
       visitingLecturerId: this.filters.visitingLecturerId,
       facultyDepartmentId: this.filters.facultyDepartmentId,
-      isMilitary:
-        this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
-      isRetired:
-        this.filters.isRetired !== undefined ? this.filters.isRetired : false,
+      isMilitary: this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
+      isRetired: this.filters.isRetired !== undefined ? this.filters.isRetired : false,
       isVisitingLecturerApproved:
-        this.filters.isVisitingLecturerApproved !== undefined
-          ? this.filters.isVisitingLecturerApproved
-          : undefined,
+        this.filters.isVisitingLecturerApproved !== undefined ? this.filters.isVisitingLecturerApproved : undefined,
     });
 
     if (filterConditions.length > 0) {
       this.queryBuilder.where(
-        this.prefixFilterConditions(
-          filterConditions.join(' AND '),
-          'visiting_lecturer',
-        ),
+        this.prefixFilterConditions(filterConditions.join(' AND '), 'visiting_lecturer'),
         whereParams,
       );
     }
@@ -96,11 +86,7 @@ export class VisitingLecturerQueryBuilder {
     }
 
     this.queryBuilder
-      .leftJoin(
-        'tbl_academic_years',
-        'academic_year_filter',
-        'academic_year_filter.id = :academicYearId',
-      )
+      .leftJoin('tbl_academic_years', 'academic_year_filter', 'academic_year_filter.id = :academicYearId')
       .addSelect(
         `JSON_BUILD_OBJECT(
         'id', academic_year_filter.id,
@@ -152,18 +138,9 @@ export class VisitingLecturerQueryBuilder {
       .addSelect('visiting_lecturer.are_teaching', 'areTeaching')
       .addSelect('visiting_lecturer.salary_coefficient', 'salaryCoefficient')
       .addSelect('visiting_lecturer.academy_approved', 'academyApproved')
-      .addSelect(
-        'visiting_lecturer.faculty_department_id',
-        'facultyDepartmentId',
-      )
-      .addSelect(
-        'visiting_lecturer.academic_credential_id',
-        'academicCredentialId',
-      )
-      .addSelect(
-        'visiting_lecturer.professional_rank_id',
-        'professionalRankId',
-      );
+      .addSelect('visiting_lecturer.faculty_department_id', 'facultyDepartmentId')
+      .addSelect('visiting_lecturer.academic_credential_id', 'academicCredentialId')
+      .addSelect('visiting_lecturer.professional_rank_id', 'professionalRankId');
 
     return this;
   }
@@ -181,14 +158,8 @@ export class VisitingLecturerQueryBuilder {
       .addSelect('visiting_lecturer.bank_name', 'bankName')
       .addSelect('visiting_lecturer.bank_branch', 'bankBranch')
       .addSelect('visiting_lecturer.tax_code', 'taxCode')
-      .addSelect(
-        'visiting_lecturer.citizen_id_issue_date',
-        'citizenIdIssueDate',
-      )
-      .addSelect(
-        'visiting_lecturer.citizen_id_issue_place',
-        'citizenIdIssuePlace',
-      );
+      .addSelect('visiting_lecturer.citizen_id_issue_date', 'citizenIdIssueDate')
+      .addSelect('visiting_lecturer.citizen_id_issue_place', 'citizenIdIssuePlace');
 
     return this;
   }
@@ -197,10 +168,7 @@ export class VisitingLecturerQueryBuilder {
    * Join với FacultyDepartment
    */
   private withFacultyDepartment(): this {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.facultyDepartment',
-      'faculty_department',
-    );
+    this.queryBuilder.leftJoin('visiting_lecturer.facultyDepartment', 'faculty_department');
 
     this.queryBuilder.addSelect(
       `JSON_BUILD_OBJECT(
@@ -218,10 +186,7 @@ export class VisitingLecturerQueryBuilder {
    * Join với ProfessionalRank
    */
   private withProfessionalRank(): this {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.professionalRank',
-      'professional_rank',
-    );
+    this.queryBuilder.leftJoin('visiting_lecturer.professionalRank', 'professional_rank');
 
     this.queryBuilder.addSelect(
       `JSON_BUILD_OBJECT(
@@ -240,10 +205,7 @@ export class VisitingLecturerQueryBuilder {
    * Join với AcademicCredential
    */
   private withAcademicCredential(): this {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.academicCredential',
-      'academic_credential',
-    );
+    this.queryBuilder.leftJoin('visiting_lecturer.academicCredential', 'academic_credential');
 
     this.queryBuilder.addSelect(
       `JSON_BUILD_OBJECT(
@@ -268,10 +230,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(EXISTS (
@@ -301,10 +260,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(EXISTS (
@@ -330,10 +286,7 @@ export class VisitingLecturerQueryBuilder {
   withProfileFile(): this {
     this.queryBuilder.andWhere('visiting_lecturer.profile_file IS NOT NULL');
 
-    this.queryBuilder.addSelect(
-      'visiting_lecturer.profile_file',
-      'profileFile',
-    );
+    this.queryBuilder.addSelect('visiting_lecturer.profile_file', 'profileFile');
 
     return this;
   }
@@ -350,10 +303,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const contractNumberJoin = this.filters.withContractNumber
       ? `
@@ -493,9 +443,7 @@ export class VisitingLecturerQueryBuilder {
     ) grouped_data
   )`;
 
-    this.queryBuilder
-      .addSelect(educationalSystemsSummarySubquery, 'educationalSystems')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(educationalSystemsSummarySubquery, 'educationalSystems').setParameters(whereParams);
 
     this.applyGroupBy();
 
@@ -514,10 +462,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const contractNumberJoin = this.filters.withContractNumber
       ? `
@@ -643,9 +588,7 @@ export class VisitingLecturerQueryBuilder {
         ) grouped_data
       )`;
 
-    this.queryBuilder
-      .addSelect(educationalSystemsSummarySubquery, 'educationalSystems')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(educationalSystemsSummarySubquery, 'educationalSystems').setParameters(whereParams);
 
     this.applyGroupBy();
 
@@ -663,10 +606,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const semestersSummarySubquery = `(
         SELECT COALESCE(
@@ -890,9 +830,7 @@ export class VisitingLecturerQueryBuilder {
         ) grouped_data
       )`;
 
-    this.queryBuilder
-      .addSelect(semestersSummarySubquery, 'standardsBySemester')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(semestersSummarySubquery, 'standardsBySemester').setParameters(whereParams);
 
     this.applyGroupBy();
 
@@ -910,10 +848,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const projectBatchSummarySubquery = `(
         SELECT COALESCE(
@@ -1094,9 +1029,7 @@ export class VisitingLecturerQueryBuilder {
         ) grouped_data
       )`;
 
-    this.queryBuilder
-      .addSelect(projectBatchSummarySubquery, 'projectsByBatch')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(projectBatchSummarySubquery, 'projectsByBatch').setParameters(whereParams);
 
     this.applyGroupBy();
 
@@ -1115,10 +1048,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     // First Visiting Standards
     this.addFirstVisitingStandards(filterConditionsString, whereParams);
@@ -1134,10 +1064,7 @@ export class VisitingLecturerQueryBuilder {
   /**
    * Thêm first visiting standards với logic tính standardHours
    */
-  private addFirstVisitingStandards(
-    filterConditionsString: string,
-    whereParams: Record<string, any>,
-  ): void {
+  private addFirstVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
     this.queryBuilder.leftJoin(
       'visiting_lecturer.firstVisitingStandards',
       'first_visiting_standards',
@@ -1146,15 +1073,9 @@ export class VisitingLecturerQueryBuilder {
     );
 
     this.queryBuilder
-      .leftJoin(
-        'first_visiting_standards.educationalSystem',
-        'educational_system_1',
-      )
+      .leftJoin('first_visiting_standards.educationalSystem', 'educational_system_1')
       .leftJoin('first_visiting_standards.academicYear', 'academic_year_1')
-      .leftJoin(
-        'first_visiting_standards.facultyDepartment',
-        'faculty_department_1',
-      )
+      .leftJoin('first_visiting_standards.facultyDepartment', 'faculty_department_1')
       .leftJoin('first_visiting_standards.course', 'course_1');
 
     // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
@@ -1207,11 +1128,7 @@ export class VisitingLecturerQueryBuilder {
         contractNumberConditions += ` AND contract_numbers_1.semester::text = (:semester)::text`;
       }
 
-      this.queryBuilder.leftJoin(
-        'tbl_contract_numbers',
-        'contract_numbers_1',
-        contractNumberConditions,
-      );
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_1', contractNumberConditions);
     }
 
     // Build educationalSystem object với hoặc không có contract number
@@ -1294,9 +1211,7 @@ export class VisitingLecturerQueryBuilder {
     );
 
     // Add groupBy
-    this.queryBuilder
-      .addGroupBy('lecture_invitation_money_1.id')
-      .addGroupBy('settings_1.id');
+    this.queryBuilder.addGroupBy('lecture_invitation_money_1.id').addGroupBy('settings_1.id');
 
     if (this.filters.withContractNumber) {
       this.queryBuilder.addGroupBy('contract_numbers_1.id');
@@ -1306,10 +1221,7 @@ export class VisitingLecturerQueryBuilder {
   /**
    * Thêm second visiting standards với logic tính standardHours
    */
-  private addSecondVisitingStandards(
-    filterConditionsString: string,
-    whereParams: Record<string, any>,
-  ): void {
+  private addSecondVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
     this.queryBuilder.leftJoin(
       'visiting_lecturer.secondVisitingStandards',
       'second_visiting_standards',
@@ -1318,15 +1230,9 @@ export class VisitingLecturerQueryBuilder {
     );
 
     this.queryBuilder
-      .leftJoin(
-        'second_visiting_standards.educationalSystem',
-        'educational_system_2',
-      )
+      .leftJoin('second_visiting_standards.educationalSystem', 'educational_system_2')
       .leftJoin('second_visiting_standards.academicYear', 'academic_year_2')
-      .leftJoin(
-        'second_visiting_standards.facultyDepartment',
-        'faculty_department_2',
-      )
+      .leftJoin('second_visiting_standards.facultyDepartment', 'faculty_department_2')
       .leftJoin('second_visiting_standards.course', 'course_2');
 
     // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
@@ -1379,11 +1285,7 @@ export class VisitingLecturerQueryBuilder {
         contractNumberConditions += ` AND contract_numbers_2.semester::text = (:semester)::text`;
       }
 
-      this.queryBuilder.leftJoin(
-        'tbl_contract_numbers',
-        'contract_numbers_2',
-        contractNumberConditions,
-      );
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_2', contractNumberConditions);
     }
 
     // Build educationalSystem object với hoặc không có contract number
@@ -1463,9 +1365,7 @@ export class VisitingLecturerQueryBuilder {
     );
 
     // Add groupBy
-    this.queryBuilder
-      .addGroupBy('lecture_invitation_money_2.id')
-      .addGroupBy('settings_2.id');
+    this.queryBuilder.addGroupBy('lecture_invitation_money_2.id').addGroupBy('settings_2.id');
 
     if (this.filters.withContractNumber) {
       this.queryBuilder.addGroupBy('contract_numbers_2.id');
@@ -1484,10 +1384,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     // First Visiting Projects
     this.addFirstVisitingProjects(filterConditionsString, whereParams);
@@ -1503,10 +1400,7 @@ export class VisitingLecturerQueryBuilder {
   /**
    * Thêm first visiting projects với logic tính standardHours
    */
-  private addFirstVisitingProjects(
-    filterConditionsString: string,
-    whereParams: Record<string, any>,
-  ): void {
+  private addFirstVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
     this.queryBuilder.leftJoin(
       'visiting_lecturer.firstVisitingProjects',
       'first_visiting_projects',
@@ -1515,15 +1409,9 @@ export class VisitingLecturerQueryBuilder {
     );
 
     this.queryBuilder
-      .leftJoin(
-        'first_visiting_projects.educationalSystem',
-        'educational_system_p1',
-      )
+      .leftJoin('first_visiting_projects.educationalSystem', 'educational_system_p1')
       .leftJoin('first_visiting_projects.academicYear', 'academic_year_p1')
-      .leftJoin(
-        'first_visiting_projects.facultyDepartment',
-        'faculty_department_p1',
-      );
+      .leftJoin('first_visiting_projects.facultyDepartment', 'faculty_department_p1');
 
     // Join với project_lecturer_hours
     this.queryBuilder.leftJoin(
@@ -1579,11 +1467,7 @@ export class VisitingLecturerQueryBuilder {
         contractNumberConditions += ` AND contract_numbers_p1.project_batch = :projectBatch`;
       }
 
-      this.queryBuilder.leftJoin(
-        'tbl_contract_numbers',
-        'contract_numbers_p1',
-        contractNumberConditions,
-      );
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p1', contractNumberConditions);
     }
 
     // Build educationalSystem object với hoặc không có contract number
@@ -1652,9 +1536,7 @@ export class VisitingLecturerQueryBuilder {
     );
 
     // Add groupBy
-    this.queryBuilder
-      .addGroupBy('project_lecturer_hours_p1.id')
-      .addGroupBy('lecture_invitation_money_p1.id');
+    this.queryBuilder.addGroupBy('project_lecturer_hours_p1.id').addGroupBy('lecture_invitation_money_p1.id');
 
     if (this.filters.withContractNumber) {
       this.queryBuilder.addGroupBy('contract_numbers_p1.id');
@@ -1664,10 +1546,7 @@ export class VisitingLecturerQueryBuilder {
   /**
    * Thêm second visiting projects với logic tính standardHours
    */
-  private addSecondVisitingProjects(
-    filterConditionsString: string,
-    whereParams: Record<string, any>,
-  ): void {
+  private addSecondVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
     this.queryBuilder.leftJoin(
       'visiting_lecturer.secondVisitingProjects',
       'second_visiting_projects',
@@ -1676,15 +1555,9 @@ export class VisitingLecturerQueryBuilder {
     );
 
     this.queryBuilder
-      .leftJoin(
-        'second_visiting_projects.educationalSystem',
-        'educational_system_p2',
-      )
+      .leftJoin('second_visiting_projects.educationalSystem', 'educational_system_p2')
       .leftJoin('second_visiting_projects.academicYear', 'academic_year_p2')
-      .leftJoin(
-        'second_visiting_projects.facultyDepartment',
-        'faculty_department_p2',
-      );
+      .leftJoin('second_visiting_projects.facultyDepartment', 'faculty_department_p2');
 
     // Join với project_lecturer_hours
     this.queryBuilder.leftJoin(
@@ -1740,11 +1613,7 @@ export class VisitingLecturerQueryBuilder {
         contractNumberConditions += ` AND contract_numbers_p2.project_batch = :projectBatch`;
       }
 
-      this.queryBuilder.leftJoin(
-        'tbl_contract_numbers',
-        'contract_numbers_p2',
-        contractNumberConditions,
-      );
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p2', contractNumberConditions);
     }
 
     // Build educationalSystem object với hoặc không có contract number
@@ -1806,9 +1675,7 @@ export class VisitingLecturerQueryBuilder {
     );
 
     // Add groupBy
-    this.queryBuilder
-      .addGroupBy('project_lecturer_hours_p2.id')
-      .addGroupBy('lecture_invitation_money_p2.id');
+    this.queryBuilder.addGroupBy('project_lecturer_hours_p2.id').addGroupBy('lecture_invitation_money_p2.id');
 
     if (this.filters.withContractNumber) {
       this.queryBuilder.addGroupBy('contract_numbers_p2.id');
@@ -1827,10 +1694,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const totalStandardHoursSubquery = `(
       ROUND(
@@ -1875,9 +1739,7 @@ export class VisitingLecturerQueryBuilder {
       , 2)
     )`;
 
-    this.queryBuilder
-      .addSelect(totalStandardHoursSubquery, 'totalStandardHours')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(totalStandardHoursSubquery, 'totalStandardHours').setParameters(whereParams);
 
     return this;
   }
@@ -1894,10 +1756,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const totalProjectHoursSubquery = `(
       ROUND(
@@ -1928,9 +1787,7 @@ export class VisitingLecturerQueryBuilder {
       , 2)
     )`;
 
-    this.queryBuilder
-      .addSelect(totalProjectHoursSubquery, 'totalProjectHours')
-      .setParameters(whereParams);
+    this.queryBuilder.addSelect(totalProjectHoursSubquery, 'totalProjectHours').setParameters(whereParams);
 
     return this;
   }
@@ -1940,9 +1797,7 @@ export class VisitingLecturerQueryBuilder {
    */
   withTotalStandardHoursInYear(): this {
     if (!this.filters.academicYearId) {
-      throw new Error(
-        'academicYearId is required for withTotalStandardHoursInYear',
-      );
+      throw new Error('academicYearId is required for withTotalStandardHoursInYear');
     }
 
     const { filterConditions, whereParams } = this.getFilterWhereClause({
@@ -1950,10 +1805,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const totalStandardHoursInYearSubquery = `(
         ROUND(
@@ -2038,14 +1890,8 @@ export class VisitingLecturerQueryBuilder {
    * Thêm ngày bắt đầu và kết thúc của standards
    */
   withStartEndDate(): this {
-    if (
-      !this.filters.academicYearId ||
-      !this.filters.educationalSystemId ||
-      !this.filters.semester
-    ) {
-      throw new Error(
-        'academicYearId and educationalSystemId and semester are required for withStartEndDate',
-      );
+    if (!this.filters.academicYearId || !this.filters.educationalSystemId || !this.filters.semester) {
+      throw new Error('academicYearId and educationalSystemId and semester are required for withStartEndDate');
     }
 
     const { filterConditions, whereParams } = this.getFilterWhereClause({
@@ -2056,10 +1902,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const minStartDateSubquery = `(
       SELECT MIN(vs_start.start_date)
@@ -2091,11 +1934,7 @@ export class VisitingLecturerQueryBuilder {
    * Thêm ngày bắt đầu và kết thúc của projects
    */
   withProjectStartEndDate(): this {
-    if (
-      !this.filters.academicYearId ||
-      !this.filters.educationalSystemId ||
-      !this.filters.projectBatch
-    ) {
+    if (!this.filters.academicYearId || !this.filters.educationalSystemId || !this.filters.projectBatch) {
       throw new Error(
         'academicYearId and educationalSystemId and projectBatch are required for withProjectStartEndDate',
       );
@@ -2109,10 +1948,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     const minStartDateSubquery = `(
       SELECT MIN(p_start.start_date)
@@ -2152,10 +1988,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(NOT EXISTS (
@@ -2192,10 +2025,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(NOT EXISTS (
@@ -2232,10 +2062,7 @@ export class VisitingLecturerQueryBuilder {
       isStandardPublished: this.filters.isStandardPublished,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(NOT EXISTS (
@@ -2272,10 +2099,7 @@ export class VisitingLecturerQueryBuilder {
       isApproved: this.filters.isApproved,
     });
 
-    const filterConditionsString =
-      filterConditions.length > 0
-        ? `AND ${filterConditions.join(' AND ')}`
-        : '';
+    const filterConditionsString = filterConditions.length > 0 ? `AND ${filterConditions.join(' AND ')}` : '';
 
     this.queryBuilder.andWhere(
       `(NOT EXISTS (
@@ -2345,12 +2169,8 @@ export class VisitingLecturerQueryBuilder {
       whereParams.educationalSystemId = filters.educationalSystemId;
     }
     if (filters?.facultyDepartmentId) {
-      filterConditions.push(
-        `faculty_department_id IN (:...facultyDepartmentIds)`,
-      );
-      whereParams.facultyDepartmentIds = Array.isArray(
-        filters.facultyDepartmentId,
-      )
+      filterConditions.push(`faculty_department_id IN (:...facultyDepartmentIds)`);
+      whereParams.facultyDepartmentIds = Array.isArray(filters.facultyDepartmentId)
         ? filters.facultyDepartmentId
         : [filters.facultyDepartmentId];
     }
@@ -2387,8 +2207,7 @@ export class VisitingLecturerQueryBuilder {
 
     if (filters?.isVisitingLecturerApproved !== undefined) {
       filterConditions.push(`academy_approved = :isVisitingLecturerApproved`);
-      whereParams.isVisitingLecturerApproved =
-        filters.isVisitingLecturerApproved;
+      whereParams.isVisitingLecturerApproved = filters.isVisitingLecturerApproved;
     }
 
     return {
@@ -2400,10 +2219,7 @@ export class VisitingLecturerQueryBuilder {
   private prefixFilterConditions(conditions: string, alias: string): string {
     if (!conditions) return conditions;
     // dùng replacement function để giữ tên cột và operator ( '=' hoặc 'IN' )
-    return conditions.replace(
-      /(\w+)\s*(=|IN)/g,
-      (_m, col, op) => `${alias}.${col} ${op}`,
-    );
+    return conditions.replace(/(\w+)\s*(=|IN)/g, (_m, col, op) => `${alias}.${col} ${op}`);
   }
 
   /**

@@ -36,13 +36,10 @@ export class ScientificResearchTypesService {
       this.validateDuplicateNames(items.map((item) => item.name.trim()));
 
       // Check existing names in database
-      const existingNames = await queryRunner.manager.find(
-        ScientificResearchTypesEntity,
-        {
-          where: items.map((item) => ({ name: item.name.trim() })),
-          withDeleted: false,
-        },
-      );
+      const existingNames = await queryRunner.manager.find(ScientificResearchTypesEntity, {
+        where: items.map((item) => ({ name: item.name.trim() })),
+        withDeleted: false,
+      });
 
       if (existingNames.length > 0) {
         throw new ConflictException({
@@ -52,10 +49,7 @@ export class ScientificResearchTypesService {
       }
 
       // Validate and load parents
-      const parents = await this.validateAndLoadParents(
-        items,
-        queryRunner.manager,
-      );
+      const parents = await this.validateAndLoadParents(items, queryRunner.manager);
 
       // Create entities
       const createdItems: ScientificResearchTypesEntity[] = [];
@@ -68,31 +62,23 @@ export class ScientificResearchTypesService {
           if (level !== 0) {
             throw new BadRequestException({
               statusCode: HttpStatus.BAD_REQUEST,
-              message:
-                'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
+              message: 'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
             });
           }
           validateDynamicFieldsSchema(item.dynamicFieldsSchema);
         }
 
-        const entity = queryRunner.manager.create(
-          ScientificResearchTypesEntity,
-          {
-            name: item.name.trim(),
-            withFacultyDepartment:
-              level === 0 ? item.withFacultyDepartment : false,
-            divideEqually: level === 0 ? item.divideEqually : false,
-            standardHours: level !== 0 ? item.standardHours : 0,
-            level,
-            parent: parents.find((p) => p.id === item.parentId),
-            dynamicFieldsSchema: item.dynamicFieldsSchema,
-          },
-        );
+        const entity = queryRunner.manager.create(ScientificResearchTypesEntity, {
+          name: item.name.trim(),
+          withFacultyDepartment: level === 0 ? item.withFacultyDepartment : false,
+          divideEqually: level === 0 ? item.divideEqually : false,
+          standardHours: level !== 0 ? item.standardHours : 0,
+          level,
+          parent: parents.find((p) => p.id === item.parentId),
+          dynamicFieldsSchema: item.dynamicFieldsSchema,
+        });
 
-        const saved = await queryRunner.manager.save(
-          ScientificResearchTypesEntity,
-          entity,
-        );
+        const saved = await queryRunner.manager.save(ScientificResearchTypesEntity, entity);
         createdItems.push(saved);
       }
 
@@ -122,9 +108,7 @@ export class ScientificResearchTypesService {
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
           .map((tree) => ({
             ...tree,
-            children: tree.children.sort(
-              (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-            ),
+            children: tree.children.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
           })),
       };
     } catch (error) {
@@ -142,13 +126,10 @@ export class ScientificResearchTypesService {
     await queryRunner.startTransaction();
 
     try {
-      const item = await queryRunner.manager.findOne(
-        ScientificResearchTypesEntity,
-        {
-          where: { id },
-          relations: { children: true },
-        },
-      );
+      const item = await queryRunner.manager.findOne(ScientificResearchTypesEntity, {
+        where: { id },
+        relations: { children: true },
+      });
 
       if (!item) {
         throw new NotFoundException({
@@ -159,12 +140,9 @@ export class ScientificResearchTypesService {
 
       // Validate duplicate name
       if (updateDto.name) {
-        const existingName = await queryRunner.manager.findOne(
-          ScientificResearchTypesEntity,
-          {
-            where: { name: updateDto.name.trim() },
-          },
-        );
+        const existingName = await queryRunner.manager.findOne(ScientificResearchTypesEntity, {
+          where: { name: updateDto.name.trim() },
+        });
 
         if (existingName && existingName.id !== id) {
           throw new ConflictException({
@@ -179,8 +157,7 @@ export class ScientificResearchTypesService {
         if (item.level !== 0) {
           throw new BadRequestException({
             statusCode: HttpStatus.BAD_REQUEST,
-            message:
-              'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
+            message: 'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
           });
         }
         validateDynamicFieldsSchema(updateDto.dynamicFieldsSchema);
@@ -222,12 +199,9 @@ export class ScientificResearchTypesService {
     await queryRunner.startTransaction();
 
     try {
-      const item = await queryRunner.manager.findOne(
-        ScientificResearchTypesEntity,
-        {
-          where: { id },
-        },
-      );
+      const item = await queryRunner.manager.findOne(ScientificResearchTypesEntity, {
+        where: { id },
+      });
 
       if (!item) {
         throw new NotFoundException({
@@ -237,19 +211,15 @@ export class ScientificResearchTypesService {
       }
 
       // Check if any scientific research uses this type
-      const scientificResearch = await queryRunner.manager.findOne(
-        ScientificResearchEntity,
-        {
-          where: [{ typeId: id }, { type: { parentId: id } }],
-          relations: { type: true },
-        },
-      );
+      const scientificResearch = await queryRunner.manager.findOne(ScientificResearchEntity, {
+        where: [{ typeId: id }, { type: { parentId: id } }],
+        relations: { type: true },
+      });
 
       if (scientificResearch) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
-          message:
-            'Không thể xóa loại nghiên cứu khoa học đang có nghiên cứu thuộc vào loại nghiên cứu này',
+          message: 'Không thể xóa loại nghiên cứu khoa học đang có nghiên cứu thuộc vào loại nghiên cứu này',
         });
       }
 
@@ -264,10 +234,7 @@ export class ScientificResearchTypesService {
       await queryRunner.rollbackTransaction();
       this.logger.error('Lỗi xóa loại nghiên cứu khoa học', error);
 
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
 
@@ -284,9 +251,7 @@ export class ScientificResearchTypesService {
    * Validate duplicate names in input
    */
   private validateDuplicateNames(names: string[]): void {
-    const duplicates = names.filter(
-      (name, index) => names.indexOf(name) !== index,
-    );
+    const duplicates = names.filter((name, index) => names.indexOf(name) !== index);
     if (duplicates.length > 0) {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
@@ -304,9 +269,7 @@ export class ScientificResearchTypesService {
   ): Promise<ScientificResearchTypesEntity[]> {
     const parentIds = [
       ...new Set<string>(
-        items
-          .map((item) => item.parentId ?? '')
-          .filter((id) => id !== undefined && id !== null && id !== ''),
+        items.map((item) => item.parentId ?? '').filter((id) => id !== undefined && id !== null && id !== ''),
       ),
     ];
 
@@ -355,8 +318,7 @@ export class ScientificResearchTypesService {
     if (error instanceof QueryFailedError) {
       throw new ConflictException({
         statusCode: HttpStatus.CONFLICT,
-        message:
-          'Loại nghiên cứu khoa học đã tồn tại hoặc dữ liệu không hợp lệ',
+        message: 'Loại nghiên cứu khoa học đã tồn tại hoặc dữ liệu không hợp lệ',
       });
     }
 

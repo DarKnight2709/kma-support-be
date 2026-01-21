@@ -1,14 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  JoinTable,
-  ManyToMany,
-  ManyToOne,
-  OneToMany,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { Gender } from '../../shared/enums/gender.enum';
 import { AuditableEntity } from '../base/auditable.entity';
@@ -317,22 +309,14 @@ export class UserEntity extends AuditableEntity {
   @JoinTable({ name: 'tbl_user_roles' })
   roles: RoleEntity[];
 
-  @ManyToMany(
-    () => ScientificResearchEntity,
-    (scientificResearch) => scientificResearch.mainAuthors,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
+  @ManyToMany(() => ScientificResearchEntity, (scientificResearch) => scientificResearch.mainAuthors, {
+    onDelete: 'CASCADE',
+  })
   mainScientificResearches: ScientificResearchEntity[];
 
-  @ManyToMany(
-    () => ScientificResearchEntity,
-    (scientificResearch) => scientificResearch.members,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
+  @ManyToMany(() => ScientificResearchEntity, (scientificResearch) => scientificResearch.members, {
+    onDelete: 'CASCADE',
+  })
   memberScientificResearches: ScientificResearchEntity[];
 
   @ManyToOne(() => UserEntity, (user) => user.id, { onDelete: 'CASCADE' })

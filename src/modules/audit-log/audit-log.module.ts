@@ -4,21 +4,13 @@ import { AuditLogEntity } from 'src/database/entities/audit-log.entity';
 import { AuditContextInterceptor } from './audit-context.interceptor';
 import { AuditLogController } from './audit-log.controller';
 import { AuditLogService } from './audit-log.service';
-import {
-  AuditConfig,
-  AuditLogSubscriber,
-} from './subscribers/audit-log.subscriber';
+import { AuditConfig, AuditLogSubscriber } from './subscribers/audit-log.subscriber';
 import { AuditableSubscriber } from './subscribers/auditable.subscriber';
 
 @Module({
   imports: [TypeOrmModule.forFeature([AuditLogEntity])],
   controllers: [AuditLogController],
-  providers: [
-    AuditLogService,
-    AuditableSubscriber,
-    AuditLogSubscriber,
-    AuditContextInterceptor,
-  ],
+  providers: [AuditLogService, AuditableSubscriber, AuditLogSubscriber, AuditContextInterceptor],
   exports: [AuditLogService, AuditContextInterceptor],
 })
 export class AuditLogModule {

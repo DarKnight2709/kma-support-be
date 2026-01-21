@@ -2,8 +2,7 @@ export const EducationLevelsProject = {
   Project: 'Đồ án',
 } as const;
 
-export type EducationLevelsProject =
-  (typeof EducationLevelsProject)[keyof typeof EducationLevelsProject];
+export type EducationLevelsProject = (typeof EducationLevelsProject)[keyof typeof EducationLevelsProject];
 
 export const EducationLevels = {
   PhdStudent: 'Nghiên cứu sinh',
@@ -12,5 +11,4 @@ export const EducationLevels = {
   ...EducationLevelsProject,
 } as const;
 
-export type EducationLevels =
-  (typeof EducationLevels)[keyof typeof EducationLevels];
+export type EducationLevels = (typeof EducationLevels)[keyof typeof EducationLevels];

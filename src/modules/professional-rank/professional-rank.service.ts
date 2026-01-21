@@ -24,12 +24,9 @@ export class ProfessionalRankService {
 
   async create(createProfessionalRankDto: CreateProfessionalRankDto) {
     try {
-      const professionalRank = this.professionalRankRepository.create(
-        createProfessionalRankDto,
-      );
+      const professionalRank = this.professionalRankRepository.create(createProfessionalRankDto);
 
-      const newProfessionalRank =
-        await this.professionalRankRepository.save(professionalRank);
+      const newProfessionalRank = await this.professionalRankRepository.save(professionalRank);
 
       return newProfessionalRank;
     } catch (error) {
@@ -55,16 +52,11 @@ export class ProfessionalRankService {
       return professionalRanks;
     } catch (error) {
       Logger.error('Lỗi lấy danh sách hạng chứ danh nghề nghiệp', error);
-      throw new BadRequestException(
-        'Lỗi lấy danh sách hạng chứ danh nghề nghiệp',
-      );
+      throw new BadRequestException('Lỗi lấy danh sách hạng chứ danh nghề nghiệp');
     }
   }
 
-  async update(
-    id: string,
-    updateProfessionalRankDto: UpdateProfessionalRankDto,
-  ) {
+  async update(id: string, updateProfessionalRankDto: UpdateProfessionalRankDto) {
     try {
       const professionalRank = await this.professionalRankRepository.findOne({
         where: { id },
@@ -73,8 +65,7 @@ export class ProfessionalRankService {
         throw new NotFoundException('Hạng chứ danh nghề nghiệp không tồn tại');
       }
       Object.assign(professionalRank, updateProfessionalRankDto);
-      const updatedProfessionalRank =
-        await this.professionalRankRepository.save(professionalRank);
+      const updatedProfessionalRank = await this.professionalRankRepository.save(professionalRank);
       return updatedProfessionalRank;
     } catch (error) {
       if (error instanceof NotFoundException) {

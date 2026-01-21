@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { parse } from 'date-fns';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
@@ -90,9 +84,7 @@ export class TimetableService {
     }
 
     // Batch check conflicts for real rooms only
-    const realRoomSlots = detailTimeSlots.filter((slot) =>
-      /^[0-9]/.test(slot.roomName),
-    );
+    const realRoomSlots = detailTimeSlots.filter((slot) => /^[0-9]/.test(slot.roomName));
 
     if (realRoomSlots.length > 0) {
       // Build a single query to check all conflicts at once
@@ -101,10 +93,7 @@ export class TimetableService {
         buildingName: slot.buildingName || 'Chung',
       }));
 
-      const conflicts = await this.batchCheckConflicts(
-        conflictConditions,
-        manager,
-      );
+      const conflicts = await this.batchCheckConflicts(conflictConditions, manager);
       if (conflicts.length > 0) {
         throw new ConflictException(
           `Phòng học đã có lịch trùng với thời gian này (Trùng với: ${conflicts.map((c) => c.timetable?.className).join(', ')})`,
@@ -124,10 +113,7 @@ export class TimetableService {
     const buildingClassroomMap = new Map<string, Set<string>>();
 
     for (const slot of detailTimeSlots) {
-      const buildingName =
-        slot.buildingName && slot.buildingName.trim() !== ''
-          ? slot.buildingName.trim()
-          : 'Chung';
+      const buildingName = slot.buildingName && slot.buildingName.trim() !== '' ? slot.buildingName.trim() : 'Chung';
       const roomName = slot.roomName.trim();
 
       if (!buildingClassroomMap.has(buildingName)) {
@@ -162,9 +148,7 @@ export class TimetableService {
         building.classrooms = [];
       }
 
-      const existingRoomNames = new Set(
-        (building.classrooms || []).map((c) => c.name),
-      );
+      const existingRoomNames = new Set((building.classrooms || []).map((c) => c.name));
 
       const newRoomNames: string[] = [];
       for (const roomName of roomNames) {
@@ -185,10 +169,7 @@ export class TimetableService {
 
     // First, batch insert new buildings to get their IDs
     if (buildingsToInsert.length > 0) {
-      const savedBuildings = await manager.save(
-        BuildingEntity,
-        buildingsToInsert,
-      );
+      const savedBuildings = await manager.save(BuildingEntity, buildingsToInsert);
       savedBuildings.forEach((b) => buildingMap.set(b.name, b));
     }
 
@@ -227,10 +208,7 @@ export class TimetableService {
 
     // Batch create all timeslots
     const timeSlotEntities = detailTimeSlots.map((slot) => {
-      const buildingName =
-        slot.buildingName && slot.buildingName.trim() !== ''
-          ? slot.buildingName.trim()
-          : 'Chung';
+      const buildingName = slot.buildingName && slot.buildingName.trim() !== '' ? slot.buildingName.trim() : 'Chung';
       const classroomKey = `${buildingName}:${slot.roomName}`;
 
       return manager.create(TimeSlotEntity, {
@@ -296,9 +274,7 @@ export class TimetableService {
     return await queryBuilder.getMany();
   }
 
-  async create(
-    createTimetableDto: CreateTimetableDto,
-  ): Promise<TimetableEntity> {
+  async create(createTimetableDto: CreateTimetableDto): Promise<TimetableEntity> {
     return await this.dataSource.transaction(async (manager) => {
       return await this.createWithManager(createTimetableDto, manager);
     });
@@ -310,23 +286,15 @@ export class TimetableService {
 
     const [data, total] = await this.timetableRepository.findAndCount({
       where: {
-        className: filters.className
-          ? ILike(`%${filters.className}%`)
-          : undefined,
+        className: filters.className ? ILike(`%${filters.className}%`) : undefined,
         courseId: filters.courseId || undefined,
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
         educationalSystemId: filters.educationalSystemId || undefined,
-        lecturerName: filters.lecturerName
-          ? ILike(`%${filters.lecturerName}%`)
-          : undefined,
-        startDate: filters.startDate
-          ? MoreThanOrEqual(new Date(filters.startDate))
-          : undefined,
-        endDate: filters.endDate
-          ? LessThanOrEqual(new Date(filters.endDate))
-          : undefined,
+        lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
+        startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
+        endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
       },
       relations: {
         course: {
@@ -414,10 +382,7 @@ export class TimetableService {
     return timetable;
   }
 
-  async update(
-    id: string,
-    updateTimetableDto: UpdateTimetableDto,
-  ): Promise<TimetableEntity> {
+  async update(id: string, updateTimetableDto: UpdateTimetableDto): Promise<TimetableEntity> {
     const timetable = await this.findOne(id);
     const {
       courseId,
@@ -441,8 +406,7 @@ export class TimetableService {
     ) {
       const duplicateCheckClassName = className || timetable.className;
       const duplicateCheckSemester = semester || timetable.semester;
-      const duplicateCheckAcademicYearId =
-        academicYearId || timetable.academicYearId;
+      const duplicateCheckAcademicYearId = academicYearId || timetable.academicYearId;
 
       const existingTimetable = await this.timetableRepository.findOne({
         where: {
@@ -464,13 +428,11 @@ export class TimetableService {
     if (studentCount && studentCount !== timetable.studentCount) {
       timetable.studentCount = studentCount;
       // Update HSLĐ based on student count
-      const crowdClassCoefficientConvention =
-        await this.settingsHelperService.getCrowdedClassCoefficient();
-      timetable.crowdClassCoefficient =
-        calculateCrowdClassCoefficientWithConvention(
-          studentCount,
-          crowdClassCoefficientConvention,
-        );
+      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+      timetable.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+        studentCount,
+        crowdClassCoefficientConvention,
+      );
     }
 
     // Batch check for academic year and course if needed
@@ -478,59 +440,43 @@ export class TimetableService {
 
     if (academicYearId && academicYearId !== timetable.academicYearId) {
       entitiesToCheck.push(
-        this.academicYearRepository
-          .findOne({ where: { id: academicYearId } })
-          .then((year) => {
-            if (!year) throw new NotFoundException('Năm học không tồn tại');
-            timetable.academicYearId = year.id;
-            timetable.academicYear = year;
-          }),
+        this.academicYearRepository.findOne({ where: { id: academicYearId } }).then((year) => {
+          if (!year) throw new NotFoundException('Năm học không tồn tại');
+          timetable.academicYearId = year.id;
+          timetable.academicYear = year;
+        }),
       );
     }
 
     if (courseId && courseId !== timetable.courseId) {
       entitiesToCheck.push(
-        this.courseRepository
-          .findOne({ where: { id: courseId } })
-          .then((course) => {
-            if (!course) throw new NotFoundException('Học phần không tồn tại');
-            timetable.courseId = course.id;
-            timetable.course = course;
-          }),
+        this.courseRepository.findOne({ where: { id: courseId } }).then((course) => {
+          if (!course) throw new NotFoundException('Học phần không tồn tại');
+          timetable.courseId = course.id;
+          timetable.course = course;
+        }),
       );
     }
 
-    if (
-      facultyDepartmentId &&
-      facultyDepartmentId !== timetable.facultyDepartmentId
-    ) {
+    if (facultyDepartmentId && facultyDepartmentId !== timetable.facultyDepartmentId) {
       entitiesToCheck.push(
-        this.facultyDepartmentRepository
-          .findOne({ where: { id: facultyDepartmentId } })
-          .then((facultyDepartment) => {
-            if (!facultyDepartment)
-              throw new NotFoundException('Khoa/phòng ban không tồn tại');
-            timetable.facultyDepartmentId = facultyDepartment.id;
-            timetable.facultyDepartment = facultyDepartment;
-          }),
+        this.facultyDepartmentRepository.findOne({ where: { id: facultyDepartmentId } }).then((facultyDepartment) => {
+          if (!facultyDepartment) throw new NotFoundException('Khoa/phòng ban không tồn tại');
+          timetable.facultyDepartmentId = facultyDepartment.id;
+          timetable.facultyDepartment = facultyDepartment;
+        }),
       );
     }
 
     let educationalSystemChanged = false;
-    if (
-      educationalSystemId &&
-      educationalSystemId !== timetable.educationalSystemId
-    ) {
+    if (educationalSystemId && educationalSystemId !== timetable.educationalSystemId) {
       educationalSystemChanged = true;
       entitiesToCheck.push(
-        this.educationalSystemRepository
-          .findOne({ where: { id: educationalSystemId } })
-          .then((educationalSystem) => {
-            if (!educationalSystem)
-              throw new NotFoundException('Hệ đào tạo không tồn tại');
-            timetable.educationalSystemId = educationalSystem.id;
-            timetable.educationalSystem = educationalSystem;
-          }),
+        this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } }).then((educationalSystem) => {
+          if (!educationalSystem) throw new NotFoundException('Hệ đào tạo không tồn tại');
+          timetable.educationalSystemId = educationalSystem.id;
+          timetable.educationalSystem = educationalSystem;
+        }),
       );
     }
 
@@ -540,10 +486,9 @@ export class TimetableService {
 
     // Load educationalSystem if not already loaded and educationalSystemId exists
     if (!timetable.educationalSystem && timetable.educationalSystemId) {
-      timetable.educationalSystem =
-        await this.educationalSystemRepository.findOne({
-          where: { id: timetable.educationalSystemId },
-        });
+      timetable.educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: timetable.educationalSystemId },
+      });
     }
 
     // Recalculate overtimeCoefficient if educationalSystem changed AND has timeSlots
@@ -559,25 +504,19 @@ export class TimetableService {
       const firstTimeSlot = timeSlots.length > 0 ? timeSlots[0] : null;
 
       if (firstTimeSlot) {
-        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(
-          firstTimeSlot.dayOfWeek,
-        );
-        const isOverTime = ['13', '14', '15', '16'].some((t) =>
-          firstTimeSlot.timeSlot.includes(t),
-        );
+        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
+        const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
 
         if (overtimeCoefficientChanged) {
           timetable.overtimeCoefficient = overtimeCoefficient;
         } else {
-          const overtimeCoefficientConvention =
-            await this.settingsHelperService.getOvertimeCoefficient();
-          timetable.overtimeCoefficient =
-            this.calculateOverTimeCoefficientWithConvention(
-              overtimeCoefficientConvention,
-              timetable.educationalSystem.educationLevels,
-              isWeekend,
-              isOverTime,
-            );
+          const overtimeCoefficientConvention = await this.settingsHelperService.getOvertimeCoefficient();
+          timetable.overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(
+            overtimeCoefficientConvention,
+            timetable.educationalSystem.educationLevels,
+            isWeekend,
+            isOverTime,
+          );
         }
       }
     }
@@ -595,13 +534,8 @@ export class TimetableService {
     ) {
       timetable.actualHours = actualHours || timetable.actualHours;
       // Kiểm tra null/undefined trước khi tính toán
-      if (
-        timetable.actualHours &&
-        timetable.crowdClassCoefficient &&
-        timetable.overtimeCoefficient
-      ) {
-        const educationalSystemCoefficient =
-          timetable.educationalSystem?.coefficient ?? 1.0;
+      if (timetable.actualHours && timetable.crowdClassCoefficient && timetable.overtimeCoefficient) {
+        const educationalSystemCoefficient = timetable.educationalSystem?.coefficient ?? 1.0;
         timetable.standardHours =
           timetable.actualHours *
           timetable.crowdClassCoefficient *
@@ -619,15 +553,11 @@ export class TimetableService {
     return await this.timetableRepository.save(timetable);
   }
 
-  async updateNotes(
-    id: string,
-    updateNotesDto: { notes?: string },
-  ): Promise<TimetableEntity> {
+  async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<TimetableEntity> {
     const timetable = await this.findOne(id);
 
     // Cập nhật ghi chú
-    timetable.notes =
-      updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
+    timetable.notes = updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
 
     return await this.timetableRepository.save(timetable);
   }
@@ -644,21 +574,11 @@ export class TimetableService {
     updatedCount: number;
     message: string;
   }> {
-    const {
-      facultyDepartmentId,
-      educationalSystemId,
-      courseId,
-      academicYearId,
-      semester,
-      startDate,
-      endDate,
-    } = dto;
+    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semester, startDate, endDate } = dto;
 
     // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
     if (!startDate && !endDate) {
-      throw new ConflictException(
-        'Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate',
-      );
+      throw new ConflictException('Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate');
     }
 
     // Build filter conditions
@@ -833,31 +753,22 @@ export class TimetableService {
       });
 
       // Build existing timetable set using className only (since academicYear & semester are fixed)
-      const existingTimetableSet = new Set(
-        existingTimetables.map((t) => t.className),
-      );
+      const existingTimetableSet = new Set(existingTimetables.map((t) => t.className));
 
       // Build classroom lookup
       const classroomLookup = new Map<string, string>();
       existingBuildings.forEach((building) => {
         building.classrooms?.forEach((classroom) => {
-          classroomLookup.set(
-            `${building.name}:${classroom.name}`,
-            classroom.id,
-          );
+          classroomLookup.set(`${building.name}:${classroom.name}`, classroom.id);
         });
       });
 
       // PHASE 4: Prepare branch department lookup
       let branchDepartmentId: string | undefined;
       if (uploadDto.location === Location.BRANCH) {
-        const branchDepartment = allFacultyDepartments.find(
-          (fd) => fd.symbol?.toUpperCase() === 'P',
-        );
+        const branchDepartment = allFacultyDepartments.find((fd) => fd.symbol?.toUpperCase() === 'P');
         if (!branchDepartment) {
-          throw new Error(
-            'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
-          );
+          throw new Error('Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"');
         }
         branchDepartmentId = branchDepartment.id;
       }
@@ -893,10 +804,7 @@ export class TimetableService {
             facultyDepartmentId = branchDepartmentId;
           } else {
             facultyDepartmentId =
-              this.getFacultyDepartmentIdFromCourseCode(
-                item.courseCode,
-                allFacultyDepartments,
-              ) || undefined;
+              this.getFacultyDepartmentIdFromCourseCode(item.courseCode, allFacultyDepartments) || undefined;
           }
 
           // Get or create course
@@ -904,9 +812,7 @@ export class TimetableService {
           if (!course) {
             course = manager.create(CourseEntity, {
               courseCode: item.courseCode,
-              courseName: item.className
-                .replace(/(-\d+-\d+.*|\(.*)$/, '')
-                .trim(),
+              courseName: item.className.replace(/(-\d+-\d+.*|\(.*)$/, '').trim(),
               credits: item.credits,
               semester,
               facultyDepartmentId,
@@ -916,45 +822,32 @@ export class TimetableService {
           }
 
           // Calculate coefficients
-          const educationalSystem = extractEducationalSystem(
-            item.className,
-            educationalSystemMap,
-          );
+          const educationalSystem = extractEducationalSystem(item.className, educationalSystemMap);
 
           if (!item.detailTimeSlots || item.detailTimeSlots.length === 0) {
             throw new Error('Chi tiết lịch học không được để trống');
           }
 
           const firstTimeSlot = item.detailTimeSlots[0];
-          const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(
-            firstTimeSlot.dayOfWeek,
+          const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
+          const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
+
+          const overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(
+            overtimeCoefficientConvention,
+            educationalSystem?.educationLevels ?? EducationLevels.University,
+            isWeekend,
+            isOverTime,
           );
-          const isOverTime = ['13', '14', '15', '16'].some((t) =>
-            firstTimeSlot.timeSlot.includes(t),
+
+          const crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+            item.studentCount,
+            crowdClassCoefficientConvention,
           );
 
-          const overtimeCoefficient =
-            this.calculateOverTimeCoefficientWithConvention(
-              overtimeCoefficientConvention,
-              educationalSystem?.educationLevels ?? EducationLevels.University,
-              isWeekend,
-              isOverTime,
-            );
-
-          const crowdClassCoefficient =
-            calculateCrowdClassCoefficientWithConvention(
-              item.studentCount,
-              crowdClassCoefficientConvention,
-            );
-
-          const educationalSystemCoefficient =
-            educationalSystem?.coefficient ?? 1.0;
+          const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
 
           const standardHours =
-            item.actualHours *
-            crowdClassCoefficient *
-            overtimeCoefficient *
-            educationalSystemCoefficient;
+            item.actualHours * crowdClassCoefficient * overtimeCoefficient * educationalSystemCoefficient;
 
           // Create timetable entity
           const timetable = manager.create(TimetableEntity, {
@@ -1004,9 +897,7 @@ export class TimetableService {
           buildingMap.set(buildingName, building);
         }
 
-        const existingRoomNames = new Set(
-          (building.classrooms || []).map((c) => c.name),
-        );
+        const existingRoomNames = new Set((building.classrooms || []).map((c) => c.name));
 
         for (const roomName of roomNames) {
           if (!existingRoomNames.has(roomName)) {
@@ -1025,10 +916,7 @@ export class TimetableService {
 
       // Batch insert buildings
       if (buildingsToInsert.length > 0) {
-        const savedBuildings = await manager.save(
-          BuildingEntity,
-          buildingsToInsert,
-        );
+        const savedBuildings = await manager.save(BuildingEntity, buildingsToInsert);
         savedBuildings.forEach((b) => buildingMap.set(b.name, b));
       }
 
@@ -1040,23 +928,15 @@ export class TimetableService {
 
       // Batch insert classrooms
       if (classroomsToInsert.length > 0) {
-        const savedClassrooms = await manager.save(
-          ClassroomEntity,
-          classroomsToInsert,
-        );
+        const savedClassrooms = await manager.save(ClassroomEntity, classroomsToInsert);
         savedClassrooms.forEach((classroom) => {
           const building = buildingMap.get(
-            buildingsToInsert.find((b) => b.id === classroom.buildingId)
-              ?.name ||
-              existingBuildings.find((b) => b.id === classroom.buildingId)
-                ?.name ||
+            buildingsToInsert.find((b) => b.id === classroom.buildingId)?.name ||
+              existingBuildings.find((b) => b.id === classroom.buildingId)?.name ||
               '',
           );
           if (building) {
-            classroomLookup.set(
-              `${building.name}:${classroom.name}`,
-              classroom.id,
-            );
+            classroomLookup.set(`${building.name}:${classroom.name}`, classroom.id);
           }
         });
       }
@@ -1068,10 +948,7 @@ export class TimetableService {
 
       // PHASE 10: Batch insert timetables
       if (timetablesToInsert.length > 0) {
-        const savedTimetables = await manager.save(
-          TimetableEntity,
-          timetablesToInsert,
-        );
+        const savedTimetables = await manager.save(TimetableEntity, timetablesToInsert);
 
         // PHASE 11: Create all timeslots
         for (let i = 0; i < validatedData.length; i++) {
@@ -1115,9 +992,7 @@ export class TimetableService {
     const firstLetter = courseCode.charAt(0);
 
     // tìm faculty department có symbol bằng firstLetter
-    const facultyDepartment = facultyDepartments.find(
-      (fd) => fd.symbol?.toUpperCase() === firstLetter.toUpperCase(),
-    );
+    const facultyDepartment = facultyDepartments.find((fd) => fd.symbol?.toUpperCase() === firstLetter.toUpperCase());
 
     return facultyDepartment?.id || '';
   }
@@ -1130,11 +1005,9 @@ export class TimetableService {
   ): number {
     let overtimeCoefficient = 0.0;
     if (isWeekend || isOverTime) {
-      overtimeCoefficient =
-        overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
+      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
     } else {
-      overtimeCoefficient =
-        overTimeCoefficientConvention[educationLevels].officeHours;
+      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].officeHours;
     }
 
     // if (isWeekend && isOverTime) {
@@ -1207,12 +1080,7 @@ export class TimetableService {
     };
 
     return await this.dataSource.transaction(async (manager) => {
-      const {
-        academicYearId,
-        semester,
-        facultyDepartmentId,
-        educationalSystemId,
-      } = addToStandardDto;
+      const { academicYearId, semester, facultyDepartmentId, educationalSystemId } = addToStandardDto;
 
       const whereConditions: FindOptionsWhere<TimetableEntity> = {
         isStandard: false,
@@ -1279,10 +1147,7 @@ export class TimetableService {
             lecturerName: timetable.lecturerName,
             courseId: timetable.courseId || undefined,
             academicYearId: timetable.academicYearId || undefined,
-            facultyDepartmentId:
-              timetable.facultyDepartmentId ||
-              timetable.course.facultyDepartmentId ||
-              undefined,
+            facultyDepartmentId: timetable.facultyDepartmentId || timetable.course.facultyDepartmentId || undefined,
             educationalSystemId: timetable.educationalSystemId || undefined,
           };
 

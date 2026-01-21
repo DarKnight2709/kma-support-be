@@ -1,18 +1,8 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateBuildingDto,
-  QueryBuildingDto,
-  UpdateBuildingDto,
-} from './building.dto';
+import { CreateBuildingDto, QueryBuildingDto, UpdateBuildingDto } from './building.dto';
 import merge from '../../shared/utils/merge';
 
 @Injectable()
@@ -81,10 +71,7 @@ export class BuildingService {
     }
 
     try {
-      const updatedBuilding = merge(building, updateBuildingDto, [
-        'name',
-        'description',
-      ]);
+      const updatedBuilding = merge(building, updateBuildingDto, ['name', 'description']);
 
       return await this.buildingRepository.save(updatedBuilding);
     } catch (error) {

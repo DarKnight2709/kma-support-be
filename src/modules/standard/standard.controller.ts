@@ -15,18 +15,9 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiOperation,
-  ApiParam,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
@@ -76,11 +67,7 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.findAllWithPermission(
-      query,
-      permission,
-      isAdmin,
-    );
+    return await this.standardService.findAllWithPermission(query, permission, isAdmin);
   }
 
   @Delete()
@@ -126,9 +113,7 @@ export class StandardController {
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (_, file, callback) => {
-        file.originalname = Buffer.from(file.originalname, 'latin1')
-          .toString('utf8')
-          .normalize('NFC');
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
         callback(null, true);
       },
     }),
@@ -184,10 +169,7 @@ export class StandardController {
   @ApiOperation({ summary: 'Cập nhật thông tin quy chuẩn' })
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
-  async update(
-    @Param('id') id: string,
-    @Body() updateStandardDto: UpdateStandardDto,
-  ): Promise<StandardEntity> {
+  async update(@Param('id') id: string, @Body() updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
     return await this.standardService.update(id, updateStandardDto);
   }
 
@@ -195,10 +177,7 @@ export class StandardController {
   @ApiOperation({ summary: 'Cập nhật ghi chú cho quy chuẩn' })
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
-  async updateNotes(
-    @Param('id') id: string,
-    @Body() updateNotesDto: UpdateStandardNotesDto,
-  ): Promise<StandardEntity> {
+  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
     return await this.standardService.updateNotes(id, updateNotesDto);
   }
 
@@ -211,9 +190,7 @@ export class StandardController {
       'Nếu không truyền filter sẽ cập nhật tất cả quy chuẩn dự kiến.',
   })
   @HttpCode(HttpStatus.OK)
-  async batchUpdateExpectedStandards(
-    @Body() dto: UpdateExpectedStandardsBatchDto,
-  ) {
+  async batchUpdateExpectedStandards(@Body() dto: UpdateExpectedStandardsBatchDto) {
     return await this.standardService.batchUpdateExpectedStandards(dto);
   }
 
@@ -259,11 +236,7 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchFacultyApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.standardService.batchFacultyApprove(dto, permission, isAdmin);
   }
 
   @Post('official/batch-training-approve')
@@ -278,10 +251,6 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchTrainingApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.standardService.batchTrainingApprove(dto, permission, isAdmin);
   }
 }

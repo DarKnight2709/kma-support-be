@@ -1,9 +1,4 @@
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  OmitType,
-  PartialType,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -88,8 +83,7 @@ export class CreateStandardDto {
   lecturerName?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Chi tiết lịch học (không sử dụng cho standard, chỉ để tương thích)',
+    description: 'Chi tiết lịch học (không sử dụng cho standard, chỉ để tương thích)',
   })
   @IsOptional()
   @IsArray()
@@ -402,8 +396,7 @@ export class StandardUploadDto {
 
 export class PublishOfficialStandardsDto {
   @ApiPropertyOptional({
-    description:
-      'ID năm học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả năm học)',
+    description: 'ID năm học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả năm học)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
@@ -411,8 +404,7 @@ export class PublishOfficialStandardsDto {
   academicYearId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Kỳ học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả kỳ học)',
+    description: 'Kỳ học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả kỳ học)',
     enum: KyHoc,
   })
   @IsOptional()
@@ -420,8 +412,7 @@ export class PublishOfficialStandardsDto {
   semester?: KyHoc;
 
   @ApiPropertyOptional({
-    description:
-      'ID khoa/phòng ban để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả khoa/phòng ban)',
+    description: 'ID khoa/phòng ban để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả khoa/phòng ban)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
@@ -431,8 +422,7 @@ export class PublishOfficialStandardsDto {
 
 export class UpdateOfficialStandardDto {
   @ApiPropertyOptional({
-    description:
-      'ID giảng viên chính (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isFirstVisitingLecturer)',
+    description: 'ID giảng viên chính (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isFirstVisitingLecturer)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
@@ -440,8 +430,7 @@ export class UpdateOfficialStandardDto {
   firstLecturerId?: string | null;
 
   @ApiPropertyOptional({
-    description:
-      'Giảng viên chính có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
+    description: 'Giảng viên chính có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
     example: false,
   })
   @IsOptional()
@@ -449,8 +438,7 @@ export class UpdateOfficialStandardDto {
   isFirstVisitingLecturer?: boolean;
 
   @ApiPropertyOptional({
-    description:
-      'ID giảng viên phụ (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isSecondVisitingLecturer)',
+    description: 'ID giảng viên phụ (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isSecondVisitingLecturer)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
@@ -458,8 +446,7 @@ export class UpdateOfficialStandardDto {
   secondLecturerId?: string | null;
 
   @ApiPropertyOptional({
-    description:
-      'Giảng viên phụ có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
+    description: 'Giảng viên phụ có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
     example: false,
   })
   @IsOptional()

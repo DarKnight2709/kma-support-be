@@ -1,18 +1,8 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateAcademicYearDto,
-  QueryAcademicYearDto,
-  UpdateAcademicYearDto,
-} from './academic-years.dto';
+import { CreateAcademicYearDto, QueryAcademicYearDto, UpdateAcademicYearDto } from './academic-years.dto';
 import merge from '../../shared/utils/merge';
 
 @Injectable()
@@ -26,9 +16,7 @@ export class AcademicYearsService {
 
   async create(createAcademicYearDto: CreateAcademicYearDto) {
     try {
-      const academicYear = this.academicYearRepository.create(
-        createAcademicYearDto,
-      );
+      const academicYear = this.academicYearRepository.create(createAcademicYearDto);
 
       return await this.academicYearRepository.save(academicYear);
     } catch (error) {
@@ -83,9 +71,7 @@ export class AcademicYearsService {
     }
 
     try {
-      const updatedAcademicYear = merge(academicYear, updateAcademicYearDto, [
-        'yearCode',
-      ]);
+      const updatedAcademicYear = merge(academicYear, updateAcademicYearDto, ['yearCode']);
       return await this.academicYearRepository.save(updatedAcademicYear);
     } catch (error) {
       this.logger.error('Lỗi cập nhật năm học', error);
@@ -112,9 +98,7 @@ export class AcademicYearsService {
       return { id };
     } catch (error) {
       this.logger.error('Lỗi xóa vĩnh viễn năm học', error);
-      throw new BadRequestException(
-        'Không thể xóa năm học này, có thể đang được sử dụng',
-      );
+      throw new BadRequestException('Không thể xóa năm học này, có thể đang được sử dụng');
     }
   }
 }

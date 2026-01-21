@@ -29,15 +29,7 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
     SharedModule,
   ],
   controllers: [VisitingLecturerController],
-  providers: [
-    VisitingLecturerService,
-    SupportingAppendixExportService,
-    ExportVisitingLecturerAppendixService,
-  ],
-  exports: [
-    VisitingLecturerService,
-    SupportingAppendixExportService,
-    ExportVisitingLecturerAppendixService,
-  ],
+  providers: [VisitingLecturerService, SupportingAppendixExportService, ExportVisitingLecturerAppendixService],
+  exports: [VisitingLecturerService, SupportingAppendixExportService, ExportVisitingLecturerAppendixService],
 })
 export class VisitingLecturerModule {}

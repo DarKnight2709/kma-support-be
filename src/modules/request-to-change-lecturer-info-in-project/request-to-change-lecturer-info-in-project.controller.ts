@@ -1,24 +1,6 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
-import {
-  ApiBody,
-  ApiOperation,
-  ApiQuery,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
@@ -32,9 +14,7 @@ import { RequestToChangeLecturerInfoInProjectService } from './request-to-change
 @ApiTags('Yêu cầu thay đổi thông tin giảng viên đồ án')
 @Controller('request-to-change-lecturer-info-in-project')
 export class RequestToChangeLecturerInfoInProjectController {
-  constructor(
-    private readonly requestService: RequestToChangeLecturerInfoInProjectService,
-  ) {}
+  constructor(private readonly requestService: RequestToChangeLecturerInfoInProjectService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo yêu cầu thay đổi thông tin giảng viên mới' })
@@ -49,9 +29,7 @@ export class RequestToChangeLecturerInfoInProjectController {
     status: 409,
     description: 'Yêu cầu thay đổi thông tin giảng viên đã tồn tại',
   })
-  async create(
-    @Body() createDto: CreateRequestToChangeLecturerInfoInProjectDto,
-  ) {
+  async create(@Body() createDto: CreateRequestToChangeLecturerInfoInProjectDto) {
     return await this.requestService.create(createDto);
   }
 
@@ -62,12 +40,9 @@ export class RequestToChangeLecturerInfoInProjectController {
   @ApiQuery({ type: QueryRequestToChangeLecturerInfoInProjectDto })
   @ApiResponse({
     status: 200,
-    description:
-      'Danh sách yêu cầu thay đổi thông tin giảng viên đã được lấy thành công',
+    description: 'Danh sách yêu cầu thay đổi thông tin giảng viên đã được lấy thành công',
   })
-  async findAll(
-    @Query() queryDto: QueryRequestToChangeLecturerInfoInProjectDto,
-  ) {
+  async findAll(@Query() queryDto: QueryRequestToChangeLecturerInfoInProjectDto) {
     return await this.requestService.findAll(queryDto);
   }
 
@@ -75,8 +50,7 @@ export class RequestToChangeLecturerInfoInProjectController {
   @ApiOperation({ summary: 'Cập nhật yêu cầu thay đổi thông tin giảng viên' })
   @ApiResponse({
     status: 200,
-    description:
-      'Yêu cầu thay đổi thông tin giảng viên đã được cập nhật thành công',
+    description: 'Yêu cầu thay đổi thông tin giảng viên đã được cập nhật thành công',
   })
   @ApiResponse({ status: 400, description: 'Dữ liệu đầu vào không hợp lệ' })
   @ApiResponse({
@@ -100,16 +74,13 @@ export class RequestToChangeLecturerInfoInProjectController {
   })
   @ApiResponse({
     status: 200,
-    description:
-      'Yêu cầu thay đổi thông tin giảng viên đã được xóa vĩnh viễn thành công',
+    description: 'Yêu cầu thay đổi thông tin giảng viên đã được xóa vĩnh viễn thành công',
   })
   @ApiResponse({
     status: 404,
     description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
   })
-  async hardRemove(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-  ) {
+  async hardRemove(@Param() params: RequestToChangeLecturerInfoInProjectParamDto) {
     return await this.requestService.hardRemove(params.id);
   }
 
@@ -124,11 +95,7 @@ export class RequestToChangeLecturerInfoInProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.batchFacultyApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.requestService.batchFacultyApprove(dto, permission, isAdmin);
   }
 
   @Post('batch-training-approve')
@@ -141,11 +108,7 @@ export class RequestToChangeLecturerInfoInProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.batchTrainingApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.requestService.batchTrainingApprove(dto, permission, isAdmin);
   }
 
   @Post('batch-office-approve')
@@ -158,18 +121,13 @@ export class RequestToChangeLecturerInfoInProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.requestService.batchOfficeApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.requestService.batchOfficeApprove(dto, permission, isAdmin);
   }
 
   // === PUBLISH ENDPOINT ===
   @Post('publish')
   @ApiOperation({
-    summary:
-      'Ban hành tất cả yêu cầu thay đổi thông tin giảng viên đã được văn phòng duyệt',
+    summary: 'Ban hành tất cả yêu cầu thay đổi thông tin giảng viên đã được văn phòng duyệt',
     description:
       'Endpoint này sẽ ban hành toàn bộ những yêu cầu đã được văn phòng duyệt và cập nhật instructorName trong đồ án tương ứng. Sử dụng batch operations để tối ưu hiệu suất.',
   })

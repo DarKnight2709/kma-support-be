@@ -40,11 +40,7 @@ export class ProjectWordParserService {
           .join(' ');
 
         // Kiểm tra xem có các từ khóa header không
-        if (
-          headerText.includes('sinh viên') &&
-          headerText.includes('mã sv') &&
-          headerText.includes('đề tài')
-        ) {
+        if (headerText.includes('sinh viên') && headerText.includes('mã sv') && headerText.includes('đề tài')) {
           headerRowIndex = i;
           break;
         }
@@ -54,9 +50,7 @@ export class ProjectWordParserService {
       if (headerRowIndex === -1) {
         for (let i = 0; i < Math.min(5, rows.length); i++) {
           const cells = rows[i].querySelectorAll('td, th');
-          const firstCellText = this.cleanText(
-            cells[0]?.textContent || '',
-          ).toLowerCase();
+          const firstCellText = this.cleanText(cells[0]?.textContent || '').toLowerCase();
 
           if (firstCellText === 'stt' && cells.length >= 5) {
             headerRowIndex = i;
@@ -70,12 +64,8 @@ export class ProjectWordParserService {
       }
 
       // Map columns
-      const headerCells = Array.from(
-        rows[headerRowIndex].querySelectorAll('td, th'),
-      );
-      const headerTexts = headerCells.map(
-        (cell) => cell.textContent?.trim() || '',
-      );
+      const headerCells = Array.from(rows[headerRowIndex].querySelectorAll('td, th'));
+      const headerTexts = headerCells.map((cell) => cell.textContent?.trim() || '');
       const columnMap = this.mapColumns(headerTexts);
 
       // Parse data rows
@@ -86,16 +76,10 @@ export class ProjectWordParserService {
 
         const rowData = cells.map((cell) => cell.textContent?.trim() || '');
 
-        const studentName = this.cleanText(
-          rowData[columnMap.studentName] || '',
-        );
-        const studentCode = this.cleanText(
-          rowData[columnMap.studentCode] || '',
-        );
+        const studentName = this.cleanText(rowData[columnMap.studentName] || '');
+        const studentCode = this.cleanText(rowData[columnMap.studentCode] || '');
         const topicName = this.cleanText(rowData[columnMap.topicName] || '');
-        const instructorName = this.cleanText(
-          rowData[columnMap.instructorName] || '',
-        );
+        const instructorName = this.cleanText(rowData[columnMap.instructorName] || '');
         const workUnit = this.cleanText(rowData[columnMap.workUnit] || '');
 
         // Bỏ qua các dòng không có dữ liệu đầy đủ
@@ -107,8 +91,7 @@ export class ProjectWordParserService {
           studentName,
           studentCode,
           topicName,
-          instructorName:
-            this.splitNames(instructorName).join('; ') || 'Chưa có giảng viên',
+          instructorName: this.splitNames(instructorName).join('; ') || 'Chưa có giảng viên',
           workUnit: workUnit || 'Chưa xác định',
         });
       }
@@ -140,23 +123,11 @@ export class ProjectWordParserService {
         columnMap.studentName = i;
       } else if (header.includes('mã sv') || header.includes('mã sinh viên')) {
         columnMap.studentCode = i;
-      } else if (
-        header.includes('tên đề tài') ||
-        header.includes('đề tài') ||
-        header.includes('ten de tai')
-      ) {
+      } else if (header.includes('tên đề tài') || header.includes('đề tài') || header.includes('ten de tai')) {
         columnMap.topicName = i;
-      } else if (
-        header.includes('giảng viên') ||
-        header.includes('cán bộ') ||
-        header.includes('hướng dẫn')
-      ) {
+      } else if (header.includes('giảng viên') || header.includes('cán bộ') || header.includes('hướng dẫn')) {
         columnMap.instructorName = i;
-      } else if (
-        header.includes('đơn vị') ||
-        header.includes('cơ quan') ||
-        header.includes('công tác')
-      ) {
+      } else if (header.includes('đơn vị') || header.includes('cơ quan') || header.includes('công tác')) {
         columnMap.workUnit = i;
       }
     }

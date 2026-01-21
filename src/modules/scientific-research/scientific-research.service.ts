@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
@@ -46,26 +40,17 @@ export class ScientificResearchService {
       if (!createDto.mainAuthorIds || createDto.mainAuthorIds.length === 0) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
-          message:
-            'Danh sách tác giả chính, chủ biên không được để trống, phải có ít nhất 1 người thuộc học viện',
+          message: 'Danh sách tác giả chính, chủ biên không được để trống, phải có ít nhất 1 người thuộc học viện',
         });
       }
 
       // Kiểm tra trùng lặp giữa mainAuthorIds và memberIds
-      const internalIds = new Set([
-        ...(createDto.mainAuthorIds ?? []),
-        ...(createDto.memberIds ?? []),
-      ]);
+      const internalIds = new Set([...(createDto.mainAuthorIds ?? []), ...(createDto.memberIds ?? [])]);
 
-      if (
-        internalIds.size !==
-        (createDto.mainAuthorIds?.length ?? 0) +
-          (createDto.memberIds?.length ?? 0)
-      ) {
+      if (internalIds.size !== (createDto.mainAuthorIds?.length ?? 0) + (createDto.memberIds?.length ?? 0)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
-          message:
-            'Danh sách thành viên không hợp lệ. Một thành viên không được xuất hiện nhiều lần',
+          message: 'Danh sách thành viên không hợp lệ. Một thành viên không được xuất hiện nhiều lần',
         });
       }
 
@@ -91,10 +76,7 @@ export class ScientificResearchService {
         });
       }
 
-      if (
-        type.parent?.withFacultyDepartment === false &&
-        createDto.facultyDepartmentId
-      ) {
+      if (type.parent?.withFacultyDepartment === false && createDto.facultyDepartmentId) {
         createDto.facultyDepartmentId = undefined;
       }
 
@@ -105,46 +87,33 @@ export class ScientificResearchService {
       );
 
       // Validate and load related entities
-      const [mainAuthors, members, academicYears, facultyDepartment] =
-        await Promise.all([
-          createDto.mainAuthorIds?.length
-            ? this.userRepository.find({
-                where: { id: In(createDto.mainAuthorIds) },
-              })
-            : Promise.resolve([]),
-          createDto.memberIds?.length
-            ? this.userRepository.find({
-                where: { id: In(createDto.memberIds) },
-              })
-            : Promise.resolve([]),
-          createDto.academicYearIds?.length
-            ? this.academicYearRepository.find({
-                where: { id: In(createDto.academicYearIds) },
-              })
-            : Promise.resolve([]),
-          createDto.facultyDepartmentId
-            ? this.facultyDepartmentRepository.findOne({
-                where: { id: createDto.facultyDepartmentId },
-              })
-            : Promise.resolve(null),
-        ]);
+      const [mainAuthors, members, academicYears, facultyDepartment] = await Promise.all([
+        createDto.mainAuthorIds?.length
+          ? this.userRepository.find({
+              where: { id: In(createDto.mainAuthorIds) },
+            })
+          : Promise.resolve([]),
+        createDto.memberIds?.length
+          ? this.userRepository.find({
+              where: { id: In(createDto.memberIds) },
+            })
+          : Promise.resolve([]),
+        createDto.academicYearIds?.length
+          ? this.academicYearRepository.find({
+              where: { id: In(createDto.academicYearIds) },
+            })
+          : Promise.resolve([]),
+        createDto.facultyDepartmentId
+          ? this.facultyDepartmentRepository.findOne({
+              where: { id: createDto.facultyDepartmentId },
+            })
+          : Promise.resolve(null),
+      ]);
 
       // Validate all IDs exist
-      this.validateEntityIds(
-        mainAuthors,
-        createDto.mainAuthorIds,
-        'Một hoặc nhiều tác giả chính không tồn tại',
-      );
-      this.validateEntityIds(
-        members,
-        createDto.memberIds,
-        'Một hoặc nhiều thành viên không tồn tại',
-      );
-      this.validateEntityIds(
-        academicYears,
-        createDto.academicYearIds,
-        'Một hoặc nhiều năm học không tồn tại',
-      );
+      this.validateEntityIds(mainAuthors, createDto.mainAuthorIds, 'Một hoặc nhiều tác giả chính không tồn tại');
+      this.validateEntityIds(members, createDto.memberIds, 'Một hoặc nhiều thành viên không tồn tại');
+      this.validateEntityIds(academicYears, createDto.academicYearIds, 'Một hoặc nhiều năm học không tồn tại');
       if (createDto.facultyDepartmentId && !facultyDepartment) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
@@ -157,10 +126,7 @@ export class ScientificResearchService {
           message: 'Danh sách năm học không được để trống',
         });
       }
-      if (
-        type.parent?.withFacultyDepartment === true &&
-        (!createDto.facultyDepartmentId || !facultyDepartment)
-      ) {
+      if (type.parent?.withFacultyDepartment === true && (!createDto.facultyDepartmentId || !facultyDepartment)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: 'Khoa/phòng ban không được để trống',
@@ -178,11 +144,7 @@ export class ScientificResearchService {
       const externalMainAuthors = createDto.externalMainAuthors ?? [];
       const externalMembers = createDto.externalMembers ?? [];
       const externalAuthors = [...externalMainAuthors, ...externalMembers];
-      const externalAuthorsSet = new Set(
-        externalAuthors.map(
-          (author) => `${author.fullName}-${author.workUnit}`,
-        ),
-      );
+      const externalAuthorsSet = new Set(externalAuthors.map((author) => `${author.fullName}-${author.workUnit}`));
       if (externalAuthorsSet.size !== externalAuthors.length) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
@@ -199,14 +161,11 @@ export class ScientificResearchService {
         members,
         externalMembers: createDto.externalMembers ?? [],
         academicYears,
-        facultyDepartment: type.parent?.withFacultyDepartment
-          ? (facultyDepartment ?? undefined)
-          : undefined,
+        facultyDepartment: type.parent?.withFacultyDepartment ? (facultyDepartment ?? undefined) : undefined,
         dynamicFields: processedDynamicFields,
       });
 
-      const saved =
-        await this.scientificResearchRepository.save(scientificResearch);
+      const saved = await this.scientificResearchRepository.save(scientificResearch);
 
       // Load relations for response
       return await this.scientificResearchRepository.findOne({
@@ -220,10 +179,7 @@ export class ScientificResearchService {
         },
       });
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi tạo nghiên cứu khoa học', error);
@@ -253,20 +209,12 @@ export class ScientificResearchService {
   async findAll(queryDto: QueryScientificResearchDto) {
     try {
       // Lấy danh sách nghiên cứu khoa học
-      const {
-        search,
-        typeId,
-        academicYearId,
-        facultyDepartmentId,
-        memberId,
-        includeDeleted = false,
-      } = queryDto;
+      const { search, typeId, academicYearId, facultyDepartmentId, memberId, includeDeleted = false } = queryDto;
 
       // Build base where conditions
       const baseWhere: FindOptionsWhere<ScientificResearchEntity> = {};
       if (search) baseWhere.name = ILike(`%${search}%`);
-      if (facultyDepartmentId)
-        baseWhere.facultyDepartmentId = facultyDepartmentId;
+      if (facultyDepartmentId) baseWhere.facultyDepartmentId = facultyDepartmentId;
       if (academicYearId) baseWhere.academicYears = { id: academicYearId };
 
       // Find matching IDs (direct type or child type)
@@ -394,20 +342,12 @@ export class ScientificResearchService {
   async update(id: string, updateDto: UpdateScientificResearchDto) {
     try {
       // Kiểm tra trùng lặp giữa mainAuthorIds và memberIds
-      const internalIds = new Set([
-        ...(updateDto.mainAuthorIds ?? []),
-        ...(updateDto.memberIds ?? []),
-      ]);
+      const internalIds = new Set([...(updateDto.mainAuthorIds ?? []), ...(updateDto.memberIds ?? [])]);
 
-      if (
-        internalIds.size !==
-        (updateDto.mainAuthorIds?.length ?? 0) +
-          (updateDto.memberIds?.length ?? 0)
-      ) {
+      if (internalIds.size !== (updateDto.mainAuthorIds?.length ?? 0) + (updateDto.memberIds?.length ?? 0)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
-          message:
-            'Danh sách thành viên không hợp lệ. Một thành viên không được xuất hiện nhiều lần',
+          message: 'Danh sách thành viên không hợp lệ. Một thành viên không được xuất hiện nhiều lần',
         });
       }
 
@@ -459,10 +399,7 @@ export class ScientificResearchService {
       let facultyDepartmentId = updateDto.facultyDepartmentId;
       if (type.parent?.withFacultyDepartment === false) {
         facultyDepartmentId = undefined;
-      } else if (
-        type.parent?.withFacultyDepartment === true &&
-        !facultyDepartmentId
-      ) {
+      } else if (type.parent?.withFacultyDepartment === true && !facultyDepartmentId) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: 'Khoa/phòng ban không được để trống',
@@ -479,64 +416,48 @@ export class ScientificResearchService {
       }
 
       // Load related entities if IDs are provided
-      const [mainAuthors, members, academicYears, facultyDepartment] =
-        await Promise.all([
-          updateDto.mainAuthorIds !== undefined
-            ? updateDto.mainAuthorIds.length
-              ? this.userRepository.find({
-                  where: { id: In(updateDto.mainAuthorIds) },
-                })
-              : Promise.resolve([])
-            : Promise.resolve(existing.mainAuthors),
-          updateDto.memberIds !== undefined
-            ? updateDto.memberIds.length
-              ? this.userRepository.find({
-                  where: { id: In(updateDto.memberIds) },
-                })
-              : Promise.resolve([])
-            : Promise.resolve(existing.members),
-          updateDto.academicYearIds !== undefined
-            ? updateDto.academicYearIds.length
-              ? this.academicYearRepository.find({
-                  where: { id: In(updateDto.academicYearIds) },
-                })
-              : Promise.resolve([])
-            : Promise.resolve(existing.academicYears),
-          facultyDepartmentId !== undefined
-            ? facultyDepartmentId
-              ? this.facultyDepartmentRepository.findOne({
-                  where: { id: facultyDepartmentId },
-                })
-              : Promise.resolve(null)
-            : Promise.resolve(existing.facultyDepartment),
-        ]);
+      const [mainAuthors, members, academicYears, facultyDepartment] = await Promise.all([
+        updateDto.mainAuthorIds !== undefined
+          ? updateDto.mainAuthorIds.length
+            ? this.userRepository.find({
+                where: { id: In(updateDto.mainAuthorIds) },
+              })
+            : Promise.resolve([])
+          : Promise.resolve(existing.mainAuthors),
+        updateDto.memberIds !== undefined
+          ? updateDto.memberIds.length
+            ? this.userRepository.find({
+                where: { id: In(updateDto.memberIds) },
+              })
+            : Promise.resolve([])
+          : Promise.resolve(existing.members),
+        updateDto.academicYearIds !== undefined
+          ? updateDto.academicYearIds.length
+            ? this.academicYearRepository.find({
+                where: { id: In(updateDto.academicYearIds) },
+              })
+            : Promise.resolve([])
+          : Promise.resolve(existing.academicYears),
+        facultyDepartmentId !== undefined
+          ? facultyDepartmentId
+            ? this.facultyDepartmentRepository.findOne({
+                where: { id: facultyDepartmentId },
+              })
+            : Promise.resolve(null)
+          : Promise.resolve(existing.facultyDepartment),
+      ]);
 
       // Validate IDs if provided
       if (updateDto.mainAuthorIds !== undefined) {
-        this.validateEntityIds(
-          mainAuthors,
-          updateDto.mainAuthorIds,
-          'Một hoặc nhiều tác giả chính không tồn tại',
-        );
+        this.validateEntityIds(mainAuthors, updateDto.mainAuthorIds, 'Một hoặc nhiều tác giả chính không tồn tại');
       }
       if (updateDto.memberIds !== undefined) {
-        this.validateEntityIds(
-          members,
-          updateDto.memberIds,
-          'Một hoặc nhiều thành viên không tồn tại',
-        );
+        this.validateEntityIds(members, updateDto.memberIds, 'Một hoặc nhiều thành viên không tồn tại');
       }
       if (updateDto.academicYearIds !== undefined) {
-        this.validateEntityIds(
-          academicYears,
-          updateDto.academicYearIds,
-          'Một hoặc nhiều năm học không tồn tại',
-        );
+        this.validateEntityIds(academicYears, updateDto.academicYearIds, 'Một hoặc nhiều năm học không tồn tại');
       }
-      if (
-        type.parent?.withFacultyDepartment === true &&
-        (!facultyDepartmentId || !facultyDepartment)
-      ) {
+      if (type.parent?.withFacultyDepartment === true && (!facultyDepartmentId || !facultyDepartment)) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
           message: 'Khoa/phòng ban không được để trống',
@@ -559,11 +480,7 @@ export class ScientificResearchService {
       const externalMainAuthors = updateDto.externalMainAuthors ?? [];
       const externalMembers = updateDto.externalMembers ?? [];
       const externalAuthors = [...externalMainAuthors, ...externalMembers];
-      const externalAuthorsSet = new Set(
-        externalAuthors.map(
-          (author) => `${author.fullName}-${author.workUnit}`,
-        ),
-      );
+      const externalAuthorsSet = new Set(externalAuthors.map((author) => `${author.fullName}-${author.workUnit}`));
       if (externalAuthorsSet.size !== externalAuthors.length) {
         throw new BadRequestException({
           statusCode: HttpStatus.BAD_REQUEST,
@@ -580,9 +497,7 @@ export class ScientificResearchService {
         members,
         externalMembers: updateDto.externalMembers ?? [],
         academicYears,
-        facultyDepartment: type.parent?.withFacultyDepartment
-          ? (facultyDepartment ?? undefined)
-          : undefined,
+        facultyDepartment: type.parent?.withFacultyDepartment ? (facultyDepartment ?? undefined) : undefined,
         dynamicFields: processedDynamicFields,
       });
 
@@ -593,10 +508,7 @@ export class ScientificResearchService {
         message: 'Cập nhật nghiên cứu khoa học thành công',
       };
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi cập nhật nghiên cứu khoa học', error);
@@ -659,10 +571,7 @@ export class ScientificResearchService {
           });
       }
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi thống kê NCKH', error);
@@ -673,9 +582,7 @@ export class ScientificResearchService {
     }
   }
 
-  private async getStatsByFacultyDepartment(
-    queryDto: GetStatsScientificResearchDto,
-  ) {
+  private async getStatsByFacultyDepartment(queryDto: GetStatsScientificResearchDto) {
     try {
       const { academicYearId, facultyDepartmentId } = queryDto;
 

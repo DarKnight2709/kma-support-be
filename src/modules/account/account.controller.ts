@@ -1,24 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import {
-  AccountParamDto,
-  QueryAccountDto,
-  UpdateAccountDto,
-} from './account.dto';
+import { AccountParamDto, QueryAccountDto, UpdateAccountDto } from './account.dto';
 import { AccountService } from './account.service';
 
 @ApiTags('Tài khoản')
@@ -45,11 +29,6 @@ export class AccountController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.accountService.update(
-      params.id,
-      updateAccountDto,
-      permission,
-      isAdmin,
-    );
+    return this.accountService.update(params.id, updateAccountDto, permission, isAdmin);
   }
 }

@@ -14,21 +14,15 @@ import { UserEntity } from '../database/entities/user.entity';
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
 
-  const userRepository = app.get<Repository<UserEntity>>(
-    getRepositoryToken(UserEntity),
-  );
-  const roleRepository = app.get<Repository<RoleEntity>>(
-    getRepositoryToken(RoleEntity),
-  );
+  const userRepository = app.get<Repository<UserEntity>>(getRepositoryToken(UserEntity));
+  const roleRepository = app.get<Repository<RoleEntity>>(getRepositoryToken(RoleEntity));
   const exemptionRepository = app.get<Repository<ExemptionPercentageEntity>>(
     getRepositoryToken(ExemptionPercentageEntity),
   );
   const academicRepository = app.get<Repository<AcademicCredentialsEntity>>(
     getRepositoryToken(AcademicCredentialsEntity),
   );
-  const facultyRepository = app.get<Repository<FacultyDepartmentEntity>>(
-    getRepositoryToken(FacultyDepartmentEntity),
-  );
+  const facultyRepository = app.get<Repository<FacultyDepartmentEntity>>(getRepositoryToken(FacultyDepartmentEntity));
 
   try {
     // Tạo exemption percentage mặc định

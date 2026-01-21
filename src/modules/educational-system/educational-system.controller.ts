@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -23,9 +12,7 @@ import { EducationalSystemService } from './educational-system.service';
 @ApiTags('Hệ đào tạo')
 @Controller('educational-systems')
 export class EducationalSystemController {
-  constructor(
-    private readonly educationalSystemService: EducationalSystemService,
-  ) {}
+  constructor(private readonly educationalSystemService: EducationalSystemService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo hệ đào tạo mới' })
@@ -43,14 +30,8 @@ export class EducationalSystemController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật hệ đào tạo' })
-  update(
-    @Param() params: EducationalSystemParamDto,
-    @Body() updateEducationalSystemDto: UpdateEducationalSystemDto,
-  ) {
-    return this.educationalSystemService.update(
-      params.id,
-      updateEducationalSystemDto,
-    );
+  update(@Param() params: EducationalSystemParamDto, @Body() updateEducationalSystemDto: UpdateEducationalSystemDto) {
+    return this.educationalSystemService.update(params.id, updateEducationalSystemDto);
   }
 
   @Delete(':id/hard')

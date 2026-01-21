@@ -19,12 +19,7 @@ import { ConfigService } from 'src/shared/services/config.service';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { RsaKeyManager } from 'src/shared/utils/RsaKeyManager';
 import { QueryFailedError, Repository } from 'typeorm';
-import {
-  ChangePasswordDto,
-  LoginDto,
-  RefreshTokenDto,
-  UpdatePersonalInfoDto,
-} from './auth.dto';
+import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdatePersonalInfoDto } from './auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -122,21 +117,14 @@ export class AuthService {
     }
 
     // Kiểm tra mật khẩu
-    const isPasswordValid = this.hashingService.compare(
-      password,
-      user.password,
-    );
+    const isPasswordValid = this.hashingService.compare(password, user.password);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
     }
 
     // Tạo access token và refresh token
     const accessToken = this.generateAccessToken(user);
-    const refreshToken = await this.generateRefreshToken(
-      user,
-      ipAddress,
-      userAgent,
-    );
+    const refreshToken = await this.generateRefreshToken(user, ipAddress, userAgent);
 
     return {
       accessToken,
@@ -144,11 +132,7 @@ export class AuthService {
     };
   }
 
-  async refreshToken(
-    refreshTokenDto: RefreshTokenDto,
-    ipAddress?: string,
-    userAgent?: string,
-  ) {
+  async refreshToken(refreshTokenDto: RefreshTokenDto, ipAddress?: string, userAgent?: string) {
     const { refreshToken } = refreshTokenDto;
 
     try {
@@ -169,29 +153,16 @@ export class AuthService {
         },
       });
 
-      if (
-        !storedToken ||
-        storedToken.isRevoked ||
-        storedToken.expiresAt < new Date()
-      ) {
-        throw new UnauthorizedException(
-          'Refresh token không hợp lệ hoặc đã hết hạn',
-        );
+      if (!storedToken || storedToken.isRevoked || storedToken.expiresAt < new Date()) {
+        throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn');
       }
 
       // Thu hồi refresh token cũ
-      await this.refreshTokenRepository.update(
-        { token: this.hashToken(refreshToken) },
-        { isRevoked: true },
-      );
+      await this.refreshTokenRepository.update({ token: this.hashToken(refreshToken) }, { isRevoked: true });
 
       // Tạo cặp token mới
       const newAccessToken = this.generateAccessToken(storedToken.user);
-      const newRefreshToken = await this.generateRefreshToken(
-        storedToken.user,
-        ipAddress,
-        userAgent,
-      );
+      const newRefreshToken = await this.generateRefreshToken(storedToken.user, ipAddress, userAgent);
 
       return {
         accessToken: newAccessToken,
@@ -199,15 +170,11 @@ export class AuthService {
       };
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
-        throw new UnauthorizedException(
-          'Refresh token đã hết hạn, vui lòng đăng nhập lại',
-        );
+        throw new UnauthorizedException('Refresh token đã hết hạn, vui lòng đăng nhập lại');
       }
 
       if (error instanceof jwt.JsonWebTokenError) {
-        throw new UnauthorizedException(
-          'Refresh token không hợp lệ, vui lòng đăng nhập lại',
-        );
+        throw new UnauthorizedException('Refresh token không hợp lệ, vui lòng đăng nhập lại');
       }
 
       if (error instanceof UnauthorizedException) {
@@ -227,10 +194,7 @@ export class AuthService {
       });
 
       // Đánh dấu refresh token là đã thu hồi
-      await this.refreshTokenRepository.update(
-        { token: this.hashToken(refreshToken) },
-        { isRevoked: true },
-      );
+      await this.refreshTokenRepository.update({ token: this.hashToken(refreshToken) }, { isRevoked: true });
 
       return { message: 'Đăng xuất thành công' };
     } catch (error) {
@@ -253,33 +217,23 @@ export class AuthService {
     });
   }
 
-  private async generateRefreshToken(
-    user: UserEntity,
-    ipAddress?: string,
-    userAgent?: string,
-  ): Promise<string> {
+  private async generateRefreshToken(user: UserEntity, ipAddress?: string, userAgent?: string): Promise<string> {
     const jti = crypto.randomUUID();
     const payload = {
       sub: user.id,
       jti,
     };
 
-    const refreshToken = jwt.sign(
-      payload,
-      this.keyManager.getPrivateKeyRefresh(),
-      {
-        algorithm: 'RS256',
-        expiresIn: this.configService.get('REFRESH_TOKEN_EXPIRES_IN'),
-      },
-    );
+    const refreshToken = jwt.sign(payload, this.keyManager.getPrivateKeyRefresh(), {
+      algorithm: 'RS256',
+      expiresIn: this.configService.get('REFRESH_TOKEN_EXPIRES_IN'),
+    });
 
     // Lưu refresh token vào database
     const refreshTokenEntity = this.refreshTokenRepository.create({
       token: this.hashToken(refreshToken),
       userId: user.id,
-      expiresAt: new Date(
-        Date.now() + this.configService.get('REFRESH_TOKEN_EXPIRES_IN') * 1000,
-      ),
+      expiresAt: new Date(Date.now() + this.configService.get('REFRESH_TOKEN_EXPIRES_IN') * 1000),
       ipAddress,
       userAgent,
     });
@@ -302,10 +256,7 @@ export class AuthService {
     this.logger.log(`Đã xóa ${result.affected} refresh token hết hạn`);
   }
 
-  async updatePersonalInfo(
-    userId: string,
-    updateDto: UpdatePersonalInfoDto,
-  ): Promise<{ message: string }> {
+  async updatePersonalInfo(userId: string, updateDto: UpdatePersonalInfoDto): Promise<{ message: string }> {
     try {
       // Tìm user
       const user = await this.userRepository.findOne({
@@ -318,10 +269,9 @@ export class AuthService {
 
       // Validate academic credential nếu có
       if (updateDto.academicCredentialId) {
-        const academicCredential =
-          await this.academicCredentialsRepository.findOne({
-            where: { id: updateDto.academicCredentialId },
-          });
+        const academicCredential = await this.academicCredentialsRepository.findOne({
+          where: { id: updateDto.academicCredentialId },
+        });
 
         if (!academicCredential) {
           throw new BadRequestException('Học hàm/học vị không tồn tại');
@@ -331,10 +281,9 @@ export class AuthService {
       // Validate exemption percentage nếu có
       if (updateDto.exemptionPercentageId !== undefined) {
         if (updateDto.exemptionPercentageId !== null) {
-          const exemptionPercentage =
-            await this.exemptionPercentageRepository.findOne({
-              where: { id: updateDto.exemptionPercentageId },
-            });
+          const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+            where: { id: updateDto.exemptionPercentageId },
+          });
 
           if (!exemptionPercentage) {
             throw new BadRequestException('Phần trăm miễn giảm không tồn tại');
@@ -407,20 +356,14 @@ export class AuthService {
       }
 
       // Kiểm tra mật khẩu cũ
-      const isOldPasswordValid = this.hashingService.compare(
-        oldPassword,
-        user.password,
-      );
+      const isOldPasswordValid = this.hashingService.compare(oldPassword, user.password);
 
       if (!isOldPasswordValid) {
         throw new BadRequestException('Mật khẩu cũ không đúng');
       }
 
       // Kiểm tra mật khẩu mới không được trùng với mật khẩu cũ
-      const isSamePassword = this.hashingService.compare(
-        newPassword,
-        user.password,
-      );
+      const isSamePassword = this.hashingService.compare(newPassword, user.password);
 
       if (isSamePassword) {
         throw new BadRequestException('Mật khẩu mới phải khác với mật khẩu cũ');
@@ -439,9 +382,7 @@ export class AuthService {
           userId: user.id,
         });
 
-        this.logger.log(
-          `Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`,
-        );
+        this.logger.log(`Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`);
       }
 
       return {

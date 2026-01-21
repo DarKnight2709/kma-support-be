@@ -29,10 +29,7 @@ export class ProjectLecturerHoursEntity extends AuditableEntity {
   })
   educationalSystemId!: string;
 
-  @ManyToOne(
-    () => EducationalSystemEntity,
-    (educationalSystem) => educationalSystem.projectLecturerHours,
-  )
+  @ManyToOne(() => EducationalSystemEntity, (educationalSystem) => educationalSystem.projectLecturerHours)
   @JoinColumn({ name: 'educational_system_id' })
   educationalSystem!: EducationalSystemEntity;
 }

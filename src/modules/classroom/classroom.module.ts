@@ -7,9 +7,7 @@ import { ClassroomController } from './classroom.controller';
 import { ClassroomService } from './classroom.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([ClassroomEntity, BuildingEntity, TimeSlotEntity]),
-  ],
+  imports: [TypeOrmModule.forFeature([ClassroomEntity, BuildingEntity, TimeSlotEntity])],
   controllers: [ClassroomController],
   providers: [ClassroomService],
   exports: [ClassroomService],

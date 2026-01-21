@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -23,19 +12,13 @@ import { LectureInvitationMoneyService } from './lecture-invitation-money.servic
 @ApiTags('Tiền mời giảng')
 @Controller('lecture-invitation-money')
 export class LectureInvitationMoneyController {
-  constructor(
-    private readonly lectureInvitationMoneyService: LectureInvitationMoneyService,
-  ) {}
+  constructor(private readonly lectureInvitationMoneyService: LectureInvitationMoneyService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo tiền mời giảng mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(
-    @Body() createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto,
-  ) {
-    return this.lectureInvitationMoneyService.create(
-      createLectureInvitationMoneyDto,
-    );
+  create(@Body() createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
+    return this.lectureInvitationMoneyService.create(createLectureInvitationMoneyDto);
   }
 
   @Get()
@@ -51,10 +34,7 @@ export class LectureInvitationMoneyController {
     @Param() params: LectureInvitationMoneyParamDto,
     @Body() updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto,
   ) {
-    return this.lectureInvitationMoneyService.update(
-      params.id,
-      updateLectureInvitationMoneyDto,
-    );
+    return this.lectureInvitationMoneyService.update(params.id, updateLectureInvitationMoneyDto);
   }
 
   @Delete(':id/hard')

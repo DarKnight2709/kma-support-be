@@ -42,29 +42,26 @@ export class LectureInvitationMoneyService {
           code: Not(IsNull()),
         },
       });
-      const academicCredentials =
-        await this.academicCredentialRepository.find();
+      const academicCredentials = await this.academicCredentialRepository.find();
 
       const lectureInvitationMoneys: LectureInvitationMoneyEntity[] = [];
 
       for (const educationalSystem of educationalSystems) {
         for (const academicCredential of academicCredentials) {
-          const lectureInvitationMoney =
-            await this.lectureInvitationMoneyRepository.findOne({
-              where: {
-                educationalSystemId: educationalSystem.id,
-                academicCredentialId: academicCredential.id,
-              },
-            });
+          const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+            where: {
+              educationalSystemId: educationalSystem.id,
+              academicCredentialId: academicCredential.id,
+            },
+          });
 
           if (!lectureInvitationMoney) {
-            const newLectureInvitationMoney =
-              this.lectureInvitationMoneyRepository.create({
-                educationalSystemId: educationalSystem.id,
-                academicCredentialId: academicCredential.id,
-                money: 100000,
-                salaryCoefficientAbove: 0,
-              });
+            const newLectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
+              educationalSystemId: educationalSystem.id,
+              academicCredentialId: academicCredential.id,
+              money: 100000,
+              salaryCoefficientAbove: 0,
+            });
 
             lectureInvitationMoneys.push(newLectureInvitationMoney);
           }
@@ -80,9 +77,7 @@ export class LectureInvitationMoneyService {
     }
   }
 
-  async create(
-    createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto,
-  ) {
+  async create(createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
     try {
       let educationalSystem: EducationalSystemEntity | null = null;
       if (createLectureInvitationMoneyDto.educationalSystemId) {
@@ -125,18 +120,14 @@ export class LectureInvitationMoneyService {
         }
       }
 
-      const lectureInvitationMoney =
-        this.lectureInvitationMoneyRepository.create({
-          ...createLectureInvitationMoneyDto,
-          academicCredential: academicCredential || undefined,
-          educationalSystem: educationalSystem || undefined,
-          professionalRank: professionalRank || undefined,
-        });
+      const lectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
+        ...createLectureInvitationMoneyDto,
+        academicCredential: academicCredential || undefined,
+        educationalSystem: educationalSystem || undefined,
+        professionalRank: professionalRank || undefined,
+      });
 
-      const newLectureInvitationMoney =
-        await this.lectureInvitationMoneyRepository.save(
-          lectureInvitationMoney,
-        );
+      const newLectureInvitationMoney = await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
 
       return newLectureInvitationMoney;
     } catch (error) {
@@ -187,54 +178,53 @@ export class LectureInvitationMoneyService {
         }
       });
 
-      const [data, total] =
-        await this.lectureInvitationMoneyRepository.findAndCount({
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            educationalSystem: {
-              educationLevels: 'ASC',
-              tuitions: 'ASC',
-              studentCategory: 'DESC',
-            },
-            academicCredential: {
-              name: 'ASC',
-            },
-            professionalRank: {
-              name: 'ASC',
-            },
-            money: 'DESC',
+      const [data, total] = await this.lectureInvitationMoneyRepository.findAndCount({
+        where: whereCondition,
+        skip,
+        take: limit,
+        order: {
+          educationalSystem: {
+            educationLevels: 'ASC',
+            tuitions: 'ASC',
+            studentCategory: 'DESC',
           },
-          withDeleted: includeDeleted,
-          relations: {
-            academicCredential: true,
-            educationalSystem: true,
-            professionalRank: true,
+          academicCredential: {
+            name: 'ASC',
           },
-          select: {
+          professionalRank: {
+            name: 'ASC',
+          },
+          money: 'DESC',
+        },
+        withDeleted: includeDeleted,
+        relations: {
+          academicCredential: true,
+          educationalSystem: true,
+          professionalRank: true,
+        },
+        select: {
+          id: true,
+          money: true,
+          salaryCoefficientAbove: true,
+          educationalSystem: {
             id: true,
-            money: true,
-            salaryCoefficientAbove: true,
-            educationalSystem: {
-              id: true,
-              educationLevels: true,
-              tuitions: true,
-              studentCategory: true,
-            },
-            academicCredential: {
-              id: true,
-              name: true,
-            },
-            educationalSystemId: true,
-            academicCredentialId: true,
-            professionalRankId: true,
-            professionalRank: {
-              id: true,
-              name: true,
-            },
+            educationLevels: true,
+            tuitions: true,
+            studentCategory: true,
           },
-        });
+          academicCredential: {
+            id: true,
+            name: true,
+          },
+          educationalSystemId: true,
+          academicCredentialId: true,
+          professionalRankId: true,
+          professionalRank: {
+            id: true,
+            name: true,
+          },
+        },
+      });
 
       return {
         data,
@@ -256,18 +246,17 @@ export class LectureInvitationMoneyService {
 
   private async findOne(id: string, includeDeleted = false) {
     try {
-      const lectureInvitationMoney =
-        await this.lectureInvitationMoneyRepository.findOne({
-          where: {
-            id,
-          },
-          withDeleted: includeDeleted,
-          relations: {
-            academicCredential: true,
-            educationalSystem: true,
-            professionalRank: true,
-          },
-        });
+      const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+        where: {
+          id,
+        },
+        withDeleted: includeDeleted,
+        relations: {
+          academicCredential: true,
+          educationalSystem: true,
+          professionalRank: true,
+        },
+      });
 
       if (!lectureInvitationMoney) {
         throw new NotFoundException({
@@ -289,16 +278,12 @@ export class LectureInvitationMoneyService {
     }
   }
 
-  async update(
-    id: string,
-    updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto,
-  ) {
+  async update(id: string, updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
     try {
-      const lectureInvitationMoney =
-        await this.lectureInvitationMoneyRepository.findOne({
-          where: { id },
-          select: { id: true, academicCredentialId: true },
-        });
+      const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+        where: { id },
+        select: { id: true, academicCredentialId: true },
+      });
 
       if (!lectureInvitationMoney) {
         throw new NotFoundException({
@@ -310,13 +295,11 @@ export class LectureInvitationMoneyService {
       // Kiểm tra academicCredentialId có tồn tại không nếu có cập nhật
       if (
         updateLectureInvitationMoneyDto.academicCredentialId &&
-        updateLectureInvitationMoneyDto.academicCredentialId !==
-          lectureInvitationMoney.academicCredentialId
+        updateLectureInvitationMoneyDto.academicCredentialId !== lectureInvitationMoney.academicCredentialId
       ) {
-        const academicCredential =
-          await this.academicCredentialRepository.findOne({
-            where: { id: updateLectureInvitationMoneyDto.academicCredentialId },
-          });
+        const academicCredential = await this.academicCredentialRepository.findOne({
+          where: { id: updateLectureInvitationMoneyDto.academicCredentialId },
+        });
 
         if (!academicCredential) {
           throw new NotFoundException({
@@ -329,8 +312,7 @@ export class LectureInvitationMoneyService {
       // Kiểm tra professionalRankId có tồn tại không nếu có cập nhật
       if (
         updateLectureInvitationMoneyDto.professionalRankId &&
-        updateLectureInvitationMoneyDto.professionalRankId !==
-          lectureInvitationMoney.professionalRankId
+        updateLectureInvitationMoneyDto.professionalRankId !== lectureInvitationMoney.professionalRankId
       ) {
         const professionalRank = await this.professionalRankRepository.findOne({
           where: { id: updateLectureInvitationMoneyDto.professionalRankId },
@@ -346,10 +328,7 @@ export class LectureInvitationMoneyService {
 
       Object.assign(lectureInvitationMoney, updateLectureInvitationMoneyDto);
 
-      const updatedLectureInvitationMoney =
-        await this.lectureInvitationMoneyRepository.save(
-          lectureInvitationMoney,
-        );
+      const updatedLectureInvitationMoney = await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
 
       return updatedLectureInvitationMoney;
     } catch (error) {
@@ -374,9 +353,7 @@ export class LectureInvitationMoneyService {
     try {
       const lectureInvitationMoney = await this.findOne(id, true);
 
-      await this.lectureInvitationMoneyRepository.remove(
-        lectureInvitationMoney,
-      );
+      await this.lectureInvitationMoneyRepository.remove(lectureInvitationMoney);
 
       return { id };
     } catch (error) {

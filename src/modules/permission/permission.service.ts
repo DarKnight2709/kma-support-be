@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PermissionEntity } from 'src/database/entities/permission.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -37,18 +32,11 @@ export class PermissionService {
     return await this.permissionRepository.save(permission);
   }
 
-  async getModules(
-    user: CurrentUserType,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async getModules(user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
     if (!isAdmin) {
       const moduleSet = new Set<string>();
       for (const role of user.roles) {
-        if (
-          !role.scopeFacultyDepartmentId ||
-          permission.scope.includes(role.scopeFacultyDepartmentId)
-        ) {
+        if (!role.scopeFacultyDepartmentId || permission.scope.includes(role.scopeFacultyDepartmentId)) {
           for (const permission of role.permissions) {
             moduleSet.add(permission.module);
           }
@@ -81,10 +69,7 @@ export class PermissionService {
     if (!isAdmin) {
       const permissionSet = new Set<PermissionEntity>();
       for (const role of user.roles) {
-        if (
-          !role.scopeFacultyDepartmentId ||
-          permission.scope.includes(role.scopeFacultyDepartmentId)
-        ) {
+        if (!role.scopeFacultyDepartmentId || permission.scope.includes(role.scopeFacultyDepartmentId)) {
           for (const permission of role.permissions) {
             if (permission.module === module) {
               permissionSet.add(permission);
@@ -116,22 +101,14 @@ export class PermissionService {
 
         // Lấy tất cả permissions hiện tại
         const existingPermissions = await permissionRepo.find();
-        const existingRoutes = new Set(
-          existingPermissions.map((p) => `${p.method}:${p.path}`),
-        );
+        const existingRoutes = new Set(existingPermissions.map((p) => `${p.method}:${p.path}`));
 
         // Tìm routes mới cần thêm
-        const newRoutes = routes.filter(
-          (route) => !existingRoutes.has(`${route.method}:${route.path}`),
-        );
+        const newRoutes = routes.filter((route) => !existingRoutes.has(`${route.method}:${route.path}`));
 
         // Tìm routes cũ cần xóa (không còn trong code)
-        const currentRoutes = new Set(
-          routes.map((route) => `${route.method}:${route.path}`),
-        );
-        const routesToDelete = existingPermissions.filter(
-          (p) => !currentRoutes.has(`${p.method}:${p.path}`),
-        );
+        const currentRoutes = new Set(routes.map((route) => `${route.method}:${route.path}`));
+        const routesToDelete = existingPermissions.filter((p) => !currentRoutes.has(`${p.method}:${p.path}`));
 
         // Insert routes mới
         if (newRoutes.length > 0) {
@@ -152,9 +129,7 @@ export class PermissionService {
         if (routesToDelete.length > 0) {
           const idsToDelete = routesToDelete.map((p) => p.id);
           await permissionRepo.delete(idsToDelete);
-          this.logger.log(
-            `🗑️  Deleted ${routesToDelete.length} old permissions`,
-          );
+          this.logger.log(`🗑️  Deleted ${routesToDelete.length} old permissions`);
         }
 
         // Cập nhật thông tin cho routes đã tồn tại

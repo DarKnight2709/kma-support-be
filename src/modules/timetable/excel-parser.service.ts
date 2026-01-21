@@ -29,10 +29,7 @@ export class ExcelParserService {
     }
   }
 
-  private parseSheetData(
-    rawData: any[][],
-    sheetName: string,
-  ): TimetableUploadDataDto[] {
+  private parseSheetData(rawData: any[][], sheetName: string): TimetableUploadDataDto[] {
     const result: TimetableUploadDataDto[] = [];
     // Loại bỏ dòng trống
     const filteredData = rawData.filter((row: any[]) =>
@@ -46,9 +43,7 @@ export class ExcelParserService {
         row &&
         row.some(
           (cell: any) =>
-            String(cell).includes('TT') ||
-            String(cell).includes('Mã HP') ||
-            String(cell).includes('Số TC'),
+            String(cell).includes('TT') || String(cell).includes('Mã HP') || String(cell).includes('Số TC'),
         )
       ) {
         headerRowIndex = i;
@@ -84,9 +79,7 @@ export class ExcelParserService {
         }
 
         // get pure className
-        const pureClassName = this.getPureClassName(
-          String(row[columnMap.className] || '').trim(),
-        );
+        const pureClassName = this.getPureClassName(String(row[columnMap.className] || '').trim());
 
         currentCourse = {
           order: this.parseNumber(row[columnMap.tt]),
@@ -134,18 +127,10 @@ export class ExcelParserService {
         if (!detail.startDate && !detail.endDate && i > 0) {
           for (let j = i - 1; j >= 0; j--) {
             const prevRow = filteredData[j];
-            if (
-              prevRow &&
-              prevRow[columnMap.startDate] &&
-              prevRow[columnMap.endDate]
-            ) {
+            if (prevRow && prevRow[columnMap.startDate] && prevRow[columnMap.endDate]) {
               {
-                detail.startDate = this.parseExcelDate(
-                  prevRow[columnMap.startDate],
-                );
-                detail.endDate = this.parseExcelDate(
-                  prevRow[columnMap.endDate],
-                );
+                detail.startDate = this.parseExcelDate(prevRow[columnMap.startDate]);
+                detail.endDate = this.parseExcelDate(prevRow[columnMap.endDate]);
                 break;
               }
             }
@@ -156,26 +141,24 @@ export class ExcelParserService {
         // nếu có thì gộp vào và thay đổi endDate của bản trước đó bằng endDate của dòng hiện tại.
         // nếu chưa thì push vào mảng detailTimeSlots
 
-        const existingDetail = currentCourse.detailTimeSlots.find(
-          (eachDetail) => {
-            // Kiểm tra điều kiện cơ bản
-            const sameSlot =
-              eachDetail.dayOfWeek === detail.dayOfWeek &&
-              eachDetail.timeSlot === detail.timeSlot &&
-              eachDetail.roomName === detail.roomName;
+        const existingDetail = currentCourse.detailTimeSlots.find((eachDetail) => {
+          // Kiểm tra điều kiện cơ bản
+          const sameSlot =
+            eachDetail.dayOfWeek === detail.dayOfWeek &&
+            eachDetail.timeSlot === detail.timeSlot &&
+            eachDetail.roomName === detail.roomName;
 
-            if (!sameSlot) return false;
+          if (!sameSlot) return false;
 
-            // Tính khoảng cách ngày
-            const endDate = new Date(eachDetail.endDate);
-            const startDate = new Date(detail.startDate);
+          // Tính khoảng cách ngày
+          const endDate = new Date(eachDetail.endDate);
+          const startDate = new Date(detail.startDate);
 
-            const diffTime = Math.abs(startDate.getTime() - endDate.getTime());
-            const diffDays = diffTime / (1000 * 60 * 60 * 24);
+          const diffTime = Math.abs(startDate.getTime() - endDate.getTime());
+          const diffDays = diffTime / (1000 * 60 * 60 * 24);
 
-            return diffDays <= 2;
-          },
-        );
+          return diffDays <= 2;
+        });
         if (existingDetail) {
           existingDetail.endDate = detail.endDate;
         } else {
@@ -208,34 +191,19 @@ export class ExcelParserService {
         .trim();
 
       if (header.includes('tt')) columnMap.tt = i;
-      else if (header.includes('mã hp') || header.includes('ma hp'))
-        columnMap.courseCode = i;
-      else if (header.includes('số tc') || header.includes('so tc'))
-        columnMap.credits = i;
-      else if (header.includes('số') && header.includes('sv'))
-        columnMap.studentCount = i;
+      else if (header.includes('mã hp') || header.includes('ma hp')) columnMap.courseCode = i;
+      else if (header.includes('số tc') || header.includes('so tc')) columnMap.credits = i;
+      else if (header.includes('số') && header.includes('sv')) columnMap.studentCount = i;
       else if (header === 'll') columnMap.actualHours = i;
-      else if (
-        header.includes('lớp học phần') ||
-        header.includes('lop hoc phan')
-      )
-        columnMap.className = i;
-      else if (header.includes('hình thức') || header.includes('hinh thuc'))
-        columnMap.classType = i;
-      else if (header.includes('st') && header.includes('tuần'))
-        columnMap.hoursPerWeek = i;
-      else if (header.includes('thứ') || header.includes('thu'))
-        columnMap.dayOfWeek = i;
-      else if (header.includes('tiết') || header.includes('tiet'))
-        columnMap.timeSlot = i;
-      else if (header.includes('phòng') || header.includes('phong'))
-        columnMap.roomName = i;
-      else if (header.includes('ngày bđ') || header.includes('ngay bd'))
-        columnMap.startDate = i;
-      else if (header.includes('ngày kt') || header.includes('ngay kt'))
-        columnMap.endDate = i;
-      else if (header.includes('giáo viên') || header.includes('giao vien'))
-        columnMap.lecturerName = i;
+      else if (header.includes('lớp học phần') || header.includes('lop hoc phan')) columnMap.className = i;
+      else if (header.includes('hình thức') || header.includes('hinh thuc')) columnMap.classType = i;
+      else if (header.includes('st') && header.includes('tuần')) columnMap.hoursPerWeek = i;
+      else if (header.includes('thứ') || header.includes('thu')) columnMap.dayOfWeek = i;
+      else if (header.includes('tiết') || header.includes('tiet')) columnMap.timeSlot = i;
+      else if (header.includes('phòng') || header.includes('phong')) columnMap.roomName = i;
+      else if (header.includes('ngày bđ') || header.includes('ngay bd')) columnMap.startDate = i;
+      else if (header.includes('ngày kt') || header.includes('ngay kt')) columnMap.endDate = i;
+      else if (header.includes('giáo viên') || header.includes('giao vien')) columnMap.lecturerName = i;
     }
 
     return columnMap;
@@ -274,9 +242,7 @@ export class ExcelParserService {
     if (!value) return '';
     if (typeof value === 'number') {
       const excelDate = XLSX.SSF.parse_date_code(value);
-      return `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(
-        excelDate.d,
-      ).padStart(2, '0')}`;
+      return `${excelDate.y}-${String(excelDate.m).padStart(2, '0')}-${String(excelDate.d).padStart(2, '0')}`;
     }
     if (value instanceof Date) {
       const d = String(value.getDate()).padStart(2, '0');
@@ -310,13 +276,9 @@ export class ExcelParserService {
       return new Date(dateStr); // yyyy-MM-dd
     };
 
-    const startDates = course.detailTimeSlots
-      .map((d) => parseToDate(d.startDate))
-      .filter((d) => !isNaN(d.getTime()));
+    const startDates = course.detailTimeSlots.map((d) => parseToDate(d.startDate)).filter((d) => !isNaN(d.getTime()));
 
-    const endDates = course.detailTimeSlots
-      .map((d) => parseToDate(d.endDate))
-      .filter((d) => !isNaN(d.getTime()));
+    const endDates = course.detailTimeSlots.map((d) => parseToDate(d.endDate)).filter((d) => !isNaN(d.getTime()));
 
     if (startDates.length && endDates.length) {
       const minDate = new Date(Math.min(...startDates.map((d) => d.getTime())));

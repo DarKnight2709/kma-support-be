@@ -2,10 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from 'src/shared/services/config.service';
 
-export const configSwagger = (
-  app: INestApplication,
-  configService: ConfigService,
-) => {
+export const configSwagger = (app: INestApplication, configService: ConfigService) => {
   const API_URL = configService.get('API_URL');
   const SWAGGER_UI_ENABLED = true;
   const SWAGGER_TITLE = configService.get('SWAGGER_TITLE');

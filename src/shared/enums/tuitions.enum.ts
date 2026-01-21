@@ -4,8 +4,7 @@ export const TuitionsProject = {
   University: 'Đại học',
 } as const;
 
-export type TuitionsProject =
-  (typeof TuitionsProject)[keyof typeof TuitionsProject];
+export type TuitionsProject = (typeof TuitionsProject)[keyof typeof TuitionsProject];
 
 export const Tuitions = {
   PayTuition: 'Đóng học phí',

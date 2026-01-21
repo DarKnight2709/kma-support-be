@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  INestApplication,
-  RequestMethod,
-} from '@nestjs/common';
+import { BadRequestException, INestApplication, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { isValid, parse, parseISO } from 'date-fns';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
@@ -16,9 +12,7 @@ import { IRouteInfo } from '../types';
 
 export function buildFullPath(...segments: string[]) {
   // 1. Lọc bỏ các segment không phải string hoặc rỗng
-  const validSegments = segments
-    .filter((seg) => typeof seg === 'string' && seg.trim() !== '')
-    .map((seg) => seg.trim());
+  const validSegments = segments.filter((seg) => typeof seg === 'string' && seg.trim() !== '').map((seg) => seg.trim());
 
   // 2. Bỏ tất cả dấu '/' ở đầu/cuối từng segment, rồi ghép chúng lại
   const joined = validSegments
@@ -74,8 +68,7 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
         const controllerName = controllerRef?.name || 'UnknownController';
 
         // Lấy base path của controller
-        const controllerPath =
-          Reflect.getMetadata(PATH_METADATA, controllerRef) || '';
+        const controllerPath = Reflect.getMetadata(PATH_METADATA, controllerRef) || '';
 
         // Lấy tất cả methods của controller
         const prototype = controllerRef?.prototype;
@@ -95,27 +88,13 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
 
           if (methodPath !== undefined && httpMethodCode !== undefined) {
             // Kiểm tra xem controller hoặc method có được đánh dấu IsPublic hoặc IsProtected không
-            const isPublicOnController = Reflect.getMetadata(
-              IS_PUBLIC_KEY,
-              controllerRef,
-            );
+            const isPublicOnController = Reflect.getMetadata(IS_PUBLIC_KEY, controllerRef);
             const isPublicOnMethod = Reflect.getMetadata(IS_PUBLIC_KEY, method);
-            const isProtectedOnController = Reflect.getMetadata(
-              IS_PROTECTED_KEY,
-              controllerRef,
-            );
-            const isProtectedOnMethod = Reflect.getMetadata(
-              IS_PROTECTED_KEY,
-              method,
-            );
+            const isProtectedOnController = Reflect.getMetadata(IS_PROTECTED_KEY, controllerRef);
+            const isProtectedOnMethod = Reflect.getMetadata(IS_PROTECTED_KEY, method);
 
             // Bỏ qua nếu có decorator IsPublic hoặc IsProtected
-            if (
-              isPublicOnController ||
-              isPublicOnMethod ||
-              isProtectedOnController ||
-              isProtectedOnMethod
-            ) {
+            if (isPublicOnController || isPublicOnMethod || isProtectedOnController || isProtectedOnMethod) {
               return;
             }
 
@@ -199,10 +178,7 @@ export function extractEducationalSystem(
  *     "H.T.Nam" match với "Hoàng Thanh Nam"
  *     "Hoàng.T.Nam" match với "Hoàng Thanh Nam"
  */
-export function isNameMatch(
-  abbreviatedName: string,
-  fullName: string,
-): boolean {
+export function isNameMatch(abbreviatedName: string, fullName: string): boolean {
   // Normalize cả 2 tên
   const abbr = abbreviatedName.toLowerCase().trim();
   const full = fullName.toLowerCase().trim();
@@ -275,9 +251,7 @@ export function normalizeLecturerName(name: string): string {
  * Loại bỏ học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
  * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
  */
-export function parseLecturerNames(
-  lecturerName: string,
-): Array<{ name: string; isVisiting: boolean }> {
+export function parseLecturerNames(lecturerName: string): Array<{ name: string; isVisiting: boolean }> {
   if (!lecturerName || lecturerName.trim() === '') {
     return [];
   }
@@ -293,9 +267,7 @@ export function parseLecturerNames(
     }
 
     const isVisiting = trimmed.endsWith('(GVM)');
-    let name = isVisiting
-      ? trimmed.substring(0, trimmed.length - 5).trim()
-      : trimmed;
+    let name = isVisiting ? trimmed.substring(0, trimmed.length - 5).trim() : trimmed;
 
     // Loại bỏ số thứ tự ở đầu tên
     name = removeNumberPrefix(name);
@@ -374,9 +346,7 @@ export function findLecturerByName(
   // 1. Thử exact match trước
   const exactMatch = targetMap.get(normalizedSearchName);
   if (exactMatch) {
-    return isVisiting
-      ? { visitingLecturer: exactMatch as VisitingLecturerEntity }
-      : { user: exactMatch as UserEntity };
+    return isVisiting ? { visitingLecturer: exactMatch as VisitingLecturerEntity } : { user: exactMatch as UserEntity };
   }
 
   // 2. Thử tìm với pattern viết tắt
@@ -388,9 +358,7 @@ export function findLecturerByName(
       isNameMatch(normalizedSearchName, normalizedFullName) ||
       isNameMatch(normalizedFullName, normalizedSearchName)
     ) {
-      return isVisiting
-        ? { visitingLecturer: entity as VisitingLecturerEntity }
-        : { user: entity as UserEntity };
+      return isVisiting ? { visitingLecturer: entity as VisitingLecturerEntity } : { user: entity as UserEntity };
     }
   }
 
@@ -445,8 +413,7 @@ export function assignLecturers(
   const lecturers = parseLecturerNames(lecturerName);
 
   // Kiểm tra xem có cho phép 2 giảng viên không
-  let allowTwoLecturers =
-    educationalSystem && educationalSystem.countLecturer === 2;
+  let allowTwoLecturers = educationalSystem && educationalSystem.countLecturer === 2;
 
   // Ghi đè nếu có tham số truyền vào
   if (allowTwoLecturersOverride !== undefined) {
@@ -456,18 +423,12 @@ export function assignLecturers(
   // Assign first lecturer
   if (lecturers.length > 0) {
     const first = lecturers[0];
-    const found = findLecturerByName(
-      first.name,
-      userMap,
-      visitingLecturerMap,
-      first.isVisiting,
-    );
+    const found = findLecturerByName(first.name, userMap, visitingLecturerMap, first.isVisiting);
 
     if (first.isVisiting && found.visitingLecturer) {
       result.firstVisitingLecturerId = found.visitingLecturer.id;
       result.isFirstVisitingLecturer = true;
-      result.firstFacultyDepartmentId =
-        found.visitingLecturer.facultyDepartmentId || null;
+      result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
     } else if (!first.isVisiting && found.user) {
       result.firstLecturerId = found.user.id;
       result.isFirstVisitingLecturer = false;
@@ -478,18 +439,12 @@ export function assignLecturers(
   // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
   if (allowTwoLecturers && lecturers.length > 1) {
     const second = lecturers[1];
-    const found = findLecturerByName(
-      second.name,
-      userMap,
-      visitingLecturerMap,
-      second.isVisiting,
-    );
+    const found = findLecturerByName(second.name, userMap, visitingLecturerMap, second.isVisiting);
 
     if (second.isVisiting && found.visitingLecturer) {
       result.secondVisitingLecturerId = found.visitingLecturer.id;
       result.isSecondVisitingLecturer = true;
-      result.secondFacultyDepartmentId =
-        found.visitingLecturer.facultyDepartmentId || null;
+      result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
     } else if (!second.isVisiting && found.user) {
       result.secondLecturerId = found.user.id;
       result.isSecondVisitingLecturer = false;
@@ -504,14 +459,8 @@ export function assignLecturers(
  * Parse danh sách giảng viên được phép từ lecturerName (TKB)
  * Return: Danh sách tên giảng viên đã được normalize
  */
-export function parseAllowedLecturers(
-  lecturerName: string | undefined,
-): Array<{ name: string; isVisiting: boolean }> {
-  if (
-    !lecturerName ||
-    lecturerName.trim() === '' ||
-    lecturerName.trim().toLowerCase().includes('giảng viên mời')
-  ) {
+export function parseAllowedLecturers(lecturerName: string | undefined): Array<{ name: string; isVisiting: boolean }> {
+  if (!lecturerName || lecturerName.trim() === '' || lecturerName.trim().toLowerCase().includes('giảng viên mời')) {
     // Nếu là "Giảng viên mời" thì cho phép tất cả
     return [];
   }
@@ -542,10 +491,7 @@ export function isLecturerAllowed(
     }
 
     // So sánh tên với fuzzy matching (2 chiều)
-    if (
-      isNameMatch(normalizedFullName, allowed.name) ||
-      isNameMatch(allowed.name, normalizedFullName)
-    ) {
+    if (isNameMatch(normalizedFullName, allowed.name) || isNameMatch(allowed.name, normalizedFullName)) {
       return true;
     }
   }
@@ -558,18 +504,14 @@ export function calculateCrowdClassCoefficientWithConvention(
   crowdClassCoefficientConvention: CrowdedClassCoefficient[],
 ): number {
   for (const coefficient of crowdClassCoefficientConvention) {
-    if (
-      studentCount >= coefficient.min &&
-      studentCount <= (coefficient.max ?? Infinity)
-    ) {
+    if (studentCount >= coefficient.min && studentCount <= (coefficient.max ?? Infinity)) {
       return coefficient.coefficient;
     }
   }
   return 1.0;
 }
 
-export const round2 = (value: number) =>
-  Math.round((value + Number.EPSILON) * 100) / 100;
+export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
   const startDate = normalizeToPgDate(startDateStr);
@@ -583,11 +525,7 @@ export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
 
   // Học kỳ 1 (tháng 8-12)
   // KI_1_1: tháng 8, 9, đầu tháng 10
-  if (
-    midMonth === 8 ||
-    midMonth === 9 ||
-    (midMonth === 10 && startMonth <= 9)
-  ) {
+  if (midMonth === 8 || midMonth === 9 || (midMonth === 10 && startMonth <= 9)) {
     return KyHoc.KI_1_1;
   }
 
@@ -598,12 +536,7 @@ export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
 
   // Học kỳ 2 (tháng 1-7)
   // KI_2_1: tháng 1, 2, 3, đầu tháng 4
-  if (
-    midMonth === 1 ||
-    midMonth === 2 ||
-    midMonth === 3 ||
-    (midMonth === 4 && startMonth <= 3)
-  ) {
+  if (midMonth === 1 || midMonth === 2 || midMonth === 3 || (midMonth === 4 && startMonth <= 3)) {
     return KyHoc.KI_2_1;
   }
 
@@ -624,18 +557,7 @@ export function numberToVietnameseWords(num: number): string {
   try {
     if (num === 0) return 'Không đồng';
 
-    const units = [
-      '',
-      'một',
-      'hai',
-      'ba',
-      'bốn',
-      'năm',
-      'sáu',
-      'bảy',
-      'tám',
-      'chín',
-    ];
+    const units = ['', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
     const tens = [
       '',
       'mười',
@@ -686,8 +608,7 @@ export function numberToVietnameseWords(num: number): string {
       if (group > 0) {
         const groupText = readGroup(group);
         const scale = scales[scaleIndex] || '';
-        result =
-          groupText + (scale ? ' ' + scale : '') + (result ? ' ' + result : '');
+        result = groupText + (scale ? ' ' + scale : '') + (result ? ' ' + result : '');
       }
       absNum = Math.floor(absNum / 1000);
       scaleIndex++;
@@ -752,15 +673,11 @@ export function normalizeToPgDate(input: string | Date | number): Date {
 
 export type DateFormatStyle = 'numeric' | 'text';
 
-export function formatDate(
-  date: Date | string | null | undefined,
-  style: DateFormatStyle = 'numeric',
-): string {
+export function formatDate(date: Date | string | null | undefined, style: DateFormatStyle = 'numeric'): string {
   if (!date) return '';
 
   try {
-    const dateObj =
-      typeof date === 'string' ? normalizeToPgDate(date) : new Date(date);
+    const dateObj = typeof date === 'string' ? normalizeToPgDate(date) : new Date(date);
 
     if (isNaN(dateObj.getTime())) return '';
 

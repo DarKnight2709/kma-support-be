@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CreateScientificResearchTypeDto } from './dto/create-scientific-research-type.dto';
 import { UpdateScientificResearchTypeDto } from './dto/update-scientific-research-type.dto';
@@ -18,9 +7,7 @@ import { ScientificResearchTypesService } from './scientific-research-types.serv
 @ApiTags('Scientific Research Types')
 @Controller('scientific-research-types')
 export class ScientificResearchTypesController {
-  constructor(
-    private readonly scientificResearchTypesService: ScientificResearchTypesService,
-  ) {}
+  constructor(private readonly scientificResearchTypesService: ScientificResearchTypesService) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -29,12 +16,8 @@ export class ScientificResearchTypesController {
     status: HttpStatus.CREATED,
     description: 'Tạo thành công',
   })
-  create(
-    @Body() createScientificResearchTypeDto: CreateScientificResearchTypeDto,
-  ) {
-    return this.scientificResearchTypesService.create(
-      createScientificResearchTypeDto,
-    );
+  create(@Body() createScientificResearchTypeDto: CreateScientificResearchTypeDto) {
+    return this.scientificResearchTypesService.create(createScientificResearchTypeDto);
   }
 
   @Get()
@@ -61,10 +44,7 @@ export class ScientificResearchTypesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateScientificResearchTypeDto: UpdateScientificResearchTypeDto,
   ) {
-    return this.scientificResearchTypesService.update(
-      id,
-      updateScientificResearchTypeDto,
-    );
+    return this.scientificResearchTypesService.update(id, updateScientificResearchTypeDto);
   }
 
   @Delete(':id')

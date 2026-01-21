@@ -1,11 +1,5 @@
 import { Transform, plainToClass } from 'class-transformer';
-import {
-  IsBooleanString,
-  IsEnum,
-  IsNumber,
-  IsString,
-  validateSync,
-} from 'class-validator';
+import { IsBooleanString, IsEnum, IsNumber, IsString, validateSync } from 'class-validator';
 
 export const NodeEnv = {
   DEVELOPMENT: 'development',
@@ -146,10 +140,7 @@ export function validateConfig(config: Record<string, unknown>) {
 
   if (errors.length > 0) {
     errors.map((error) =>
-      console.error(
-        '❌ Biến môi trường không hợp lệ:',
-        Object.values(error.constraints ?? {}).join(', '),
-      ),
+      console.error('❌ Biến môi trường không hợp lệ:', Object.values(error.constraints ?? {}).join(', ')),
     );
     throw new Error('Biến môi trường không hợp lệ');
   }

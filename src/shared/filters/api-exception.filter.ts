@@ -18,20 +18,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
     Logger.error(exception);
     if (!exception) return;
     if (exception instanceof QueryFailedError) {
-      exception = new BadRequestException(
-        'Lỗi khi thực hiện truy vấn cơ sở dữ liệu',
-      );
+      exception = new BadRequestException('Lỗi khi thực hiện truy vấn cơ sở dữ liệu');
     }
     const apiResponse = ApiExceptionFilter.handleException(exception);
     Logger.error(apiResponse);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     response
-      .status(
-        exception && exception?.getStatus()
-          ? exception.getStatus()
-          : HttpStatus.INTERNAL_SERVER_ERROR,
-      )
+      .status(exception && exception?.getStatus() ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR)
       .json(apiResponse);
   }
 
@@ -43,15 +37,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
       errors: undefined,
     };
 
-    const exceptionResponse =
-      exception instanceof HttpException ? exception?.getResponse() : null;
+    const exceptionResponse = exception instanceof HttpException ? exception?.getResponse() : null;
 
     if (typeof exceptionResponse === 'object') {
-      if (
-        exception &&
-        exception?.getStatus() &&
-        exception.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY
-      ) {
+      if (exception && exception?.getStatus() && exception.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY) {
         responseDto = {
           ...responseDto,
           ...exceptionResponse,

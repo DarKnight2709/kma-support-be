@@ -4,10 +4,7 @@ import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
-import {
-  StandardHoursRatioDto,
-  StandardLectureHoursDto,
-} from './dto/standard-lecture-hours.dto';
+import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
 import { SettingsService } from './settings.service';
 
 /**
@@ -22,18 +19,14 @@ export class SettingsHelperService {
    * Lấy hệ số lớp đông
    */
   async getCrowdedClassCoefficient(): Promise<CrowdedClassCoefficient[]> {
-    const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.CROWDED_CLASS_COEFFICIENT,
-    );
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.CROWDED_CLASS_COEFFICIENT);
     return value ?? SETTINGS_DEFAULT_VALUES.CROWDED_CLASS_COEFFICIENT;
   }
 
   /**
    * Cập nhật hệ số lớp đông
    */
-  async setCrowdedClassCoefficient(
-    value: CrowdedClassCoefficient[],
-  ): Promise<void> {
+  async setCrowdedClassCoefficient(value: CrowdedClassCoefficient[]): Promise<void> {
     await this.settingsService.upsertSetting({
       key: SETTINGS_KEYS.CROWDED_CLASS_COEFFICIENT,
       value,
@@ -44,18 +37,14 @@ export class SettingsHelperService {
    * Lấy số tiết định mức
    */
   async getStandardNumberOfPeriods(): Promise<StandardLectureHoursDto> {
-    const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.STANDARD_NUMBER_OF_PERIODS,
-    );
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.STANDARD_NUMBER_OF_PERIODS);
     return value ?? SETTINGS_DEFAULT_VALUES.STANDARD_NUMBER_OF_PERIODS;
   }
 
   /**
    * Cập nhật số tiết định mức
    */
-  async setStandardNumberOfPeriods(
-    value: StandardLectureHoursDto,
-  ): Promise<void> {
+  async setStandardNumberOfPeriods(value: StandardLectureHoursDto): Promise<void> {
     await this.settingsService.upsertSetting({
       key: SETTINGS_KEYS.STANDARD_NUMBER_OF_PERIODS,
       value,
@@ -66,9 +55,7 @@ export class SettingsHelperService {
    * Lấy hệ số ngoài giờ giảng dạy
    */
   async getOvertimeCoefficient(): Promise<any> {
-    const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.OVERTIME_COEFFICIENT,
-    );
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.OVERTIME_COEFFICIENT);
     return value ?? SETTINGS_DEFAULT_VALUES.OVERTIME_COEFFICIENT;
   }
 
@@ -86,9 +73,7 @@ export class SettingsHelperService {
    * Lấy cấu hình mặc định cho năm học và kỳ học
    */
   async getDefaultSetting(): Promise<DefaultSettingDto> {
-    const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.DEFAULT_SETTING,
-    );
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.DEFAULT_SETTING);
     return value ?? SETTINGS_DEFAULT_VALUES.DEFAULT_SETTING;
   }
 
@@ -106,9 +91,7 @@ export class SettingsHelperService {
    * Lấy tỷ lệ số tiết định mức
    */
   async getStandardHoursRatio(): Promise<StandardHoursRatioDto> {
-    const value = await this.settingsService.getSettingValue(
-      SETTINGS_KEYS.STANDARD_HOURS_RATIO,
-    );
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.STANDARD_HOURS_RATIO);
     return value ?? SETTINGS_DEFAULT_VALUES.STANDARD_HOURS_RATIO;
   }
 

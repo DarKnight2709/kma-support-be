@@ -1,20 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
-import {
-  IsArray,
-  IsDateString,
-  IsEnum,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
-import {
-  AuditAction,
-  AuditStatus,
-} from 'src/database/entities/audit-log.entity';
+import { IsArray, IsDateString, IsEnum, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { AuditAction, AuditStatus } from 'src/database/entities/audit-log.entity';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 // Request DTOs

@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CreateProjectLecturerHoursDto,
@@ -20,9 +10,7 @@ import { ProjectLecturerHoursService } from './project-lecturer-hours.service';
 @ApiTags('Giờ giảng viên đồ án')
 @Controller('project-lecturer-hours')
 export class ProjectLecturerHoursController {
-  constructor(
-    private readonly projectLecturerHoursService: ProjectLecturerHoursService,
-  ) {}
+  constructor(private readonly projectLecturerHoursService: ProjectLecturerHoursService) {}
 
   @Get()
   @ApiOperation({ summary: 'Lấy tất cả cấu hình giờ giảng viên đồ án' })
@@ -40,10 +28,7 @@ export class ProjectLecturerHoursController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật cấu hình giờ giảng viên đồ án' })
-  update(
-    @Param() params: ProjectLecturerHoursParamDto,
-    @Body() updateDto: UpdateProjectLecturerHoursDto,
-  ) {
+  update(@Param() params: ProjectLecturerHoursParamDto, @Body() updateDto: UpdateProjectLecturerHoursDto) {
     return this.projectLecturerHoursService.update(params.id, updateDto);
   }
 

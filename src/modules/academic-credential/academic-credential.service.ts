@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -29,9 +23,7 @@ export class AcademicCredentialService {
 
   async create(createAcademicCredentialDto: CreateAcademicCredentialDto) {
     try {
-      const academicCredential = this.academicCredentialRepository.create(
-        createAcademicCredentialDto,
-      );
+      const academicCredential = this.academicCredentialRepository.create(createAcademicCredentialDto);
 
       return await this.academicCredentialRepository.save(academicCredential);
     } catch (error) {
@@ -48,17 +40,16 @@ export class AcademicCredentialService {
       const { page, limit, search } = queryDto;
       const skip = (page - 1) * limit;
 
-      const [data, total] =
-        await this.academicCredentialRepository.findAndCount({
-          where: {
-            name: search ? ILike(`%${search}%`) : undefined,
-          },
-          skip,
-          take: limit,
-          order: {
-            createdAt: 'DESC',
-          },
-        });
+      const [data, total] = await this.academicCredentialRepository.findAndCount({
+        where: {
+          name: search ? ILike(`%${search}%`) : undefined,
+        },
+        skip,
+        take: limit,
+        order: {
+          createdAt: 'DESC',
+        },
+      });
 
       return {
         data,
@@ -75,10 +66,7 @@ export class AcademicCredentialService {
     }
   }
 
-  async update(
-    id: string,
-    updateAcademicCredentialDto: UpdateAcademicCredentialDto,
-  ) {
+  async update(id: string, updateAcademicCredentialDto: UpdateAcademicCredentialDto) {
     const academicCredential = await this.academicCredentialRepository.findOne({
       where: {
         id,
@@ -102,9 +90,7 @@ export class AcademicCredentialService {
         },
       );
 
-      return await this.academicCredentialRepository.save(
-        updatedAcademicCredential,
-      );
+      return await this.academicCredentialRepository.save(updatedAcademicCredential);
     } catch (error) {
       this.logger.error('Lỗi cập nhật học hàm/học vị', error);
       if (error instanceof QueryFailedError) {
@@ -130,9 +116,7 @@ export class AcademicCredentialService {
       return { id };
     } catch (error) {
       this.logger.error('Lỗi xóa vĩnh viễn học hàm/học vị', error);
-      throw new BadRequestException(
-        'Không thể xóa học hàm/học vị này, có thể nó đang được sử dụng',
-      );
+      throw new BadRequestException('Không thể xóa học hàm/học vị này, có thể nó đang được sử dụng');
     }
   }
 }

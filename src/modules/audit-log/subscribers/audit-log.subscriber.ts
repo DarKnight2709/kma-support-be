@@ -1,18 +1,9 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  OnApplicationShutdown,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as _ from 'lodash';
 import { ClsService } from 'nestjs-cls';
 import { AuditableEntity } from 'src/database/base/auditable.entity';
-import {
-  AuditAction,
-  AuditLogEntity,
-  AuditStatus,
-} from 'src/database/entities/audit-log.entity';
+import { AuditAction, AuditLogEntity, AuditStatus } from 'src/database/entities/audit-log.entity';
 import { HttpMethod } from 'src/shared/enums/http-method.enum';
 import { MyClsStore } from 'src/shared/interfaces/my-cls-store.interface';
 import { IRequest } from 'src/shared/types';
@@ -293,11 +284,7 @@ export const RELATION_DISPLAY_FIELDS = Object.freeze({
 } as const);
 
 // Các relation field đặc biệt trong quan hệ 1-n hoặc n-n
-export const RELATION_SPECIAL_FIELDS = new Set([
-  'roles',
-  'permissions',
-  'classrooms',
-]);
+export const RELATION_SPECIAL_FIELDS = new Set(['roles', 'permissions', 'classrooms']);
 
 // Danh sách các entities không cần audit log
 export const EXCLUDED_ENTITIES = new Set([
@@ -338,14 +325,12 @@ export const DEFAULT_EXCLUDE_FIELDS = new Set([
 /**
  * Kiểm tra entity có bị loại trừ khỏi audit log không
  */
-export const isEntityExcluded = (entityName: string): boolean =>
-  EXCLUDED_ENTITIES.has(entityName);
+export const isEntityExcluded = (entityName: string): boolean => EXCLUDED_ENTITIES.has(entityName);
 
 /**
  * Chuẩn hóa tên entity từ class name
  */
-const normalizeEntityName = (constructor: any): string =>
-  constructor.name || 'UnknownEntity';
+const normalizeEntityName = (constructor: any): string => constructor.name || 'UnknownEntity';
 
 /**
  * Lấy ID từ entity sử dụng lodash
@@ -361,9 +346,7 @@ const extractEntityId = (entity: any): string => {
 
 @Injectable()
 @EventSubscriber()
-export class AuditLogSubscriber
-  implements EntitySubscriberInterface, OnApplicationShutdown
-{
+export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicationShutdown {
   private readonly logger = new Logger(AuditLogSubscriber.name);
   private readonly auditQueue: AuditLogParams[] = [];
   private isProcessing = false;
@@ -413,10 +396,7 @@ export class AuditLogSubscriber
   }
 
   async afterUpdate(event: UpdateEvent<AuditableEntity>) {
-    const changedFields = this.getChangedFields(
-      event.databaseEntity,
-      event.entity,
-    );
+    const changedFields = this.getChangedFields(event.databaseEntity, event.entity);
 
     if (_.isEmpty(changedFields)) {
       return;
@@ -437,9 +417,7 @@ export class AuditLogSubscriber
     });
   }
 
-  async afterSoftRemove(
-    event: SoftRemoveEvent<AuditableEntity>,
-  ): Promise<void> {
+  async afterSoftRemove(event: SoftRemoveEvent<AuditableEntity>): Promise<void> {
     await this.handleAuditEvent('SOFT_REMOVE', event.entity, {
       action: AuditAction.SOFT_DELETE,
       oldValues: event.entity,
@@ -474,19 +452,14 @@ export class AuditLogSubscriber
       if (isEntityExcluded(entityName)) return;
 
       const entityId = extractEntityId(entity);
-      const changedFields =
-        params.changedFields || params.getChangedFields?.(entity) || [];
+      const changedFields = params.changedFields || params.getChangedFields?.(entity) || [];
 
       const auditParams: AuditLogParams = {
         action: params.action,
         entityName,
         entityId,
-        oldValues: params.oldValues
-          ? this.sanitizeValues(params.oldValues)
-          : undefined,
-        newValues: params.newValues
-          ? this.sanitizeValues(params.newValues)
-          : undefined,
+        oldValues: params.oldValues ? this.sanitizeValues(params.oldValues) : undefined,
+        newValues: params.newValues ? this.sanitizeValues(params.newValues) : undefined,
         changedFields: Array.from(new Set(changedFields)),
         context: this.getAuditContext(),
       };
@@ -510,9 +483,7 @@ export class AuditLogSubscriber
     const batch = this.auditQueue.splice(0, config.batchSize);
 
     try {
-      const auditLogs = await Promise.all(
-        batch.map((params) => this.createAuditLog(params)),
-      );
+      const auditLogs = await Promise.all(batch.map((params) => this.createAuditLog(params)));
 
       const validAuditLogs = _.compact(auditLogs);
 
@@ -532,9 +503,7 @@ export class AuditLogSubscriber
     }
   }
 
-  private async createAuditLog(
-    params: AuditLogParams,
-  ): Promise<AuditLogEntity> {
+  private async createAuditLog(params: AuditLogParams): Promise<AuditLogEntity> {
     const context = params.context || {};
     const config = this.getAuditConfig();
 
@@ -586,9 +555,7 @@ export class AuditLogSubscriber
     user?: IRequest['user'],
   ): Promise<string> {
     const vietnameseEntityName = this.getVietnameseEntityName(entityName);
-    const userInfo = user
-      ? ` bởi <strong>${user.fullName} - ${user.username}</strong>`
-      : '';
+    const userInfo = user ? ` bởi <strong>${user.fullName} - ${user.username}</strong>` : '';
 
     let description = '';
 
@@ -651,21 +618,12 @@ export class AuditLogSubscriber
       (field) => _.endsWith(field, 'Id') && !WHITE_LIST_ID_FIELDS.has(field),
     );
 
-    const specialRelationFields = _.filter(changedFields, (field) =>
-      RELATION_SPECIAL_FIELDS.has(field),
-    );
+    const specialRelationFields = _.filter(changedFields, (field) => RELATION_SPECIAL_FIELDS.has(field));
 
-    const regularFields = _.difference(changedFields, [
-      ...relationIdFields,
-      ...specialRelationFields,
-    ]);
+    const regularFields = _.difference(changedFields, [...relationIdFields, ...specialRelationFields]);
 
     // Xử lý relation ID fields
-    description += await this.processRelationIdFields(
-      Array.from(new Set(relationIdFields)),
-      oldValues,
-      newValues,
-    );
+    description += await this.processRelationIdFields(Array.from(new Set(relationIdFields)), oldValues, newValues);
 
     // Xử lý special relation fields
     description += await this.processSpecialRelationFields(
@@ -675,20 +633,12 @@ export class AuditLogSubscriber
     );
 
     // Xử lý regular fields
-    description += this.processRegularFields(
-      Array.from(new Set(regularFields)),
-      oldValues,
-      newValues,
-    );
+    description += this.processRegularFields(Array.from(new Set(regularFields)), oldValues, newValues);
 
     return description.trim() + '</ul>';
   }
 
-  private async processRelationIdFields(
-    fields: string[],
-    oldValues: any,
-    newValues: any,
-  ): Promise<string> {
+  private async processRelationIdFields(fields: string[], oldValues: any, newValues: any): Promise<string> {
     const relationPromises = fields.map(async (field) => {
       const entityName = RELATION_COLUMN_NAME_TO_ENTITY_NAME[field];
       if (!entityName) return null;
@@ -710,12 +660,8 @@ export class AuditLogSubscriber
       const newEntity = entitiesById[_.get(newValues, field)];
 
       const vietnameseFieldName = this.getVietnameseFieldName(field);
-      const oldDisplayValue = this.displayValue(
-        _.get(oldEntity, displayFields[0]),
-      );
-      const newDisplayValue = this.displayValue(
-        _.get(newEntity, displayFields[0]),
-      );
+      const oldDisplayValue = this.displayValue(_.get(oldEntity, displayFields[0]));
+      const newDisplayValue = this.displayValue(_.get(newEntity, displayFields[0]));
 
       return `<li><strong>${vietnameseFieldName}:</strong> "${oldDisplayValue}" → "${newDisplayValue}"</li>`;
     });
@@ -724,11 +670,7 @@ export class AuditLogSubscriber
     return _.compact(results).join('');
   }
 
-  private async processSpecialRelationFields(
-    fields: string[],
-    oldValues: any,
-    newValues: any,
-  ): Promise<string> {
+  private async processSpecialRelationFields(fields: string[], oldValues: any, newValues: any): Promise<string> {
     const relationPromises = fields.map(async (field) => {
       const entityName = RELATION_COLUMN_NAME_TO_ENTITY_NAME[field];
       if (!entityName) return null;
@@ -748,20 +690,12 @@ export class AuditLogSubscriber
       });
 
       const entitiesById = _.keyBy(entities, 'id');
-      const oldEntities = _.map(oldIds, (id) => entitiesById[id]).filter(
-        Boolean,
-      );
-      const newEntities = _.map(newIds, (id) => entitiesById[id]).filter(
-        Boolean,
-      );
+      const oldEntities = _.map(oldIds, (id) => entitiesById[id]).filter(Boolean);
+      const newEntities = _.map(newIds, (id) => entitiesById[id]).filter(Boolean);
 
       const vietnameseFieldName = this.getVietnameseFieldName(field);
-      const oldDisplayValues = _.map(oldEntities, (entity) =>
-        this.displayValue(_.get(entity, displayFields[0])),
-      );
-      const newDisplayValues = _.map(newEntities, (entity) =>
-        this.displayValue(_.get(entity, displayFields[0])),
-      );
+      const oldDisplayValues = _.map(oldEntities, (entity) => this.displayValue(_.get(entity, displayFields[0])));
+      const newDisplayValues = _.map(newEntities, (entity) => this.displayValue(_.get(entity, displayFields[0])));
 
       return `<li><strong>${vietnameseFieldName}:</strong> "${oldDisplayValues.join(', ')}" → "${newDisplayValues.join(', ')}"</li>`;
     });
@@ -770,11 +704,7 @@ export class AuditLogSubscriber
     return _.compact(results).join('');
   }
 
-  private processRegularFields(
-    fields: string[],
-    oldValues: any,
-    newValues: any,
-  ): string {
+  private processRegularFields(fields: string[], oldValues: any, newValues: any): string {
     const fieldDescriptions = fields.map((field) => {
       const vietnameseFieldName = this.getVietnameseFieldName(field);
       const oldVal = _.get(oldValues, field, '');
@@ -814,10 +744,7 @@ export class AuditLogSubscriber
 
     // Xử lý object (không phải mảng)
     if (_.isObject(value) && !_.isArray(value)) {
-      const entries = _.map(
-        value,
-        (v, k) => `<li><strong>${k}:</strong> ${this.displayValue(v)}</li>`,
-      );
+      const entries = _.map(value, (v, k) => `<li><strong>${k}:</strong> ${this.displayValue(v)}</li>`);
       return `<ul>${entries.join('')}</ul>`;
     }
 
@@ -834,8 +761,7 @@ export class AuditLogSubscriber
     // Xử lý chuỗi - kiểm tra ISO date với regex chặt chẽ hơn
     if (_.isString(value)) {
       // Regex để kiểm tra định dạng ISO 8601 chính xác
-      const isoDateRegex =
-        /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?)?$/;
+      const isoDateRegex = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?)?$/;
 
       if (isoDateRegex.test(value) && !isNaN(Date.parse(value))) {
         const date = new Date(value);
@@ -884,12 +810,7 @@ export class AuditLogSubscriber
 
   private isSpecialObject(obj: any): boolean {
     return (
-      _.isDate(obj) ||
-      _.isRegExp(obj) ||
-      _.isArray(obj) ||
-      obj instanceof Map ||
-      obj instanceof Set ||
-      _.isBuffer(obj)
+      _.isDate(obj) || _.isRegExp(obj) || _.isArray(obj) || obj instanceof Map || obj instanceof Set || _.isBuffer(obj)
     );
   }
 
@@ -949,11 +870,7 @@ export class AuditLogSubscriber
     return value === null;
   }
 
-  private getChangedFields(
-    oldValues: any,
-    newValues: any,
-    parentKey: string = '',
-  ): string[] {
+  private getChangedFields(oldValues: any, newValues: any, parentKey: string = ''): string[] {
     if (!oldValues || !newValues) return [];
 
     const changedFields: string[] = [];
@@ -988,9 +905,7 @@ export class AuditLogSubscriber
         !_.isDate(oldValue) &&
         !_.isDate(newValue)
       ) {
-        changedFields.push(
-          ...this.getChangedFields(oldValue, newValue, fullKey),
-        );
+        changedFields.push(...this.getChangedFields(oldValue, newValue, fullKey));
       } else if (!this.deepEqual(oldValue, newValue)) {
         changedFields.push(fullKey);
       }
@@ -1034,13 +949,9 @@ export class AuditLogSubscriber
   }
 
   // Memoized methods
-  private readonly memoizedGetVietnameseEntityName = _.memoize(
-    this.getVietnameseEntityName.bind(this),
-  );
+  private readonly memoizedGetVietnameseEntityName = _.memoize(this.getVietnameseEntityName.bind(this));
 
-  private readonly memoizedGetVietnameseFieldName = _.memoize(
-    this.getVietnameseFieldName.bind(this),
-  );
+  private readonly memoizedGetVietnameseFieldName = _.memoize(this.getVietnameseFieldName.bind(this));
 
   // Cache management methods
   private clearCaches(): void {
@@ -1060,10 +971,7 @@ export class AuditLogSubscriber
         break;
       } catch (error) {
         retryCount++;
-        this.logger.warn(
-          `⚠️ Batch processing failed (attempt ${retryCount}/${maxRetries}):`,
-          error,
-        );
+        this.logger.warn(`⚠️ Batch processing failed (attempt ${retryCount}/${maxRetries}):`, error);
 
         if (retryCount === maxRetries) {
           this.logger.error('❌ Max retries reached for batch processing');
@@ -1071,9 +979,7 @@ export class AuditLogSubscriber
         }
 
         // Exponential backoff
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.pow(2, retryCount) * 1000),
-        );
+        await new Promise((resolve) => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
       }
     }
   }
@@ -1089,9 +995,7 @@ export class AuditLogSubscriber
 
     // Xử lý các audit log còn lại với timeout
     if (!_.isEmpty(this.auditQueue)) {
-      this.logger.log(
-        `📤 Xử lý ${this.auditQueue.length} audit logs cuối cùng...`,
-      );
+      this.logger.log(`📤 Xử lý ${this.auditQueue.length} audit logs cuối cùng...`);
 
       try {
         // Set timeout để tránh hang khi shutdown

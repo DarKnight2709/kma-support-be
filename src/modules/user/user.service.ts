@@ -19,12 +19,7 @@ import { SystemRole } from 'src/shared/enums/system-role';
 import { HashingService } from 'src/shared/services/hashing.service';
 import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
 import { FilesService } from '../files/files.service';
-import {
-  CreateUserDto,
-  QueryUserDeletedDto,
-  QueryUserDto,
-  UpdateUserDto,
-} from './user.dto';
+import { CreateUserDto, QueryUserDeletedDto, QueryUserDto, UpdateUserDto } from './user.dto';
 
 @Injectable()
 export class UserService {
@@ -70,8 +65,7 @@ export class UserService {
     // Format: {facultyCode}_{number} (e.g., KH_MT_001)
     // Use last element of split to handle faculty codes with underscores
     const codeParts = existingUser?.code?.split('_') || [];
-    const maxNumber =
-      codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
+    const maxNumber = codeParts.length > 0 ? codeParts[codeParts.length - 1] : '0';
     const nextNumber = Number(maxNumber) + 1;
 
     // Tạo mã mới
@@ -91,10 +85,9 @@ export class UserService {
       }
 
       // Kiểm tra academicCredentialId có tồn tại không
-      const academicCredential =
-        await this.academicCredentialRepository.findOne({
-          where: { id: createUserDto.academicCredentialId },
-        });
+      const academicCredential = await this.academicCredentialRepository.findOne({
+        where: { id: createUserDto.academicCredentialId },
+      });
 
       if (!academicCredential) {
         throw new NotFoundException('Không tìm thấy học hàm/học vị');
@@ -102,10 +95,9 @@ export class UserService {
 
       // Kiểm tra exemptionPercentageId có tồn tại không (nếu có)
       if (createUserDto.exemptionPercentageId) {
-        const exemptionPercentage =
-          await this.exemptionPercentageRepository.findOne({
-            where: { id: createUserDto.exemptionPercentageId },
-          });
+        const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+          where: { id: createUserDto.exemptionPercentageId },
+        });
 
         if (!exemptionPercentage) {
           throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
@@ -115,9 +107,7 @@ export class UserService {
       // Logic đặc biệt: Nếu thuộc khoa (isFaculty = true) thì bắt buộc phải có subjectId
       if (facultyDepartment.isFaculty) {
         if (!createUserDto.subjectId) {
-          throw new BadRequestException(
-            'Nhân viên thuộc khoa phải chọn bộ môn',
-          );
+          throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
         }
 
         // Kiểm tra subjectId có tồn tại và thuộc về khoa được chọn không
@@ -129,23 +119,17 @@ export class UserService {
         });
 
         if (!subject) {
-          throw new BadRequestException(
-            'Bộ môn không tồn tại hoặc không thuộc khoa được chọn',
-          );
+          throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
         }
       } else {
         // Nếu thuộc phòng ban (không phải khoa) thì không được có subjectId
         if (createUserDto.subjectId) {
-          throw new BadRequestException(
-            'Nhân viên thuộc phòng ban không được chọn bộ môn',
-          );
+          throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
         }
       }
 
       // Generate mã nhân viên tự động
-      const generatedCode = await this.generateUserCode(
-        createUserDto.facultyDepartmentId,
-      );
+      const generatedCode = await this.generateUserCode(createUserDto.facultyDepartmentId);
 
       const user = this.userRepository.create({
         ...createUserDto,
@@ -171,17 +155,12 @@ export class UserService {
 
       return newUser;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      ) {
+      if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
       }
       this.logger.error('Lỗi tạo nhân viên', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Nhân viên đã tồn tại (username hoặc code đã được sử dụng)',
-        );
+        throw new ConflictException('Nhân viên đã tồn tại (username hoặc code đã được sử dụng)');
       }
       throw new BadRequestException('Không thể tạo nhân viên');
     }
@@ -237,12 +216,9 @@ export class UserService {
 
       // Áp dụng các điều kiện where cơ bản
       if (facultyDepartmentId) {
-        queryBuilder.andWhere(
-          'user.facultyDepartmentId = :facultyDepartmentId',
-          {
-            facultyDepartmentId,
-          },
-        );
+        queryBuilder.andWhere('user.facultyDepartmentId = :facultyDepartmentId', {
+          facultyDepartmentId,
+        });
       }
 
       if (subjectId) {
@@ -250,12 +226,9 @@ export class UserService {
       }
 
       if (academicCredentialId) {
-        queryBuilder.andWhere(
-          'user.academicCredentialId = :academicCredentialId',
-          {
-            academicCredentialId,
-          },
-        );
+        queryBuilder.andWhere('user.academicCredentialId = :academicCredentialId', {
+          academicCredentialId,
+        });
       }
 
       if (gender) {
@@ -270,8 +243,7 @@ export class UserService {
 
       // Lọc theo className của Standard nếu có
       if (standardClassName) {
-        const ids =
-          await this.findUserIdsByLecturersOnTimetable(standardClassName);
+        const ids = await this.findUserIdsByLecturersOnTimetable(standardClassName);
         if (ids.length === 0) {
           return {
             data: [],
@@ -293,10 +265,7 @@ export class UserService {
 
       // Lọc theo userIds
       if (userIds && userIds.length > 0) {
-        queryBuilder.addSelect(
-          `CASE WHEN user.id IN (:...userIds) THEN 0 ELSE 1 END`,
-          'priority',
-        );
+        queryBuilder.addSelect(`CASE WHEN user.id IN (:...userIds) THEN 0 ELSE 1 END`, 'priority');
         queryBuilder.setParameter('userIds', userIds);
 
         // Sắp xếp theo priority trước, sau đó mới đến code
@@ -334,9 +303,7 @@ export class UserService {
   /**
    * Từ Standard.lecturerName => suy ra danh sách User IDs bằng cách parse lecturerName (loại GVM)
    */
-  private async findUserIdsByLecturersOnTimetable(
-    lecturerName: string,
-  ): Promise<string[]> {
+  private async findUserIdsByLecturersOnTimetable(lecturerName: string): Promise<string[]> {
     const names = new Set<string>();
     const parsed = this.parseLecturerNames(lecturerName);
     for (const p of parsed) if (!p.isVisiting && p.name) names.add(p.name);
@@ -349,10 +316,7 @@ export class UserService {
     for (const u of users) {
       const nu = this.normalizeLecturerName(u.fullName);
       for (const name of names) {
-        if (
-          this.isAbbrevNameMatch(name, nu) ||
-          this.isAbbrevNameMatch(nu, name)
-        ) {
+        if (this.isAbbrevNameMatch(name, nu) || this.isAbbrevNameMatch(nu, name)) {
           ids.push(u.id);
           break;
         }
@@ -361,20 +325,15 @@ export class UserService {
     return [...new Set(ids)];
   }
 
-  private parseLecturerNames(
-    lecturerName: string,
-  ): Array<{ name: string; isVisiting: boolean }> {
+  private parseLecturerNames(lecturerName: string): Array<{ name: string; isVisiting: boolean }> {
     if (!lecturerName || lecturerName.trim() === '') return [];
     const parts = lecturerName.split(/[;,+]/);
     const result: Array<{ name: string; isVisiting: boolean }> = [];
     for (const part of parts) {
       const trimmed = part.trim();
-      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời')
-        continue;
+      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') continue;
       const isVisiting = trimmed.endsWith('(GVM)');
-      let name = isVisiting
-        ? trimmed.substring(0, trimmed.length - 5).trim()
-        : trimmed;
+      let name = isVisiting ? trimmed.substring(0, trimmed.length - 5).trim() : trimmed;
       name = this.removeNumberPrefix(name);
       name = this.removeAcademicTitles(name);
       name = this.normalizeLecturerName(name);
@@ -418,19 +377,13 @@ export class UserService {
     return normalized;
   }
 
-  private isAbbrevNameMatch(
-    abbreviatedName: string,
-    fullName: string,
-  ): boolean {
+  private isAbbrevNameMatch(abbreviatedName: string, fullName: string): boolean {
     const abbr = abbreviatedName.toLowerCase().trim();
     const full = fullName.toLowerCase().trim();
     if (abbr === full) return true;
     let abbrParts: string[];
     if (abbr.includes('.')) {
-      const normalized = abbr
-        .replace(/\.\s*/g, '.')
-        .replace(/\./g, ' ')
-        .replace(/\s+/g, ' ');
+      const normalized = abbr.replace(/\.\s*/g, '.').replace(/\./g, ' ').replace(/\s+/g, ' ');
       abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
     } else {
       abbrParts = abbr.split(/\s+/);
@@ -505,13 +458,7 @@ export class UserService {
       /** =========================
        *  BATCH CHECK - Thực hiện tất cả các query cùng lúc
        * ========================= */
-      const [
-        facultyDepartment,
-        subject,
-        academicCredential,
-        exemptionPercentage,
-        roles,
-      ] = await Promise.all([
+      const [facultyDepartment, subject, academicCredential, exemptionPercentage, roles] = await Promise.all([
         // 1. Kiểm tra facultyDepartmentId
         facultyDepartmentId
           ? this.facultyDepartmentRepository.findOne({
@@ -567,21 +514,15 @@ export class UserService {
 
         if (facultyDepartment.isFaculty) {
           if (!subjectId) {
-            throw new BadRequestException(
-              'Nhân viên thuộc khoa phải chọn bộ môn',
-            );
+            throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
           }
           if (!subject) {
-            throw new BadRequestException(
-              'Bộ môn không tồn tại hoặc không thuộc khoa được chọn',
-            );
+            throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
           }
           user.subjectId = subject.id;
         } else {
           if (subjectId) {
-            throw new BadRequestException(
-              'Nhân viên thuộc phòng ban không được chọn bộ môn',
-            );
+            throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
           }
           user.subjectId = null;
         }
@@ -625,10 +566,7 @@ export class UserService {
        *  Kiểm tra password (nếu thay đổi)
        * ========================= */
       if (password) {
-        const isSamePassword = this.hashingService.compare(
-          password,
-          user.password,
-        );
+        const isSamePassword = this.hashingService.compare(password, user.password);
         if (!isSamePassword) {
           user.password = this.hashingService.hash(password);
         }
@@ -642,26 +580,16 @@ export class UserService {
       const codeChanged = oldCode !== user.code;
       const fullNameChanged = oldFullName !== user.fullName;
       if (codeChanged || fullNameChanged) {
-        await this.filesService.handleUserInfoChange(
-          updatedUser,
-          oldCode,
-          oldFullName,
-        );
+        await this.filesService.handleUserInfoChange(updatedUser, oldCode, oldFullName);
       }
 
       return updatedUser;
     } catch (error) {
-      if (
-        error instanceof NotFoundException ||
-        error instanceof BadRequestException
-      )
-        throw error;
+      if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
 
       this.logger.error('Lỗi cập nhật nhân viên', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Nhân viên đã tồn tại (username hoặc code đã được sử dụng)',
-        );
+        throw new ConflictException('Nhân viên đã tồn tại (username hoặc code đã được sử dụng)');
       }
       throw new BadRequestException('Không thể cập nhật nhân viên');
     }
@@ -773,10 +701,9 @@ export class UserService {
   async syncAdminUser() {
     try {
       // Tạo exemption percentage mặc định
-      let exemptionPercentage =
-        await this.exemptionPercentageRepository.findOne({
-          where: { percentage: 0, reason: 'Không có miễn giảm' },
-        });
+      let exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+        where: { percentage: 0, reason: 'Không có miễn giảm' },
+      });
 
       if (!exemptionPercentage) {
         exemptionPercentage = this.exemptionPercentageRepository.create({

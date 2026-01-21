@@ -19,11 +19,7 @@ export const corsConfig = (configService: ConfigService): CorsOptions => {
       if (!origin || whitelist.includes(origin)) {
         callback(null, true);
       } else {
-        callback(
-          new BadRequestException(
-            `CORS error: Origin '${origin}' is not allowed.`,
-          ),
-        );
+        callback(new BadRequestException(`CORS error: Origin '${origin}' is not allowed.`));
       }
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],

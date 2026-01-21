@@ -65,22 +65,15 @@ export class StandardWordParserService {
         for (let i = 0; i < Math.min(15, rows.length); i++) {
           const cells = rows[i].querySelectorAll('td, th');
           const texts = Array.from(cells).map((c) => c.textContent?.trim());
-          console.log(
-            `Dòng ${i}: ${cells.length} cột -`,
-            texts.slice(0, 5).join(' | '),
-          );
+          console.log(`Dòng ${i}: ${cells.length} cột -`, texts.slice(0, 5).join(' | '));
         }
         throw new Error('Không tìm thấy header trong bảng');
       }
     }
 
     // Map columns
-    const headerCells = Array.from(
-      rows[headerRowIndex].querySelectorAll('td, th'),
-    );
-    const headerTexts = headerCells.map(
-      (cell) => cell.textContent?.trim() || '',
-    );
+    const headerCells = Array.from(rows[headerRowIndex].querySelectorAll('td, th'));
+    const headerTexts = headerCells.map((cell) => cell.textContent?.trim() || '');
     const columnMap = this.mapColumns(headerTexts);
 
     let currentCourse: StandardUploadDataDto | null = null;
@@ -123,9 +116,7 @@ export class StandardWordParserService {
       }
 
       const className = this.cleanText(rowData[columnMap.className] || '');
-      const lecturerName = this.cleanText(
-        rowData[columnMap.lecturerName] || '',
-      );
+      const lecturerName = this.cleanText(rowData[columnMap.lecturerName] || '');
 
       // Chỉ tạo course mới nếu có className
       if (className && className.length > 3) {
@@ -137,9 +128,7 @@ export class StandardWordParserService {
         const credits = this.parseNumber(rowData[columnMap.credits]);
         const studentCount = this.parseNumber(rowData[columnMap.studentCount]);
         const actualHours = this.parseNumber(rowData[columnMap.actualHours]);
-        const overtimeCoefficient = this.parseNumber(
-          rowData[columnMap.overtimeCoefficient],
-        );
+        const overtimeCoefficient = this.parseNumber(rowData[columnMap.overtimeCoefficient]);
 
         currentCourse = {
           className: this.getPureClassName(className),
@@ -152,8 +141,7 @@ export class StandardWordParserService {
           credits: credits > 0 ? credits : undefined,
           studentCount: studentCount > 0 ? studentCount : undefined,
           actualHours: actualHours > 0 ? actualHours : undefined,
-          overtimeCoefficient:
-            overtimeCoefficient > 0 ? overtimeCoefficient : undefined,
+          overtimeCoefficient: overtimeCoefficient > 0 ? overtimeCoefficient : undefined,
           // crowdClassCoefficient and standardHours will be calculated automatically
         };
       }
@@ -179,11 +167,7 @@ export class StandardWordParserService {
         header.includes('tin chi')
       )
         columnMap.credits = i;
-      else if (
-        header.includes('lớp học phần') ||
-        header.includes('lop hoc phan') ||
-        header.includes('tên lớp')
-      )
+      else if (header.includes('lớp học phần') || header.includes('lop hoc phan') || header.includes('tên lớp'))
         columnMap.className = i;
       else if (
         header.includes('giáo viên') ||
@@ -192,11 +176,7 @@ export class StandardWordParserService {
         header.includes('gv')
       )
         columnMap.lecturerName = i;
-      else if (
-        (header.includes('số') || header.includes('so')) &&
-        header.includes('sv')
-      )
-        columnMap.studentCount = i;
+      else if ((header.includes('số') || header.includes('so')) && header.includes('sv')) columnMap.studentCount = i;
       else if (
         header.includes('số tiết lên') ||
         header.includes('so tiet len') ||
@@ -209,12 +189,7 @@ export class StandardWordParserService {
         (header.includes('ngoài') && header.includes('giờ'))
       )
         columnMap.overtimeCoefficient = i;
-      else if (
-        header.includes('ghi chú') ||
-        header.includes('ghi chu') ||
-        header === 'gc'
-      )
-        columnMap.note = i;
+      else if (header.includes('ghi chú') || header.includes('ghi chu') || header === 'gc') columnMap.note = i;
     }
 
     return columnMap;

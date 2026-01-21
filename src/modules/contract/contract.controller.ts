@@ -17,10 +17,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { sanitizeFilename } from 'src/shared/utils/utils';
@@ -55,11 +52,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.getExpectedContractRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    return this.contractService.getExpectedContractRefactored(queryDto, permission, isAdmin);
   }
 
   @Post('office-batch-approve')
@@ -75,11 +68,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.getContractToApproveRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    return this.contractService.getContractToApproveRefactored(queryDto, permission, isAdmin);
   }
 
   @Get('preview-contract-numbers')
@@ -89,11 +78,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.previewContractNumbers(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    return this.contractService.previewContractNumbers(queryDto, permission, isAdmin);
   }
 
   @Post('create-contract-numbers')
@@ -103,11 +88,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.createContractNumbers(
-      createDto,
-      permission,
-      isAdmin,
-    );
+    return this.contractService.createContractNumbers(createDto, permission, isAdmin);
   }
 
   @Get('contract-form')
@@ -135,9 +116,7 @@ export class ContractController {
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (req, file, callback) => {
-        file.originalname = Buffer.from(file.originalname, 'latin1')
-          .toString('utf8')
-          .normalize('NFC');
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
         callback(null, true);
       },
     }),
@@ -145,10 +124,7 @@ export class ContractController {
   uploadContractForm(
     @UploadedFile(
       new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }),
-          new WordFileValidator(),
-        ],
+        validators: [new MaxFileSizeValidator({ maxSize: 10 * 1024 * 1024 }), new WordFileValidator()],
       }),
     )
     file: Express.Multer.File,
@@ -158,10 +134,7 @@ export class ContractController {
       throw new BadRequestException('Không có file nào được upload');
     }
 
-    return this.contractFormService.uploadContractForm(
-      uploadContractFormDto.educationSystemId,
-      file,
-    );
+    return this.contractFormService.uploadContractForm(uploadContractFormDto.educationSystemId, file);
   }
 
   @Public()
@@ -192,8 +165,7 @@ export class ContractController {
         // Báo cho OnlyOffice biết đã có lỗi xảy ra
         return {
           error: 1,
-          message:
-            'Lỗi khi lưu file vui lòng tải file xuống rồi upload lên để cập nhật',
+          message: 'Lỗi khi lưu file vui lòng tải file xuống rồi upload lên để cập nhật',
         };
       }
     }
@@ -211,17 +183,8 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const {
-      archive,
-      yearCode,
-      semester,
-      facultyDepartment,
-      educationalSystem,
-    } = await this.contractFormService.generateContractsZipRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    const { archive, yearCode, semester, facultyDepartment, educationalSystem } =
+      await this.contractFormService.generateContractsZipRefactored(queryDto, permission, isAdmin);
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng');
@@ -249,12 +212,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const response =
-      await this.contractFormService.generateAndUploadContractForLecturer(
-        queryDto,
-        permission,
-        isAdmin,
-      );
+    const response = await this.contractFormService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
     return response;
   }
 }

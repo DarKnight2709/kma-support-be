@@ -109,10 +109,7 @@ export class ClassroomService {
       });
     }
 
-    if (
-      updateClassroomDto.buildingId &&
-      updateClassroomDto.buildingId !== classroom.buildingId
-    ) {
+    if (updateClassroomDto.buildingId && updateClassroomDto.buildingId !== classroom.buildingId) {
       const building = await this.buildingRepository.findOne({
         where: { id: updateClassroomDto.buildingId },
       });
@@ -128,20 +125,13 @@ export class ClassroomService {
     try {
       Object.assign(classroom, updateClassroomDto);
 
-      const updatedClassroom = merge(classroom, updateClassroomDto, [
-        'name',
-        'buildingId',
-        'type',
-        'description',
-      ]);
+      const updatedClassroom = merge(classroom, updateClassroomDto, ['name', 'buildingId', 'type', 'description']);
 
       return await this.classroomRepository.save(updatedClassroom);
     } catch (error) {
       this.logger.error('Lỗi cập nhật phòng học', error);
       if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Tên phòng học đã tồn tại trong tòa nhà này',
-        );
+        throw new ConflictException('Tên phòng học đã tồn tại trong tòa nhà này');
       }
       throw new BadRequestException('Không thể cập nhật phòng học');
     }
@@ -254,26 +244,23 @@ export class ClassroomService {
       });
 
       // Tạo response cho từng phòng học
-      const classroomAvailability: ClassroomAvailabilityResponseDto[] =
-        classrooms.map((classroom) => {
-          const occupancyInfo = occupiedClassroomMap.get(classroom.id);
-          const isOccupied = occupancyInfo && occupancyInfo.length > 0;
+      const classroomAvailability: ClassroomAvailabilityResponseDto[] = classrooms.map((classroom) => {
+        const occupancyInfo = occupiedClassroomMap.get(classroom.id);
+        const isOccupied = occupancyInfo && occupancyInfo.length > 0;
 
-          return {
-            id: classroom.id,
-            name: classroom.name,
-            type: classroom.type,
-            description: classroom.description,
-            isOccupied: !!isOccupied,
-            occupancyDetails: isOccupied ? occupancyInfo : undefined,
-          };
-        });
+        return {
+          id: classroom.id,
+          name: classroom.name,
+          type: classroom.type,
+          description: classroom.description,
+          isOccupied: !!isOccupied,
+          occupancyDetails: isOccupied ? occupancyInfo : undefined,
+        };
+      });
 
       // Tính toán thống kê
       const total = classrooms.length;
-      const occupied = classroomAvailability.filter(
-        (cr) => cr.isOccupied,
-      ).length;
+      const occupied = classroomAvailability.filter((cr) => cr.isOccupied).length;
       const available = total - occupied;
 
       return {
@@ -293,9 +280,7 @@ export class ClassroomService {
       };
     } catch (error) {
       this.logger.error('Lỗi lấy thông tin tình trạng phòng học', error);
-      throw new BadRequestException(
-        'Không thể lấy thông tin tình trạng phòng học',
-      );
+      throw new BadRequestException('Không thể lấy thông tin tình trạng phòng học');
     }
   }
 }

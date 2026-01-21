@@ -17,20 +17,11 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiOperation,
-  ApiParam,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { Readable } from 'node:stream';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { sanitizeFilename } from 'src/shared/utils/utils';
@@ -83,11 +74,7 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.findAllWithPermission(
-      query,
-      permission,
-      isAdmin,
-    );
+    return await this.projectService.findAllWithPermission(query, permission, isAdmin);
   }
 
   // ============ EXPORT ENDPOINTS ============
@@ -106,19 +93,17 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const { buffer, filename } =
-      await this.exportProjectAppendixService.exportProjectContract(
-        dto,
-        permission,
-        isAdmin,
-      );
+    const { buffer, filename } = await this.exportProjectAppendixService.exportProjectContract(
+      dto,
+      permission,
+      isAdmin,
+    );
 
     const stream = Readable.from(buffer);
 
     // Set response headers
     res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'Content-Length': buffer.length,
     });
@@ -130,8 +115,7 @@ export class ProjectController {
   @Get('supporting-appendix-export')
   @ApiOperation({
     summary: 'Xuất Supporting Appendix - Phụ lục minh chứng đồ án',
-    description:
-      'Xuất phụ lục minh chứng (file hồ sơ) của giảng viên mời hướng dẫn đồ án.',
+    description: 'Xuất phụ lục minh chứng (file hồ sơ) của giảng viên mời hướng dẫn đồ án.',
   })
   async exportSupportingAppendix(
     @Query() queryDto: QuerySupportingAppendixExportProjectDto,
@@ -140,18 +124,14 @@ export class ProjectController {
     @IsAdmin() isAdmin: boolean,
   ) {
     try {
-      const { archive, filename, metadata } =
-        await this.supportingAppendixExportService.exportSupportingAppendix(
-          queryDto,
-          permission,
-          isAdmin,
-        );
+      const { archive, filename, metadata } = await this.supportingAppendixExportService.exportSupportingAppendix(
+        queryDto,
+        permission,
+        isAdmin,
+      );
 
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${encodeURIComponent(filename)}"`,
-      );
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
       res.setHeader('X-Total-Files', metadata.totalFiles.toString());
       res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
       res.setHeader('X-File-Size', metadata.size.toString());
@@ -174,17 +154,8 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const {
-      archive,
-      yearCode,
-      projectBatch,
-      facultyDepartment,
-      educationalSystem,
-    } = await this.projectContractFormService.generateContractsZipRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
+    const { archive, yearCode, projectBatch, facultyDepartment, educationalSystem } =
+      await this.projectContractFormService.generateContractsZipRefactored(queryDto, permission, isAdmin);
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
@@ -212,12 +183,11 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const res =
-      await this.projectContractFormService.generateAndUploadContractForLecturerRefactored(
-        queryDto,
-        permission,
-        isAdmin,
-      );
+    const res = await this.projectContractFormService.generateAndUploadContractForLecturerRefactored(
+      queryDto,
+      permission,
+      isAdmin,
+    );
     return res;
   }
 
@@ -237,17 +207,13 @@ export class ProjectController {
 
   @Get('preview-contract-numbers')
   @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý cho đồ án' })
-  previewProjectContractNumbers(
-    @Query() queryDto: PreviewProjectContractNumberDto,
-  ) {
+  previewProjectContractNumbers(@Query() queryDto: PreviewProjectContractNumberDto) {
     return this.projectService.previewProjectContractNumbers(queryDto);
   }
 
   @Post('create-contract-numbers')
   @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý cho đồ án' })
-  createProjectContractNumbers(
-    @Body() createDto: CreateProjectContractNumberDto,
-  ) {
+  createProjectContractNumbers(@Body() createDto: CreateProjectContractNumberDto) {
     return this.projectService.createProjectContractNumbers(createDto);
   }
 
@@ -325,9 +291,7 @@ export class ProjectController {
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (req, file, callback) => {
-        file.originalname = Buffer.from(file.originalname, 'latin1')
-          .toString('utf8')
-          .normalize('NFC');
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
         callback(null, true);
       },
     }),
@@ -395,10 +359,7 @@ export class ProjectController {
   })
   @ApiParam({ name: 'id', description: 'ID đồ án' })
   @HttpCode(HttpStatus.OK)
-  async update(
-    @Param('id') id: string,
-    @Body() updateProjectDto: UpdateProjectDto,
-  ): Promise<ProjectEntity> {
+  async update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto): Promise<ProjectEntity> {
     return await this.projectService.update(id, updateProjectDto);
   }
 
@@ -406,10 +367,7 @@ export class ProjectController {
   @ApiOperation({ summary: 'Cập nhật ghi chú cho đồ án' })
   @ApiParam({ name: 'id', description: 'ID đồ án' })
   @HttpCode(HttpStatus.OK)
-  async updateNotes(
-    @Param('id') id: string,
-    @Body() updateNotesDto: UpdateProjectNotesDto,
-  ): Promise<ProjectEntity> {
+  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateProjectNotesDto): Promise<ProjectEntity> {
     return await this.projectService.updateNotes(id, updateNotesDto);
   }
 
@@ -427,11 +385,7 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.batchFacultyApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.projectService.batchFacultyApprove(dto, permission, isAdmin);
   }
 
   @Post('published/batch-training-approve')
@@ -445,11 +399,7 @@ export class ProjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.batchTrainingApprove(
-      dto,
-      permission,
-      isAdmin,
-    );
+    return await this.projectService.batchTrainingApprove(dto, permission, isAdmin);
   }
 
   // ============ STATISTICS ENDPOINTS ============
@@ -462,9 +412,7 @@ export class ProjectController {
       'Tính số tiết quy chuẩn: Cao học = 35 tiết, Đại học = 25 tiết. ' +
       'Nếu có 2 giảng viên hướng dẫn: GVHD 1 nhận 60%, GVHD 2 nhận 40%.',
   })
-  getProjectStatsByInstructor(
-    @Query() queryDto: QueryProjectStatsWithPaginationDto,
-  ) {
+  getProjectStatsByInstructor(@Query() queryDto: QueryProjectStatsWithPaginationDto) {
     return this.projectService.getProjectStatsByInstructor(queryDto);
   }
 

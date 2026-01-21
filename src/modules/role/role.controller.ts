@@ -1,29 +1,9 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
-import {
-  CurrentUser,
-  CurrentUserType,
-} from 'src/shared/decorators/current-user.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import {
-  CreateRoleDto,
-  GetRolesQueryDto,
-  RoleParamDto,
-  UpdateRoleDto,
-} from './role.dto';
+import { CreateRoleDto, GetRolesQueryDto, RoleParamDto, UpdateRoleDto } from './role.dto';
 import { RoleService } from './role.service';
 
 @ApiTags('Vai trò')
@@ -39,12 +19,7 @@ export class RoleController {
     @IsAdmin() isAdmin: boolean,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return await this.roleService.create(
-      createRoleDto,
-      permission,
-      isAdmin,
-      user,
-    );
+    return await this.roleService.create(createRoleDto, permission, isAdmin, user);
   }
 
   @Get()
@@ -77,13 +52,7 @@ export class RoleController {
     @IsAdmin() isAdmin: boolean,
     @CurrentUser() user: CurrentUserType,
   ) {
-    return await this.roleService.update(
-      params.id,
-      updateRoleDto,
-      permission,
-      isAdmin,
-      user,
-    );
+    return await this.roleService.update(params.id, updateRoleDto, permission, isAdmin, user);
   }
 
   @Delete(':id')

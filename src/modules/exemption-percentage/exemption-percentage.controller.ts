@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -23,9 +12,7 @@ import { ExemptionPercentageService } from './exemption-percentage.service';
 @ApiTags('Phần trăm miễn giảm')
 @Controller('exemption-percentages')
 export class ExemptionPercentageController {
-  constructor(
-    private readonly exemptionPercentageService: ExemptionPercentageService,
-  ) {}
+  constructor(private readonly exemptionPercentageService: ExemptionPercentageService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo phần trăm miễn giảm mới' })
@@ -47,10 +34,7 @@ export class ExemptionPercentageController {
     @Param() params: ExemptionPercentageParamDto,
     @Body() updateExemptionPercentageDto: UpdateExemptionPercentageDto,
   ) {
-    return this.exemptionPercentageService.update(
-      params.id,
-      updateExemptionPercentageDto,
-    );
+    return this.exemptionPercentageService.update(params.id, updateExemptionPercentageDto);
   }
 
   @Delete(':id/hard')

@@ -1,9 +1,5 @@
 // class-size-config.validator.ts
-import {
-  ValidationArguments,
-  ValidatorConstraint,
-  ValidatorConstraintInterface,
-} from 'class-validator';
+import { ValidationArguments, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 import { CrowdedClassCoefficient } from '../dto/crowded-class-coefficient.dto';
 
 @ValidatorConstraint({ name: 'CrowdedClassCoefficientValidator', async: false })
@@ -15,8 +11,7 @@ export class CrowdedClassCoefficientValidator implements ValidatorConstraintInte
     for (const r of value) {
       if (r.max !== undefined && r.max < r.min) return false;
       if (!Number.isInteger(r.min) || r.min < 0) return false;
-      if (r.max !== undefined && (!Number.isInteger(r.max) || r.max < 0))
-        return false;
+      if (r.max !== undefined && (!Number.isInteger(r.max) || r.max < 0)) return false;
       if (typeof r.coefficient !== 'number' || r.coefficient <= 0) return false;
     }
 

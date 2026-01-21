@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -23,9 +12,7 @@ import { AcademicCredentialService } from './academic-credential.service';
 @ApiTags('Học hàm/học vị')
 @Controller('academic-credentials')
 export class AcademicCredentialController {
-  constructor(
-    private readonly academicCredentialService: AcademicCredentialService,
-  ) {}
+  constructor(private readonly academicCredentialService: AcademicCredentialService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo học hàm/học vị mới' })
@@ -47,10 +34,7 @@ export class AcademicCredentialController {
     @Param() params: AcademicCredentialParamDto,
     @Body() updateAcademicCredentialDto: UpdateAcademicCredentialDto,
   ) {
-    return this.academicCredentialService.update(
-      params.id,
-      updateAcademicCredentialDto,
-    );
+    return this.academicCredentialService.update(params.id, updateAcademicCredentialDto);
   }
 
   @Delete(':id/hard')

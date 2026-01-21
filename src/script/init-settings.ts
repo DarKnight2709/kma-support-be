@@ -1,9 +1,6 @@
 import { SETTINGS_DEFAULT_VALUES } from 'src/modules/settings/constants/settings.constants';
 import { DataSource } from 'typeorm';
-import {
-  SETTINGS_KEYS,
-  SettingsEntity,
-} from '../database/entities/settings.entity';
+import { SETTINGS_KEYS, SettingsEntity } from '../database/entities/settings.entity';
 
 /**
  * Script để khởi tạo các cấu hình hệ thống mặc định
@@ -41,9 +38,7 @@ async function initializeSettings() {
           value,
         });
         await settingsRepository.save(setting);
-        console.log(
-          `✅ Tạo cấu hình: ${settingsKey} = ${JSON.stringify(value)}`,
-        );
+        console.log(`✅ Tạo cấu hình: ${settingsKey} = ${JSON.stringify(value)}`);
       } else {
         console.log(`⏭️  Cấu hình đã tồn tại: ${settingsKey}`);
       }

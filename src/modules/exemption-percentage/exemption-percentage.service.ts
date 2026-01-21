@@ -26,12 +26,9 @@ export class ExemptionPercentageService {
 
   async create(createExemptionPercentageDto: CreateExemptionPercentageDto) {
     try {
-      const exemptionPercentage = this.exemptionPercentageRepository.create(
-        createExemptionPercentageDto,
-      );
+      const exemptionPercentage = this.exemptionPercentageRepository.create(createExemptionPercentageDto);
 
-      const newExemptionPercentage =
-        await this.exemptionPercentageRepository.save(exemptionPercentage);
+      const newExemptionPercentage = await this.exemptionPercentageRepository.save(exemptionPercentage);
 
       return newExemptionPercentage;
     } catch (error) {
@@ -51,13 +48,7 @@ export class ExemptionPercentageService {
 
   async findAll(queryDto: QueryExemptionPercentageDto) {
     try {
-      const {
-        page = 1,
-        limit = 24,
-        search,
-        percentage,
-        includeDeleted = false,
-      } = queryDto;
+      const { page = 1, limit = 24, search, percentage, includeDeleted = false } = queryDto;
       const skip = (page - 1) * limit;
 
       const whereCondition: any = {
@@ -74,16 +65,15 @@ export class ExemptionPercentageService {
         }
       });
 
-      const [data, total] =
-        await this.exemptionPercentageRepository.findAndCount({
-          where: whereCondition,
-          skip,
-          take: limit,
-          order: {
-            createdAt: 'DESC',
-          },
-          withDeleted: includeDeleted,
-        });
+      const [data, total] = await this.exemptionPercentageRepository.findAndCount({
+        where: whereCondition,
+        skip,
+        take: limit,
+        order: {
+          createdAt: 'DESC',
+        },
+        withDeleted: includeDeleted,
+      });
 
       return {
         data,
@@ -105,13 +95,12 @@ export class ExemptionPercentageService {
 
   private async findOne(id: string, includeDeleted = false) {
     try {
-      const exemptionPercentage =
-        await this.exemptionPercentageRepository.findOne({
-          where: {
-            id,
-          },
-          withDeleted: includeDeleted,
-        });
+      const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+        where: {
+          id,
+        },
+        withDeleted: includeDeleted,
+      });
 
       if (!exemptionPercentage) {
         throw new NotFoundException({
@@ -133,17 +122,13 @@ export class ExemptionPercentageService {
     }
   }
 
-  async update(
-    id: string,
-    updateExemptionPercentageDto: UpdateExemptionPercentageDto,
-  ) {
+  async update(id: string, updateExemptionPercentageDto: UpdateExemptionPercentageDto) {
     try {
       const exemptionPercentage = await this.findOne(id);
 
       Object.assign(exemptionPercentage, updateExemptionPercentageDto);
 
-      const updatedExemptionPercentage =
-        await this.exemptionPercentageRepository.save(exemptionPercentage);
+      const updatedExemptionPercentage = await this.exemptionPercentageRepository.save(exemptionPercentage);
 
       return updatedExemptionPercentage;
     } catch (error) {

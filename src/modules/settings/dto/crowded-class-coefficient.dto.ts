@@ -1,12 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsNumber,
-  IsOptional,
-  Min,
-  Validate,
-  ValidateNested,
-} from 'class-validator';
+import { IsInt, IsNumber, IsOptional, Min, Validate, ValidateNested } from 'class-validator';
 import { CrowdedClassCoefficientValidator } from '../validator/crowded-class-coefficient.validator';
 
 export class CrowdedClassCoefficient {

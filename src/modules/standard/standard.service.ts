@@ -83,27 +83,16 @@ export class StandardService {
 
     const [data, total] = await this.standardRepository.findAndCount({
       where: {
-        className: filters.className
-          ? ILike(`%${filters.className}%`)
-          : undefined,
-        lecturerName: filters.lecturerName
-          ? ILike(`%${filters.lecturerName}%`)
-          : undefined,
+        className: filters.className ? ILike(`%${filters.className}%`) : undefined,
+        lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
         courseId: filters.courseId || undefined,
         academicYearId: filters.academicYearId || undefined,
         semester: filters.semester || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
         educationalSystemId: filters.educationalSystemId || undefined,
-        isOfficialStandard:
-          filters.isOfficialStandard !== undefined
-            ? filters.isOfficialStandard
-            : undefined,
-        startDate: filters.startDate
-          ? MoreThanOrEqual(new Date(filters.startDate))
-          : undefined,
-        endDate: filters.endDate
-          ? LessThanOrEqual(new Date(filters.endDate))
-          : undefined,
+        isOfficialStandard: filters.isOfficialStandard !== undefined ? filters.isOfficialStandard : undefined,
+        startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
+        endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
       },
       relations: {
         course: {
@@ -217,35 +206,21 @@ export class StandardService {
     const { page = 1, limit = 20, ...filters } = query;
     const skip = (page - 1) * limit;
 
-    if (
-      filters.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(filters.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const whereConditions: FindOptionsWhere<StandardEntity> = {
-      className: filters.className
-        ? ILike(`%${filters.className}%`)
-        : undefined,
-      lecturerName: filters.lecturerName
-        ? ILike(`%${filters.lecturerName}%`)
-        : undefined,
+      className: filters.className ? ILike(`%${filters.className}%`) : undefined,
+      lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
       courseId: filters.courseId || undefined,
       academicYearId: filters.academicYearId || undefined,
       semester: filters.semester || undefined,
       facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
       educationalSystemId: filters.educationalSystemId || undefined,
       isOfficialStandard: true,
-      startDate: filters.startDate
-        ? MoreThanOrEqual(new Date(filters.startDate))
-        : undefined,
-      endDate: filters.endDate
-        ? LessThanOrEqual(new Date(filters.endDate))
-        : undefined,
+      startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
+      endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
     };
 
     if (filters.facultyDepartmentId) {
@@ -405,10 +380,7 @@ export class StandardService {
     return standard;
   }
 
-  async update(
-    id: string,
-    updateStandardDto: UpdateStandardDto,
-  ): Promise<StandardEntity> {
+  async update(id: string, updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
       where: { id, isOfficialStandard: false },
     });
@@ -418,9 +390,7 @@ export class StandardService {
     }
 
     if (standard.officeApproved) {
-      throw new BadRequestException(
-        'Không thể cập nhật quy chuẩn đã được duyệt',
-      );
+      throw new BadRequestException('Không thể cập nhật quy chuẩn đã được duyệt');
     }
 
     const {
@@ -443,8 +413,7 @@ export class StandardService {
     ) {
       const duplicateCheckClassName = className || standard.className;
       const duplicateCheckSemester = semester || standard.semester;
-      const duplicateCheckAcademicYearId =
-        academicYearId || standard.academicYearId;
+      const duplicateCheckAcademicYearId = academicYearId || standard.academicYearId;
 
       const existingStandard = await this.standardRepository.findOne({
         where: {
@@ -466,13 +435,11 @@ export class StandardService {
     if (studentCount !== undefined && studentCount !== standard.studentCount) {
       standard.studentCount = studentCount;
       // Update HSLĐ based on student count
-      const crowdClassCoefficientConvention =
-        await this.settingsHelperService.getCrowdedClassCoefficient();
-      standard.crowdClassCoefficient =
-        calculateCrowdClassCoefficientWithConvention(
-          studentCount,
-          crowdClassCoefficientConvention,
-        );
+      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+      standard.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+        studentCount,
+        crowdClassCoefficientConvention,
+      );
     }
 
     // Batch check for academic year and course if needed
@@ -480,59 +447,43 @@ export class StandardService {
 
     if (academicYearId && academicYearId !== standard.academicYearId) {
       entitiesToCheck.push(
-        this.academicYearRepository
-          .findOne({ where: { id: academicYearId } })
-          .then((year) => {
-            if (!year) throw new NotFoundException('Năm học không tồn tại');
-            standard.academicYearId = year.id;
-            standard.academicYear = year;
-          }),
+        this.academicYearRepository.findOne({ where: { id: academicYearId } }).then((year) => {
+          if (!year) throw new NotFoundException('Năm học không tồn tại');
+          standard.academicYearId = year.id;
+          standard.academicYear = year;
+        }),
       );
     }
 
     if (courseId && courseId !== standard.courseId) {
       entitiesToCheck.push(
-        this.courseRepository
-          .findOne({ where: { id: courseId } })
-          .then((course) => {
-            if (!course) throw new NotFoundException('Học phần không tồn tại');
-            standard.courseId = course.id;
-            standard.course = course;
-          }),
+        this.courseRepository.findOne({ where: { id: courseId } }).then((course) => {
+          if (!course) throw new NotFoundException('Học phần không tồn tại');
+          standard.courseId = course.id;
+          standard.course = course;
+        }),
       );
     }
 
-    if (
-      facultyDepartmentId &&
-      facultyDepartmentId !== standard.facultyDepartmentId
-    ) {
+    if (facultyDepartmentId && facultyDepartmentId !== standard.facultyDepartmentId) {
       entitiesToCheck.push(
-        this.facultyDepartmentRepository
-          .findOne({ where: { id: facultyDepartmentId } })
-          .then((facultyDepartment) => {
-            if (!facultyDepartment)
-              throw new NotFoundException('Khoa/phòng ban không tồn tại');
-            standard.facultyDepartmentId = facultyDepartment.id;
-            standard.facultyDepartment = facultyDepartment;
-          }),
+        this.facultyDepartmentRepository.findOne({ where: { id: facultyDepartmentId } }).then((facultyDepartment) => {
+          if (!facultyDepartment) throw new NotFoundException('Khoa/phòng ban không tồn tại');
+          standard.facultyDepartmentId = facultyDepartment.id;
+          standard.facultyDepartment = facultyDepartment;
+        }),
       );
     }
 
     let educationalSystemChanged = false;
-    if (
-      educationalSystemId &&
-      educationalSystemId !== standard.educationalSystemId
-    ) {
+    if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
       educationalSystemChanged = true;
       entitiesToCheck.push(
-        this.educationalSystemRepository
-          .findOne({ where: { id: educationalSystemId } })
-          .then((educationalSystem) => {
-            if (!educationalSystem)
-              throw new NotFoundException('Hệ đào tạo không tồn tại');
-            standard.educationalSystemId = educationalSystem.id;
-            standard.educationalSystem = educationalSystem;
-          }),
+        this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } }).then((educationalSystem) => {
+          if (!educationalSystem) throw new NotFoundException('Hệ đào tạo không tồn tại');
+          standard.educationalSystemId = educationalSystem.id;
+          standard.educationalSystem = educationalSystem;
+        }),
       );
     }
 
@@ -547,10 +498,9 @@ export class StandardService {
 
     // Load educationalSystem if not already loaded and educationalSystemId exists
     if (!standard.educationalSystem && standard.educationalSystemId) {
-      standard.educationalSystem =
-        await this.educationalSystemRepository.findOne({
-          where: { id: standard.educationalSystemId },
-        });
+      standard.educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: standard.educationalSystemId },
+      });
     }
 
     // Note: Khi cập nhật hệ đào tạo, KHÔNG tự động tính lại overtimeCoefficient
@@ -566,8 +516,7 @@ export class StandardService {
       standard.overtimeCoefficient !== undefined &&
       standard.overtimeCoefficient !== null
     ) {
-      const educationalSystemCoefficient =
-        standard.educationalSystem?.coefficient ?? 1.0;
+      const educationalSystemCoefficient = standard.educationalSystem?.coefficient ?? 1.0;
       standard.standardHours =
         standard.actualHours *
         standard.crowdClassCoefficient *
@@ -583,10 +532,7 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
-  async updateNotes(
-    id: string,
-    updateNotesDto: { notes?: string },
-  ): Promise<StandardEntity> {
+  async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
       where: { id },
     });
@@ -596,8 +542,7 @@ export class StandardService {
     }
 
     // Cập nhật ghi chú
-    standard.notes =
-      updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
+    standard.notes = updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
 
     return await this.standardRepository.save(standard);
   }
@@ -614,21 +559,11 @@ export class StandardService {
     updatedCount: number;
     message: string;
   }> {
-    const {
-      facultyDepartmentId,
-      educationalSystemId,
-      courseId,
-      academicYearId,
-      semester,
-      startDate,
-      endDate,
-    } = dto;
+    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semester, startDate, endDate } = dto;
 
     // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
     if (!startDate && !endDate) {
-      throw new BadRequestException(
-        'Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate',
-      );
+      throw new BadRequestException('Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate');
     }
 
     // Build filter conditions
@@ -664,8 +599,7 @@ export class StandardService {
     if (standards.length === 0) {
       return {
         updatedCount: 0,
-        message:
-          'Không tìm thấy quy chuẩn dự kiến nào phù hợp với điều kiện lọc',
+        message: 'Không tìm thấy quy chuẩn dự kiến nào phù hợp với điều kiện lọc',
       };
     }
 
@@ -706,10 +640,7 @@ export class StandardService {
    * Giảng viên chỉ có thể là người có trong lecturerName (TKB)
    * Số lượng giảng viên: Cao học/NCS = 2, còn lại = 1
    */
-  async updateOfficialStandard(
-    id: string,
-    updateDto: UpdateOfficialStandardDto,
-  ): Promise<StandardEntity> {
+  async updateOfficialStandard(id: string, updateDto: UpdateOfficialStandardDto): Promise<StandardEntity> {
     // Tìm quy chuẩn
     const standard = await this.standardRepository.findOne({
       where: { id },
@@ -726,16 +657,12 @@ export class StandardService {
     }
 
     if (standard.officeApproved) {
-      throw new BadRequestException(
-        'Không thể cập nhật quy chuẩn đã được duyệt',
-      );
+      throw new BadRequestException('Không thể cập nhật quy chuẩn đã được duyệt');
     }
 
     // Kiểm tra xem có phải quy chuẩn chính thức không
     if (!standard.isOfficialStandard) {
-      throw new ConflictException(
-        'Chỉ có thể cập nhật quy chuẩn đã được ban hành chính thức',
-      );
+      throw new ConflictException('Chỉ có thể cập nhật quy chuẩn đã được ban hành chính thức');
     }
 
     // Parse danh sách giảng viên được phép từ TKB
@@ -757,8 +684,7 @@ export class StandardService {
     }
 
     // Kiểm tra số lượng giảng viên theo hệ đào tạo
-    const allowTwoLecturers =
-      educationalSystem && educationalSystem.countLecturer === 2;
+    const allowTwoLecturers = educationalSystem && educationalSystem.countLecturer === 2;
 
     // Đếm số giảng viên đang cập nhật
     let lecturerCount = 0;
@@ -781,11 +707,7 @@ export class StandardService {
       );
     }
 
-    if (
-      !allowTwoLecturers &&
-      updateDto.secondLecturerId !== undefined &&
-      updateDto.secondLecturerId !== null
-    ) {
+    if (!allowTwoLecturers && updateDto.secondLecturerId !== undefined && updateDto.secondLecturerId !== null) {
       throw new ConflictException(
         `Hệ đào tạo "${educationalSystem?.nameClass || 'Đại học'}" không cho phép có giảng viên phụ`,
       );
@@ -810,51 +732,39 @@ export class StandardService {
         if (isVisiting) {
           // Là giảng viên mời
           validationPromises.push(
-            this.visitingLecturerRepository
-              .findOne({ where: { id: updateDto.firstLecturerId } })
-              .then((lecturer) => {
-                if (!lecturer) {
-                  throw new NotFoundException(
-                    'Giảng viên mời chính không tồn tại',
-                  );
-                }
-                // Kiểm tra giảng viên có trong danh sách TKB không
-                if (
-                  !isLecturerAllowed(lecturer.fullName, allowedLecturers, true)
-                ) {
-                  throw new ConflictException(
-                    `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
-                  );
-                }
-                standard.firstVisitingLecturerId = lecturer.id;
-                standard.firstVisitingLecturer = lecturer;
-                standard.firstLecturerId = null;
-                standard.isFirstVisitingLecturer = true;
-              }),
+            this.visitingLecturerRepository.findOne({ where: { id: updateDto.firstLecturerId } }).then((lecturer) => {
+              if (!lecturer) {
+                throw new NotFoundException('Giảng viên mời chính không tồn tại');
+              }
+              // Kiểm tra giảng viên có trong danh sách TKB không
+              if (!isLecturerAllowed(lecturer.fullName, allowedLecturers, true)) {
+                throw new ConflictException(
+                  `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                );
+              }
+              standard.firstVisitingLecturerId = lecturer.id;
+              standard.firstVisitingLecturer = lecturer;
+              standard.firstLecturerId = null;
+              standard.isFirstVisitingLecturer = true;
+            }),
           );
         } else {
           // Là giảng viên cơ hữu
           validationPromises.push(
-            this.userRepository
-              .findOne({ where: { id: updateDto.firstLecturerId } })
-              .then((user) => {
-                if (!user) {
-                  throw new NotFoundException(
-                    'Giảng viên cơ hữu chính không tồn tại',
-                  );
-                }
-                // Kiểm tra giảng viên có trong danh sách TKB không
-                if (
-                  !isLecturerAllowed(user.fullName, allowedLecturers, false)
-                ) {
-                  throw new ConflictException(
-                    `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
-                  );
-                }
-                standard.firstLecturerId = user.id;
-                standard.firstVisitingLecturerId = null;
-                standard.isFirstVisitingLecturer = false;
-              }),
+            this.userRepository.findOne({ where: { id: updateDto.firstLecturerId } }).then((user) => {
+              if (!user) {
+                throw new NotFoundException('Giảng viên cơ hữu chính không tồn tại');
+              }
+              // Kiểm tra giảng viên có trong danh sách TKB không
+              if (!isLecturerAllowed(user.fullName, allowedLecturers, false)) {
+                throw new ConflictException(
+                  `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                );
+              }
+              standard.firstLecturerId = user.id;
+              standard.firstVisitingLecturerId = null;
+              standard.isFirstVisitingLecturer = false;
+            }),
           );
         }
       }
@@ -882,52 +792,40 @@ export class StandardService {
         if (isVisiting) {
           // Là giảng viên mời
           validationPromises.push(
-            this.visitingLecturerRepository
-              .findOne({ where: { id: updateDto.secondLecturerId } })
-              .then((lecturer) => {
-                if (!lecturer) {
-                  throw new NotFoundException(
-                    'Giảng viên mời phụ không tồn tại',
-                  );
-                }
-                // Kiểm tra giảng viên có trong danh sách TKB không
-                if (
-                  !isLecturerAllowed(lecturer.fullName, allowedLecturers, true)
-                ) {
-                  throw new ConflictException(
-                    `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
-                  );
-                }
-                standard.secondVisitingLecturerId = lecturer.id;
-                standard.secondVisitingLecturer = lecturer;
-                standard.secondLecturerId = null;
-                standard.isSecondVisitingLecturer = true;
-              }),
+            this.visitingLecturerRepository.findOne({ where: { id: updateDto.secondLecturerId } }).then((lecturer) => {
+              if (!lecturer) {
+                throw new NotFoundException('Giảng viên mời phụ không tồn tại');
+              }
+              // Kiểm tra giảng viên có trong danh sách TKB không
+              if (!isLecturerAllowed(lecturer.fullName, allowedLecturers, true)) {
+                throw new ConflictException(
+                  `Giảng viên "${lecturer.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                );
+              }
+              standard.secondVisitingLecturerId = lecturer.id;
+              standard.secondVisitingLecturer = lecturer;
+              standard.secondLecturerId = null;
+              standard.isSecondVisitingLecturer = true;
+            }),
           );
         } else {
           // Là giảng viên cơ hữu
           validationPromises.push(
-            this.userRepository
-              .findOne({ where: { id: updateDto.secondLecturerId } })
-              .then((user) => {
-                if (!user) {
-                  throw new NotFoundException(
-                    'Giảng viên cơ hữu phụ không tồn tại',
-                  );
-                }
-                // Kiểm tra giảng viên có trong danh sách TKB không
-                if (
-                  !isLecturerAllowed(user.fullName, allowedLecturers, false)
-                ) {
-                  throw new ConflictException(
-                    `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
-                  );
-                }
-                standard.secondLecturerId = user.id;
-                standard.secondLecturer = user;
-                standard.secondVisitingLecturerId = null;
-                standard.isSecondVisitingLecturer = false;
-              }),
+            this.userRepository.findOne({ where: { id: updateDto.secondLecturerId } }).then((user) => {
+              if (!user) {
+                throw new NotFoundException('Giảng viên cơ hữu phụ không tồn tại');
+              }
+              // Kiểm tra giảng viên có trong danh sách TKB không
+              if (!isLecturerAllowed(user.fullName, allowedLecturers, false)) {
+                throw new ConflictException(
+                  `Giảng viên "${user.fullName}" không có trong danh sách giảng viên theo thời khóa biểu`,
+                );
+              }
+              standard.secondLecturerId = user.id;
+              standard.secondLecturer = user;
+              standard.secondVisitingLecturerId = null;
+              standard.isSecondVisitingLecturer = false;
+            }),
           );
         }
       }
@@ -966,15 +864,13 @@ export class StandardService {
         standard.educationalSystem = null;
       } else {
         validationPromises.push(
-          this.educationalSystemRepository
-            .findOne({ where: { id: updateDto.educationalSystemId } })
-            .then((system) => {
-              if (!system) {
-                throw new NotFoundException('Hệ đào tạo không tồn tại');
-              }
-              standard.educationalSystemId = system.id;
-              standard.educationalSystem = system;
-            }),
+          this.educationalSystemRepository.findOne({ where: { id: updateDto.educationalSystemId } }).then((system) => {
+            if (!system) {
+              throw new NotFoundException('Hệ đào tạo không tồn tại');
+            }
+            standard.educationalSystemId = system.id;
+            standard.educationalSystem = system;
+          }),
         );
       }
     }
@@ -986,13 +882,11 @@ export class StandardService {
 
     // Cập nhật ngày bắt đầu và ngày kết thúc
     if (updateDto.startDate !== undefined) {
-      standard.startDate =
-        updateDto.startDate === null ? null : new Date(updateDto.startDate);
+      standard.startDate = updateDto.startDate === null ? null : new Date(updateDto.startDate);
     }
 
     if (updateDto.endDate !== undefined) {
-      standard.endDate =
-        updateDto.endDate === null ? null : new Date(updateDto.endDate);
+      standard.endDate = updateDto.endDate === null ? null : new Date(updateDto.endDate);
     }
 
     // Lưu thay đổi
@@ -1060,9 +954,7 @@ export class StandardService {
         classNameSet.add(item.className);
 
         // Extract course name for pre-loading
-        const courseName = item.className
-          .replace(/(-\d+-\d+.*|\(.*)$/, '')
-          .trim();
+        const courseName = item.className.replace(/(-\d+-\d+.*|\(.*)$/, '').trim();
         courseNameSet.add(courseName);
       }
 
@@ -1100,9 +992,7 @@ export class StandardService {
       ]);
 
       // PHASE 3: Build lookup maps
-      const courseByCodeMap = new Map(
-        existingCoursesByCodes.map((c) => [c.courseCode, c]),
-      );
+      const courseByCodeMap = new Map(existingCoursesByCodes.map((c) => [c.courseCode, c]));
 
       // Create a map for courses by name+semester+credits
       const courseByNameMap = new Map<string, CourseEntity[]>();
@@ -1122,20 +1012,14 @@ export class StandardService {
       });
 
       // Build existing standard set using className only (since academicYear & semester are fixed)
-      const existingStandardSet = new Set(
-        existingStandards.map((s) => s.className),
-      );
+      const existingStandardSet = new Set(existingStandards.map((s) => s.className));
 
       // PHASE 4: Prepare branch department lookup
       let branchDepartmentId: string | undefined;
       if (uploadDto.location === Location.BRANCH) {
-        const branchDepartment = allFacultyDepartments.find(
-          (fd) => fd.symbol?.toUpperCase() === 'P',
-        );
+        const branchDepartment = allFacultyDepartments.find((fd) => fd.symbol?.toUpperCase() === 'P');
         if (!branchDepartment) {
-          throw new Error(
-            'Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"',
-          );
+          throw new Error('Không tìm thấy khoa/phòng ban "Đào tạo tại phân hiệu" có ký hiệu là "P"');
         }
         branchDepartmentId = branchDepartment.id;
       }
@@ -1159,17 +1043,12 @@ export class StandardService {
           }
 
           // lấy education system
-          const educationalSystem = extractEducationalSystem(
-            item.className,
-            educationalSystemMap,
-          );
+          const educationalSystem = extractEducationalSystem(item.className, educationalSystemMap);
 
           let courseId: string | undefined;
 
           // Extract course name from className
-          const courseName = item.className
-            .replace(/(-\d+-\d+.*|\(.*)$/, '')
-            .trim();
+          const courseName = item.className.replace(/(-\d+-\d+.*|\(.*)$/, '').trim();
 
           // Try to find existing course by courseName, semester, and credits
           const courseKey = `${courseName}|${semester}|${item.credits || 0}`;
@@ -1225,11 +1104,10 @@ export class StandardService {
           let standardHours: number | undefined;
 
           if (item.studentCount && item.studentCount > 0) {
-            crowdClassCoefficient =
-              calculateCrowdClassCoefficientWithConvention(
-                item.studentCount,
-                crowdClassCoefficientConvention,
-              );
+            crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+              item.studentCount,
+              crowdClassCoefficientConvention,
+            );
           }
 
           // Calculate standardHours if all required fields are present
@@ -1240,13 +1118,9 @@ export class StandardService {
             item.overtimeCoefficient &&
             item.overtimeCoefficient > 0
           ) {
-            const educationalSystemCoefficient =
-              educationalSystem?.coefficient ?? 1.0;
+            const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
             standardHours =
-              item.actualHours *
-              crowdClassCoefficient *
-              item.overtimeCoefficient *
-              educationalSystemCoefficient;
+              item.actualHours * crowdClassCoefficient * item.overtimeCoefficient * educationalSystemCoefficient;
           }
 
           const createDto: CreateStandardDto = {
@@ -1428,12 +1302,8 @@ export class StandardService {
       ]);
 
       // Tạo map với key là fullName đã normalize để tìm kiếm nhanh hơn
-      const userMap = new Map(
-        users.map((u) => [normalizeLecturerName(u.fullName), u]),
-      );
-      const visitingLecturerMap = new Map(
-        visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]),
-      );
+      const userMap = new Map(users.map((u) => [normalizeLecturerName(u.fullName), u]));
+      const visitingLecturerMap = new Map(visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]));
 
       // Xử lý từng quy chuẩn
       const standardsToUpdate: StandardEntity[] = [];
@@ -1468,16 +1338,12 @@ export class StandardService {
 
           // 4. Assign values
           standard.firstLecturerId = lecturerInfo.firstLecturerId;
-          standard.firstVisitingLecturerId =
-            lecturerInfo.firstVisitingLecturerId;
-          standard.isFirstVisitingLecturer =
-            lecturerInfo.isFirstVisitingLecturer;
+          standard.firstVisitingLecturerId = lecturerInfo.firstVisitingLecturerId;
+          standard.isFirstVisitingLecturer = lecturerInfo.isFirstVisitingLecturer;
 
           standard.secondLecturerId = lecturerInfo.secondLecturerId;
-          standard.secondVisitingLecturerId =
-            lecturerInfo.secondVisitingLecturerId;
-          standard.isSecondVisitingLecturer =
-            lecturerInfo.isSecondVisitingLecturer;
+          standard.secondVisitingLecturerId = lecturerInfo.secondVisitingLecturerId;
+          standard.isSecondVisitingLecturer = lecturerInfo.isSecondVisitingLecturer;
 
           standard.isOfficialStandard = true;
 
@@ -1576,11 +1442,7 @@ export class StandardService {
       const standardsToUpdate: StandardEntity[] = [];
       for (const standard of standards) {
         const standardDto = dto.data.find((s) => s.id === standard.id);
-        if (
-          !isAdmin &&
-          standard.facultyDepartmentId &&
-          !permission.scope.includes(standard.facultyDepartmentId)
-        ) {
+        if (!isAdmin && standard.facultyDepartmentId && !permission.scope.includes(standard.facultyDepartmentId)) {
           results.failed++;
           results.errors.push({
             standardId: standard.id,
@@ -1641,9 +1503,7 @@ export class StandardService {
     });
 
     if (facultyApprovedAll) {
-      throw new BadRequestException(
-        'Khoa chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn',
-      );
+      throw new BadRequestException('Khoa chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn');
     }
 
     return await this.dataSource.transaction(async (manager) => {
@@ -1669,9 +1529,7 @@ export class StandardService {
       });
 
       if (standards.length === 0) {
-        throw new NotFoundException(
-          'Không tìm thấy quy chuẩn nào hoặc quy chuẩn chưa được khoa duyệt trước đó',
-        );
+        throw new NotFoundException('Không tìm thấy quy chuẩn nào hoặc quy chuẩn chưa được khoa duyệt trước đó');
       }
 
       if (standards.length !== ids.size) {
@@ -1683,24 +1541,16 @@ export class StandardService {
       const standardsToUpdate: StandardEntity[] = [];
       for (const standard of standards) {
         const standardDto = dto.data.find((s) => s.id === standard.id);
-        if (
-          standardDto?.facultyApproved === false &&
-          standardDto?.trainingApproved === true
-        ) {
+        if (standardDto?.facultyApproved === false && standardDto?.trainingApproved === true) {
           results.failed++;
           results.errors.push({
             standardId: standard.id,
             className: standard.className,
-            error:
-              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách quy chuẩn',
+            error: 'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách quy chuẩn',
           });
           continue;
         }
-        if (
-          !isAdmin &&
-          standard.facultyDepartmentId &&
-          !permission.scope.includes(standard.facultyDepartmentId)
-        ) {
+        if (!isAdmin && standard.facultyDepartmentId && !permission.scope.includes(standard.facultyDepartmentId)) {
           results.failed++;
           results.errors.push({
             standardId: standard.id,
@@ -1779,18 +1629,12 @@ export class StandardService {
     }
 
     // Calculate crowdClassCoefficient if not provided but studentCount is available
-    if (
-      !standardData.crowdClassCoefficient &&
-      standardData.studentCount &&
-      standardData.studentCount > 0
-    ) {
-      const crowdClassCoefficientConvention =
-        await this.settingsHelperService.getCrowdedClassCoefficient();
-      standardData.crowdClassCoefficient =
-        calculateCrowdClassCoefficientWithConvention(
-          standardData.studentCount,
-          crowdClassCoefficientConvention,
-        );
+    if (!standardData.crowdClassCoefficient && standardData.studentCount && standardData.studentCount > 0) {
+      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+      standardData.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+        standardData.studentCount,
+        crowdClassCoefficientConvention,
+      );
     }
 
     // Load educationalSystem if educationalSystemId is provided
@@ -1809,8 +1653,7 @@ export class StandardService {
       standardData.overtimeCoefficient &&
       standardData.overtimeCoefficient > 0
     ) {
-      const educationalSystemCoefficient =
-        educationalSystem?.coefficient ?? 1.0;
+      const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
       standardData.standardHours =
         standardData.actualHours *
         standardData.crowdClassCoefficient *
@@ -1828,20 +1671,11 @@ export class StandardService {
 
     if (normalized.includes('1.1') || normalized.includes('học kỳ 1.1')) {
       return KyHoc.KI_1_1;
-    } else if (
-      normalized.includes('1.2') ||
-      normalized.includes('học kỳ 1.2')
-    ) {
+    } else if (normalized.includes('1.2') || normalized.includes('học kỳ 1.2')) {
       return KyHoc.KI_1_2;
-    } else if (
-      normalized.includes('2.1') ||
-      normalized.includes('học kỳ 2.1')
-    ) {
+    } else if (normalized.includes('2.1') || normalized.includes('học kỳ 2.1')) {
       return KyHoc.KI_2_1;
-    } else if (
-      normalized.includes('2.2') ||
-      normalized.includes('học kỳ 2.2')
-    ) {
+    } else if (normalized.includes('2.2') || normalized.includes('học kỳ 2.2')) {
       return KyHoc.KI_2_2;
     } else if (normalized.includes('kỳ 1') || normalized.includes('học kỳ 1')) {
       return KyHoc.KI_1_1;

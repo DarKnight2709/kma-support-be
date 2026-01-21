@@ -28,11 +28,7 @@ export class CourseService {
     private readonly subjectRepository: Repository<SubjectEntity>,
   ) {}
 
-  async create(
-    createCourseDto: CreateCourseDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async create(createCourseDto: CreateCourseDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (
       !isAdmin &&
       createCourseDto.facultyDepartmentId &&
@@ -44,13 +40,12 @@ export class CourseService {
     try {
       // Kiểm tra khoa tồn tại nếu có
       if (createCourseDto.facultyDepartmentId) {
-        const facultyDepartment =
-          await this.facultyDepartmentRepository.findOne({
-            where: {
-              id: createCourseDto.facultyDepartmentId,
-              isFaculty: true,
-            },
-          });
+        const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+          where: {
+            id: createCourseDto.facultyDepartmentId,
+            isFaculty: true,
+          },
+        });
 
         if (!facultyDepartment) {
           throw new NotFoundException({
@@ -97,30 +92,12 @@ export class CourseService {
     }
   }
 
-  async findAll(
-    queryDto: QueryCourseDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    const {
-      page = 1,
-      limit = 24,
-      search,
-      facultyDepartmentId,
-      subjectId,
-      semester,
-      includeDeleted = false,
-    } = queryDto;
+  async findAll(queryDto: QueryCourseDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const { page = 1, limit = 24, search, facultyDepartmentId, subjectId, semester, includeDeleted = false } = queryDto;
     const skip = (page - 1) * limit;
 
-    if (
-      facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     try {
@@ -214,20 +191,13 @@ export class CourseService {
     }
   }
 
-  async update(
-    id: string,
-    updateCourseDto: UpdateCourseDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async update(id: string, updateCourseDto: UpdateCourseDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (
       !isAdmin &&
       updateCourseDto.facultyDepartmentId &&
       !permission.scope.includes(updateCourseDto.facultyDepartmentId)
     ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
       const course = await this.courseRepository.findOne({
@@ -246,27 +216,17 @@ export class CourseService {
         });
       }
 
-      if (
-        !isAdmin &&
-        (!course.facultyDepartmentId ||
-          !permission.scope.includes(course.facultyDepartmentId))
-      ) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện hành động này',
-        );
+      if (!isAdmin && (!course.facultyDepartmentId || !permission.scope.includes(course.facultyDepartmentId))) {
+        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
       }
       // Kiểm tra khoa tồn tại nếu có cập nhật
-      if (
-        updateCourseDto.facultyDepartmentId &&
-        updateCourseDto.facultyDepartmentId !== course?.facultyDepartmentId
-      ) {
-        const facultyDepartment =
-          await this.facultyDepartmentRepository.findOne({
-            where: {
-              id: updateCourseDto.facultyDepartmentId,
-              isFaculty: true,
-            },
-          });
+      if (updateCourseDto.facultyDepartmentId && updateCourseDto.facultyDepartmentId !== course?.facultyDepartmentId) {
+        const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+          where: {
+            id: updateCourseDto.facultyDepartmentId,
+            isFaculty: true,
+          },
+        });
 
         if (!facultyDepartment) {
           throw new NotFoundException({
@@ -277,10 +237,7 @@ export class CourseService {
       }
 
       // Kiểm tra bộ môn tồn tại nếu có cập nhật
-      if (
-        updateCourseDto.subjectId &&
-        updateCourseDto.subjectId !== course?.subjectId
-      ) {
+      if (updateCourseDto.subjectId && updateCourseDto.subjectId !== course?.subjectId) {
         const subject = await this.subjectRepository.findOne({
           where: { id: updateCourseDto.subjectId },
         });
@@ -324,22 +281,12 @@ export class CourseService {
     }
   }
 
-  async hardRemove(
-    id: string,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
     try {
       const course = await this.findOne(id, true);
 
-      if (
-        !isAdmin &&
-        (!course.facultyDepartmentId ||
-          !permission.scope.includes(course.facultyDepartmentId))
-      ) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện hành động này',
-        );
+      if (!isAdmin && (!course.facultyDepartmentId || !permission.scope.includes(course.facultyDepartmentId))) {
+        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
       }
 
       await this.courseRepository.remove(course);

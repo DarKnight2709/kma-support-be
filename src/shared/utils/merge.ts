@@ -44,12 +44,7 @@ function merge<A extends object>(
   keys: readonly (keyof A)[],
   options: MergeOptions<A> = {},
 ): A {
-  const {
-    deep = false,
-    defaults = {} as Partial<A>,
-    overwriteNull = true,
-    overwriteUndefined = true,
-  } = options;
+  const { deep = false, defaults = {} as Partial<A>, overwriteNull = true, overwriteUndefined = true } = options;
 
   for (const key of keys) {
     const sourceValue = source[key];

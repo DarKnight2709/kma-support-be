@@ -1,24 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
-import {
-  CreateUserDto,
-  PreviewUserCodeDto,
-  QueryUserDto,
-  UpdateUserDto,
-  UserParamDto,
-} from './user.dto';
+import { CreateUserDto, PreviewUserCodeDto, QueryUserDto, UpdateUserDto, UserParamDto } from './user.dto';
 import { UserService } from './user.service';
 
 @ApiTags('Nhân viên')

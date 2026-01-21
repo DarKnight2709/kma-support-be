@@ -18,9 +18,7 @@ export class WordFileValidator extends FileValidator {
     const allowedExtensions = ['.docx', '.doc'];
 
     const hasValidMimeType = allowedMimeTypes.includes(file.mimetype);
-    const hasValidExtension = allowedExtensions.some((ext) =>
-      file.originalname.toLowerCase().endsWith(ext),
-    );
+    const hasValidExtension = allowedExtensions.some((ext) => file.originalname.toLowerCase().endsWith(ext));
 
     return hasValidMimeType || hasValidExtension;
   }

@@ -44,17 +44,13 @@ export class RoleService {
       }
 
       if (!permission.scope.includes(createRoleDto.scopeFacultyDepartmentId)) {
-        throw new ForbiddenException(
-          'Bạn không có quyền tạo vai trò cho khoa/phòng ban này',
-        );
+        throw new ForbiddenException('Bạn không có quyền tạo vai trò cho khoa/phòng ban này');
       }
     }
 
     // Kiểm tra danh sách permissionIds có nằm trong danh sách permissions của user
     const permissionUserIds = new Set(
-      user.roles.flatMap((role) =>
-        role.permissions.map((permission) => permission.id),
-      ),
+      user.roles.flatMap((role) => role.permissions.map((permission) => permission.id)),
     );
     const permissionIdsSet = new Set(createRoleDto.permissionIds);
 
@@ -91,8 +87,7 @@ export class RoleService {
     const role = this.roleRepository.create({
       name: createRoleDto.name,
       description: createRoleDto.description || '',
-      isActive:
-        createRoleDto.isActive !== undefined ? createRoleDto.isActive : true,
+      isActive: createRoleDto.isActive !== undefined ? createRoleDto.isActive : true,
       isSystemRole: false, // Mặc định không phải system role
       scopeFacultyDepartmentId: createRoleDto.scopeFacultyDepartmentId,
     });
@@ -116,28 +111,11 @@ export class RoleService {
     return await this.findOne(savedRole.id, user, permission, isAdmin);
   }
 
-  async findAll(
-    queryDto: GetRolesQueryDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    const {
-      page = 1,
-      limit = 24,
-      search,
-      isSystemRole,
-      isActive,
-      scopeFacultyDepartmentId,
-    } = queryDto;
+  async findAll(queryDto: GetRolesQueryDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const { page = 1, limit = 24, search, isSystemRole, isActive, scopeFacultyDepartmentId } = queryDto;
 
-    if (
-      scopeFacultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(scopeFacultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (scopeFacultyDepartmentId && !isAdmin && !permission.scope.includes(scopeFacultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const [data, total] = await this.roleRepository.findAndCount({
@@ -174,12 +152,7 @@ export class RoleService {
     };
   }
 
-  async findOne(
-    id: string,
-    user: CurrentUserType,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async findOne(id: string, user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
     const role = await this.roleRepository.findOne({
       where: { id },
       relations: {
@@ -220,21 +193,13 @@ export class RoleService {
       throw new NotFoundException('Vai trò không tồn tại');
     }
 
-    if (
-      !isAdmin &&
-      role.scopeFacultyDepartmentId &&
-      !permission.scope.includes(role.scopeFacultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (!isAdmin && role.scopeFacultyDepartmentId && !permission.scope.includes(role.scopeFacultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     if (!isAdmin && !role.scopeFacultyDepartmentId) {
       if (!user.roles.some((r) => r.id === role.id)) {
-        throw new ForbiddenException(
-          'Bạn không có quyền thực hiện hành động này',
-        );
+        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
       }
     }
 
@@ -253,9 +218,7 @@ export class RoleService {
       updateRoleDto.scopeFacultyDepartmentId &&
       !permission.scope.includes(updateRoleDto.scopeFacultyDepartmentId)
     ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const permissionIdsSet = new Set(updateRoleDto.permissionIds);
@@ -271,14 +234,11 @@ export class RoleService {
       const acceptRoles = user.roles.filter(
         (role) =>
           role.isActive &&
-          (!role.scopeFacultyDepartmentId ||
-            role.scopeFacultyDepartmentId === user.facultyDepartmentId),
+          (!role.scopeFacultyDepartmentId || role.scopeFacultyDepartmentId === user.facultyDepartmentId),
       );
 
       const permissionUserIds = new Set(
-        acceptRoles.flatMap((role) =>
-          role.permissions.map((permission) => permission.id),
-        ),
+        acceptRoles.flatMap((role) => role.permissions.map((permission) => permission.id)),
       );
 
       if (permissionIdsSet.size > 0) {
@@ -358,14 +318,8 @@ export class RoleService {
 
     Object.assign(role, {
       name: role.isSystemRole ? role.name : updateRoleDto.name || role.name,
-      description:
-        updateRoleDto.description !== undefined
-          ? updateRoleDto.description
-          : role.description,
-      isActive:
-        updateRoleDto.isActive !== undefined
-          ? updateRoleDto.isActive
-          : role.isActive,
+      description: updateRoleDto.description !== undefined ? updateRoleDto.description : role.description,
+      isActive: updateRoleDto.isActive !== undefined ? updateRoleDto.isActive : role.isActive,
     });
 
     const savedRole = await this.roleRepository.save(role);
@@ -373,12 +327,7 @@ export class RoleService {
     return await this.findOne(savedRole.id, user, permission, isAdmin);
   }
 
-  async remove(
-    id: string,
-    user: CurrentUserType,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async remove(id: string, user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
     const role = await this.findOne(id, user, permission, isAdmin);
 
     if (role.isSystemRole) {
@@ -389,14 +338,8 @@ export class RoleService {
       throw new ForbiddenException('Bạn không có quyền xóa vai trò này');
     }
 
-    if (
-      !isAdmin &&
-      role.scopeFacultyDepartmentId &&
-      !permission.scope.includes(role.scopeFacultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (!isAdmin && role.scopeFacultyDepartmentId && !permission.scope.includes(role.scopeFacultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     await this.roleRepository.remove(role);

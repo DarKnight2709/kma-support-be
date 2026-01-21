@@ -97,9 +97,7 @@ function createEnumTypesTable(enumTypes: CustomType[]): Table {
 
   enumTypes.forEach((type, index) => {
     const enumValuesText =
-      type.enumValues &&
-      Array.isArray(type.enumValues) &&
-      type.enumValues.length > 0
+      type.enumValues && Array.isArray(type.enumValues) && type.enumValues.length > 0
         ? type.enumValues.map((v) => `'${v}'`).join(', ')
         : 'Không có giá trị';
 
@@ -116,15 +114,11 @@ function createEnumTypesTable(enumTypes: CustomType[]): Table {
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(type.typeName)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(type.typeName)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(enumValuesText)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(enumValuesText)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
         ],
@@ -192,9 +186,7 @@ function createTablesListTable(tables: TableInfo[]): Table {
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(table.tableName)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(table.tableName)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
@@ -217,10 +209,7 @@ function createTablesListTable(tables: TableInfo[]): Table {
 }
 
 // Hàm tạo table cho chi tiết một bảng
-function createTableDetailTable(
-  tableName: string,
-  columns: ColumnInfo[],
-): Table {
+function createTableDetailTable(tableName: string, columns: ColumnInfo[]): Table {
   const rows = [
     new TableRow({
       tableHeader: true,
@@ -284,11 +273,7 @@ function createTableDetailTable(
 
     if (column.dataType === 'USER-DEFINED') {
       dataTypeDisplay = column.udtName;
-      if (
-        column.enumValues &&
-        Array.isArray(column.enumValues) &&
-        column.enumValues.length > 0
-      ) {
+      if (column.enumValues && Array.isArray(column.enumValues) && column.enumValues.length > 0) {
         dataTypeDisplay += ' (ENUM)';
       } else {
         dataTypeDisplay += ' (User-defined)';
@@ -308,9 +293,7 @@ function createTableDetailTable(
     const keys: string[] = [];
     if (column.isPrimaryKey) keys.push('PK (Khóa chính)');
     if (column.isForeignKey) {
-      keys.push(
-        `FK (Khóa ngoại)${column.foreignKeyInfo ? ': ' + column.foreignKeyInfo : ''}`,
-      );
+      keys.push(`FK (Khóa ngoại)${column.foreignKeyInfo ? ': ' + column.foreignKeyInfo : ''}`);
     }
     if (column.isUnique && !column.isPrimaryKey) keys.push('UNIQUE (Duy nhất)');
 
@@ -326,14 +309,8 @@ function createTableDetailTable(
     if (column.columnDefault) {
       descriptionParts.push(`Giá trị mặc định: ${column.columnDefault}`);
     }
-    if (
-      column.enumValues &&
-      Array.isArray(column.enumValues) &&
-      column.enumValues.length > 0
-    ) {
-      descriptionParts.push(
-        `Giá trị ENUM: ${column.enumValues.map((v) => `'${v}'`).join(', ')}`,
-      );
+    if (column.enumValues && Array.isArray(column.enumValues) && column.enumValues.length > 0) {
+      descriptionParts.push(`Giá trị ENUM: ${column.enumValues.map((v) => `'${v}'`).join(', ')}`);
     }
     const descriptionDisplay = descriptionParts.join('. ');
 
@@ -350,30 +327,22 @@ function createTableDetailTable(
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(column.columnName)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(column.columnName)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(dataTypeDisplay)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(dataTypeDisplay)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
             children:
               keys.length > 0
-                ? keys.map(
-                    (key) => new Paragraph({ children: [new TextRun(key)] }),
-                  )
+                ? keys.map((key) => new Paragraph({ children: [new TextRun(key)] }))
                 : [new Paragraph({ children: [new TextRun('-')] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
           new TableCell({
-            children: [
-              new Paragraph({ children: [new TextRun(descriptionDisplay)] }),
-            ],
+            children: [new Paragraph({ children: [new TextRun(descriptionDisplay)] })],
             verticalAlign: VerticalAlign.CENTER,
           }),
         ],
@@ -428,14 +397,8 @@ async function exportDatabaseSchema() {
         if (type.description) {
           console.log(`     Mô tả: ${type.description}`);
         }
-        if (
-          type.enumValues &&
-          Array.isArray(type.enumValues) &&
-          type.enumValues.length > 0
-        ) {
-          console.log(
-            `     Giá trị: ${type.enumValues.map((v) => `'${v}'`).join(', ')}`,
-          );
+        if (type.enumValues && Array.isArray(type.enumValues) && type.enumValues.length > 0) {
+          console.log(`     Giá trị: ${type.enumValues.map((v) => `'${v}'`).join(', ')}`);
         } else {
           console.log(`     ⚠️ Không có giá trị`);
         }
@@ -553,9 +516,7 @@ async function exportDatabaseSchema() {
 
     for (let i = 0; i < tables.length; i++) {
       const table = tables[i];
-      console.log(
-        `Đang xử lý bảng ${i + 1}/${tables.length}: ${table.tableName}`,
-      );
+      console.log(`Đang xử lý bảng ${i + 1}/${tables.length}: ${table.tableName}`);
 
       const columnsQuery = `
         SELECT 
@@ -624,9 +585,7 @@ async function exportDatabaseSchema() {
         ORDER BY c.ordinal_position;
       `;
 
-      const columnsResult = await dataSource.query(columnsQuery, [
-        table.tableName,
-      ]);
+      const columnsResult = await dataSource.query(columnsQuery, [table.tableName]);
 
       const columns: ColumnInfo[] = columnsResult.map((row: any) => ({
         columnName: row.column_name,

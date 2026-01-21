@@ -2,13 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { AuditableEntity } from 'src/database/base/auditable.entity';
 import { MyClsStore } from 'src/shared/interfaces/my-cls-store.interface';
-import {
-  DataSource,
-  EntitySubscriberInterface,
-  EventSubscriber,
-  InsertEvent,
-  UpdateEvent,
-} from 'typeorm';
+import { DataSource, EntitySubscriberInterface, EventSubscriber, InsertEvent, UpdateEvent } from 'typeorm';
 
 @Injectable()
 @EventSubscriber()

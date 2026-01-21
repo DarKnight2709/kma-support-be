@@ -1,19 +1,6 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -27,21 +14,13 @@ import { FacultyDepartmentService } from './faculty-department.service';
 @ApiTags('Khoa/Phòng ban')
 @Controller('faculty-departments')
 export class FacultyDepartmentController {
-  constructor(
-    private readonly facultyDepartmentService: FacultyDepartmentService,
-  ) {}
+  constructor(private readonly facultyDepartmentService: FacultyDepartmentService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo khoa/phòng ban mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(
-    @Body() createFacultyDepartmentDto: CreateFacultyDepartmentDto,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.facultyDepartmentService.create(
-      createFacultyDepartmentDto,
-      isAdmin,
-    );
+  create(@Body() createFacultyDepartmentDto: CreateFacultyDepartmentDto, @IsAdmin() isAdmin: boolean) {
+    return this.facultyDepartmentService.create(createFacultyDepartmentDto, isAdmin);
   }
 
   @Get()
@@ -59,11 +38,6 @@ export class FacultyDepartmentController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.facultyDepartmentService.update(
-      params.id,
-      updateFacultyDepartmentDto,
-      permission,
-      isAdmin,
-    );
+    return this.facultyDepartmentService.update(params.id, updateFacultyDepartmentDto, permission, isAdmin);
   }
 }

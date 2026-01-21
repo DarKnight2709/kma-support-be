@@ -30,22 +30,16 @@ export class FacultyDepartmentService {
     private readonly subjectRepository: Repository<SubjectEntity>,
   ) {}
 
-  async create(
-    createFacultyDepartmentDto: CreateFacultyDepartmentDto,
-    isAdmin: boolean,
-  ) {
+  async create(createFacultyDepartmentDto: CreateFacultyDepartmentDto, isAdmin: boolean) {
     if (!isAdmin) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     if (createFacultyDepartmentDto.symbol) {
       // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
-      const existingFacultyDepartment =
-        await this.facultyDepartmentRepository.findOne({
-          where: { symbol: createFacultyDepartmentDto.symbol },
-        });
+      const existingFacultyDepartment = await this.facultyDepartmentRepository.findOne({
+        where: { symbol: createFacultyDepartmentDto.symbol },
+      });
 
       if (existingFacultyDepartment) {
         throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
@@ -53,9 +47,7 @@ export class FacultyDepartmentService {
     }
 
     try {
-      const facultyDepartment = this.facultyDepartmentRepository.create(
-        createFacultyDepartmentDto,
-      );
+      const facultyDepartment = this.facultyDepartmentRepository.create(createFacultyDepartmentDto);
 
       return await this.facultyDepartmentRepository.save(facultyDepartment);
     } catch (error) {
@@ -86,25 +78,23 @@ export class FacultyDepartmentService {
         whereConditions.isFaculty = isFaculty;
       }
 
-      const [data, total] = await this.facultyDepartmentRepository.findAndCount(
-        {
-          where: [
-            { ...whereConditions, name: ILike(`%${search || ''}%`) },
-            { ...whereConditions, code: ILike(`%${search || ''}%`) },
-          ].filter((condition) => {
-            if (!search) {
-              const { name, code, ...rest } = condition;
-              return Object.keys(rest).length > 0 ? rest : {};
-            }
-            return condition;
-          }),
-          skip,
-          take: limit,
-          order: {
-            createdAt: 'DESC',
-          },
+      const [data, total] = await this.facultyDepartmentRepository.findAndCount({
+        where: [
+          { ...whereConditions, name: ILike(`%${search || ''}%`) },
+          { ...whereConditions, code: ILike(`%${search || ''}%`) },
+        ].filter((condition) => {
+          if (!search) {
+            const { name, code, ...rest } = condition;
+            return Object.keys(rest).length > 0 ? rest : {};
+          }
+          return condition;
+        }),
+        skip,
+        take: limit,
+        order: {
+          createdAt: 'DESC',
         },
-      );
+      });
 
       return {
         data,
@@ -131,17 +121,14 @@ export class FacultyDepartmentService {
     isAdmin: boolean,
   ) {
     if (id && !isAdmin && !permission.scope.includes(id)) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     if (updateFacultyDepartmentDto.symbol) {
       // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
-      const existingFacultyDepartment =
-        await this.facultyDepartmentRepository.findOne({
-          where: { symbol: updateFacultyDepartmentDto.symbol },
-        });
+      const existingFacultyDepartment = await this.facultyDepartmentRepository.findOne({
+        where: { symbol: updateFacultyDepartmentDto.symbol },
+      });
       if (existingFacultyDepartment && existingFacultyDepartment.id !== id) {
         throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
       }
@@ -192,9 +179,7 @@ export class FacultyDepartmentService {
     });
 
     if (subjectsUsingDepartment) {
-      throw new ForbiddenException(
-        `Không thể cập nhật khoa thành phòng ban vì đang có bộ môn thuộc về khoa này`,
-      );
+      throw new ForbiddenException(`Không thể cập nhật khoa thành phòng ban vì đang có bộ môn thuộc về khoa này`);
     }
   }
 }

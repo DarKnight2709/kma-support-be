@@ -16,8 +16,7 @@ export class StandardEntity extends AuditableEntity {
     name: 'class_name',
     type: 'varchar',
     length: 500,
-    comment:
-      'Tên lớp học phần cụ thể (VD: Chuyên đề chuyên ngành chuyên sâu-1-25 (A1801))',
+    comment: 'Tên lớp học phần cụ thể (VD: Chuyên đề chuyên ngành chuyên sâu-1-25 (A1801))',
   })
   className!: string;
 

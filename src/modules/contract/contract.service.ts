@@ -1,23 +1,12 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  ContractNumberEntity,
-  ContractNumberType,
-} from 'src/database/entities/contract-number.entity';
+import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';
-import {
-  ContractToApproveDto,
-  ExpectedContractDto,
-} from '../visiting-lecturer/visiting-lecturer.dto';
+import { ContractToApproveDto, ExpectedContractDto } from '../visiting-lecturer/visiting-lecturer.dto';
 import {
   ContractNumberPreviewResponseDto,
   CreateContractNumberDto,
@@ -42,30 +31,21 @@ export class ContractService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (
-      queryDto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(queryDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
       const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(
-        this.dataSource,
-        {
-          ...filters,
-          facultyDepartmentId: filters.facultyDepartmentId
-            ? filters.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-        },
-      );
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+        ...filters,
+        facultyDepartmentId: filters.facultyDepartmentId
+          ? filters.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+      });
 
       const builder = newQueryBuilder
         .withStandardsGroupByEducationalSystem()
@@ -92,9 +72,7 @@ export class ContractService {
       };
     } catch (error) {
       this.logger.error('Lỗi khi lấy danh sách hợp đồng cần duyệt', error);
-      throw new BadRequestException(
-        'Lỗi không xác định khi lấy danh sách hợp đồng cần duyệt',
-      );
+      throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng cần duyệt');
     }
   }
 
@@ -103,30 +81,21 @@ export class ContractService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (
-      queryDto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(queryDto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này',
-      );
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
       const { page = 1, limit = 24, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(
-        this.dataSource,
-        {
-          ...filters,
-          facultyDepartmentId: filters.facultyDepartmentId
-            ? filters.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-        },
-      );
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+        ...filters,
+        facultyDepartmentId: filters.facultyDepartmentId
+          ? filters.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+      });
 
       const builder = newQueryBuilder
         .selectDetailLecturer()
@@ -153,9 +122,7 @@ export class ContractService {
       };
     } catch (error) {
       this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án dự kiến', error);
-      throw new BadRequestException(
-        'Lỗi không xác định khi lấy danh sách hợp đồng đồ án dự kiến',
-      );
+      throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án dự kiến');
     }
   }
 
@@ -177,9 +144,7 @@ export class ContractService {
     if (facultyDepartmentIds && !isAdmin) {
       for (const facultyDepartmentId of facultyDepartmentIds) {
         if (!permission.scope.includes(facultyDepartmentId)) {
-          throw new ForbiddenException(
-            'Bạn không có quyền thực hiện hành động này',
-          );
+          throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
         }
       }
     }
@@ -204,22 +169,19 @@ export class ContractService {
       ],
     });
     if (standardsApprovedAll.length > 0) {
-      throw new BadRequestException(
-        'Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.',
-      );
+      throw new BadRequestException('Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.');
     }
 
     try {
       // Get all lecturer-educational system combinations
-      const combinations =
-        await this.getVisitingLecturerEducationalSystemCombinations(
-          academicYearId,
-          semester,
-          permission,
-          isAdmin,
-          educationalSystemIds,
-          facultyDepartmentIds,
-        );
+      const combinations = await this.getVisitingLecturerEducationalSystemCombinations(
+        academicYearId,
+        semester,
+        permission,
+        isAdmin,
+        educationalSystemIds,
+        facultyDepartmentIds,
+      );
 
       if (combinations.length === 0) {
         return {
@@ -257,17 +219,11 @@ export class ContractService {
       };
     } catch (error) {
       this.logger.error('Lỗi khi xem trước số hợp đồng', error);
-      throw new BadRequestException(
-        'Lỗi không xác định khi xem trước số hợp đồng',
-      );
+      throw new BadRequestException('Lỗi không xác định khi xem trước số hợp đồng');
     }
   }
 
-  async createContractNumbers(
-    createDto: CreateContractNumberDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async createContractNumbers(createDto: CreateContractNumberDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const {
       startNumber,
       firstCharacter,
@@ -280,9 +236,7 @@ export class ContractService {
     if (facultyDepartmentIds && !isAdmin) {
       for (const facultyDepartmentId of facultyDepartmentIds) {
         if (!permission.scope.includes(facultyDepartmentId)) {
-          throw new ForbiddenException(
-            'Bạn không có quyền thực hiện hành động này',
-          );
+          throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
         }
       }
     }
@@ -307,27 +261,22 @@ export class ContractService {
       ],
     });
     if (standardsApprovedAll.length > 0) {
-      throw new BadRequestException(
-        'Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.',
-      );
+      throw new BadRequestException('Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.');
     }
 
     try {
       // Get all lecturer-educational system combinations
-      const combinations =
-        await this.getVisitingLecturerEducationalSystemCombinations(
-          academicYearId,
-          semester,
-          permission,
-          isAdmin,
-          educationalSystemIds,
-          facultyDepartmentIds,
-        );
+      const combinations = await this.getVisitingLecturerEducationalSystemCombinations(
+        academicYearId,
+        semester,
+        permission,
+        isAdmin,
+        educationalSystemIds,
+        facultyDepartmentIds,
+      );
 
       if (combinations.length === 0) {
-        throw new BadRequestException(
-          'Không tìm thấy giảng viên mời nào phù hợp với điều kiện',
-        );
+        throw new BadRequestException('Không tìm thấy giảng viên mời nào phù hợp với điều kiện');
       }
 
       // Check if contract numbers already exist for these combinations
@@ -346,31 +295,27 @@ export class ContractService {
         });
 
       if (educationalSystemIds && educationalSystemIds.length > 0) {
-        existingQuery = existingQuery.andWhere(
-          'contract.educational_system_id IN (:...educationalSystemIds)',
-          { educationalSystemIds },
-        );
+        existingQuery = existingQuery.andWhere('contract.educational_system_id IN (:...educationalSystemIds)', {
+          educationalSystemIds,
+        });
       }
 
       const existingContracts = await existingQuery.getMany();
 
       if (existingContracts.length > 0) {
-        throw new BadRequestException(
-          `Đã tồn tại ${existingContracts.length} số hợp đồng cho kỳ học và năm học này.`,
-        );
+        throw new BadRequestException(`Đã tồn tại ${existingContracts.length} số hợp đồng cho kỳ học và năm học này.`);
       }
 
       // Sort combinations first, then assign contract numbers
       const sortedCombinations = this.sortCombinations(combinations);
 
       // Group by faculty, education level, and tuition
-      const { groupedData, contractEntitiesData } =
-        this.groupCombinationsByFacultyAndEducationForCreation(
-          sortedCombinations,
-          startNumber,
-          firstCharacter,
-          lastCharacter,
-        );
+      const { groupedData, contractEntitiesData } = this.groupCombinationsByFacultyAndEducationForCreation(
+        sortedCombinations,
+        startNumber,
+        firstCharacter,
+        lastCharacter,
+      );
 
       // Create contract numbers for all combinations
       const contractNumbersToCreate: ContractNumberEntity[] = [];
@@ -598,8 +543,7 @@ export class ContractService {
         previewContractNumber: contractNumber,
         previewLiquidationNumber: liquidationNumber,
         previewContractNumberFormatted: formatContractNumber(contractNumber),
-        previewLiquidationNumberFormatted:
-          formatContractNumber(liquidationNumber),
+        previewLiquidationNumberFormatted: formatContractNumber(liquidationNumber),
       } as any);
 
       // Store metadata for entity creation
@@ -662,11 +606,7 @@ export class ContractService {
     let contractCounter = 0;
 
     // Helper function to format contract number with characters
-    const formatContractNumber = (
-      num: number,
-      prefix?: string,
-      suffix?: string,
-    ): string => {
+    const formatContractNumber = (num: number, prefix?: string, suffix?: string): string => {
       const pre = prefix || '';
       const suf = suffix || '';
       return `${pre}${num.toString().padStart(3, '0')}${suf}`;
@@ -698,29 +638,13 @@ export class ContractService {
         lecturerCode: combination.lecturerCode,
         lecturerName: combination.lecturerName,
         currentContractNumber: existing
-          ? formatContractNumber(
-              existing.contractNumber,
-              existing.firstCharacter,
-              existing.lastCharacter,
-            )
+          ? formatContractNumber(existing.contractNumber, existing.firstCharacter, existing.lastCharacter)
           : undefined,
         currentLiquidationNumber: existing
-          ? formatContractNumber(
-              existing.liquidationNumber,
-              existing.firstCharacter,
-              existing.lastCharacter,
-            )
+          ? formatContractNumber(existing.liquidationNumber, existing.firstCharacter, existing.lastCharacter)
           : undefined,
-        previewContractNumber: formatContractNumber(
-          previewContractNumber,
-          firstCharacter,
-          lastCharacter,
-        ),
-        previewLiquidationNumber: formatContractNumber(
-          previewLiquidationNumber,
-          firstCharacter,
-          lastCharacter,
-        ),
+        previewContractNumber: formatContractNumber(previewContractNumber, firstCharacter, lastCharacter),
+        previewLiquidationNumber: formatContractNumber(previewLiquidationNumber, firstCharacter, lastCharacter),
       } as any);
 
       contractCounter++;
@@ -771,10 +695,7 @@ export class ContractService {
     });
 
     // Add filters to get only lecturers with at least one standard
-    builder
-      .withMinOneStandard()
-      .withStandardsGroupByEducationalSystem()
-      .withAllOfficeApprovedStandards();
+    builder.withMinOneStandard().withStandardsGroupByEducationalSystem().withAllOfficeApprovedStandards();
 
     const queryBuilder = builder.build();
     const results = await queryBuilder.getRawMany();
@@ -802,9 +723,7 @@ export class ContractService {
       // Filter by educationalSystemIds if provided
       const filteredEducationalSystems =
         educationalSystemIds && educationalSystemIds.length > 0
-          ? educationalSystems.filter((es: any) =>
-              educationalSystemIds.includes(es.educationalSystemId),
-            )
+          ? educationalSystems.filter((es: any) => educationalSystemIds.includes(es.educationalSystemId))
           : educationalSystems;
 
       // Parse facultyDepartment if it's a string, otherwise use as is
@@ -877,30 +796,21 @@ export class ContractService {
       ],
     });
     if (trainingApprovedAll) {
-      throw new BadRequestException(
-        'Đào tạo chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn',
-      );
+      throw new BadRequestException('Đào tạo chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn');
     }
 
     const results = await Promise.all(
       items.map(async (item) => {
         try {
           // Create a new builder instance with filters matching QueryFilters interface
-          const newQueryBuilder = new VisitingLecturerQueryBuilder(
-            this.dataSource,
-            {
-              visitingLecturerId: item.visitingLecturerId,
-              academicYearId: item.academicYearId,
-              educationalSystemId: item.educationalSystemId,
-              semester: item.semester as KyHoc,
-            },
-          );
+          const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+            visitingLecturerId: item.visitingLecturerId,
+            academicYearId: item.academicYearId,
+            educationalSystemId: item.educationalSystemId,
+            semester: item.semester as KyHoc,
+          });
 
-          const query = newQueryBuilder
-            .withMinOneStandard()
-            .withStandards()
-            .withAllTrainingApprovedStandards()
-            .build();
+          const query = newQueryBuilder.withMinOneStandard().withStandards().withAllTrainingApprovedStandards().build();
           const lecturerData = await query.getRawMany();
 
           // Check if no data found
@@ -947,10 +857,7 @@ export class ContractService {
             updatedRecords: standardIds.length,
           };
         } catch (error) {
-          this.logger.error(
-            `Error processing visitingLecturerId: ${item.visitingLecturerId}`,
-            error,
-          );
+          this.logger.error(`Error processing visitingLecturerId: ${item.visitingLecturerId}`, error);
           return {
             success: false,
             visitingLecturerId: item.visitingLecturerId,

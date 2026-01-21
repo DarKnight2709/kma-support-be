@@ -1,16 +1,6 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateLectureInvitationMoneyDto {
@@ -57,9 +47,7 @@ export class CreateLectureInvitationMoneyDto {
   professionalRankId: string;
 }
 
-export class UpdateLectureInvitationMoneyDto extends PartialType(
-  CreateLectureInvitationMoneyDto,
-) {}
+export class UpdateLectureInvitationMoneyDto extends PartialType(CreateLectureInvitationMoneyDto) {}
 
 export class QueryLectureInvitationMoneyDto {
   @ApiProperty({

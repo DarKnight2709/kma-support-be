@@ -7,13 +7,7 @@ import { SubjectController } from './subject.controller';
 import { SubjectService } from './subject.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      SubjectEntity,
-      FacultyDepartmentEntity,
-      UserEntity,
-    ]),
-  ],
+  imports: [TypeOrmModule.forFeature([SubjectEntity, FacultyDepartmentEntity, UserEntity])],
   controllers: [SubjectController],
   providers: [SubjectService],
   exports: [SubjectService],

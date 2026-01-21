@@ -36,8 +36,7 @@ export class ScientificResearchTypeItemDto {
   withFacultyDepartment?: boolean;
 
   @ApiProperty({
-    description:
-      'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành viên tham gia',
+    description: 'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành viên tham gia',
     example: false,
     default: false,
   })
@@ -54,8 +53,7 @@ export class ScientificResearchTypeItemDto {
   standardHours: number;
 
   @ApiProperty({
-    description:
-      'ID của loại cha (không truyền = level 0, có truyền = level 1)',
+    description: 'ID của loại cha (không truyền = level 0, có truyền = level 1)',
     example: 'uuid-parent-id',
     required: false,
   })
@@ -64,8 +62,7 @@ export class ScientificResearchTypeItemDto {
   parentId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Schema định nghĩa các dynamic fields (chỉ áp dụng cho level 0)',
+    description: 'Schema định nghĩa các dynamic fields (chỉ áp dụng cho level 0)',
     type: 'object',
     additionalProperties: true,
     example: {

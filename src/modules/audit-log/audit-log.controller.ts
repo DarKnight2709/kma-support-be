@@ -1,12 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateManualAuditLogDto,
@@ -30,9 +22,7 @@ export class AuditLogController {
     description: 'Danh sách audit logs',
     type: GetAuditLogsResponseDto,
   })
-  async getAuditLogs(
-    @Query() query: GetAuditLogsQueryDto,
-  ): Promise<GetAuditLogsResponseDto> {
+  async getAuditLogs(@Query() query: GetAuditLogsQueryDto): Promise<GetAuditLogsResponseDto> {
     const { fromDate, toDate, ...rest } = query;
 
     return this.auditLogService.getAuditLogs({
@@ -51,9 +41,7 @@ export class AuditLogController {
     description: 'Thống kê audit logs',
     type: GetAuditStatsResponseDto,
   })
-  async getAuditStats(
-    @Query() query: GetAuditStatsQueryDto,
-  ): Promise<GetAuditStatsResponseDto> {
+  async getAuditStats(@Query() query: GetAuditStatsQueryDto): Promise<GetAuditStatsResponseDto> {
     const { fromDate, toDate } = query;
 
     return this.auditLogService.getAuditStats({

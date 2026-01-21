@@ -80,9 +80,7 @@ export class CreateEducationalSystemDto {
   studentCategory: string;
 }
 
-export class UpdateEducationalSystemDto extends PartialType(
-  CreateEducationalSystemDto,
-) {}
+export class UpdateEducationalSystemDto extends PartialType(CreateEducationalSystemDto) {}
 
 export class QueryEducationalSystemDto {
   @ApiProperty({

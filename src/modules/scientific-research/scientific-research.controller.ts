@@ -23,9 +23,7 @@ import { ScientificResearchService } from './scientific-research.service';
 @ApiTags('Nghiên cứu khoa học')
 @Controller('scientific-research')
 export class ScientificResearchController {
-  constructor(
-    private readonly scientificResearchService: ScientificResearchService,
-  ) {}
+  constructor(private readonly scientificResearchService: ScientificResearchService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo nghiên cứu khoa học mới' })
@@ -49,10 +47,7 @@ export class ScientificResearchController {
   @Patch(':id')
   @ApiOperation({ summary: 'Cập nhật nghiên cứu khoa học' })
   @HttpCode(HttpStatus.OK)
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateDto: UpdateScientificResearchDto,
-  ) {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: UpdateScientificResearchDto) {
     return this.scientificResearchService.update(id, updateDto);
   }
 

@@ -32,8 +32,7 @@ export class EducationalSystemService {
         code: code.split(',').map((item) => item.trim()),
       });
 
-      const newEducationalSystem =
-        await this.educationalSystemRepository.save(educationalSystem);
+      const newEducationalSystem = await this.educationalSystemRepository.save(educationalSystem);
 
       return newEducationalSystem;
     } catch (error) {
@@ -53,41 +52,28 @@ export class EducationalSystemService {
 
   async findAll(queryDto: QueryEducationalSystemDto) {
     try {
-      const {
-        page = 1,
-        limit = 24,
-        educationLevels,
-        tuitions,
-        includeDeleted = false,
-        isProject,
-      } = queryDto;
+      const { page = 1, limit = 24, educationLevels, tuitions, includeDeleted = false, isProject } = queryDto;
       const skip = (page - 1) * limit;
 
-      const [data, total] = await this.educationalSystemRepository.findAndCount(
-        {
-          where: {
-            educationLevels: educationLevels,
-            tuitions: tuitions,
-          },
-          skip,
-          take: limit,
-          order: {
-            createdAt: 'DESC',
-          },
-          withDeleted: includeDeleted,
+      const [data, total] = await this.educationalSystemRepository.findAndCount({
+        where: {
+          educationLevels: educationLevels,
+          tuitions: tuitions,
         },
-      );
+        skip,
+        take: limit,
+        order: {
+          createdAt: 'DESC',
+        },
+        withDeleted: includeDeleted,
+      });
 
       return {
         data:
           isProject !== undefined
             ? isProject
-              ? data.filter(
-                  (item) => item.educationLevels === EducationLevels.Project,
-                )
-              : data.filter(
-                  (item) => item.educationLevels !== EducationLevels.Project,
-                )
+              ? data.filter((item) => item.educationLevels === EducationLevels.Project)
+              : data.filter((item) => item.educationLevels !== EducationLevels.Project)
             : data,
         meta: {
           page,
@@ -134,10 +120,7 @@ export class EducationalSystemService {
     }
   }
 
-  async update(
-    id: string,
-    { code, ...updateEducationalSystemDto }: UpdateEducationalSystemDto,
-  ) {
+  async update(id: string, { code, ...updateEducationalSystemDto }: UpdateEducationalSystemDto) {
     try {
       const educationalSystem = await this.findOne(id);
 
@@ -148,8 +131,7 @@ export class EducationalSystemService {
         educationalSystem.code = code.split(',').map((item) => item.trim());
       }
 
-      const updatedEducationalSystem =
-        await this.educationalSystemRepository.save(educationalSystem);
+      const updatedEducationalSystem = await this.educationalSystemRepository.save(educationalSystem);
 
       return updatedEducationalSystem;
     } catch (error) {

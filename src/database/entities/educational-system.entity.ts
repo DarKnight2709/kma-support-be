@@ -57,8 +57,7 @@ export class EducationalSystemEntity extends AuditableEntity {
     type: 'decimal',
     default: 1.0,
     nullable: false,
-    comment:
-      'Hệ số dùng tính số tiết quy chuẩn với các hệ đặc biệt (Cao học, ...)',
+    comment: 'Hệ số dùng tính số tiết quy chuẩn với các hệ đặc biệt (Cao học, ...)',
   })
   coefficient!: number;
 
@@ -78,9 +77,6 @@ export class EducationalSystemEntity extends AuditableEntity {
   })
   contractForm?: FileUploadResponseDto | null;
 
-  @OneToMany(
-    () => ProjectLecturerHoursEntity,
-    (projectLecturerHours) => projectLecturerHours.educationalSystem,
-  )
+  @OneToMany(() => ProjectLecturerHoursEntity, (projectLecturerHours) => projectLecturerHours.educationalSystem)
   projectLecturerHours!: ProjectLecturerHoursEntity[];
 }

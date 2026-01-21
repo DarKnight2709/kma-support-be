@@ -1,22 +1,10 @@
-import {
-  BadRequestException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { HashingService } from 'src/shared/services/hashing.service';
-import {
-  FindOptionsSelect,
-  FindOptionsWhere,
-  ILike,
-  In,
-  Repository,
-} from 'typeorm';
+import { FindOptionsSelect, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import { QueryAccountDto, UpdateAccountDto } from './account.dto';
 import resolveFacultyScope from '../../shared/utils/resolveFacultyScope';
 
@@ -32,20 +20,12 @@ export class AccountService {
     private readonly hashingService: HashingService,
   ) {}
 
-  async findAll(
-    queryDto: QueryAccountDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async findAll(queryDto: QueryAccountDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const { page, limit, search, facultyDepartmentId } = queryDto;
     const skip = (page - 1) * limit;
 
     const whereConditions: FindOptionsWhere<UserEntity> = {
-      facultyDepartmentId: resolveFacultyScope(
-        isAdmin,
-        permission.scope,
-        facultyDepartmentId,
-      ),
+      facultyDepartmentId: resolveFacultyScope(isAdmin, permission.scope, facultyDepartmentId),
     };
 
     try {
@@ -65,9 +45,7 @@ export class AccountService {
             ...whereConditions,
             code: search ? ILike(`%${search}%`) : undefined,
           },
-        ].filter((condition) =>
-          Object.values(condition).some((value) => value !== undefined),
-        ),
+        ].filter((condition) => Object.values(condition).some((value) => value !== undefined)),
         skip,
         take: limit,
         order: {
@@ -113,12 +91,7 @@ export class AccountService {
     return user;
   }
 
-  async update(
-    id: string,
-    updateAccountDto: UpdateAccountDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+  async update(id: string, updateAccountDto: UpdateAccountDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const user = await this.userRepository.findOne({
       where: {
         id,
@@ -163,10 +136,7 @@ export class AccountService {
 
     // Xử lý password nếu có cập nhật
     if (updateAccountDto.password && updateAccountDto.password.length > 0) {
-      const isPasswordChanged = this.hashingService.compare(
-        updateAccountDto.password,
-        user.password,
-      );
+      const isPasswordChanged = this.hashingService.compare(updateAccountDto.password, user.password);
       if (!isPasswordChanged) {
         user.password = this.hashingService.hash(updateAccountDto.password);
       }

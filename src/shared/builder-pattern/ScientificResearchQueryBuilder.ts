@@ -165,19 +165,12 @@ export class ScientificResearchQueryBuilder {
     filters?: ScientificResearchQueryFilters,
   ) {
     this.filters = filters || {};
-    this.queryBuilder = this.dataSource.createQueryBuilder(
-      ScientificResearchEntity,
-      'sr',
-    );
+    this.queryBuilder = this.dataSource.createQueryBuilder(ScientificResearchEntity, 'sr');
     this.initialize();
   }
 
   private initialize(): this {
-    this.withBasicFilters()
-      .selectBasicFields()
-      .withType()
-      .withExternalMainAuthors()
-      .withExternalMembers();
+    this.withBasicFilters().selectBasicFields().withType().withExternalMainAuthors().withExternalMembers();
 
     return this;
   }
@@ -192,10 +185,7 @@ export class ScientificResearchQueryBuilder {
     });
 
     if (filterConditions.length > 0) {
-      this.queryBuilder.where(
-        this.prefixFilterConditions(filterConditions.join(' AND '), 'sr'),
-        whereParams,
-      );
+      this.queryBuilder.where(this.prefixFilterConditions(filterConditions.join(' AND '), 'sr'), whereParams);
     }
 
     return this;
@@ -267,10 +257,7 @@ export class ScientificResearchQueryBuilder {
       return this;
     }
 
-    this.queryBuilder.andWhere(
-      `(sr.type_id = :typeId OR srt.parent_id = :typeId)`,
-      { typeId: this.filters.typeId },
-    );
+    this.queryBuilder.andWhere(`(sr.type_id = :typeId OR srt.parent_id = :typeId)`, { typeId: this.filters.typeId });
 
     return this;
   }
@@ -392,10 +379,7 @@ export class ScientificResearchQueryBuilder {
    * Thêm thông tin về tác giả chính ngoài học viện (từ JSONB)
    */
   withExternalMainAuthors(): this {
-    this.queryBuilder.addSelect(
-      `COALESCE(sr.external_main_authors, '[]'::jsonb)`,
-      'externalMainAuthors',
-    );
+    this.queryBuilder.addSelect(`COALESCE(sr.external_main_authors, '[]'::jsonb)`, 'externalMainAuthors');
 
     return this;
   }
@@ -404,10 +388,7 @@ export class ScientificResearchQueryBuilder {
    * Thêm thông tin về thành viên ngoài học viện (từ JSONB)
    */
   withExternalMembers(): this {
-    this.queryBuilder.addSelect(
-      `COALESCE(sr.external_members, '[]'::jsonb)`,
-      'externalMembers',
-    );
+    this.queryBuilder.addSelect(`COALESCE(sr.external_members, '[]'::jsonb)`, 'externalMembers');
 
     return this;
   }
@@ -417,22 +398,13 @@ export class ScientificResearchQueryBuilder {
    */
   withMemberCounts(): this {
     this.queryBuilder
-      .addSelect(
-        ScientificResearchQueryBuilder.SQL_FRAGMENTS.MAIN_AUTHORS_COUNT,
-        'mainAuthorsCount',
-      )
-      .addSelect(
-        ScientificResearchQueryBuilder.SQL_FRAGMENTS.MEMBERS_COUNT,
-        'membersCount',
-      )
+      .addSelect(ScientificResearchQueryBuilder.SQL_FRAGMENTS.MAIN_AUTHORS_COUNT, 'mainAuthorsCount')
+      .addSelect(ScientificResearchQueryBuilder.SQL_FRAGMENTS.MEMBERS_COUNT, 'membersCount')
       .addSelect(
         `${ScientificResearchQueryBuilder.SQL_FRAGMENTS.MAIN_AUTHORS_COUNT} + ${ScientificResearchQueryBuilder.SQL_FRAGMENTS.MEMBERS_COUNT}`,
         'totalMembersCount',
       )
-      .addSelect(
-        ScientificResearchQueryBuilder.SQL_FRAGMENTS.ACADEMIC_YEARS_COUNT,
-        'academicYearsCount',
-      );
+      .addSelect(ScientificResearchQueryBuilder.SQL_FRAGMENTS.ACADEMIC_YEARS_COUNT, 'academicYearsCount');
 
     return this;
   }
@@ -455,8 +427,7 @@ export class ScientificResearchQueryBuilder {
     const m = ScientificResearchQueryBuilder.SQL_FRAGMENTS.MAIN_AUTHORS_COUNT;
     const n = ScientificResearchQueryBuilder.SQL_FRAGMENTS.MEMBERS_COUNT;
     const s = `(${m} + ${n})`; // Tổng số thành viên
-    const divideEqually =
-      ScientificResearchQueryBuilder.SQL_FRAGMENTS.IS_DIVIDE_EQUALLY;
+    const divideEqually = ScientificResearchQueryBuilder.SQL_FRAGMENTS.IS_DIVIDE_EQUALLY;
     const yearsCount = `GREATEST(${ScientificResearchQueryBuilder.SQL_FRAGMENTS.ACADEMIC_YEARS_COUNT}, 1)`;
 
     // Giờ chuẩn mỗi thành viên (làm tròn trước để đảm bảo tổng = T)
@@ -492,14 +463,8 @@ export class ScientificResearchQueryBuilder {
 
     this.queryBuilder
       .addSelect(`(${leaderHoursTotal})`, 'totalLeaderStandardHours')
-      .addSelect(
-        `(${leaderHoursPerMainAuthor})`,
-        'leaderStandardHoursPerPerson',
-      )
-      .addSelect(
-        `(${leaderHoursPerYear})`,
-        'leaderStandardHoursPerPersonPerYear',
-      );
+      .addSelect(`(${leaderHoursPerMainAuthor})`, 'leaderStandardHoursPerPerson')
+      .addSelect(`(${leaderHoursPerYear})`, 'leaderStandardHoursPerPersonPerYear');
 
     return this;
   }
@@ -520,8 +485,7 @@ export class ScientificResearchQueryBuilder {
     const m = ScientificResearchQueryBuilder.SQL_FRAGMENTS.MAIN_AUTHORS_COUNT;
     const n = ScientificResearchQueryBuilder.SQL_FRAGMENTS.MEMBERS_COUNT;
     const s = `(${m} + ${n})`; // Tổng số thành viên
-    const divideEqually =
-      ScientificResearchQueryBuilder.SQL_FRAGMENTS.IS_DIVIDE_EQUALLY;
+    const divideEqually = ScientificResearchQueryBuilder.SQL_FRAGMENTS.IS_DIVIDE_EQUALLY;
     const yearsCount = `GREATEST(${ScientificResearchQueryBuilder.SQL_FRAGMENTS.ACADEMIC_YEARS_COUNT}, 1)`;
 
     // Giờ chuẩn cho mỗi thành viên (làm tròn)
@@ -545,10 +509,7 @@ export class ScientificResearchQueryBuilder {
     this.queryBuilder
       .addSelect(`(${memberHoursTotal})`, 'totalMemberStandardHours')
       .addSelect(`(${memberHoursPerPerson})`, 'memberStandardHoursPerPerson')
-      .addSelect(
-        `(${memberHoursPerYear})`,
-        'memberStandardHoursPerPersonPerYear',
-      );
+      .addSelect(`(${memberHoursPerYear})`, 'memberStandardHoursPerPersonPerYear');
 
     return this;
   }
@@ -717,14 +678,9 @@ export class ScientificResearchQueryBuilder {
   }> {
     const details = await this.getStandardHoursForUser(userId);
 
-    const totalStandardHours = details.reduce(
-      (sum, item) => sum + parseFloat(item.standardHoursPerYear || 0),
-      0,
-    );
+    const totalStandardHours = details.reduce((sum, item) => sum + parseFloat(item.standardHoursPerYear || 0), 0);
 
-    const asMainAuthorCount = details.filter(
-      (item) => item.isMainAuthor,
-    ).length;
+    const asMainAuthorCount = details.filter((item) => item.isMainAuthor).length;
     const asMemberCount = details.filter((item) => !item.isMainAuthor).length;
 
     return {
@@ -1931,12 +1887,8 @@ export class ScientificResearchQueryBuilder {
       whereParams.scientificResearchId = filters.scientificResearchId;
     }
     if (filters?.facultyDepartmentId) {
-      filterConditions.push(
-        `faculty_department_id IN (:...facultyDepartmentIds)`,
-      );
-      whereParams.facultyDepartmentIds = Array.isArray(
-        filters.facultyDepartmentId,
-      )
+      filterConditions.push(`faculty_department_id IN (:...facultyDepartmentIds)`);
+      whereParams.facultyDepartmentIds = Array.isArray(filters.facultyDepartmentId)
         ? filters.facultyDepartmentId
         : [filters.facultyDepartmentId];
     }
@@ -1949,10 +1901,7 @@ export class ScientificResearchQueryBuilder {
 
   private prefixFilterConditions(conditions: string, alias: string): string {
     if (!conditions) return conditions;
-    return conditions.replace(
-      /(\w+)\s*(=|IN)/g,
-      (_m, col, op) => `${alias}.${col} ${op}`,
-    );
+    return conditions.replace(/(\w+)\s*(=|IN)/g, (_m, col, op) => `${alias}.${col} ${op}`);
   }
 
   /**

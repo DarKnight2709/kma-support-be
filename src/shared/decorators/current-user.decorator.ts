@@ -20,9 +20,7 @@ export interface CurrentUserType {
   dateOfBirth: Date;
 }
 
-export const CurrentUser = createParamDecorator(
-  (data: unknown, ctx: ExecutionContext): CurrentUserType => {
-    const request = ctx.switchToHttp().getRequest();
-    return request.user;
-  },
-);
+export const CurrentUser = createParamDecorator((data: unknown, ctx: ExecutionContext): CurrentUserType => {
+  const request = ctx.switchToHttp().getRequest();
+  return request.user;
+});

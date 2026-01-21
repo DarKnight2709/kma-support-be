@@ -8,14 +8,7 @@ import { RoleController } from './role.controller';
 import { RoleService } from './role.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      RoleEntity,
-      PermissionEntity,
-      FacultyDepartmentEntity,
-      UserEntity,
-    ]),
-  ],
+  imports: [TypeOrmModule.forFeature([RoleEntity, PermissionEntity, FacultyDepartmentEntity, UserEntity])],
   controllers: [RoleController],
   providers: [RoleService],
   exports: [RoleService],

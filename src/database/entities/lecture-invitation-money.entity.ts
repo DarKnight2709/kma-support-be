@@ -5,13 +5,7 @@ import { EducationalSystemEntity } from './educational-system.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
 
 @Entity('tbl_lecture_invitation_money')
-@Unique([
-  'academicCredentialId',
-  'educationalSystemId',
-  'professionalRankId',
-  'salaryCoefficientAbove',
-  'money',
-])
+@Unique(['academicCredentialId', 'educationalSystemId', 'professionalRankId', 'salaryCoefficientAbove', 'money'])
 export class LectureInvitationMoneyEntity extends AuditableEntity {
   @Column({
     name: 'money',

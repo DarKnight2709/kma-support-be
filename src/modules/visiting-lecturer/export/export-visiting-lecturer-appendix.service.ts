@@ -1,20 +1,10 @@
-import {
-  ForbiddenException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as ExcelJS from 'exceljs';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import {
-  formatContractNumber,
-  formatDate,
-  numberToVietnameseWords,
-  sanitizeFilename,
-} from 'src/shared/utils/utils';
+import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, Repository } from 'typeorm';
 import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
 
@@ -41,9 +31,7 @@ interface LecturerData {
 export class ExportVisitingLecturerAppendixService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
 
-  private readonly COLUMN_WIDTHS = [
-    5, 20, 25, 20, 10, 25, 12, 35, 8, 8, 10, 15, 15, 15,
-  ];
+  private readonly COLUMN_WIDTHS = [5, 20, 25, 20, 10, 25, 12, 35, 8, 8, 10, 15, 15, 15];
   private readonly HEADERS = [
     'STT',
     'Họ tên giảng viên',
@@ -72,30 +60,21 @@ export class ExportVisitingLecturerAppendixService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<{ buffer: Buffer; filename: string }> {
-    if (
-      dto.facultyDepartmentId &&
-      !isAdmin &&
-      !permission.scope.includes(dto.facultyDepartmentId)
-    ) {
-      throw new ForbiddenException(
-        'Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này',
-      );
+    if (dto.facultyDepartmentId && !isAdmin && !permission.scope.includes(dto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này');
     }
 
     try {
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(
-        this.dataSource,
-        {
-          ...dto,
-          facultyDepartmentId: dto.facultyDepartmentId
-            ? dto.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-          withContractNumber: true,
-          isVisitingLecturerApproved: true,
-        },
-      );
+      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
+        ...dto,
+        facultyDepartmentId: dto.facultyDepartmentId
+          ? dto.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+        withContractNumber: true,
+        isVisitingLecturerApproved: true,
+      });
 
       const builder = newQueryBuilder
         .selectDetailLecturer()
@@ -109,9 +88,7 @@ export class ExportVisitingLecturerAppendixService {
       const res = await builder.getRawMany();
 
       if (!res || !res.length) {
-        throw new NotFoundException(
-          'Không có hồ sơ giảng viên mời hợp lệ để xuất',
-        );
+        throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
       }
 
       const transformedData = this.transformLecturerData(res);
@@ -126,10 +103,8 @@ export class ExportVisitingLecturerAppendixService {
         semester: dto.semester,
         educationalSystem: {
           educationLevels:
-            res[0].firstVisitingStandards[0].educationalSystem
-              ?.educationLevels ||
-            res[0].secondVisitingStandards[0].educationalSystem
-              ?.educationLevels,
+            res[0].firstVisitingStandards[0].educationalSystem?.educationLevels ||
+            res[0].secondVisitingStandards[0].educationalSystem?.educationLevels,
           tuitions:
             res[0].firstVisitingStandards[0].educationalSystem?.tuitions ||
             res[0].secondVisitingStandards[0].educationalSystem?.tuitions,
@@ -147,17 +122,12 @@ export class ExportVisitingLecturerAppendixService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException(
-        'Không thể tạo file export. Vui lòng thử lại sau.',
-      );
+      throw new InternalServerErrorException('Không thể tạo file export. Vui lòng thử lại sau.');
     }
   }
 
   private transformLecturerData(lecturer: any[]) {
-    const result = new Map<
-      string,
-      { data: LecturerData[]; startDate: string; endDate: string }
-    >();
+    const result = new Map<string, { data: LecturerData[]; startDate: string; endDate: string }>();
     lecturer.forEach((item) => {
       const sheetName = item.fullName;
 
@@ -170,20 +140,12 @@ export class ExportVisitingLecturerAppendixService {
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
-      const allStandards = [
-        ...(item.firstVisitingStandards || []),
-        ...(item.secondVisitingStandards || []),
-      ];
+      const allStandards = [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])];
 
-      const isSkipTax =
-        Number(allStandards[0].educationalSystem?.money) *
-          Number(item.totalStandardHours) <=
-        2000000;
+      const isSkipTax = Number(allStandards[0].educationalSystem?.money) * Number(item.totalStandardHours) <= 2000000;
 
       allStandards.forEach((standard, index) => {
-        const totalMoney =
-          Number(standard.educationalSystem?.money) *
-          Number(standard.standardHours);
+        const totalMoney = Number(standard.educationalSystem?.money) * Number(standard.standardHours);
         const taxAmount = isSkipTax ? 0 : totalMoney * 0.1;
         const netAmount = isSkipTax ? totalMoney : totalMoney - taxAmount || 0;
 
@@ -222,10 +184,7 @@ export class ExportVisitingLecturerAppendixService {
   }
 
   private createWorkbook(
-    lecturerGroups: Map<
-      string,
-      { data: LecturerData[]; startDate: string; endDate: string }
-    >,
+    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
     dto: ExportVisitingLecturerAppendixDto,
   ): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
@@ -241,33 +200,20 @@ export class ExportVisitingLecturerAppendixService {
 
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<
-      string,
-      { data: LecturerData[]; startDate: string; endDate: string }
-    >,
+    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
     this.setupSummaryHeader(summarySheet);
 
-    const lastRow = this.addAllLecturerData(
-      summarySheet,
-      lecturerGroups,
-      dto,
-      false,
-    );
-    const allContracts = Array.from(lecturerGroups.values()).flatMap(
-      (contract) => contract.data,
-    );
+    const lastRow = this.addAllLecturerData(summarySheet, lecturerGroups, dto, false);
+    const allContracts = Array.from(lecturerGroups.values()).flatMap((contract) => contract.data);
     this.addTotalRow(summarySheet, lastRow + 1, allContracts);
   }
 
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<
-      string,
-      { data: LecturerData[]; startDate: string; endDate: string }
-    >,
+    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
     dto: ExportVisitingLecturerAppendixDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
@@ -285,13 +231,7 @@ export class ExportVisitingLecturerAppendixService {
 
       sheetConfigs.forEach(({ suffix, title }) => {
         const sheet = workbook.addWorksheet(`${sanitizedName}${suffix}`);
-        this.setupIndividualLecturerSheet(
-          sheet,
-          contracts,
-          lecturerName,
-          title,
-          dto,
-        );
+        this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title, dto);
       });
     });
   }
@@ -320,10 +260,7 @@ export class ExportVisitingLecturerAppendixService {
     this.addTableHeaders(worksheet, 9);
   }
 
-  private setupIndividualHeader(
-    worksheet: ExcelJS.Worksheet,
-    title: string,
-  ): void {
+  private setupIndividualHeader(worksheet: ExcelJS.Worksheet, title: string): void {
     this.addInstitutionHeader(worksheet, 1, 2);
     this.addAppendixTitle(worksheet, 4);
     this.addCustomTitle(worksheet, 5, title);
@@ -331,11 +268,7 @@ export class ExportVisitingLecturerAppendixService {
     this.addTableHeaders(worksheet, 8);
   }
 
-  private addInstitutionHeader(
-    worksheet: ExcelJS.Worksheet,
-    row1: number,
-    row2: number,
-  ): void {
+  private addInstitutionHeader(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
     this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
       value: 'Ban Cơ yếu Chính phủ',
       alignment: { horizontal: 'center', vertical: 'middle' },
@@ -359,11 +292,7 @@ export class ExportVisitingLecturerAppendixService {
     });
   }
 
-  private addContractReferences(
-    worksheet: ExcelJS.Worksheet,
-    row1: number,
-    row2: number,
-  ): void {
+  private addContractReferences(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
     this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
       value: 'Hợp đồng số:             /HĐ-ĐT',
       alignment: { horizontal: 'center', vertical: 'middle' },
@@ -379,11 +308,7 @@ export class ExportVisitingLecturerAppendixService {
     worksheet.addRow([]);
   }
 
-  private addCustomTitle(
-    worksheet: ExcelJS.Worksheet,
-    rowNum: number,
-    title: string,
-  ): void {
+  private addCustomTitle(worksheet: ExcelJS.Worksheet, rowNum: number, title: string): void {
     this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
       value: title,
       alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
@@ -435,11 +360,7 @@ export class ExportVisitingLecturerAppendixService {
     this.applyBorders(cell);
   }
 
-  private mergeCellsAndStyle(
-    worksheet: ExcelJS.Worksheet,
-    range: string,
-    style: any,
-  ): void {
+  private mergeCellsAndStyle(worksheet: ExcelJS.Worksheet, range: string, style: any): void {
     worksheet.mergeCells(range);
     const cell = worksheet.getCell(range.split(':')[0]);
     Object.assign(cell, style);
@@ -447,10 +368,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
-    lecturerGroups: Map<
-      string,
-      { data: LecturerData[]; startDate: string; endDate: string }
-    >,
+    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
     dto: ExportVisitingLecturerAppendixDto,
     isIndividualSheet: boolean,
   ): number {
@@ -468,9 +386,7 @@ export class ExportVisitingLecturerAppendixService {
       return currentRow - 1;
     } catch (error) {
       console.error('Error adding lecturer data:', error);
-      throw new InternalServerErrorException(
-        'Không thể thêm dữ liệu giảng viên vào worksheet',
-      );
+      throw new InternalServerErrorException('Không thể thêm dữ liệu giảng viên vào worksheet');
     }
   }
 
@@ -534,11 +450,7 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private addTotalRow(
-    worksheet: ExcelJS.Worksheet,
-    rowNumber: number,
-    contracts: LecturerData[],
-  ): void {
+  private addTotalRow(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {
     try {
       const totalRow = worksheet.getRow(rowNumber);
 
@@ -594,11 +506,7 @@ export class ExportVisitingLecturerAppendixService {
     }
   }
 
-  private addNote(
-    worksheet: ExcelJS.Worksheet,
-    rowNumber: number,
-    contracts: LecturerData[],
-  ): void {
+  private addNote(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {
     try {
       worksheet.mergeCells(`A${rowNumber}:N${rowNumber}`);
       const noteCell = worksheet.getCell(`A${rowNumber}`);
@@ -656,13 +564,11 @@ export class ExportVisitingLecturerAppendixService {
       }
 
       if (standards.facultyDepartment && dto.facultyDepartmentId) {
-        if (standards.facultyDepartment.name)
-          parts.push(sanitizeFilename(standards.facultyDepartment.name));
+        if (standards.facultyDepartment.name) parts.push(sanitizeFilename(standards.facultyDepartment.name));
       }
 
       if (standards.lecturerName && dto.visitingLecturerId) {
-        if (standards.lecturerName)
-          parts.push(sanitizeFilename(standards.lecturerName));
+        if (standards.lecturerName) parts.push(sanitizeFilename(standards.lecturerName));
       }
 
       return `${parts.join('-')}.xlsx`;
@@ -674,9 +580,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private sanitizeSheetName(name: string): string {
     try {
-      return name
-        .replace(/[\\/?*[\]]/g, '')
-        .substring(0, this.SHEET_NAME_MAX_LENGTH);
+      return name.replace(/[\\/?*[\]]/g, '').substring(0, this.SHEET_NAME_MAX_LENGTH);
     } catch (error) {
       console.error('Error sanitizing sheet name:', error);
       return 'Sheet';

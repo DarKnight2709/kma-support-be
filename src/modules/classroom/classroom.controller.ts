@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
@@ -60,10 +49,7 @@ export class ClassroomController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật phòng học' })
-  update(
-    @Param() params: ClassroomParamDto,
-    @Body() updateClassroomDto: UpdateClassroomDto,
-  ) {
+  update(@Param() params: ClassroomParamDto, @Body() updateClassroomDto: UpdateClassroomDto) {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 

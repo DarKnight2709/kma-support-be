@@ -1,10 +1,4 @@
-import {
-  CallHandler,
-  ExecutionContext,
-  Injectable,
-  Logger,
-  NestInterceptor,
-} from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 import { Observable, tap } from 'rxjs';
 import { MyClsStore } from 'src/shared/interfaces/my-cls-store.interface';
@@ -41,15 +35,10 @@ export class AuditContextInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap({
         next: () => {
-          this.logger.debug(
-            `✅ Request processed: ${request.method} ${request.url}`,
-          );
+          this.logger.debug(`✅ Request processed: ${request.method} ${request.url}`);
         },
         error: (error) => {
-          this.logger.error(
-            `❌ Request failed: ${request.method} ${request.url}`,
-            error,
-          );
+          this.logger.error(`❌ Request failed: ${request.method} ${request.url}`, error);
 
           // Có thể log audit cho failed requests
           this.logFailedRequest(auditContext, error);
@@ -89,10 +78,7 @@ export class AuditContextInterceptor implements NestInterceptor {
     return sanitized;
   }
 
-  private async logFailedRequest(
-    context: AuditContext,
-    error: any,
-  ): Promise<void> {
+  private async logFailedRequest(context: AuditContext, error: any): Promise<void> {
     // Implementation để log failed requests nếu cần
     this.logger.debug('Failed request context:', {
       endpoint: context.endpoint,

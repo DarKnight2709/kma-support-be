@@ -49,10 +49,7 @@ export class PaginationUtils {
     defaultSortBy?: string | string[],
     defaultSortDirection?: string | SortDirection[],
   ): PaginationOptions {
-    const page = Math.max(
-      1,
-      parseInt(String(req.query.page)) || this.DEFAULT_PAGE,
-    );
+    const page = Math.max(1, parseInt(String(req.query.page)) || this.DEFAULT_PAGE);
     const limit = Math.min(
       this.MAX_PAGE_SIZE,
       Math.max(1, parseInt(String(req.query.limit)) || this.DEFAULT_PAGE_SIZE),
@@ -62,37 +59,25 @@ export class PaginationUtils {
     const sortBy = this.parseSortParameter(req.query.sortBy, defaultSortBy);
 
     // Handle sortDirection
-    const sortDirections = this.parseSortDirectionParameter(
-      req.query.sortDirection,
-      defaultSortDirection,
-    );
+    const sortDirections = this.parseSortDirectionParameter(req.query.sortDirection, defaultSortDirection);
 
     // Match sortDirection length with sortBy length
-    const finalSortDirections: SortDirection[] = this.normalizeSortDirections(
-      sortBy,
-      sortDirections,
-    );
+    const finalSortDirections: SortDirection[] = this.normalizeSortDirections(sortBy, sortDirections);
 
     return {
       page,
       limit,
       sortBy: sortBy.length ? sortBy : undefined,
-      sortDirection: finalSortDirections.length
-        ? finalSortDirections
-        : undefined,
+      sortDirection: finalSortDirections.length ? finalSortDirections : undefined,
     };
   }
 
   /**
    * Parse sort parameter from request query
    */
-  private static parseSortParameter(
-    sortParam: unknown,
-    defaultSort?: string | string[],
-  ): string[] {
+  private static parseSortParameter(sortParam: unknown, defaultSort?: string | string[]): string[] {
     if (!sortParam) return ['createdAt'];
-    if (Array.isArray(sortParam) && sortParam.length === 0)
-      return ['createdAt'];
+    if (Array.isArray(sortParam) && sortParam.length === 0) return ['createdAt'];
 
     if (Array.isArray(sortParam)) {
       return sortParam
@@ -143,16 +128,13 @@ export class PaginationUtils {
         .split(',')
         .map((dir) => dir.trim())
         .filter(Boolean)
-        .map((dir) =>
-          ['ASC', 'DESC'].includes(dir) ? dir : 'DESC',
-        ) as SortDirection[];
+        .map((dir) => (['ASC', 'DESC'].includes(dir) ? dir : 'DESC')) as SortDirection[];
     }
 
     // Handle default sort direction
     if (Array.isArray(defaultDirection)) {
       return defaultDirection.filter(
-        (dir): dir is SortDirection =>
-          typeof dir === 'string' && ['ASC', 'DESC'].includes(dir),
+        (dir): dir is SortDirection => typeof dir === 'string' && ['ASC', 'DESC'].includes(dir),
       );
     }
 
@@ -162,9 +144,7 @@ export class PaginationUtils {
         .split(',')
         .map((dir) => dir.trim())
         .filter(Boolean)
-        .map((dir) =>
-          ['ASC', 'DESC'].includes(dir) ? dir : 'DESC',
-        ) as SortDirection[];
+        .map((dir) => (['ASC', 'DESC'].includes(dir) ? dir : 'DESC')) as SortDirection[];
     }
 
     return [];
@@ -173,10 +153,7 @@ export class PaginationUtils {
   /**
    * Match sort directions array length with sort fields array length
    */
-  private static normalizeSortDirections(
-    sortBy: string[],
-    sortDirections: SortDirection[],
-  ): SortDirection[] {
+  private static normalizeSortDirections(sortBy: string[], sortDirections: SortDirection[]): SortDirection[] {
     return sortBy.map((_, index) => {
       if (index < sortDirections.length) {
         return sortDirections[index];
@@ -205,12 +182,7 @@ export class PaginationUtils {
     select?: FindOptionsSelect<T>,
     cache?: boolean | number,
   ): Promise<PaginatedResult<T>> {
-    const {
-      page = this.DEFAULT_PAGE,
-      limit = this.DEFAULT_PAGE_SIZE,
-      sortBy,
-      sortDirection,
-    } = options;
+    const { page = this.DEFAULT_PAGE, limit = this.DEFAULT_PAGE_SIZE, sortBy, sortDirection } = options;
     const skip = (page - 1) * limit;
 
     try {
@@ -235,9 +207,7 @@ export class PaginationUtils {
 
       return this.createPaginatedResponse(items, totalItems, options);
     } catch (error) {
-      throw new BadRequestException(
-        `Pagination error: ${(error as Error).message}`,
-      );
+      throw new BadRequestException(`Pagination error: ${(error as Error).message}`);
     }
   }
 
@@ -251,12 +221,7 @@ export class PaginationUtils {
     queryBuilder: SelectQueryBuilder<T>,
     options: PaginationOptions,
   ): Promise<PaginatedResult<T>> {
-    const {
-      page = this.DEFAULT_PAGE,
-      limit = this.DEFAULT_PAGE_SIZE,
-      sortBy,
-      sortDirection,
-    } = options;
+    const { page = this.DEFAULT_PAGE, limit = this.DEFAULT_PAGE_SIZE, sortBy, sortDirection } = options;
     const skip = (page - 1) * limit;
 
     try {
@@ -282,17 +247,11 @@ export class PaginationUtils {
           // Handle different field formats
           if (field.includes('.')) {
             // For relation fields like 'user.name'
-            queryBuilder.addOrderBy(
-              `${queryBuilder.alias}.${field}`,
-              direction,
-            );
+            queryBuilder.addOrderBy(`${queryBuilder.alias}.${field}`, direction);
           } else {
             // For simple fields, try to use alias first, fallback to direct field
             try {
-              queryBuilder.addOrderBy(
-                `${queryBuilder.alias}.${field}`,
-                direction,
-              );
+              queryBuilder.addOrderBy(`${queryBuilder.alias}.${field}`, direction);
             } catch {
               // If alias doesn't work, try direct field reference
               queryBuilder.addOrderBy(field, direction);
@@ -320,10 +279,7 @@ export class PaginationUtils {
       return this.createPaginatedResponse(items, totalItems, options);
     } catch (error) {
       // If the advanced approach fails, fallback to simple approach
-      console.warn(
-        'Advanced pagination failed, falling back to simple approach:',
-        (error as Error).message,
-      );
+      console.warn('Advanced pagination failed, falling back to simple approach:', (error as Error).message);
 
       try {
         // Simple fallback: get all items and paginate manually
@@ -331,15 +287,9 @@ export class PaginationUtils {
         const totalItems = allItems.length;
         const paginatedItems = allItems.slice(skip, skip + limit);
 
-        return this.createPaginatedResponse(
-          paginatedItems,
-          totalItems,
-          options,
-        );
+        return this.createPaginatedResponse(paginatedItems, totalItems, options);
       } catch (fallbackError) {
-        throw new BadRequestException(
-          `Pagination error: ${(fallbackError as Error).message}`,
-        );
+        throw new BadRequestException(`Pagination error: ${(fallbackError as Error).message}`);
       }
     }
   }
@@ -360,17 +310,12 @@ export class PaginationUtils {
     if (!sortBy?.length) return order;
 
     // Create a fields map for faster validation
-    const validFields = new Set(
-      repository.metadata.columns.map((column) => column.propertyPath),
-    );
+    const validFields = new Set(repository.metadata.columns.map((column) => column.propertyPath));
 
     sortBy.forEach((field, index) => {
       // For nested fields, check if the base relation exists
       const basePath = field.split('.')[0];
-      if (
-        !validFields.has(field) &&
-        !repository.metadata.relations.some((r) => r.propertyName === basePath)
-      ) {
+      if (!validFields.has(field) && !repository.metadata.relations.some((r) => r.propertyName === basePath)) {
         throw new BadRequestException(`Invalid sort field: ${field}`);
       }
 
@@ -387,10 +332,7 @@ export class PaginationUtils {
    * @param direction Sort direction
    * @returns Nested order object
    */
-  private static buildNestedOrder(
-    field: string,
-    direction: SortDirection,
-  ): Record<string, any> {
+  private static buildNestedOrder(field: string, direction: SortDirection): Record<string, any> {
     const parts = field.split('.');
     const result: Record<string, any> = {};
     let current = result;
@@ -412,10 +354,7 @@ export class PaginationUtils {
    * @param target Target object
    * @param source Source object
    */
-  private static mergeOrder(
-    target: Record<string, any>,
-    source: Record<string, any>,
-  ): void {
+  private static mergeOrder(target: Record<string, any>, source: Record<string, any>): void {
     for (const key of Object.keys(source)) {
       if (typeof source[key] === 'object' && key in target) {
         this.mergeOrder(target[key], source[key]);
@@ -437,12 +376,7 @@ export class PaginationUtils {
     totalItems: number,
     options: PaginationOptions,
   ): PaginatedResult<T> {
-    const {
-      page = this.DEFAULT_PAGE,
-      limit = this.DEFAULT_PAGE_SIZE,
-      sortBy,
-      sortDirection,
-    } = options;
+    const { page = this.DEFAULT_PAGE, limit = this.DEFAULT_PAGE_SIZE, sortBy, sortDirection } = options;
     const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
     return {

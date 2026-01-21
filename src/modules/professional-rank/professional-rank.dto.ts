@@ -15,9 +15,7 @@ export class CreateProfessionalRankDto {
   description?: string;
 }
 
-export class UpdateProfessionalRankDto extends PartialType(
-  CreateProfessionalRankDto,
-) {}
+export class UpdateProfessionalRankDto extends PartialType(CreateProfessionalRankDto) {}
 
 export class ProfessionalRankQueryDto {
   @ApiProperty({ description: 'ID' })

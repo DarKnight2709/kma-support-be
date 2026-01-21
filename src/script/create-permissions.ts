@@ -9,9 +9,7 @@ import { AppModule } from '../app.module';
 
 function buildFullPath(...segments: string[]) {
   // 1. Lọc bỏ các segment không phải string hoặc rỗng
-  const validSegments = segments
-    .filter((seg) => typeof seg === 'string' && seg.trim() !== '')
-    .map((seg) => seg.trim());
+  const validSegments = segments.filter((seg) => typeof seg === 'string' && seg.trim() !== '').map((seg) => seg.trim());
 
   // 2. Bỏ tất cả dấu '/' ở đầu/cuối từng segment, rồi ghép chúng lại
   const joined = validSegments
@@ -67,8 +65,7 @@ function getRoutesInfo(app: INestApplication): IRouteInfo[] {
         const controllerName = controllerRef?.name || 'UnknownController';
 
         // Lấy base path của controller
-        const controllerPath =
-          Reflect.getMetadata(PATH_METADATA, controllerRef) || '';
+        const controllerPath = Reflect.getMetadata(PATH_METADATA, controllerRef) || '';
 
         // Lấy tất cả methods của controller
         const prototype = controllerRef?.prototype;
@@ -88,27 +85,13 @@ function getRoutesInfo(app: INestApplication): IRouteInfo[] {
 
           if (methodPath !== undefined && httpMethodCode !== undefined) {
             // Kiểm tra xem controller hoặc method có được đánh dấu IsPublic hoặc IsProtected không
-            const isPublicOnController = Reflect.getMetadata(
-              IS_PUBLIC_KEY,
-              controllerRef,
-            );
+            const isPublicOnController = Reflect.getMetadata(IS_PUBLIC_KEY, controllerRef);
             const isPublicOnMethod = Reflect.getMetadata(IS_PUBLIC_KEY, method);
-            const isProtectedOnController = Reflect.getMetadata(
-              IS_PROTECTED_KEY,
-              controllerRef,
-            );
-            const isProtectedOnMethod = Reflect.getMetadata(
-              IS_PROTECTED_KEY,
-              method,
-            );
+            const isProtectedOnController = Reflect.getMetadata(IS_PROTECTED_KEY, controllerRef);
+            const isProtectedOnMethod = Reflect.getMetadata(IS_PROTECTED_KEY, method);
 
             // Bỏ qua nếu có decorator IsPublic hoặc IsProtected
-            if (
-              isPublicOnController ||
-              isPublicOnMethod ||
-              isProtectedOnController ||
-              isProtectedOnMethod
-            ) {
+            if (isPublicOnController || isPublicOnMethod || isProtectedOnController || isProtectedOnMethod) {
               return;
             }
 

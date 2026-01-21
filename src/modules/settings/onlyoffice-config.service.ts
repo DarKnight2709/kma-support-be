@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import * as jwt from 'jsonwebtoken';
 import { ConfigService } from 'src/shared/services/config.service';
 import {
@@ -117,32 +113,23 @@ export class OnlyOfficeConfigService {
    * @param params - Configuration parameters
    * @returns OnlyOfficeDocumentConfig with JWT token
    */
-  async generateDocumentConfig(
-    params: GetOnlyOfficeConfigDto,
-  ): Promise<OnlyOfficeDocumentConfig> {
+  async generateDocumentConfig(params: GetOnlyOfficeConfigDto): Promise<OnlyOfficeDocumentConfig> {
     // Get secret key from environment
     const secret = this.configService.get('ONLYOFFICE_JWT_SECRET');
 
     if (!secret) {
-      throw new InternalServerErrorException(
-        'OnlyOffice secret key is not configured',
-      );
+      throw new InternalServerErrorException('OnlyOffice secret key is not configured');
     }
 
     // Detect document type from URL
-    const { documentType, fileType } = this.detectDocumentType(
-      params.documentUrl,
-    );
+    const { documentType, fileType } = this.detectDocumentType(params.documentUrl);
 
     // Build permissions based on mode
     const mode = params.mode || 'view';
     const permissions = this.buildPermissions(mode);
 
     // Get callback URL (use provided or default from config)
-    const callbackUrl =
-      params.callbackUrl ||
-      this.configService.get('ONLYOFFICE_CALLBACK_URL') ||
-      '';
+    const callbackUrl = params.callbackUrl || this.configService.get('ONLYOFFICE_CALLBACK_URL') || '';
 
     // Build the configuration object
     const config: Omit<OnlyOfficeDocumentConfig, 'token'> = {

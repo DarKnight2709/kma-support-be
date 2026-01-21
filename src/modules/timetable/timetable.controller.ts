@@ -15,13 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiOperation,
-  ApiParam,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
@@ -47,8 +41,7 @@ export class TimetableController {
 
   @Get()
   @ApiOperation({
-    summary:
-      'Lấy thời khóa biểu (danh sách các lớp học phần trong thời khoá biểu)',
+    summary: 'Lấy thời khóa biểu (danh sách các lớp học phần trong thời khoá biểu)',
   })
   async findAll(@Query() query: TimetableQueryDto) {
     return await this.timetableService.findAll(query);
@@ -89,9 +82,7 @@ export class TimetableController {
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (_req, file, callback) => {
-        file.originalname = Buffer.from(file.originalname, 'latin1')
-          .toString('utf8')
-          .normalize('NFC');
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
         callback(null, true);
       },
     }),
@@ -142,8 +133,7 @@ export class TimetableController {
 
   @Get(':id')
   @ApiOperation({
-    summary:
-      'Lấy thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần',
+    summary: 'Lấy thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần',
   })
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
@@ -155,10 +145,7 @@ export class TimetableController {
   @ApiOperation({ summary: 'Cập nhật lớp học phần trong thời khóa biểu' })
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async update(
-    @Param('id') id: string,
-    @Body() updateTimetableDto: UpdateTimetableDto,
-  ): Promise<TimetableEntity> {
+  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateTimetableDto): Promise<TimetableEntity> {
     return await this.timetableService.update(id, updateTimetableDto);
   }
 

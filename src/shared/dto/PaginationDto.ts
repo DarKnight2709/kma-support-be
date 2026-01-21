@@ -10,9 +10,7 @@ export class PaginationDto {
     minimum: 1,
   })
   @IsOptional()
-  @Transform(({ value }) =>
-    value === undefined || value === null || value === '' ? 1 : Number(value),
-  )
+  @Transform(({ value }) => (value === undefined || value === null || value === '' ? 1 : Number(value)))
   @IsInt()
   @Min(1)
   page: number = 1;
@@ -25,9 +23,7 @@ export class PaginationDto {
     maximum: 500,
   })
   @IsOptional()
-  @Transform(({ value }) =>
-    value === undefined || value === null || value === '' ? 24 : Number(value),
-  )
+  @Transform(({ value }) => (value === undefined || value === null || value === '' ? 24 : Number(value)))
   @IsInt()
   @Min(1)
   @Max(500)

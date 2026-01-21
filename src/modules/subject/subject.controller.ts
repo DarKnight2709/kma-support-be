@@ -1,26 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import {
-  CreateSubjectDto,
-  QuerySubjectDto,
-  SubjectParamDto,
-  UpdateSubjectDto,
-} from './subject.dto';
+import { CreateSubjectDto, QuerySubjectDto, SubjectParamDto, UpdateSubjectDto } from './subject.dto';
 import { SubjectService } from './subject.service';
 
 @ApiTags('Bộ môn')
@@ -69,12 +51,7 @@ export class SubjectController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.subjectService.update(
-      params.id,
-      updateSubjectDto,
-      permission,
-      isAdmin,
-    );
+    return this.subjectService.update(params.id, updateSubjectDto, permission, isAdmin);
   }
 
   // @Delete(':id/soft')

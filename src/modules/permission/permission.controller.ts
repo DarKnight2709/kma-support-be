@@ -1,19 +1,9 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  CurrentPermission,
-  CurrentPermissionType,
-} from 'src/shared/decorators/current-permission.decorator';
-import {
-  CurrentUser,
-  CurrentUserType,
-} from 'src/shared/decorators/current-user.decorator';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import {
-  GetPermissionsByModuleDto,
-  PermissionParamDto,
-  UpdatePermissionDto,
-} from './permission.dto';
+import { GetPermissionsByModuleDto, PermissionParamDto, UpdatePermissionDto } from './permission.dto';
 import { PermissionService } from './permission.service';
 
 @ApiTags('Quyền hạn')
@@ -41,20 +31,12 @@ export class PermissionController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.permissionService.getPermissionsByModule(
-      params.module,
-      user,
-      permission,
-      isAdmin,
-    );
+    return await this.permissionService.getPermissionsByModule(params.module, user, permission, isAdmin);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật tên và mô tả quyền hạn' })
-  async update(
-    @Param() params: PermissionParamDto,
-    @Body() updatePermissionDto: UpdatePermissionDto,
-  ) {
+  async update(@Param() params: PermissionParamDto, @Body() updatePermissionDto: UpdatePermissionDto) {
     return await this.permissionService.update(params.id, updatePermissionDto);
   }
 }

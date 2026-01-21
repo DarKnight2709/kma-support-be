@@ -1,13 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsNotEmpty,
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsNumber, IsObject, IsOptional, IsString, Min } from 'class-validator';
 import { DynamicFieldsSchema } from 'src/database/interface/scientific-research-types.types';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
@@ -33,8 +25,7 @@ export class UpdateScientificResearchTypeDto {
   withFacultyDepartment?: boolean;
 
   @ApiProperty({
-    description:
-      'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành viên tham gia',
+    description: 'Loại nghiên cứu khoa học có được chia đều số giờ quy chuẩn cho các thành viên tham gia',
     example: false,
     required: false,
   })
@@ -53,8 +44,7 @@ export class UpdateScientificResearchTypeDto {
   standardHours?: number;
 
   @ApiPropertyOptional({
-    description:
-      'Schema định nghĩa các dynamic fields (chỉ áp dụng cho level 0)',
+    description: 'Schema định nghĩa các dynamic fields (chỉ áp dụng cho level 0)',
     type: 'object',
     additionalProperties: true,
     example: {

@@ -1,16 +1,6 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateExemptionPercentageDto {
@@ -32,9 +22,7 @@ export class CreateExemptionPercentageDto {
   reason: string;
 }
 
-export class UpdateExemptionPercentageDto extends PartialType(
-  CreateExemptionPercentageDto,
-) {}
+export class UpdateExemptionPercentageDto extends PartialType(CreateExemptionPercentageDto) {}
 
 export class QueryExemptionPercentageDto {
   @ApiProperty({

@@ -1,28 +1,13 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
-import {
-  GetOnlyOfficeConfigDto,
-  OnlyOfficeDocumentConfig,
-} from './dto/onlyoffice-config.dto';
+import { GetOnlyOfficeConfigDto, OnlyOfficeDocumentConfig } from './dto/onlyoffice-config.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
-import {
-  StandardHoursRatioDto,
-  StandardLectureHoursDto,
-} from './dto/standard-lecture-hours.dto';
+import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
 import { OnlyOfficeConfigService } from './onlyoffice-config.service';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
@@ -49,9 +34,7 @@ export class SettingsController {
   })
   @HttpCode(HttpStatus.OK)
   async update(@Body() standardLectureHoursDto: StandardLectureHoursDto) {
-    await this.settingsHelperService.setStandardNumberOfPeriods(
-      standardLectureHoursDto,
-    );
+    await this.settingsHelperService.setStandardNumberOfPeriods(standardLectureHoursDto);
     return standardLectureHoursDto;
   }
 
@@ -67,12 +50,8 @@ export class SettingsController {
     summary: 'Cập nhật cấu hình hệ số lớp đông (tạo mới nếu chưa có)',
   })
   @HttpCode(HttpStatus.OK)
-  async updateCrowdedClassCoefficient(
-    @Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto,
-  ) {
-    await this.settingsHelperService.setCrowdedClassCoefficient(
-      crowdedClassCoefficientDto.coefficients,
-    );
+  async updateCrowdedClassCoefficient(@Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto) {
+    await this.settingsHelperService.setCrowdedClassCoefficient(crowdedClassCoefficientDto.coefficients);
     return crowdedClassCoefficientDto.coefficients;
   }
 
@@ -85,16 +64,11 @@ export class SettingsController {
 
   @Put('overtime-coefficient')
   @ApiOperation({
-    summary:
-      'Cập nhật cấu hình hệ số ngoài giờ giảng dạy (tạo mới nếu chưa có)',
+    summary: 'Cập nhật cấu hình hệ số ngoài giờ giảng dạy (tạo mới nếu chưa có)',
   })
   @HttpCode(HttpStatus.OK)
-  async updateOvertimeCoefficient(
-    @Body() overtimeCoefficientDto: OvertimeCoefficientDto,
-  ) {
-    await this.settingsHelperService.setOvertimeCoefficient(
-      overtimeCoefficientDto,
-    );
+  async updateOvertimeCoefficient(@Body() overtimeCoefficientDto: OvertimeCoefficientDto) {
+    await this.settingsHelperService.setOvertimeCoefficient(overtimeCoefficientDto);
     return overtimeCoefficientDto;
   }
 
@@ -133,12 +107,8 @@ export class SettingsController {
   @Put('standard-hours-ratio')
   @ApiOperation({ summary: 'Cập nhật tỷ lệ số tiết định mức' })
   @HttpCode(HttpStatus.OK)
-  async updateStandardHoursRatio(
-    @Body() standardHoursRatioDto: StandardHoursRatioDto,
-  ) {
-    await this.settingsHelperService.setStandardHoursRatio(
-      standardHoursRatioDto,
-    );
+  async updateStandardHoursRatio(@Body() standardHoursRatioDto: StandardHoursRatioDto) {
+    await this.settingsHelperService.setStandardHoursRatio(standardHoursRatioDto);
     return standardHoursRatioDto;
   }
 
@@ -162,9 +132,7 @@ export class SettingsController {
   @Get('onlyoffice-config')
   @IsProtected()
   @ApiOperation({ summary: 'Lấy cấu hình document cho OnlyOffice' })
-  async getOnlyOfficeConfig(
-    @Query() params: GetOnlyOfficeConfigDto,
-  ): Promise<OnlyOfficeDocumentConfig> {
+  async getOnlyOfficeConfig(@Query() params: GetOnlyOfficeConfigDto): Promise<OnlyOfficeDocumentConfig> {
     return this.onlyOfficeConfigService.generateDocumentConfig(params);
   }
 
@@ -179,9 +147,7 @@ export class SettingsController {
     type: SettingsResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Cấu hình không tồn tại' })
-  async getSettingByKey(
-    @Param('key') key: SettingsKey,
-  ): Promise<SettingsResponseDto> {
+  async getSettingByKey(@Param('key') key: SettingsKey): Promise<SettingsResponseDto> {
     return this.settingsService.getSettingByKey(key);
   }
 }

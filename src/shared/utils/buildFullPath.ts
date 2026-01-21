@@ -1,8 +1,6 @@
 function buildFullPath(...segments: string[]) {
   // 1. Lọc bỏ các segment không phải string hoặc rỗng
-  const validSegments = segments
-    .filter((seg) => typeof seg === 'string' && seg.trim() !== '')
-    .map((seg) => seg.trim());
+  const validSegments = segments.filter((seg) => typeof seg === 'string' && seg.trim() !== '').map((seg) => seg.trim());
 
   // 2. Bỏ tất cả dấu '/' ở đầu/cuối từng segment, rồi ghép chúng lại
   const joined = validSegments
