@@ -1,5 +1,4 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
@@ -161,8 +160,6 @@ export class StandardEntity extends AuditableEntity {
   notes?: string | null;
 
   // Relations
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'course_id',
     comment: 'ID học phần',
@@ -186,8 +183,6 @@ export class StandardEntity extends AuditableEntity {
   })
   isFirstVisitingLecturer!: boolean;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'first_visiting_lecturer_id',
     nullable: true,
@@ -210,8 +205,6 @@ export class StandardEntity extends AuditableEntity {
   })
   isSecondVisitingLecturer!: boolean;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'second_visiting_lecturer_id',
     nullable: true,
@@ -226,8 +219,6 @@ export class StandardEntity extends AuditableEntity {
   @JoinColumn({ name: 'second_visiting_lecturer_id' })
   secondVisitingLecturer?: VisitingLecturerEntity | null;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'first_lecturer_id',
     nullable: true,
@@ -242,8 +233,6 @@ export class StandardEntity extends AuditableEntity {
   @JoinColumn({ name: 'first_lecturer_id' })
   firstLecturer?: UserEntity | null;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'second_lecturer_id',
     nullable: true,
@@ -259,8 +248,6 @@ export class StandardEntity extends AuditableEntity {
   secondLecturer?: UserEntity | null;
 
   // Educational System
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'educational_system_id',
     nullable: true,
@@ -274,8 +261,6 @@ export class StandardEntity extends AuditableEntity {
   @JoinColumn({ name: 'educational_system_id' })
   educationalSystem?: EducationalSystemEntity | null;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'academic_year_id',
     comment: 'ID năm học',
@@ -290,8 +275,6 @@ export class StandardEntity extends AuditableEntity {
   @JoinColumn({ name: 'academic_year_id' })
   academicYear?: AcademicYearEntity | null;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa' })
   facultyDepartmentId?: string | null;
 

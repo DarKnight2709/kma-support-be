@@ -1,13 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToMany,
-  ManyToOne,
-  OneToMany,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { Gender } from '../../shared/enums/gender.enum';
 import { AuditableEntity } from '../base/auditable.entity';
@@ -16,7 +9,6 @@ import { ContractNumberEntity } from './contract-number.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
 import { ProjectEntity } from './project.entity';
-import { ScientificResearchEntity } from './scientific-research.entity';
 import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from './subject.entity';
 import { UserEntity } from './user.entity';
@@ -340,24 +332,6 @@ export class VisitingLecturerEntity extends AuditableEntity {
     (contractNumber) => contractNumber.visitingLecturer,
   )
   contractNumbers: ContractNumberEntity[];
-
-  @ManyToMany(
-    () => ScientificResearchEntity,
-    (scientificResearch) => scientificResearch.externalMainAuthors,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
-  externalMainScientificResearches: ScientificResearchEntity[];
-
-  @ManyToMany(
-    () => ScientificResearchEntity,
-    (scientificResearch) => scientificResearch.externalMembers,
-    {
-      onDelete: 'CASCADE',
-    },
-  )
-  externalMembersScientificResearches: ScientificResearchEntity[];
 
   @ApiHideProperty()
   @Exclude()

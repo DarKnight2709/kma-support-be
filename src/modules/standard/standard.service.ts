@@ -49,6 +49,7 @@ import {
   UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
+
 @Injectable()
 export class StandardService {
   constructor(
@@ -69,94 +70,6 @@ export class StandardService {
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
   ) {}
-
-  private async createWithManager(
-    createStandardDto: CreateStandardDto,
-    manager: EntityManager,
-  ): Promise<StandardEntity> {
-    // Destructure to remove detailTimeSlots from standardData
-    const { detailTimeSlots, ...standardData } = createStandardDto;
-
-    // Check for duplicate combination of className, semester, academicYearId
-    const existingStandard = await manager.findOne(StandardEntity, {
-      where: {
-        className: createStandardDto.className,
-        semester: createStandardDto.semester,
-        academicYearId: createStandardDto.academicYearId,
-      },
-    });
-
-    if (existingStandard) {
-      throw new ConflictException(
-        `Quy chuẩn đã tồn tại cho lớp "${createStandardDto.className}" trong kì học ${createStandardDto.semester} năm học này`,
-      );
-    }
-
-    // Validate relationships if IDs are provided
-    if (standardData.courseId) {
-      const course = await manager.findOne(CourseEntity, {
-        where: { id: standardData.courseId },
-      });
-      if (!course) {
-        // Set to undefined if course doesn't exist
-        standardData.courseId = undefined;
-      }
-    }
-
-    if (standardData.academicYearId) {
-      const academicYear = await manager.findOne(AcademicYearEntity, {
-        where: { id: standardData.academicYearId },
-      });
-      if (!academicYear) {
-        // Set to undefined if academic year doesn't exist
-        standardData.academicYearId = undefined;
-      }
-    }
-
-    // Calculate crowdClassCoefficient if not provided but studentCount is available
-    if (
-      !standardData.crowdClassCoefficient &&
-      standardData.studentCount &&
-      standardData.studentCount > 0
-    ) {
-      const crowdClassCoefficientConvention =
-        await this.settingsHelperService.getCrowdedClassCoefficient();
-      standardData.crowdClassCoefficient =
-        calculateCrowdClassCoefficientWithConvention(
-          standardData.studentCount,
-          crowdClassCoefficientConvention,
-        );
-    }
-
-    // Load educationalSystem if educationalSystemId is provided
-    let educationalSystem: EducationalSystemEntity | null = null;
-    if (standardData.educationalSystemId) {
-      educationalSystem = await manager.findOne(EducationalSystemEntity, {
-        where: { id: standardData.educationalSystemId },
-      });
-    }
-
-    // Calculate standardHours if all required fields are present
-    if (
-      standardData.actualHours &&
-      standardData.actualHours > 0 &&
-      standardData.crowdClassCoefficient &&
-      standardData.overtimeCoefficient &&
-      standardData.overtimeCoefficient > 0
-    ) {
-      const educationalSystemCoefficient =
-        educationalSystem?.coefficient ?? 1.0;
-      standardData.standardHours =
-        standardData.actualHours *
-        standardData.crowdClassCoefficient *
-        standardData.overtimeCoefficient *
-        educationalSystemCoefficient;
-    }
-
-    // Create and save standard
-    const standard = manager.create(StandardEntity, standardData);
-    return await manager.save(StandardEntity, standard);
-  }
 
   async create(createStandardDto: CreateStandardDto): Promise<StandardEntity> {
     return await this.dataSource.transaction(async (manager) => {
@@ -230,6 +143,7 @@ export class StandardService {
         secondVisitingLecturerId: true,
         isFirstVisitingLecturer: true,
         isSecondVisitingLecturer: true,
+        academicYearId: true,
         educationalSystem: {
           id: true,
           educationLevels: true,
@@ -378,6 +292,7 @@ export class StandardService {
         secondVisitingLecturerId: true,
         isFirstVisitingLecturer: true,
         isSecondVisitingLecturer: true,
+        academicYearId: true,
         educationalSystem: {
           id: true,
           educationLevels: true,
@@ -1415,36 +1330,6 @@ export class StandardService {
     return results;
   }
 
-  private parseSemesterString(semesterStr: string): KyHoc {
-    const normalized = semesterStr.toLowerCase().trim();
-
-    if (normalized.includes('1.1') || normalized.includes('học kỳ 1.1')) {
-      return KyHoc.KI_1_1;
-    } else if (
-      normalized.includes('1.2') ||
-      normalized.includes('học kỳ 1.2')
-    ) {
-      return KyHoc.KI_1_2;
-    } else if (
-      normalized.includes('2.1') ||
-      normalized.includes('học kỳ 2.1')
-    ) {
-      return KyHoc.KI_2_1;
-    } else if (
-      normalized.includes('2.2') ||
-      normalized.includes('học kỳ 2.2')
-    ) {
-      return KyHoc.KI_2_2;
-    } else if (normalized.includes('kỳ 1') || normalized.includes('học kỳ 1')) {
-      return KyHoc.KI_1_1;
-    } else if (normalized.includes('kỳ 2') || normalized.includes('học kỳ 2')) {
-      return KyHoc.KI_2_1;
-    }
-
-    // Default to KI_1_1 if cannot parse
-    return KyHoc.KI_1_1;
-  }
-
   /**
    * Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức
    */
@@ -1616,8 +1501,6 @@ export class StandardService {
       return results;
     });
   }
-
-  // ============ APPROVAL WORKFLOW METHODS ============
 
   // Khoa chỉ có thể duyệt khi quy chuẩn chính thức chưa được duyệt
   async batchFacultyApprove(
@@ -1848,5 +1731,125 @@ export class StandardService {
 
       return results;
     });
+  }
+
+  // ============ APPROVAL WORKFLOW METHODS ============
+
+  private async createWithManager(
+    createStandardDto: CreateStandardDto,
+    manager: EntityManager,
+  ): Promise<StandardEntity> {
+    // Destructure to remove detailTimeSlots from standardData
+    const { detailTimeSlots, ...standardData } = createStandardDto;
+
+    // Check for duplicate combination of className, semester, academicYearId
+    const existingStandard = await manager.findOne(StandardEntity, {
+      where: {
+        className: createStandardDto.className,
+        semester: createStandardDto.semester,
+        academicYearId: createStandardDto.academicYearId,
+      },
+    });
+
+    if (existingStandard) {
+      throw new ConflictException(
+        `Quy chuẩn đã tồn tại cho lớp "${createStandardDto.className}" trong kì học ${createStandardDto.semester} năm học này`,
+      );
+    }
+
+    // Validate relationships if IDs are provided
+    if (standardData.courseId) {
+      const course = await manager.findOne(CourseEntity, {
+        where: { id: standardData.courseId },
+      });
+      if (!course) {
+        // Set to undefined if course doesn't exist
+        standardData.courseId = undefined;
+      }
+    }
+
+    if (standardData.academicYearId) {
+      const academicYear = await manager.findOne(AcademicYearEntity, {
+        where: { id: standardData.academicYearId },
+      });
+      if (!academicYear) {
+        // Set to undefined if academic year doesn't exist
+        standardData.academicYearId = undefined;
+      }
+    }
+
+    // Calculate crowdClassCoefficient if not provided but studentCount is available
+    if (
+      !standardData.crowdClassCoefficient &&
+      standardData.studentCount &&
+      standardData.studentCount > 0
+    ) {
+      const crowdClassCoefficientConvention =
+        await this.settingsHelperService.getCrowdedClassCoefficient();
+      standardData.crowdClassCoefficient =
+        calculateCrowdClassCoefficientWithConvention(
+          standardData.studentCount,
+          crowdClassCoefficientConvention,
+        );
+    }
+
+    // Load educationalSystem if educationalSystemId is provided
+    let educationalSystem: EducationalSystemEntity | null = null;
+    if (standardData.educationalSystemId) {
+      educationalSystem = await manager.findOne(EducationalSystemEntity, {
+        where: { id: standardData.educationalSystemId },
+      });
+    }
+
+    // Calculate standardHours if all required fields are present
+    if (
+      standardData.actualHours &&
+      standardData.actualHours > 0 &&
+      standardData.crowdClassCoefficient &&
+      standardData.overtimeCoefficient &&
+      standardData.overtimeCoefficient > 0
+    ) {
+      const educationalSystemCoefficient =
+        educationalSystem?.coefficient ?? 1.0;
+      standardData.standardHours =
+        standardData.actualHours *
+        standardData.crowdClassCoefficient *
+        standardData.overtimeCoefficient *
+        educationalSystemCoefficient;
+    }
+
+    // Create and save standard
+    const standard = manager.create(StandardEntity, standardData);
+    return await manager.save(StandardEntity, standard);
+  }
+
+  private parseSemesterString(semesterStr: string): KyHoc {
+    const normalized = semesterStr.toLowerCase().trim();
+
+    if (normalized.includes('1.1') || normalized.includes('học kỳ 1.1')) {
+      return KyHoc.KI_1_1;
+    } else if (
+      normalized.includes('1.2') ||
+      normalized.includes('học kỳ 1.2')
+    ) {
+      return KyHoc.KI_1_2;
+    } else if (
+      normalized.includes('2.1') ||
+      normalized.includes('học kỳ 2.1')
+    ) {
+      return KyHoc.KI_2_1;
+    } else if (
+      normalized.includes('2.2') ||
+      normalized.includes('học kỳ 2.2')
+    ) {
+      return KyHoc.KI_2_2;
+    } else if (normalized.includes('kỳ 1') || normalized.includes('học kỳ 1')) {
+      return KyHoc.KI_1_1;
+    } else if (normalized.includes('kỳ 2') || normalized.includes('học kỳ 2')) {
+      return KyHoc.KI_2_1;
+    }
+
+    // Default to KI_1_1 if cannot parse
+    return KyHoc.KI_1_1;
   }
 }
