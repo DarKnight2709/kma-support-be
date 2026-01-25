@@ -147,7 +147,7 @@ export class TimetableEntity extends AuditableEntity {
   academicYearId!: string;
 
   @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity, { eager: true })
+  @ManyToOne(() => AcademicYearEntity)
   @JoinColumn({ name: 'academic_year_id' })
   academicYear!: AcademicYearEntity;
 
@@ -161,10 +161,7 @@ export class TimetableEntity extends AuditableEntity {
   facultyDepartmentId?: string | null;
 
   @Type(() => FacultyDepartmentEntity)
-  @ManyToOne(() => FacultyDepartmentEntity, {
-    nullable: true,
-    eager: true,
-  })
+  @ManyToOne(() => FacultyDepartmentEntity, { nullable: true })
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment?: FacultyDepartmentEntity | null;
 

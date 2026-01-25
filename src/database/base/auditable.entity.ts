@@ -1,13 +1,6 @@
 import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import {
-  Column,
-  CreateDateColumn,
-  DeleteDateColumn,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-  VersionColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, PrimaryGeneratedColumn, UpdateDateColumn, VersionColumn } from 'typeorm';
 
 export abstract class AuditableEntity {
   @ApiProperty({
@@ -43,15 +36,6 @@ export abstract class AuditableEntity {
     comment: 'Ngày cập nhật',
   })
   updatedAt: Date;
-
-  @Exclude()
-  @ApiHideProperty()
-  @DeleteDateColumn({
-    type: 'timestamptz',
-    name: 'deleted_at',
-    comment: 'Ngày xóa',
-  })
-  deletedAt: Date;
 
   @Exclude()
   @ApiHideProperty()

@@ -17,9 +17,9 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { SystemRole } from 'src/shared/enums/system-role';
 import { HashingService } from 'src/shared/services/hashing.service';
-import { ILike, In, IsNull, Not, QueryFailedError, Repository } from 'typeorm';
+import { In, QueryFailedError, Repository } from 'typeorm';
 import { FilesService } from '../files/files.service';
-import { CreateUserDto, QueryUserDeletedDto, QueryUserDto, UpdateUserDto } from './user.dto';
+import { CreateUserDto, QueryUserDto, UpdateUserDto } from './user.dto';
 
 @Injectable()
 export class UserService {
@@ -193,6 +193,7 @@ export class UserService {
           'user.id',
           'user.fullName',
           'user.code',
+          'user.username',
           'user.academyCode',
           'user.email',
           'user.phone',
@@ -262,6 +263,8 @@ export class UserService {
           { search: `%${search}%` },
         );
       }
+
+      queryBuilder.andWhere('user.username <> :admin', { admin: 'admin' });
 
       // Lọc theo userIds
       if (userIds && userIds.length > 0) {
@@ -641,60 +644,6 @@ export class UserService {
       }
       this.logger.error('Lỗi khôi phục nhân viên', error);
       throw new BadRequestException('Không thể khôi phục nhân viên');
-    }
-  }
-
-  async getDeletedRecords(queryDto: QueryUserDeletedDto) {
-    try {
-      const {
-        page = 1,
-        limit = 24,
-        search,
-        facultyDepartmentId,
-        subjectId,
-        academicCredentialId,
-        gender,
-        areTeaching,
-      } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const [data, total] = await this.userRepository.findAndCount({
-        where: {
-          facultyDepartmentId: facultyDepartmentId || undefined,
-          subjectId: subjectId || undefined,
-          academicCredentialId: academicCredentialId || undefined,
-          gender: gender || undefined,
-          areTeaching: areTeaching !== undefined ? areTeaching : undefined,
-          deletedAt: Not(IsNull()),
-          fullName: search ? ILike(`%${search}%`) : undefined,
-        },
-        skip,
-        take: limit,
-        order: {
-          deletedAt: 'DESC',
-        },
-        withDeleted: true,
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-          exemptionPercentage: true,
-          roles: true,
-        },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách nhân viên đã xóa', error);
-      throw new BadRequestException('Không thể lấy danh sách nhân viên đã xóa');
     }
   }
 

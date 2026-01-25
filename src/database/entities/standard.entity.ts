@@ -167,10 +167,7 @@ export class StandardEntity extends AuditableEntity {
   courseId?: string | null;
 
   @Type(() => CourseEntity)
-  @ManyToOne(() => CourseEntity, {
-    eager: true,
-    nullable: true,
-  })
+  @ManyToOne(() => CourseEntity, { nullable: true })
   @JoinColumn({ name: 'course_id' })
   course?: CourseEntity | null;
 

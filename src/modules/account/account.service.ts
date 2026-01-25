@@ -4,9 +4,9 @@ import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { HashingService } from 'src/shared/services/hashing.service';
-import { FindOptionsSelect, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
-import { QueryAccountDto, UpdateAccountDto } from './account.dto';
+import { And, FindOptionsSelect, FindOptionsWhere, ILike, In, Not, Repository } from 'typeorm';
 import resolveFacultyScope from '../../shared/utils/resolveFacultyScope';
+import { QueryAccountDto, UpdateAccountDto } from './account.dto';
 
 @Injectable()
 export class AccountService {
@@ -26,6 +26,7 @@ export class AccountService {
 
     const whereConditions: FindOptionsWhere<UserEntity> = {
       facultyDepartmentId: resolveFacultyScope(isAdmin, permission.scope, facultyDepartmentId),
+      username: Not('admin'),
     };
 
     try {
@@ -39,7 +40,7 @@ export class AccountService {
           },
           {
             ...whereConditions,
-            username: search ? ILike(`%${search}%`) : undefined,
+            username: search ? And(ILike(`%${search}%`), Not('admin')) : undefined,
           },
           {
             ...whereConditions,
