@@ -23,6 +23,7 @@ import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   DeleteStandardByFiltersDto,
   PublishOfficialStandardsDto,
+  StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDto,
   StandardUploadFormDto,
@@ -43,13 +44,6 @@ export class StandardController {
     private readonly wordParserService: StandardWordParserService,
   ) {}
 
-  // @Post()
-  // @ApiOperation({ summary: 'Tạo quy chuẩn mới' })
-  // @HttpCode(HttpStatus.CREATED)
-  // async create(@Body() createStandardDto: CreateStandardDto) {
-  //   return await this.standardService.create(createStandardDto);
-  // }
-
   @Get()
   @ApiOperation({
     summary: 'Lấy danh sách quy chuẩn (các lớp học phần đã quy chuẩn)',
@@ -63,7 +57,7 @@ export class StandardController {
     summary: 'Thông tin giảng viên theo lớp',
   })
   async findAllWithPermission(
-    @Query() query: Omit<StandardQueryDto, 'isOfficialStandard'>,
+    @Query() query: StandardInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

@@ -37,7 +37,9 @@ import {
   PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
   ProjectContractToApproveDto,
+  ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
+  ProjectUploadBodyDto,
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
@@ -70,7 +72,7 @@ export class ProjectController {
   @Get('info-instructors')
   @ApiOperation({ summary: 'Lấy thông tin giảng viên hướng dẫn đồ án' })
   async findAllWithPermission(
-    @Query() query: Omit<ProjectQueryDto, 'isPublished'>,
+    @Query() query: ProjectInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -306,7 +308,7 @@ export class ProjectController {
       }),
     )
     file: Express.Multer.File,
-    @Body() body: Omit<ProjectUploadDto, 'data'>,
+    @Body() body: ProjectUploadBodyDto,
   ) {
     // Parse Word file
     const wordData = await this.wordParserService.parseWordFile(file.buffer);

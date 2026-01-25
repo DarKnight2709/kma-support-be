@@ -14,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
@@ -150,21 +151,38 @@ export class UpdateProjectNotesDto {
   notes?: string;
 }
 
-export class ProjectQueryDto {
-  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
+export class ProjectInfoLecturersQueryDto extends PaginationDto {
+  @ApiPropertyOptional({
+    description: 'Tên sinh viên, mã sinh viên (tìm kiếm gần đúng)',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  page?: number = 1;
+  projectBatch?: number;
 
-  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 20 })
+  @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  limit?: number = 20;
+  @IsUUID()
+  academicYearId?: string;
 
+  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+}
+
+export class ProjectQueryDto extends PaginationDto {
   @ApiPropertyOptional({
     description: 'Tên sinh viên, mã sinh viên (tìm kiếm gần đúng)',
   })
@@ -214,7 +232,7 @@ export class ProjectUploadDataDto {
   workUnit!: string;
 }
 
-export class ProjectUploadDto {
+export class ProjectUploadBodyDto {
   @ApiProperty({ description: 'ID hệ đào tạo' })
   @IsUUID()
   @IsNotEmpty()
@@ -259,7 +277,9 @@ export class ProjectUploadDto {
   @Trim()
   @IsString()
   notes?: string;
+}
 
+export class ProjectUploadDto extends ProjectUploadBodyDto {
   data!: ProjectUploadDataDto[];
 }
 

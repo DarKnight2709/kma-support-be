@@ -19,6 +19,7 @@ import {
   PreviewProjectContractNumberDto,
   ProjectContractNumberPreviewResponseDto,
   ProjectContractToApproveDto,
+  ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
   ProjectUploadDataDto,
   ProjectUploadDto,
@@ -218,7 +219,7 @@ export class ProjectService {
   }
 
   async findAllWithPermission(
-    query: Omit<ProjectQueryDto, 'isPublished'>,
+    query: ProjectInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {

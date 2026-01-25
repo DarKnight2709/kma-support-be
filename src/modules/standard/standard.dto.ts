@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 
@@ -169,7 +170,7 @@ export class UpdateExpectedStandardsBatchDto {
   endDate?: string;
 }
 
-export class StandardQueryDto {
+export class StandardInfoLecturersQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()
   @IsUUID()
@@ -207,7 +208,60 @@ export class StandardQueryDto {
   @IsString()
   lecturerName?: string;
 
-  // filter quy chuẩn chính thức
+  @ApiPropertyOptional({
+    description: 'Tìm kiếm theo khoa/bộ môn',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tìm kiếm theo hệ đào tạo',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+}
+
+export class StandardQueryDto extends PaginationDto {
+  @ApiPropertyOptional({ description: 'ID học phần' })
+  @IsOptional()
+  @IsUUID()
+  courseId?: string;
+
+  @ApiPropertyOptional({ description: 'ID năm học' })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @IsOptional()
+  @IsEnum(KyHoc)
+  semester?: KyHoc;
+
+  @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Ngày kết thúc tìm kiếm' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên lớp' })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  className?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  lecturerName?: string;
+
   @ApiPropertyOptional({ description: 'Quy chuẩn chính thức' })
   @IsOptional()
   @IsBoolean()
@@ -219,7 +273,6 @@ export class StandardQueryDto {
   })
   isOfficialStandard?: boolean;
 
-  // ========== THÊM FILTER THEO DEPARTMENT ==========
   @ApiPropertyOptional({
     description: 'Tìm kiếm theo khoa/bộ môn',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -227,30 +280,13 @@ export class StandardQueryDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
-  // =================================================
 
-  // ========== THÊM FILTER THEO EDUCATIONAL SYSTEM ==========
   @ApiPropertyOptional({
     description: 'Tìm kiếm theo hệ đào tạo',
   })
   @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
-
-  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @ApiPropertyOptional({ description: 'Số bản ghi mỗi trang', default: 20 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit: number = 20;
 }
 
 export class StandardUploadFormDto {

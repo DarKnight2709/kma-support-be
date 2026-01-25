@@ -43,6 +43,7 @@ import {
   CreateStandardDto,
   DeleteStandardByFiltersDto,
   PublishOfficialStandardsDto,
+  StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDataDto,
   StandardUploadDto,
@@ -199,11 +200,11 @@ export class StandardService {
   }
 
   async findAllWithPermission(
-    query: Omit<StandardQueryDto, 'isOfficialStandard'>,
+    query: StandardInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    const { page = 1, limit = 20, ...filters } = query;
+    const { page, limit, ...filters } = query;
     const skip = (page - 1) * limit;
 
     if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
