@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, } from '@nestjs/common';
 import * as archiver from 'archiver';
 import { exec } from 'child_process';
 import * as extract from 'extract-zip';
@@ -17,10 +12,7 @@ import { BackupStatus, BackupType } from 'src/shared/enums/backup.enum';
 import { MyClsStore } from 'src/shared/interfaces/my-cls-store.interface';
 import { ConfigService } from 'src/shared/services/config.service';
 import { promisify } from 'util';
-import {
-  BackupMetadata,
-  BackupMetadataService,
-} from './backup-metadata.service';
+import { BackupMetadata, BackupMetadataService, } from './backup-metadata.service';
 import { CreateBackupDto, QueryBackupDto } from './backup.dto';
 import { BackupGateway } from './backup.gateway';
 
@@ -93,6 +85,359 @@ export class BackupService {
     });
 
     return backup;
+  }
+
+  async getBackups(query: QueryBackupDto) {
+    const { page = 1, limit = 10 } = query;
+
+    const { data, total } = await this.backupMetadataService.findMany({
+      status: query.status,
+      type: query.type,
+      search: query.search,
+      page,
+      limit,
+    });
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async getBackupById(id: string): Promise<BackupMetadata> {
+    const backup = await this.backupMetadataService.findOne(id);
+    if (!backup) {
+      throw new NotFoundException('Backup not found');
+    }
+    return backup;
+  }
+
+  async deleteBackup(id: string): Promise<void> {
+    const backup = await this.getBackupById(id);
+
+    // Xóa file trên MinIO
+    if (backup.minioObjectKey) {
+      try {
+        await this.minioClient.removeObject(
+          this.backupBucketName,
+          backup.minioObjectKey,
+        );
+      } catch (error) {
+        this.logger.warn(`Failed to delete MinIO object: ${error.message}`);
+      }
+    }
+
+    // Xóa toàn bộ backup folder nếu có
+    if (backup.metadata?.backupFolderPath) {
+      try {
+        await fs.rm(backup.metadata.backupFolderPath, {
+          recursive: true,
+          force: true,
+        });
+        this.logger.log(
+          `✅ Đã xóa backup folder: ${backup.metadata.backupFolderName}`,
+        );
+      } catch (error) {
+        this.logger.warn(`Failed to delete backup folder: ${error.message}`);
+      }
+    } else if (backup.filePath) {
+      // Fallback: xóa file backup cũ nếu không có folder path
+      try {
+        await fs.unlink(backup.filePath);
+      } catch (error) {
+        this.logger.warn(`Failed to delete local file: ${error.message}`);
+      }
+    }
+
+    await this.backupMetadataService.deleteBackup(id);
+  }
+
+  async downloadBackup(
+    id: string,
+  ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
+    const backup = await this.getBackupById(id);
+
+    if (backup.status !== BackupStatus.COMPLETED) {
+      throw new BadRequestException('Backup is not completed yet');
+    }
+
+    if (!backup.minioObjectKey) {
+      throw new NotFoundException('Backup file not found');
+    }
+
+    const stream = await this.minioClient.getObject(
+      this.backupBucketName,
+      backup.minioObjectKey,
+    );
+    const filename = `${backup.name}-${backup.createdAt.toISOString().split('T')[0]}.zip`;
+
+    return { stream, filename };
+  }
+
+  async restoreBackup(id: string): Promise<void> {
+    const backup = await this.getBackupById(id);
+    const userId = backup.metadata?.userId;
+
+    // if (backup.status !== BackupStatus.COMPLETED) {
+    //   throw new BadRequestException('Cannot restore incomplete backup');
+    // }
+
+    // Notify user that restore has started
+    if (userId) {
+      this.backupGateway.notifyBackupStatus(
+        userId,
+        backup.id,
+        BackupStatus.IN_PROGRESS,
+      );
+    }
+
+    // Thực hiện restore đồng bộ
+    try {
+      await this.performRestore(backup.id);
+    } catch (error) {
+      this.logger.error(`Restore failed for ${backup.id}:`, error);
+
+      // Notify user about the error
+      if (userId) {
+        this.backupGateway.notifyBackupError(
+          userId,
+          backup.id,
+          `Lỗi khôi phục: ${error.message}`,
+        );
+      }
+
+      // Re-throw the error for the caller to handle
+      throw error;
+    }
+  }
+
+  // @Cron('0 2 * * *')
+  async handleScheduledBackup(): Promise<void> {
+    try {
+      this.logger.log('🔄 Bắt đầu backup tự động');
+
+      const scheduledBackupDto: CreateBackupDto = {
+        name: `Scheduled Backup ${new Date().toISOString().split('T')[0]}`,
+        description: 'Automatic scheduled backup',
+        metadata: {
+          scheduledAt: new Date(),
+          automatic: true,
+        },
+      };
+
+      await this.createBackup(scheduledBackupDto, BackupType.SCHEDULED);
+      this.logger.log('✅ Backup tự động đã được tạo thành công');
+    } catch (error) {
+      this.logger.error('❌ Lỗi backup tự động:', error);
+    }
+  }
+
+  // @Cron('0 3 * * 0')
+  async cleanupOldBackups(): Promise<void> {
+    try {
+      this.logger.log('🧹 Bắt đầu dọn dẹp backup cũ');
+
+      const retentionDays = 30; // Giữ backup trong 30 ngày
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+
+      const { data: oldBackups } = await this.backupMetadataService.findMany({
+        status: BackupStatus.COMPLETED,
+      });
+
+      // Filter backups older than cutoff date
+      const filteredOldBackups = oldBackups.filter(
+        (backup) => backup.createdAt < cutoffDate,
+      );
+
+      for (const backup of filteredOldBackups) {
+        try {
+          await this.deleteBackup(backup.id);
+          this.logger.log(`✅ Đã xóa backup cũ: ${backup.name}`);
+        } catch (error) {
+          this.logger.warn(
+            `⚠️ Không thể xóa backup ${backup.name}: ${error.message}`,
+          );
+        }
+      }
+
+      this.logger.log(`✅ Đã dọn dẹp ${filteredOldBackups.length} backup cũ`);
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi dọn dẹp backup cũ:', error);
+    }
+  }
+
+  async getBackupStatistics() {
+    const statistics = await this.backupMetadataService.getStatistics();
+
+    return {
+      summary: {
+        totalBackups: statistics.totalBackups,
+        completedBackups: statistics.completedBackups,
+        failedBackups: statistics.failedBackups,
+        pendingBackups: statistics.pendingBackups,
+        restoredBackups: statistics.restoredBackups,
+        manualBackups: statistics.manualBackups,
+        scheduledBackups: statistics.scheduledBackups,
+        totalSize: statistics.totalSize,
+        averageSize: statistics.averageSize,
+      },
+      latestBackup: statistics.latestBackup
+        ? {
+            id: statistics.latestBackup.id,
+            name: statistics.latestBackup.name,
+            completedAt: statistics.latestBackup.completedAt,
+            fileSize: statistics.latestBackup.fileSize,
+          }
+        : null,
+    };
+  }
+
+  async forceBackupCleanup(): Promise<{
+    deletedCount: number;
+    errors: string[];
+  }> {
+    const errors: string[] = [];
+    let deletedCount = 0;
+
+    try {
+      // Lấy tất cả backup completed
+      const { data: allBackups } = await this.backupMetadataService.findMany({
+        status: BackupStatus.COMPLETED,
+      });
+
+      for (const backup of allBackups) {
+        try {
+          await this.deleteBackup(backup.id);
+          deletedCount++;
+        } catch (error) {
+          errors.push(
+            `Failed to delete backup ${backup.name}: ${error.message}`,
+          );
+        }
+      }
+    } catch (error) {
+      errors.push(`Failed to get backups: ${error.message}`);
+    }
+
+    return { deletedCount, errors };
+  }
+
+  // Thêm phương thức để rebuild metadata từ backup files có sẵn
+  async rebuildBackupMetadata(): Promise<{
+    rebuiltCount: number;
+    errors: string[];
+  }> {
+    this.logger.log('🔄 Rebuilding backup metadata from existing files...');
+    return await this.backupMetadataService.rebuildFromBackupFiles();
+  }
+
+  /**
+   * Phương thức khôi phục từ file backup được upload
+   * @param backupFile File backup được upload
+   */
+  async restoreFromUploadedFile(
+    backupFile: Express.Multer.File,
+  ): Promise<BackupMetadata> {
+    this.logger.log(`🔄 Bắt đầu khôi phục từ file backup được upload`);
+
+    // 1. Tạo thư mục tạm thời để lưu file
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const tempFolderName = `upload-restore-${timestamp}`;
+    const tempFolderPath = path.resolve(
+      path.join(this.backupFolderPath, tempFolderName),
+    );
+
+    await fs.mkdir(tempFolderPath, { recursive: true });
+
+    // 2. Lưa file backup vào thư mục tạm thời
+    const backupFilePath = path.resolve(
+      path.join(tempFolderPath, backupFile.originalname),
+    );
+    await fs.writeFile(backupFilePath, backupFile.buffer);
+
+    this.logger.log(`✅ Đã lưu file backup vào ${backupFilePath}`);
+
+    // 3. Tạo folder để giải nén
+    const extractDir = path.resolve(path.join(tempFolderPath, 'extracted'));
+    await fs.mkdir(extractDir, { recursive: true });
+
+    // 4. Giải nén file backup
+    await extract(backupFilePath, { dir: extractDir });
+    this.logger.log(`✅ Giải nén file backup thành công`);
+
+    const metadataPath = path.join(extractDir, 'metadata.json');
+    const metadata = await fs.readFile(metadataPath, 'utf-8');
+    const metadataObj = JSON.parse(metadata);
+
+    const sqlFilePath = path.join(extractDir, metadataObj.files.database);
+    const filesZipPath = path.join(extractDir, metadataObj.files.files);
+
+    // 5. Kiểm tra file backup có đúng định dạng không
+    try {
+      // Kiểm tra file database.sql
+      await fs.access(sqlFilePath);
+
+      // 6. Lưu backup vào metadata
+      const timestamp = new Date();
+      const backupName = `Uploaded Backup ${timestamp.toLocaleDateString()} ${timestamp.toLocaleTimeString()}`;
+      const userId = this.clsService.get('auditContext.user.id');
+
+      const backup = await this.backupMetadataService.createBackup({
+        id: crypto.randomUUID(),
+        name: backupName,
+        description: 'Backup uploaded for restoration',
+        status: BackupStatus.PENDING,
+        type: BackupType.MANUAL,
+        metadata: {
+          ...metadataObj,
+          uploaded: true,
+          uploadedAt: timestamp,
+          originalFilename: backupFile.originalname,
+          tempFolderPath,
+          userId,
+        },
+      });
+
+      // Notify user that restore from upload has started
+      if (userId) {
+        this.backupGateway.notifyBackupStatus(
+          userId,
+          backup.id,
+          BackupStatus.IN_PROGRESS,
+        );
+      }
+
+      // Thực hiện restore đồng bộ
+      try {
+        await this.performRestoreFromUploadedFile(
+          backup.id,
+          backupFile,
+          sqlFilePath,
+          filesZipPath,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Restore from upload failed for ${backup.id}:`,
+          error,
+        );
+
+        // Re-throw the error for the caller to handle
+        throw error;
+      }
+
+      return backup;
+    } catch (error) {
+      this.logger.error('❌ File backup không đúng định dạng:', error);
+      throw new BadRequestException(
+        'File backup không đúng định dạng hoặc bị hỏng. File phải chứa database.sql và tuân theo cấu trúc backup của hệ thống.',
+      );
+    }
   }
 
   private async initializeBackupSystem(): Promise<void> {
@@ -278,6 +623,8 @@ export class BackupService {
     return filepath;
   }
 
+  // Scheduled backup - chạy hàng ngày lúc 2:00 AM
+
   private async createBackupArchive(
     dbPath: string,
     filesPath?: string,
@@ -342,6 +689,8 @@ export class BackupService {
     });
   }
 
+  // Cleanup old backups - chạy hàng tuần
+
   private async uploadToMinio(filepath: string): Promise<string> {
     const objectKey = `backups/${path.basename(filepath)}`;
     await this.minioClient.fPutObject(
@@ -350,135 +699,6 @@ export class BackupService {
       filepath,
     );
     return objectKey;
-  }
-
-  async getBackups(query: QueryBackupDto) {
-    const { page = 1, limit = 10 } = query;
-
-    const { data, total } = await this.backupMetadataService.findMany({
-      status: query.status,
-      type: query.type,
-      search: query.search,
-      page,
-      limit,
-    });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
-  }
-
-  async getBackupById(id: string): Promise<BackupMetadata> {
-    const backup = await this.backupMetadataService.findOne(id);
-    if (!backup) {
-      throw new NotFoundException('Backup not found');
-    }
-    return backup;
-  }
-
-  async deleteBackup(id: string): Promise<void> {
-    const backup = await this.getBackupById(id);
-
-    // Xóa file trên MinIO
-    if (backup.minioObjectKey) {
-      try {
-        await this.minioClient.removeObject(
-          this.backupBucketName,
-          backup.minioObjectKey,
-        );
-      } catch (error) {
-        this.logger.warn(`Failed to delete MinIO object: ${error.message}`);
-      }
-    }
-
-    // Xóa toàn bộ backup folder nếu có
-    if (backup.metadata?.backupFolderPath) {
-      try {
-        await fs.rm(backup.metadata.backupFolderPath, {
-          recursive: true,
-          force: true,
-        });
-        this.logger.log(
-          `✅ Đã xóa backup folder: ${backup.metadata.backupFolderName}`,
-        );
-      } catch (error) {
-        this.logger.warn(`Failed to delete backup folder: ${error.message}`);
-      }
-    } else if (backup.filePath) {
-      // Fallback: xóa file backup cũ nếu không có folder path
-      try {
-        await fs.unlink(backup.filePath);
-      } catch (error) {
-        this.logger.warn(`Failed to delete local file: ${error.message}`);
-      }
-    }
-
-    await this.backupMetadataService.deleteBackup(id);
-  }
-
-  async downloadBackup(
-    id: string,
-  ): Promise<{ stream: NodeJS.ReadableStream; filename: string }> {
-    const backup = await this.getBackupById(id);
-
-    if (backup.status !== BackupStatus.COMPLETED) {
-      throw new BadRequestException('Backup is not completed yet');
-    }
-
-    if (!backup.minioObjectKey) {
-      throw new NotFoundException('Backup file not found');
-    }
-
-    const stream = await this.minioClient.getObject(
-      this.backupBucketName,
-      backup.minioObjectKey,
-    );
-    const filename = `${backup.name}-${backup.createdAt.toISOString().split('T')[0]}.zip`;
-
-    return { stream, filename };
-  }
-
-  async restoreBackup(id: string): Promise<void> {
-    const backup = await this.getBackupById(id);
-    const userId = backup.metadata?.userId;
-
-    // if (backup.status !== BackupStatus.COMPLETED) {
-    //   throw new BadRequestException('Cannot restore incomplete backup');
-    // }
-
-    // Notify user that restore has started
-    if (userId) {
-      this.backupGateway.notifyBackupStatus(
-        userId,
-        backup.id,
-        BackupStatus.IN_PROGRESS,
-      );
-    }
-
-    // Thực hiện restore đồng bộ
-    try {
-      await this.performRestore(backup.id);
-    } catch (error) {
-      this.logger.error(`Restore failed for ${backup.id}:`, error);
-
-      // Notify user about the error
-      if (userId) {
-        this.backupGateway.notifyBackupError(
-          userId,
-          backup.id,
-          `Lỗi khôi phục: ${error.message}`,
-        );
-      }
-
-      // Re-throw the error for the caller to handle
-      throw error;
-    }
   }
 
   private async performRestore(backupId: string): Promise<void> {
@@ -582,7 +802,7 @@ export class BackupService {
     const bucketsDataPromises = bucketsToBackup.map(async (bucket) => {
       try {
         const objectsList: any[] = [];
-        const objectsStream = this.minioClient.listObjects(
+        const objectsStream = this.minioClient.listObjectsV2(
           bucket.name,
           '',
           true,
@@ -632,7 +852,7 @@ export class BackupService {
       // Backup files từ tất cả các buckets với batch processing
       const processFiles = async () => {
         try {
-          const BATCH_SIZE = 100; // Xử lý 100 files cùng lúc
+          const BATCH_SIZE = 50; // Xử lý 50 files cùng lúc
 
           for (const bucketData of bucketsData) {
             // Chia objects thành các batch
@@ -694,7 +914,7 @@ export class BackupService {
             name: 'files-metadata.json',
           });
 
-          archive.finalize();
+          await archive.finalize();
         } catch (error) {
           reject(new Error(`Failed to backup files: ${error.message}`));
         }
@@ -733,7 +953,7 @@ export class BackupService {
         'contract-form': this.contractFormBucketName,
       };
 
-      const BATCH_SIZE = 100; // Upload 100 files cùng lúc
+      const BATCH_SIZE = 50; // Upload 50 files cùng lúc
 
       // Kiểm tra metadata có cấu trúc mới (nhiều buckets) hay cũ (1 bucket)
       if (metadata.buckets && Array.isArray(metadata.buckets)) {
@@ -891,7 +1111,7 @@ export class BackupService {
         // Force terminate với retry
         for (let i = 0; i < 3; i++) {
           await execAsync(terminateCommand, { env });
-          await new Promise((resolve) => setTimeout(resolve, 1000));
+          await new Promise((resolve) => setTimeout(resolve, 500));
 
           const recheckResult = await execAsync(checkConnectionsCommand, {
             env,
@@ -953,233 +1173,6 @@ export class BackupService {
       }
 
       throw error;
-    }
-  }
-
-  // Scheduled backup - chạy hàng ngày lúc 2:00 AM
-  // @Cron('0 2 * * *')
-  async handleScheduledBackup(): Promise<void> {
-    try {
-      this.logger.log('🔄 Bắt đầu backup tự động');
-
-      const scheduledBackupDto: CreateBackupDto = {
-        name: `Scheduled Backup ${new Date().toISOString().split('T')[0]}`,
-        description: 'Automatic scheduled backup',
-        metadata: {
-          scheduledAt: new Date(),
-          automatic: true,
-        },
-      };
-
-      await this.createBackup(scheduledBackupDto, BackupType.SCHEDULED);
-      this.logger.log('✅ Backup tự động đã được tạo thành công');
-    } catch (error) {
-      this.logger.error('❌ Lỗi backup tự động:', error);
-    }
-  }
-
-  // Cleanup old backups - chạy hàng tuần
-  // @Cron('0 3 * * 0')
-  async cleanupOldBackups(): Promise<void> {
-    try {
-      this.logger.log('🧹 Bắt đầu dọn dẹp backup cũ');
-
-      const retentionDays = 30; // Giữ backup trong 30 ngày
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
-
-      const { data: oldBackups } = await this.backupMetadataService.findMany({
-        status: BackupStatus.COMPLETED,
-      });
-
-      // Filter backups older than cutoff date
-      const filteredOldBackups = oldBackups.filter(
-        (backup) => backup.createdAt < cutoffDate,
-      );
-
-      for (const backup of filteredOldBackups) {
-        try {
-          await this.deleteBackup(backup.id);
-          this.logger.log(`✅ Đã xóa backup cũ: ${backup.name}`);
-        } catch (error) {
-          this.logger.warn(
-            `⚠️ Không thể xóa backup ${backup.name}: ${error.message}`,
-          );
-        }
-      }
-
-      this.logger.log(`✅ Đã dọn dẹp ${filteredOldBackups.length} backup cũ`);
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi dọn dẹp backup cũ:', error);
-    }
-  }
-
-  async getBackupStatistics() {
-    const statistics = await this.backupMetadataService.getStatistics();
-
-    return {
-      summary: {
-        totalBackups: statistics.totalBackups,
-        completedBackups: statistics.completedBackups,
-        failedBackups: statistics.failedBackups,
-        pendingBackups: statistics.pendingBackups,
-        restoredBackups: statistics.restoredBackups,
-        manualBackups: statistics.manualBackups,
-        scheduledBackups: statistics.scheduledBackups,
-        totalSize: statistics.totalSize,
-        averageSize: statistics.averageSize,
-      },
-      latestBackup: statistics.latestBackup
-        ? {
-            id: statistics.latestBackup.id,
-            name: statistics.latestBackup.name,
-            completedAt: statistics.latestBackup.completedAt,
-            fileSize: statistics.latestBackup.fileSize,
-          }
-        : null,
-    };
-  }
-
-  async forceBackupCleanup(): Promise<{
-    deletedCount: number;
-    errors: string[];
-  }> {
-    const errors: string[] = [];
-    let deletedCount = 0;
-
-    try {
-      // Lấy tất cả backup completed
-      const { data: allBackups } = await this.backupMetadataService.findMany({
-        status: BackupStatus.COMPLETED,
-      });
-
-      for (const backup of allBackups) {
-        try {
-          await this.deleteBackup(backup.id);
-          deletedCount++;
-        } catch (error) {
-          errors.push(
-            `Failed to delete backup ${backup.name}: ${error.message}`,
-          );
-        }
-      }
-    } catch (error) {
-      errors.push(`Failed to get backups: ${error.message}`);
-    }
-
-    return { deletedCount, errors };
-  }
-
-  // Thêm phương thức để rebuild metadata từ backup files có sẵn
-  async rebuildBackupMetadata(): Promise<{
-    rebuiltCount: number;
-    errors: string[];
-  }> {
-    this.logger.log('🔄 Rebuilding backup metadata from existing files...');
-    return await this.backupMetadataService.rebuildFromBackupFiles();
-  }
-
-  /**
-   * Phương thức khôi phục từ file backup được upload
-   * @param backupFile File backup được upload
-   * @param restoreDto Các tùy chọn khôi phục
-   */
-  async restoreFromUploadedFile(
-    backupFile: Express.Multer.File,
-  ): Promise<BackupMetadata> {
-    this.logger.log(`🔄 Bắt đầu khôi phục từ file backup được upload`);
-
-    // 1. Tạo thư mục tạm thời để lưu file
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const tempFolderName = `upload-restore-${timestamp}`;
-    const tempFolderPath = path.resolve(
-      path.join(this.backupFolderPath, tempFolderName),
-    );
-
-    await fs.mkdir(tempFolderPath, { recursive: true });
-
-    // 2. Lưa file backup vào thư mục tạm thời
-    const backupFilePath = path.resolve(
-      path.join(tempFolderPath, backupFile.originalname),
-    );
-    await fs.writeFile(backupFilePath, backupFile.buffer);
-
-    this.logger.log(`✅ Đã lưu file backup vào ${backupFilePath}`);
-
-    // 3. Tạo folder để giải nén
-    const extractDir = path.resolve(path.join(tempFolderPath, 'extracted'));
-    await fs.mkdir(extractDir, { recursive: true });
-
-    // 4. Giải nén file backup
-    await extract(backupFilePath, { dir: extractDir });
-    this.logger.log(`✅ Giải nén file backup thành công`);
-
-    const metadataPath = path.join(extractDir, 'metadata.json');
-    const metadata = await fs.readFile(metadataPath, 'utf-8');
-    const metadataObj = JSON.parse(metadata);
-
-    const sqlFilePath = path.join(extractDir, metadataObj.files.database);
-    const filesZipPath = path.join(extractDir, metadataObj.files.files);
-
-    // 5. Kiểm tra file backup có đúng định dạng không
-    try {
-      // Kiểm tra file database.sql
-      await fs.access(sqlFilePath);
-
-      // 6. Lưu backup vào metadata
-      const timestamp = new Date();
-      const backupName = `Uploaded Backup ${timestamp.toLocaleDateString()} ${timestamp.toLocaleTimeString()}`;
-      const userId = this.clsService.get('auditContext.user.id');
-
-      const backup = await this.backupMetadataService.createBackup({
-        id: crypto.randomUUID(),
-        name: backupName,
-        description: 'Backup uploaded for restoration',
-        status: BackupStatus.PENDING,
-        type: BackupType.MANUAL,
-        metadata: {
-          ...metadataObj,
-          uploaded: true,
-          uploadedAt: timestamp,
-          originalFilename: backupFile.originalname,
-          tempFolderPath,
-          userId,
-        },
-      });
-
-      // Notify user that restore from upload has started
-      if (userId) {
-        this.backupGateway.notifyBackupStatus(
-          userId,
-          backup.id,
-          BackupStatus.IN_PROGRESS,
-        );
-      }
-
-      // Thực hiện restore đồng bộ
-      try {
-        await this.performRestoreFromUploadedFile(
-          backup.id,
-          backupFile,
-          sqlFilePath,
-          filesZipPath,
-        );
-      } catch (error) {
-        this.logger.error(
-          `Restore from upload failed for ${backup.id}:`,
-          error,
-        );
-
-        // Re-throw the error for the caller to handle
-        throw error;
-      }
-
-      return backup;
-    } catch (error) {
-      this.logger.error('❌ File backup không đúng định dạng:', error);
-      throw new BadRequestException(
-        'File backup không đúng định dạng hoặc bị hỏng. File phải chứa database.sql và tuân theo cấu trúc backup của hệ thống.',
-      );
     }
   }
 
@@ -1305,7 +1298,7 @@ export class BackupService {
           'contract-form': this.contractFormBucketName,
         };
 
-        const BATCH_SIZE = 100; // Upload 100 files cùng lúc
+        const BATCH_SIZE = 50; // Upload 50 files cùng lúc
 
         // Kiểm tra metadata có cấu trúc mới (nhiều buckets) hay cũ (1 bucket)
         if (metadata.buckets && Array.isArray(metadata.buckets)) {
