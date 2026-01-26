@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import { CreateAcademicYearDto, QueryAcademicYearDto, UpdateAcademicYearDto } from './academic-years.dto';
+import { AcademicYearDto, AcademicYearQueryDto } from './academic-years.dto';
 import merge from '../../shared/utils/merge';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class AcademicYearsService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
   ) {}
 
-  async create(createAcademicYearDto: CreateAcademicYearDto) {
+  async create(createAcademicYearDto: AcademicYearDto) {
     try {
       const academicYear = this.academicYearRepository.create(createAcademicYearDto);
 
@@ -28,7 +28,7 @@ export class AcademicYearsService {
     }
   }
 
-  async findAll(queryDto: QueryAcademicYearDto) {
+  async findAll(queryDto: AcademicYearQueryDto) {
     try {
       const { page, limit, search } = queryDto;
       const skip = (page - 1) * limit;
@@ -59,7 +59,7 @@ export class AcademicYearsService {
     }
   }
 
-  async update(id: string, updateAcademicYearDto: UpdateAcademicYearDto) {
+  async update(id: string, updateAcademicYearDto: AcademicYearDto) {
     const academicYear = await this.academicYearRepository.findOne({
       where: {
         id,

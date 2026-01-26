@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
-export class CreateBuildingDto {
+export class BuildingDto {
   @ApiProperty({
     description: 'Tên tòa nhà',
   })
@@ -21,9 +21,7 @@ export class CreateBuildingDto {
   description: string;
 }
 
-export class UpdateBuildingDto extends CreateBuildingDto {}
-
-export class QueryBuildingDto extends PaginationDto {
+export class BuildingQueryDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
     required: false,
@@ -32,13 +30,4 @@ export class QueryBuildingDto extends PaginationDto {
   @Trim()
   @IsString()
   search?: string;
-}
-
-export class BuildingParamDto {
-  @ApiProperty({
-    description: 'ID của tòa nhà',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
 }

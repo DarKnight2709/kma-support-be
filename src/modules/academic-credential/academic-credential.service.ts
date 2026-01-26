@@ -1,13 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateAcademicCredentialDto,
-  QueryAcademicCredentialDto,
-  UpdateAcademicCredentialDto,
-} from './academic-credential.dto';
+import { AcademicCredentialDto, AcademicCredentialQueryDto } from './academic-credential.dto';
 import merge from '../../shared/utils/merge';
 
 @Injectable()
@@ -17,11 +12,9 @@ export class AcademicCredentialService {
   constructor(
     @InjectRepository(AcademicCredentialsEntity)
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
   ) {}
 
-  async create(createAcademicCredentialDto: CreateAcademicCredentialDto) {
+  async create(createAcademicCredentialDto: AcademicCredentialDto) {
     try {
       const academicCredential = this.academicCredentialRepository.create(createAcademicCredentialDto);
 
@@ -35,7 +28,7 @@ export class AcademicCredentialService {
     }
   }
 
-  async findAll(queryDto: QueryAcademicCredentialDto) {
+  async findAll(queryDto: AcademicCredentialQueryDto) {
     try {
       const { page, limit, search } = queryDto;
       const skip = (page - 1) * limit;
@@ -66,7 +59,7 @@ export class AcademicCredentialService {
     }
   }
 
-  async update(id: string, updateAcademicCredentialDto: UpdateAcademicCredentialDto) {
+  async update(id: string, updateAcademicCredentialDto: AcademicCredentialDto) {
     const academicCredential = await this.academicCredentialRepository.findOne({
       where: {
         id,
@@ -84,7 +77,6 @@ export class AcademicCredentialService {
         ['name', 'description'],
         {
           defaults: {
-            name: '',
             description: '',
           },
         },

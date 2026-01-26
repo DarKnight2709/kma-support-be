@@ -719,6 +719,14 @@ export function formatContractNumber(
   return `${prefix}${numStr}${suffix}`;
 }
 
+export function generateFileName(originalName: string, folderPath?: string): string {
+  const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  const randomSuffix = Math.random().toString(36).substring(2, 8);
+  const extension = originalName.split('.').pop();
+  const filename = `${sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
+  return `${folderPath ? folderPath + '/' : ''}${filename}`;
+}
+
 export function sanitizeFilename(name: string): string {
   try {
     return name

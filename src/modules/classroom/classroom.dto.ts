@@ -4,7 +4,7 @@ import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-va
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
-export class CreateClassroomDto {
+export class ClassroomDto {
   @ApiProperty({
     description: 'Tên phòng học',
   })
@@ -38,8 +38,6 @@ export class CreateClassroomDto {
   buildingId: string;
 }
 
-export class UpdateClassroomDto extends CreateClassroomDto {}
-
 export class QueryClassroomDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
@@ -59,16 +57,7 @@ export class QueryClassroomDto extends PaginationDto {
   buildingId?: string;
 }
 
-export class ClassroomParamDto {
-  @ApiProperty({
-    description: 'ID của phòng học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
-}
-
-export class QueryClassroomAvailabilityDto {
+export class ClassroomAvailabilityQueryDto {
   @ApiProperty({
     description: 'ID tòa nhà',
     example: '123e4567-e89b-12d3-a456-426614174000',

@@ -4,7 +4,7 @@ import * as sharp from 'sharp';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
-import { sanitizeFilename } from 'src/shared/utils/utils';
+import { generateFileName, sanitizeFilename } from 'src/shared/utils/utils';
 import { UserService } from '../user/user.service';
 import { FileUploadResponseDto, MultipleFileUploadResponseDto } from './files.dto';
 
@@ -41,143 +41,12 @@ export class FilesService {
     this.initializeBucket();
   }
 
-  private async initializeBucket(): Promise<void> {
-    try {
-      const bucketExists = await this.minioClient.bucketExists(this.bucketName);
-      if (!bucketExists) {
-        await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
-        this.logger.log(`✅ Bucket "${this.bucketName}" đã được tạo thành công`);
-
-        // Set bucket public
-        await this.setBucketPublic(this.bucketName);
-        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
-      }
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
-      throw new Error('Không thể khởi tạo bucket MinIO');
-    }
-  }
-
-  private async setBucketPublic(bucketName: string): Promise<void> {
-    const policy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: [`arn:aws:s3:::${bucketName}/*`],
-        },
-      ],
-    };
-
-    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
-  }
-
-  private generateFileName(originalName: string, folderPath: string): string {
-    const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-    const randomSuffix = Math.random().toString(36).substring(2, 8);
-    const extension = originalName.split('.').pop();
-    const filename = `${sanitizeFilename(originalName.split('.').shift() || '')}-${timestamp}-${randomSuffix}.${extension}`;
-    return `${folderPath}/${filename}`;
-  }
-
-  private isImageFile(mimeType: string): boolean {
-    return this.allowedImageMimes.includes(mimeType.toLowerCase());
-  }
-
-  private isDocumentFile(mimeType: string): boolean {
-    return this.allowedDocumentMimes.includes(mimeType.toLowerCase());
-  }
-
-  private validateFile(file: Express.Multer.File): void {
-    const mimeType = file.mimetype.toLowerCase();
-
-    if (!this.isImageFile(mimeType) && !this.isDocumentFile(mimeType)) {
-      throw new BadRequestException(
-        `Định dạng file không được hỗ trợ. Chỉ chấp nhận: ${[
-          ...this.allowedImageMimes,
-          ...this.allowedDocumentMimes,
-        ].join(', ')}`,
-      );
-    }
-
-    // Giới hạn kích thước file (50MB)
-    const maxSize = 50 * 1024 * 1024; // 50MB
-    if (file.size > maxSize) {
-      throw new BadRequestException('Kích thước file không được vượt quá 50MB');
-    }
-  }
-
-  private async optimizeImage(buffer: Buffer): Promise<Buffer> {
-    try {
-      const image = sharp(buffer);
-      const metadata = await image.metadata();
-
-      // Nếu ảnh quá lớn, resize xuống
-      const maxWidth = 1920;
-      const maxHeight = 1080;
-
-      if (metadata.width && metadata.height) {
-        if (metadata.width > maxWidth || metadata.height > maxHeight) {
-          image.resize(maxWidth, maxHeight, {
-            fit: 'inside',
-            withoutEnlargement: true,
-          });
-        }
-      }
-
-      // Tối ưu chất lượng
-      return await image
-        .jpeg({ quality: 85, progressive: true })
-        .png({ quality: 85, progressive: true })
-        .webp({ quality: 85 })
-        .toBuffer();
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi tối ưu ảnh:', error);
-      // Nếu lỗi tối ưu, trả về buffer gốc
-      return buffer;
-    }
-  }
-
-  private async createFolderPath(userId: string): Promise<string> {
-    try {
-      const user = await this.userService.findOne(userId);
-      if (!user) {
-        throw new BadRequestException('Không tìm thấy thông tin người dùng');
-      }
-      return `${user.facultyDepartment.name}/${user.code} - ${user.fullName}`;
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi tạo đường dẫn folder:', error);
-      throw new BadRequestException('Không thể tạo đường dẫn folder');
-    }
-  }
-
-  private async uploadToMinio(
-    buffer: Buffer,
-    fileName: string,
-    mimeType: string,
-    originalName: string,
-  ): Promise<string> {
-    try {
-      await this.minioClient.putObject(this.bucketName, fileName, buffer, buffer.length, {
-        'Content-Type': mimeType,
-        'original-name': originalName,
-      });
-
-      return fileName;
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi upload file lên MinIO:', error);
-      throw new Error('Không thể upload file lên MinIO');
-    }
-  }
-
   async uploadFile(file: Express.Multer.File, userId: string): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
     const originalName = file.originalname;
     const folderPath = await this.createFolderPath(userId);
-    const fileName = this.generateFileName(originalName, folderPath);
+    const fileName = generateFileName(originalName, folderPath);
     const mimeType = file.mimetype;
     let fileBuffer = file.buffer;
     let fileType: 'image' | 'document';
@@ -290,6 +159,129 @@ export class FilesService {
       this.logger.error('❌ Lỗi khi xử lý thay đổi thông tin user:', error);
       // Không throw error để không ảnh hưởng đến việc update user
       // Chỉ log lỗi
+    }
+  }
+
+  private async initializeBucket(): Promise<void> {
+    try {
+      const bucketExists = await this.minioClient.bucketExists(this.bucketName);
+      if (!bucketExists) {
+        await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
+        this.logger.log(`✅ Bucket "${this.bucketName}" đã được tạo thành công`);
+
+        // Set bucket public
+        await this.setBucketPublic(this.bucketName);
+        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
+      }
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
+      throw new Error('Không thể khởi tạo bucket MinIO');
+    }
+  }
+
+  private async setBucketPublic(bucketName: string): Promise<void> {
+    const policy = {
+      Version: '2012-10-17',
+      Statement: [
+        {
+          Effect: 'Allow',
+          Principal: { AWS: ['*'] },
+          Action: ['s3:GetObject'],
+          Resource: [`arn:aws:s3:::${bucketName}/*`],
+        },
+      ],
+    };
+
+    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
+  }
+
+  private isImageFile(mimeType: string): boolean {
+    return this.allowedImageMimes.includes(mimeType.toLowerCase());
+  }
+
+  private isDocumentFile(mimeType: string): boolean {
+    return this.allowedDocumentMimes.includes(mimeType.toLowerCase());
+  }
+
+  private validateFile(file: Express.Multer.File): void {
+    const mimeType = file.mimetype.toLowerCase();
+
+    if (!this.isImageFile(mimeType) && !this.isDocumentFile(mimeType)) {
+      throw new BadRequestException(
+        `Định dạng file không được hỗ trợ. Chỉ chấp nhận: ${[
+          ...this.allowedImageMimes,
+          ...this.allowedDocumentMimes,
+        ].join(', ')}`,
+      );
+    }
+
+    // Giới hạn kích thước file (50MB)
+    const maxSize = 50 * 1024 * 1024; // 50MB
+    if (file.size > maxSize) {
+      throw new BadRequestException('Kích thước file không được vượt quá 50MB');
+    }
+  }
+
+  private async optimizeImage(buffer: Buffer): Promise<Buffer> {
+    try {
+      const image = sharp(buffer);
+      const metadata = await image.metadata();
+
+      // Nếu ảnh quá lớn, resize xuống
+      const maxWidth = 1920;
+      const maxHeight = 1080;
+
+      if (metadata.width && metadata.height) {
+        if (metadata.width > maxWidth || metadata.height > maxHeight) {
+          image.resize(maxWidth, maxHeight, {
+            fit: 'inside',
+            withoutEnlargement: true,
+          });
+        }
+      }
+
+      // Tối ưu chất lượng
+      return await image
+        .jpeg({ quality: 85, progressive: true })
+        .png({ quality: 85, progressive: true })
+        .webp({ quality: 85 })
+        .toBuffer();
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi tối ưu ảnh:', error);
+      // Nếu lỗi tối ưu, trả về buffer gốc
+      return buffer;
+    }
+  }
+
+  private async createFolderPath(userId: string): Promise<string> {
+    try {
+      const user = await this.userService.findOne(userId);
+      if (!user) {
+        throw new BadRequestException('Không tìm thấy thông tin người dùng');
+      }
+      return `${user.facultyDepartment.name}/${user.code} - ${user.fullName}`;
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi tạo đường dẫn folder:', error);
+      throw new BadRequestException('Không thể tạo đường dẫn folder');
+    }
+  }
+
+  private async uploadToMinio(
+    buffer: Buffer,
+    fileName: string,
+    mimeType: string,
+    originalName: string,
+  ): Promise<string> {
+    try {
+      await this.minioClient.putObject(this.bucketName, fileName, buffer, buffer.length, {
+        'Content-Type': mimeType,
+        'original-name': originalName,
+      });
+
+      return fileName;
+    } catch (error) {
+      this.logger.error('❌ Lỗi khi upload file lên MinIO:', error);
+      throw new Error('Không thể upload file lên MinIO');
     }
   }
 }

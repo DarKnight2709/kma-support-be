@@ -561,21 +561,7 @@ export class ExpectedProjectContractDto {
   educationalSystemId?: string;
 }
 
-export class ProjectContractToApproveDto {
-  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  limit?: number = 24;
-
+export class ProjectContractToApproveDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
   @IsOptional()
   @Trim()

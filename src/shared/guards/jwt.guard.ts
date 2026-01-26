@@ -92,10 +92,6 @@ export class JwtGuard implements CanActivate {
             permissions: true,
           },
         },
-        cache: {
-          id: `user:${payload.sub}`,
-          milliseconds: 3600000,
-        },
       });
 
       if (!user) {

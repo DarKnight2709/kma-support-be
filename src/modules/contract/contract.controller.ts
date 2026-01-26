@@ -212,7 +212,6 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const response = await this.contractFormService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
-    return response;
+    return await this.contractFormService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
   }
 }

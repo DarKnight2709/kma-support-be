@@ -36,7 +36,7 @@ export class UpdateAccountDto {
   roleIds?: string[];
 }
 
-export class QueryAccountDto extends PaginationDto {
+export class AccountQueryDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',
     required: false,
@@ -53,13 +53,4 @@ export class QueryAccountDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
-}
-
-export class AccountParamDto {
-  @ApiProperty({
-    description: 'ID của tài khoản',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
 }

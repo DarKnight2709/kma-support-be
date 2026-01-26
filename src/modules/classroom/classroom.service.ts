@@ -13,11 +13,10 @@ import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
 import {
   BuildingClassroomAvailabilityResponseDto,
+  ClassroomAvailabilityQueryDto,
   ClassroomAvailabilityResponseDto,
-  CreateClassroomDto,
-  QueryClassroomAvailabilityDto,
+  ClassroomDto,
   QueryClassroomDto,
-  UpdateClassroomDto,
 } from './classroom.dto';
 import merge from '../../shared/utils/merge';
 
@@ -34,7 +33,7 @@ export class ClassroomService {
     private readonly timeSlotRepository: Repository<TimeSlotEntity>,
   ) {}
 
-  async create(createClassroomDto: CreateClassroomDto) {
+  async create(createClassroomDto: ClassroomDto) {
     // Kiểm tra tòa nhà tồn tại
     const building = await this.buildingRepository.findOne({
       where: { id: createClassroomDto.buildingId },
@@ -96,7 +95,7 @@ export class ClassroomService {
     }
   }
 
-  async update(id: string, updateClassroomDto: UpdateClassroomDto) {
+  async update(id: string, updateClassroomDto: ClassroomDto) {
     const classroom = await this.classroomRepository.findOne({
       where: { id },
       select: { id: true, name: true, buildingId: true },
@@ -165,7 +164,7 @@ export class ClassroomService {
   }
 
   async getClassroomAvailability(
-    queryDto: QueryClassroomAvailabilityDto,
+    queryDto: ClassroomAvailabilityQueryDto,
   ): Promise<BuildingClassroomAvailabilityResponseDto> {
     const { buildingId, date, timeSlot } = queryDto;
 

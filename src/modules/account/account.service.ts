@@ -1,4 +1,4 @@
-import { BadRequestException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -6,7 +6,7 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { HashingService } from 'src/shared/services/hashing.service';
 import { And, FindOptionsSelect, FindOptionsWhere, ILike, In, Not, Repository } from 'typeorm';
 import resolveFacultyScope from '../../shared/utils/resolveFacultyScope';
-import { QueryAccountDto, UpdateAccountDto } from './account.dto';
+import { AccountQueryDto, UpdateAccountDto } from './account.dto';
 
 @Injectable()
 export class AccountService {
@@ -20,7 +20,7 @@ export class AccountService {
     private readonly hashingService: HashingService,
   ) {}
 
-  async findAll(queryDto: QueryAccountDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async findAll(queryDto: AccountQueryDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const { page, limit, search, facultyDepartmentId } = queryDto;
     const skip = (page - 1) * limit;
 
@@ -105,10 +105,7 @@ export class AccountService {
     });
 
     if (!user) {
-      throw new NotFoundException({
-        statusCode: HttpStatus.NOT_FOUND,
-        message: 'Không tìm thấy tài khoản',
-      });
+      throw new NotFoundException('Không tìm thấy tài khoản');
     }
 
     // Kiểm tra roleIds có tồn tại không (nếu có cập nhật)
@@ -130,7 +127,6 @@ export class AccountService {
       user.roles = [];
     }
 
-    // Chỉ cập nhật các thông tin được phép
     if (updateAccountDto.fullName !== undefined) {
       user.fullName = updateAccountDto.fullName;
     }

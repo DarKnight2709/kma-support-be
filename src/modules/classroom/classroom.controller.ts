@@ -3,13 +3,12 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   BuildingClassroomAvailabilityResponseDto,
-  ClassroomParamDto,
-  CreateClassroomDto,
-  QueryClassroomAvailabilityDto,
+  ClassroomAvailabilityQueryDto,
+  ClassroomDto,
   QueryClassroomDto,
-  UpdateClassroomDto,
 } from './classroom.dto';
 import { ClassroomService } from './classroom.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Phòng học')
 @Controller('classrooms')
@@ -19,7 +18,7 @@ export class ClassroomController {
   @Post()
   @ApiOperation({ summary: 'Tạo phòng học mới' })
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createClassroomDto: CreateClassroomDto) {
+  create(@Body() createClassroomDto: ClassroomDto) {
     return this.classroomService.create(createClassroomDto);
   }
 
@@ -42,21 +41,21 @@ export class ClassroomController {
     type: BuildingClassroomAvailabilityResponseDto,
   })
   async getClassroomAvailability(
-    @Query() queryDto: QueryClassroomAvailabilityDto,
+    @Query() queryDto: ClassroomAvailabilityQueryDto,
   ): Promise<BuildingClassroomAvailabilityResponseDto> {
     return this.classroomService.getClassroomAvailability(queryDto);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật phòng học' })
-  update(@Param() params: ClassroomParamDto, @Body() updateClassroomDto: UpdateClassroomDto) {
+  update(@Param() params: IdDto, @Body() updateClassroomDto: ClassroomDto) {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phòng học' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: ClassroomParamDto) {
+  hardRemove(@Param() params: IdDto) {
     return this.classroomService.hardRemove(params.id);
   }
 }

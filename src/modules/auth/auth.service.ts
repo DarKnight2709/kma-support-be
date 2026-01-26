@@ -40,7 +40,7 @@ export class AuthService {
   ) {}
 
   async getMe(user: CurrentUserType) {
-    const res = await this.userRepository.findOne({
+    return await this.userRepository.findOne({
       where: { id: user.id },
       select: {
         id: true,
@@ -98,7 +98,6 @@ export class AuthService {
         exemptionPercentage: true,
       },
     });
-    return res;
   }
 
   async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string) {
@@ -135,30 +134,26 @@ export class AuthService {
   async refreshToken(refreshTokenDto: RefreshTokenDto, ipAddress?: string, userAgent?: string) {
     const { refreshToken } = refreshTokenDto;
 
+    const oldTokenHash = this.hashToken(refreshToken);
+
+    const storedToken = await this.refreshTokenRepository.findOne({
+      where: {
+        token: oldTokenHash,
+      },
+      relations: {
+        user: {
+          roles: true,
+        },
+      },
+    });
+
+    if (!storedToken || storedToken.isRevoked || storedToken.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn');
+    }
+
     try {
-      // Verify refresh token
-      jwt.verify(refreshToken, this.keyManager.getPublicKeyRefresh(), {
-        algorithms: ['RS256'],
-      });
-
-      // Kiểm tra refresh token trong database
-      const storedToken = await this.refreshTokenRepository.findOne({
-        where: {
-          token: this.hashToken(refreshToken),
-        },
-        relations: {
-          user: {
-            roles: true,
-          },
-        },
-      });
-
-      if (!storedToken || storedToken.isRevoked || storedToken.expiresAt < new Date()) {
-        throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn');
-      }
-
       // Thu hồi refresh token cũ
-      await this.refreshTokenRepository.update({ token: this.hashToken(refreshToken) }, { isRevoked: true });
+      await this.refreshTokenRepository.update({ token: oldTokenHash }, { isRevoked: true });
 
       // Tạo cặp token mới
       const newAccessToken = this.generateAccessToken(storedToken.user);
@@ -169,18 +164,6 @@ export class AuthService {
         refreshToken: newRefreshToken,
       };
     } catch (error) {
-      if (error instanceof jwt.TokenExpiredError) {
-        throw new UnauthorizedException('Refresh token đã hết hạn, vui lòng đăng nhập lại');
-      }
-
-      if (error instanceof jwt.JsonWebTokenError) {
-        throw new UnauthorizedException('Refresh token không hợp lệ, vui lòng đăng nhập lại');
-      }
-
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-
       this.logger.error('Refresh token verification failed:', error);
       throw new UnauthorizedException('Refresh token không hợp lệ');
     }
@@ -188,11 +171,6 @@ export class AuthService {
 
   async logout(refreshToken: string) {
     try {
-      // Verify refresh token
-      jwt.verify(refreshToken, this.keyManager.getPublicKeyRefresh(), {
-        algorithms: ['RS256'],
-      });
-
       // Đánh dấu refresh token là đã thu hồi
       await this.refreshTokenRepository.update({ token: this.hashToken(refreshToken) }, { isRevoked: true });
 
@@ -201,6 +179,145 @@ export class AuthService {
       this.logger.error('Logout failed:', error);
       // Vẫn trả về thành công để không leak thông tin
       return { message: 'Đăng xuất thành công' };
+    }
+  }
+
+  async updatePersonalInfo(userId: string, updateDto: UpdatePersonalInfoDto): Promise<{ message: string }> {
+    // Tìm user
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    // Validate academic credential nếu có
+    if (updateDto.academicCredentialId) {
+      const academicCredential = await this.academicCredentialsRepository.findOne({
+        where: { id: updateDto.academicCredentialId },
+      });
+
+      if (!academicCredential) {
+        throw new NotFoundException('Học hàm/học vị không tồn tại');
+      }
+    }
+
+    // Validate exemption percentage nếu có
+    if (updateDto.exemptionPercentageId !== undefined) {
+      if (updateDto.exemptionPercentageId !== null) {
+        const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+          where: { id: updateDto.exemptionPercentageId },
+        });
+
+        if (!exemptionPercentage) {
+          throw new NotFoundException('Phần trăm miễn giảm không tồn tại');
+        }
+      }
+    }
+
+    try {
+      // Cập nhật các trường được phép
+      if (updateDto.dateOfBirth !== undefined) {
+        user.dateOfBirth = updateDto.dateOfBirth;
+      }
+      if (updateDto.academicCredentialId !== undefined) {
+        user.academicCredentialId = updateDto.academicCredentialId;
+      }
+      if (updateDto.position !== undefined) {
+        user.position = updateDto.position;
+      }
+      if (updateDto.exemptionPercentageId !== undefined) {
+        user.exemptionPercentageId = updateDto.exemptionPercentageId;
+      }
+      if (updateDto.salaryCoefficient !== undefined) {
+        user.salaryCoefficient = updateDto.salaryCoefficient;
+      }
+      if (updateDto.salary !== undefined) {
+        user.salary = updateDto.salary;
+      }
+
+      await this.userRepository.save(user);
+
+      return { message: 'Cập nhật thông tin cá nhân thành công' };
+    } catch (error) {
+      this.logger.error('Lỗi cập nhật thông tin cá nhân', error);
+      if (error instanceof QueryFailedError) {
+        throw new ConflictException('Không thể cập nhật thông tin cá nhân');
+      }
+      throw new BadRequestException('Không thể cập nhật thông tin cá nhân');
+    }
+  }
+
+  async changePassword(
+    userId: string,
+    changePasswordDto: ChangePasswordDto,
+  ): Promise<{ message: string; forceLogout: boolean }> {
+    const { oldPassword, newPassword, forceLogout } = changePasswordDto;
+
+    // Tìm user
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      select: {
+        id: true,
+        password: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    // Kiểm tra mật khẩu cũ
+    const isOldPasswordValid = this.hashingService.compare(oldPassword, user.password);
+
+    if (!isOldPasswordValid) {
+      throw new BadRequestException('Mật khẩu cũ không đúng');
+    }
+
+    // Kiểm tra mật khẩu mới không được trùng với mật khẩu cũ
+    const isSamePassword = this.hashingService.compare(newPassword, user.password);
+
+    if (isSamePassword) {
+      throw new BadRequestException('Mật khẩu mới phải khác với mật khẩu cũ');
+    }
+
+    try {
+      // Cập nhật mật khẩu
+      user.password = this.hashingService.hash(newPassword);
+      await this.userRepository.save(user);
+
+      if (forceLogout) {
+        // Xóa tất cả refresh token của user
+        await this.refreshTokenRepository.delete({
+          userId: user.id,
+        });
+
+        this.logger.log(`Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`);
+      }
+
+      return {
+        message: 'Đổi mật khẩu thành công',
+        forceLogout: forceLogout === true,
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+      this.logger.error('Lỗi đổi mật khẩu', error);
+      if (error instanceof QueryFailedError) {
+        throw new ConflictException({
+          statusCode: HttpStatus.CONFLICT,
+          message: 'Không thể đổi mật khẩu',
+        });
+      }
+      throw new BadRequestException({
+        statusCode: HttpStatus.BAD_REQUEST,
+        message: 'Không thể đổi mật khẩu',
+      });
     }
   }
 
@@ -245,168 +362,5 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
-  }
-
-  // Dọn dẹp refresh token hết hạn
-  async cleanupExpiredTokens() {
-    const result = await this.refreshTokenRepository.delete({
-      expiresAt: new Date(),
-    });
-
-    this.logger.log(`Đã xóa ${result.affected} refresh token hết hạn`);
-  }
-
-  async updatePersonalInfo(userId: string, updateDto: UpdatePersonalInfoDto): Promise<{ message: string }> {
-    try {
-      // Tìm user
-      const user = await this.userRepository.findOne({
-        where: { id: userId },
-      });
-
-      if (!user) {
-        throw new NotFoundException('Không tìm thấy người dùng');
-      }
-
-      // Validate academic credential nếu có
-      if (updateDto.academicCredentialId) {
-        const academicCredential = await this.academicCredentialsRepository.findOne({
-          where: { id: updateDto.academicCredentialId },
-        });
-
-        if (!academicCredential) {
-          throw new BadRequestException('Học hàm/học vị không tồn tại');
-        }
-      }
-
-      // Validate exemption percentage nếu có
-      if (updateDto.exemptionPercentageId !== undefined) {
-        if (updateDto.exemptionPercentageId !== null) {
-          const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
-            where: { id: updateDto.exemptionPercentageId },
-          });
-
-          if (!exemptionPercentage) {
-            throw new BadRequestException('Phần trăm miễn giảm không tồn tại');
-          }
-        }
-      }
-
-      // Cập nhật các trường được phép
-      if (updateDto.dateOfBirth !== undefined) {
-        user.dateOfBirth = updateDto.dateOfBirth;
-      }
-      if (updateDto.academicCredentialId !== undefined) {
-        user.academicCredentialId = updateDto.academicCredentialId;
-      }
-      if (updateDto.position !== undefined) {
-        user.position = updateDto.position;
-      }
-      if (updateDto.exemptionPercentageId !== undefined) {
-        user.exemptionPercentageId = updateDto.exemptionPercentageId;
-      }
-      if (updateDto.salaryCoefficient !== undefined) {
-        user.salaryCoefficient = updateDto.salaryCoefficient;
-      }
-      if (updateDto.salary !== undefined) {
-        user.salary = updateDto.salary;
-      }
-
-      await this.userRepository.save(user);
-
-      return { message: 'Cập nhật thông tin cá nhân thành công' };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi cập nhật thông tin cá nhân', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Không thể cập nhật thông tin cá nhân',
-        });
-      }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể cập nhật thông tin cá nhân',
-      });
-    }
-  }
-
-  async changePassword(
-    userId: string,
-    changePasswordDto: ChangePasswordDto,
-  ): Promise<{ message: string; forceLogout: boolean }> {
-    try {
-      const { oldPassword, newPassword, forceLogout } = changePasswordDto;
-
-      // Tìm user
-      const user = await this.userRepository.findOne({
-        where: { id: userId },
-        select: {
-          id: true,
-          password: true,
-        },
-      });
-
-      if (!user) {
-        throw new NotFoundException('Không tìm thấy người dùng');
-      }
-
-      // Kiểm tra mật khẩu cũ
-      const isOldPasswordValid = this.hashingService.compare(oldPassword, user.password);
-
-      if (!isOldPasswordValid) {
-        throw new BadRequestException('Mật khẩu cũ không đúng');
-      }
-
-      // Kiểm tra mật khẩu mới không được trùng với mật khẩu cũ
-      const isSamePassword = this.hashingService.compare(newPassword, user.password);
-
-      if (isSamePassword) {
-        throw new BadRequestException('Mật khẩu mới phải khác với mật khẩu cũ');
-      }
-
-      // Hash mật khẩu mới
-      const hashedNewPassword = this.hashingService.hash(newPassword);
-
-      // Cập nhật mật khẩu
-      user.password = hashedNewPassword;
-      await this.userRepository.save(user);
-
-      if (forceLogout) {
-        // Xóa tất cả refresh token của user
-        await this.refreshTokenRepository.delete({
-          userId: user.id,
-        });
-
-        this.logger.log(`Đã xóa tất cả refresh token của user ${userId} sau khi đổi mật khẩu`);
-      }
-
-      return {
-        message: 'Đổi mật khẩu thành công',
-        forceLogout: forceLogout === true,
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi đổi mật khẩu', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Không thể đổi mật khẩu',
-        });
-      }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể đổi mật khẩu',
-      });
-    }
   }
 }

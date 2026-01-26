@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
-export class CreateAcademicCredentialDto {
+export class AcademicCredentialDto {
   @ApiProperty({
     description: 'Tên học hàm/học vị',
   })
@@ -21,9 +21,7 @@ export class CreateAcademicCredentialDto {
   description: string;
 }
 
-export class UpdateAcademicCredentialDto extends CreateAcademicCredentialDto {}
-
-export class QueryAcademicCredentialDto extends PaginationDto {
+export class AcademicCredentialQueryDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên)',
     required: false,
@@ -32,13 +30,4 @@ export class QueryAcademicCredentialDto extends PaginationDto {
   @Trim()
   @IsString()
   search?: string;
-}
-
-export class AcademicCredentialParamDto {
-  @ApiProperty({
-    description: 'ID của học hàm/học vị',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
 }

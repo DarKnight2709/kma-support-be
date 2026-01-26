@@ -33,24 +33,6 @@ interface ProjectContractData {
   academicCredentialId: string;
 }
 
-/**
- *     const values = [
-      rowIndex,
-      contract.lecturerName,
-      contract.topicName,
-      contract.studentName,
-      contract.hours,
-      `${contract.startDate} - ${contract.endDate}`,
-      contract.location,
-      contract.academicTitle,
-      contract.salaryCoefficient,
-      contract.lectureInvitationMoney,
-      contract.payment,
-      contract.tax,
-      contract.total,
-    ];
- */
-
 interface LecturerData {
   stt: number;
   lecturerName: string;

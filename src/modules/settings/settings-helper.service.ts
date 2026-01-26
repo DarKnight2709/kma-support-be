@@ -5,6 +5,7 @@ import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
+import { TaxSettingDto } from './dto/tax-setting';
 import { SettingsService } from './settings.service';
 
 /**
@@ -101,6 +102,24 @@ export class SettingsHelperService {
   async setStandardHoursRatio(value: StandardHoursRatioDto): Promise<void> {
     await this.settingsService.upsertSetting({
       key: SETTINGS_KEYS.STANDARD_HOURS_RATIO,
+      value,
+    });
+  }
+
+  /**
+   * Lấy cấu hình thuế
+   */
+  async getTaxSetting(): Promise<TaxSettingDto> {
+    const value = await this.settingsService.getSettingValue(SETTINGS_KEYS.TAX_SETTING);
+    return value ?? SETTINGS_DEFAULT_VALUES.TAX_SETTING;
+  }
+
+  /**
+   * Cập nhật cấu hình thuế
+   */
+  async setTaxSetting(value: TaxSettingDto): Promise<void> {
+    await this.settingsService.upsertSetting({
+      key: SETTINGS_KEYS.TAX_SETTING,
       value,
     });
   }

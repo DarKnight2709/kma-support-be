@@ -41,110 +41,6 @@ export class VisitingLecturerQueryBuilder {
     this.initialize();
   }
 
-  private initialize(): this {
-    this.withBasicFilters()
-      .selectBasicFields()
-      .withFacultyDepartment()
-      .withAcademicCredential()
-      .withProfessionalRank()
-      .withAcademicYear()
-      .withSemester()
-      .withProjectBatch();
-
-    return this;
-  }
-
-  /**
-   * Thêm điều kiện filter cơ bản
-   */
-  private withBasicFilters(): this {
-    const { filterConditions, whereParams } = this.getFilterWhereClause({
-      visitingLecturerId: this.filters.visitingLecturerId,
-      facultyDepartmentId: this.filters.facultyDepartmentId,
-      isMilitary: this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
-      isRetired: this.filters.isRetired !== undefined ? this.filters.isRetired : false,
-      isVisitingLecturerApproved:
-        this.filters.isVisitingLecturerApproved !== undefined ? this.filters.isVisitingLecturerApproved : undefined,
-    });
-
-    if (filterConditions.length > 0) {
-      this.queryBuilder.where(
-        this.prefixFilterConditions(filterConditions.join(' AND '), 'visiting_lecturer'),
-        whereParams,
-      );
-    }
-
-    return this;
-  }
-
-  /**
-   * Thêm academic year vào object của visiting lecturer
-   */
-  private withAcademicYear(): this {
-    if (!this.filters.academicYearId) {
-      return this;
-    }
-
-    this.queryBuilder
-      .leftJoin('tbl_academic_years', 'academic_year_filter', 'academic_year_filter.id = :academicYearId')
-      .addSelect(
-        `JSON_BUILD_OBJECT(
-        'id', academic_year_filter.id,
-        'yearCode', academic_year_filter.year_code
-      )`,
-        'academicYear',
-      );
-
-    this.applyGroupBy();
-
-    return this;
-  }
-
-  /**
-   * Thêm semester vào object của visiting lecturer
-   */
-  private withSemester(): this {
-    if (!this.filters.semester) {
-      return this;
-    }
-
-    this.queryBuilder.addSelect(`'${this.filters.semester}'`, 'semester');
-
-    return this;
-  }
-
-  /**
-   * Thêm projectBatch vào object của visiting lecturer
-   */
-  private withProjectBatch(): this {
-    if (!this.filters.projectBatch) {
-      return this;
-    }
-
-    this.queryBuilder.addSelect(`${this.filters.projectBatch}`, 'projectBatch');
-
-    return this;
-  }
-
-  /**
-   * Select các fields cơ bản của VisitingLecturer
-   */
-  private selectBasicFields(): this {
-    this.queryBuilder
-      .select('visiting_lecturer.id', 'id')
-      .addSelect('visiting_lecturer.full_name', 'fullName')
-      .addSelect('visiting_lecturer.code', 'code')
-      .addSelect('visiting_lecturer.gender', 'gender')
-      .addSelect('visiting_lecturer.are_teaching', 'areTeaching')
-      .addSelect('visiting_lecturer.salary_coefficient', 'salaryCoefficient')
-      .addSelect('visiting_lecturer.academy_approved', 'academyApproved')
-      .addSelect('visiting_lecturer.faculty_department_id', 'facultyDepartmentId')
-      .addSelect('visiting_lecturer.academic_credential_id', 'academicCredentialId')
-      .addSelect('visiting_lecturer.professional_rank_id', 'professionalRankId');
-
-    return this;
-  }
-
   selectDetailLecturer(): this {
     this.queryBuilder
       .addSelect('visiting_lecturer.email', 'email')
@@ -160,60 +56,6 @@ export class VisitingLecturerQueryBuilder {
       .addSelect('visiting_lecturer.tax_code', 'taxCode')
       .addSelect('visiting_lecturer.citizen_id_issue_date', 'citizenIdIssueDate')
       .addSelect('visiting_lecturer.citizen_id_issue_place', 'citizenIdIssuePlace');
-
-    return this;
-  }
-
-  /**
-   * Join với FacultyDepartment
-   */
-  private withFacultyDepartment(): this {
-    this.queryBuilder.leftJoin('visiting_lecturer.facultyDepartment', 'faculty_department');
-
-    this.queryBuilder.addSelect(
-      `JSON_BUILD_OBJECT(
-        'id', faculty_department.id,
-        'name', faculty_department.name,
-        'code', faculty_department.code
-      )`,
-      'facultyDepartment',
-    );
-
-    return this;
-  }
-
-  /**
-   * Join với ProfessionalRank
-   */
-  private withProfessionalRank(): this {
-    this.queryBuilder.leftJoin('visiting_lecturer.professionalRank', 'professional_rank');
-
-    this.queryBuilder.addSelect(
-      `JSON_BUILD_OBJECT(
-        'id', professional_rank.id,
-        'name', professional_rank.name
-      )`,
-      'professionalRank',
-    );
-
-    this.applyGroupBy();
-
-    return this;
-  }
-
-  /**
-   * Join với AcademicCredential
-   */
-  private withAcademicCredential(): this {
-    this.queryBuilder.leftJoin('visiting_lecturer.academicCredential', 'academic_credential');
-
-    this.queryBuilder.addSelect(
-      `JSON_BUILD_OBJECT(
-        'id', academic_credential.id,
-        'name', academic_credential.name
-      )`,
-      'academicCredential',
-    );
 
     return this;
   }
@@ -1062,317 +904,6 @@ export class VisitingLecturerQueryBuilder {
   }
 
   /**
-   * Thêm first visiting standards với logic tính standardHours
-   */
-  private addFirstVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.firstVisitingStandards',
-      'first_visiting_standards',
-      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'first_visiting_standards')}`,
-      whereParams,
-    );
-
-    this.queryBuilder
-      .leftJoin('first_visiting_standards.educationalSystem', 'educational_system_1')
-      .leftJoin('first_visiting_standards.academicYear', 'academic_year_1')
-      .leftJoin('first_visiting_standards.facultyDepartment', 'faculty_department_1')
-      .leftJoin('first_visiting_standards.course', 'course_1');
-
-    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
-    this.queryBuilder.leftJoin(
-      'tbl_lecture_invitation_money',
-      'lecture_invitation_money_1',
-      `lecture_invitation_money_1.id = (
-        SELECT id FROM (
-          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
-          FROM tbl_lecture_invitation_money lim1
-          WHERE lim1.educational_system_id = educational_system_1.id
-            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
-            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
-          
-          UNION ALL
-          
-          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
-          FROM tbl_lecture_invitation_money lim2
-          WHERE lim2.educational_system_id = educational_system_1.id
-            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
-            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND NOT EXISTS (
-              SELECT 1
-              FROM tbl_lecture_invitation_money lim_check
-              WHERE lim_check.educational_system_id = educational_system_1.id
-                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
-                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
-            )
-        ) combined
-        ORDER BY priority ASC, salary_coefficient_above DESC
-        LIMIT 1
-      )`,
-    );
-
-    // Join với contract_numbers nếu withContractNumber = true
-    if (this.filters.withContractNumber) {
-      let contractNumberConditions = `
-        contract_numbers_1.visiting_lecturer_id = visiting_lecturer.id
-        AND contract_numbers_1.educational_system_id = educational_system_1.id
-        AND contract_numbers_1.type = '${ContractNumberType.INVITATION}'
-      `;
-
-      if (this.filters.academicYearId) {
-        contractNumberConditions += ` AND contract_numbers_1.academic_year_id = :academicYearId`;
-      }
-
-      if (this.filters.semester) {
-        contractNumberConditions += ` AND contract_numbers_1.semester::text = (:semester)::text`;
-      }
-
-      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_1', contractNumberConditions);
-    }
-
-    // Build educationalSystem object với hoặc không có contract number
-    const educationalSystemObject = this.filters.withContractNumber
-      ? `JSON_BUILD_OBJECT(
-        'id', educational_system_1.id,
-        'educationLevels', educational_system_1.education_levels,
-        'tuitions', educational_system_1.tuitions,
-        'countLecturer', educational_system_1.count_lecturer,
-        'studentCategory', educational_system_1.student_category,
-        'money', COALESCE(lecture_invitation_money_1.money, 0),
-        'contractForm', educational_system_1.contract_form,
-        'contractNumber', contract_numbers_1.contract_number,
-        'liquidationNumber', contract_numbers_1.liquidation_number,
-        'firstCharacter', contract_numbers_1.first_character,
-        'lastCharacter', contract_numbers_1.last_character
-      )`
-      : `JSON_BUILD_OBJECT(
-        'id', educational_system_1.id,
-        'educationLevels', educational_system_1.education_levels,
-        'tuitions', educational_system_1.tuitions,
-        'countLecturer', educational_system_1.count_lecturer,
-        'studentCategory', educational_system_1.student_category,
-        'money', COALESCE(lecture_invitation_money_1.money, 0)
-      )`;
-
-    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
-    this.queryBuilder.leftJoin(
-      'tbl_settings',
-      'settings_1',
-      `settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
-    );
-
-    this.queryBuilder.addSelect(
-      `
-    COALESCE(
-      JSON_AGG(
-        DISTINCT JSONB_BUILD_OBJECT(
-          'id', first_visiting_standards.id,
-          'className', first_visiting_standards.class_name,
-          'standardHours', 
-            CASE
-              WHEN first_visiting_standards.second_visiting_lecturer_id IS NOT NULL THEN
-                ROUND(
-                  CAST(first_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
-                    CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) / (
-                      CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) +
-                        CAST(settings_1.value->>'denominator' AS DECIMAL(10, 2))
-                      )
-                    )
-                , 2)
-              ELSE
-                first_visiting_standards.standard_hours
-            END,
-          'semester', first_visiting_standards.semester,
-          'startDate', first_visiting_standards.start_date,
-          'endDate', first_visiting_standards.end_date,
-          'academicYear', JSON_BUILD_OBJECT(
-            'id', academic_year_1.id,
-            'yearCode', academic_year_1.year_code
-          ),
-          'course', JSON_BUILD_OBJECT(
-            'id', course_1.id,
-            'courseCode', course_1.course_code,
-            'courseName', course_1.course_name,
-            'credits', course_1.credits
-          ),
-          'facultyDepartment', JSON_BUILD_OBJECT(
-            'id', faculty_department_1.id,
-            'name', faculty_department_1.name,
-            'code', faculty_department_1.code
-          ),
-          'educationalSystem', ${educationalSystemObject}
-        )
-      ) FILTER (WHERE first_visiting_standards.id IS NOT NULL),
-      '[]'
-    )
-  `,
-      'firstVisitingStandards',
-    );
-
-    // Add groupBy
-    this.queryBuilder.addGroupBy('lecture_invitation_money_1.id').addGroupBy('settings_1.id');
-
-    if (this.filters.withContractNumber) {
-      this.queryBuilder.addGroupBy('contract_numbers_1.id');
-    }
-  }
-
-  /**
-   * Thêm second visiting standards với logic tính standardHours
-   */
-  private addSecondVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.secondVisitingStandards',
-      'second_visiting_standards',
-      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'second_visiting_standards')}`,
-      whereParams,
-    );
-
-    this.queryBuilder
-      .leftJoin('second_visiting_standards.educationalSystem', 'educational_system_2')
-      .leftJoin('second_visiting_standards.academicYear', 'academic_year_2')
-      .leftJoin('second_visiting_standards.facultyDepartment', 'faculty_department_2')
-      .leftJoin('second_visiting_standards.course', 'course_2');
-
-    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
-    this.queryBuilder.leftJoin(
-      'tbl_lecture_invitation_money',
-      'lecture_invitation_money_2',
-      `lecture_invitation_money_2.id = (
-        SELECT id FROM (
-          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
-          FROM tbl_lecture_invitation_money lim1
-          WHERE lim1.educational_system_id = educational_system_2.id
-            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
-            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
-          
-          UNION ALL
-          
-          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
-          FROM tbl_lecture_invitation_money lim2
-          WHERE lim2.educational_system_id = educational_system_2.id
-            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
-            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND NOT EXISTS (
-              SELECT 1
-              FROM tbl_lecture_invitation_money lim_check
-              WHERE lim_check.educational_system_id = educational_system_2.id
-                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
-                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
-            )
-        ) combined
-        ORDER BY priority ASC, salary_coefficient_above DESC
-        LIMIT 1
-      )`,
-    );
-
-    // Join với contract_numbers nếu withContractNumber = true
-    if (this.filters.withContractNumber) {
-      let contractNumberConditions = `
-      contract_numbers_2.visiting_lecturer_id = visiting_lecturer.id
-      AND contract_numbers_2.educational_system_id = educational_system_2.id
-      AND contract_numbers_2.type = '${ContractNumberType.INVITATION}'
-    `;
-
-      if (this.filters.academicYearId) {
-        contractNumberConditions += ` AND contract_numbers_2.academic_year_id = :academicYearId`;
-      }
-
-      if (this.filters.semester) {
-        contractNumberConditions += ` AND contract_numbers_2.semester::text = (:semester)::text`;
-      }
-
-      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_2', contractNumberConditions);
-    }
-
-    // Build educationalSystem object với hoặc không có contract number
-    const educationalSystemObject = this.filters.withContractNumber
-      ? `JSON_BUILD_OBJECT(
-        'id', educational_system_2.id,
-        'educationLevels', educational_system_2.education_levels,
-        'tuitions', educational_system_2.tuitions,
-        'countLecturer', educational_system_2.count_lecturer,
-        'studentCategory', educational_system_2.student_category,
-        'money', COALESCE(lecture_invitation_money_2.money, 0),
-        'contractForm', educational_system_2.contract_form,
-        'contractNumber', contract_numbers_2.contract_number,
-        'liquidationNumber', contract_numbers_2.liquidation_number,
-        'firstCharacter', contract_numbers_2.first_character,
-        'lastCharacter', contract_numbers_2.last_character
-      )`
-      : `JSON_BUILD_OBJECT(
-        'id', educational_system_2.id,
-        'educationLevels', educational_system_2.education_levels,
-        'tuitions', educational_system_2.tuitions,
-        'countLecturer', educational_system_2.count_lecturer,
-        'studentCategory', educational_system_2.student_category,
-        'money', COALESCE(lecture_invitation_money_2.money, 0)
-      )`;
-
-    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
-    this.queryBuilder.leftJoin(
-      'tbl_settings',
-      'settings_2',
-      `settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
-    );
-
-    // Logic tính standardHours: giảng viên 2 luôn tính 30% (100% - 70%)
-    this.queryBuilder.addSelect(
-      `
-        COALESCE(
-          JSON_AGG(
-            DISTINCT JSONB_BUILD_OBJECT(
-              'id', second_visiting_standards.id,
-              'className', second_visiting_standards.class_name,
-              'standardHours', 
-                CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) - 
-                ROUND(
-                  CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
-                    CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) / (
-                      CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) +
-                        CAST(settings_2.value->>'denominator' AS DECIMAL(10, 2))
-                      )
-                    )
-                , 2),
-              'semester', second_visiting_standards.semester,
-              'startDate', second_visiting_standards.start_date,
-              'endDate', second_visiting_standards.end_date,
-              'academicYear', JSON_BUILD_OBJECT(
-                'id', academic_year_2.id,
-                'yearCode', academic_year_2.year_code
-              ),
-              'course', JSON_BUILD_OBJECT(
-                'id', course_2.id,
-                'courseCode', course_2.course_code,
-                'courseName', course_2.course_name,
-                'credits', course_2.credits
-              ),
-              'facultyDepartment', JSON_BUILD_OBJECT(
-                'id', faculty_department_2.id,
-                'name', faculty_department_2.name,
-                'code', faculty_department_2.code
-              ),
-              'educationalSystem', ${educationalSystemObject}
-            )
-          ) FILTER (WHERE second_visiting_standards.id IS NOT NULL),
-          '[]'
-        )
-      `,
-      'secondVisitingStandards',
-    );
-
-    // Add groupBy
-    this.queryBuilder.addGroupBy('lecture_invitation_money_2.id').addGroupBy('settings_2.id');
-
-    if (this.filters.withContractNumber) {
-      this.queryBuilder.addGroupBy('contract_numbers_2.id');
-    }
-  }
-
-  /**
    * Join với first và second visiting projects
    */
   withProjects(): this {
@@ -1395,291 +926,6 @@ export class VisitingLecturerQueryBuilder {
     this.applyGroupBy();
 
     return this;
-  }
-
-  /**
-   * Thêm first visiting projects với logic tính standardHours
-   */
-  private addFirstVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.firstVisitingProjects',
-      'first_visiting_projects',
-      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'first_visiting_projects')}`,
-      whereParams,
-    );
-
-    this.queryBuilder
-      .leftJoin('first_visiting_projects.educationalSystem', 'educational_system_p1')
-      .leftJoin('first_visiting_projects.academicYear', 'academic_year_p1')
-      .leftJoin('first_visiting_projects.facultyDepartment', 'faculty_department_p1');
-
-    // Join với project_lecturer_hours
-    this.queryBuilder.leftJoin(
-      'tbl_project_lecturer_hours',
-      'project_lecturer_hours_p1',
-      `project_lecturer_hours_p1.educational_system_id = educational_system_p1.id`,
-    );
-
-    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
-    this.queryBuilder.leftJoin(
-      'tbl_lecture_invitation_money',
-      'lecture_invitation_money_p1',
-      `lecture_invitation_money_p1.id = (
-        SELECT id FROM (
-          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
-          FROM tbl_lecture_invitation_money lim1
-          WHERE lim1.educational_system_id = educational_system_p1.id
-            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
-          
-          UNION ALL
-          
-          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
-          FROM tbl_lecture_invitation_money lim2
-          WHERE lim2.educational_system_id = educational_system_p1.id
-            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND NOT EXISTS (
-              SELECT 1
-              FROM tbl_lecture_invitation_money lim_check
-              WHERE lim_check.educational_system_id = educational_system_p1.id
-                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
-            )
-        ) combined
-        ORDER BY priority ASC, salary_coefficient_above DESC
-        LIMIT 1
-      )`,
-    );
-
-    // Join với contract_numbers nếu withContractNumber = true
-    if (this.filters.withContractNumber) {
-      let contractNumberConditions = `
-      contract_numbers_p1.visiting_lecturer_id = visiting_lecturer.id
-      AND contract_numbers_p1.educational_system_id = educational_system_p1.id
-      AND contract_numbers_p1.type = '${ContractNumberType.PROJECT}'
-    `;
-
-      if (this.filters.academicYearId) {
-        contractNumberConditions += ` AND contract_numbers_p1.academic_year_id = :academicYearId`;
-      }
-
-      if (this.filters.projectBatch) {
-        contractNumberConditions += ` AND contract_numbers_p1.project_batch = :projectBatch`;
-      }
-
-      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p1', contractNumberConditions);
-    }
-
-    // Build educationalSystem object với hoặc không có contract number
-    const educationalSystemObject = this.filters.withContractNumber
-      ? `JSON_BUILD_OBJECT(
-        'id', educational_system_p1.id,
-        'educationLevels', educational_system_p1.education_levels,
-        'tuitions', educational_system_p1.tuitions,
-        'countLecturer', educational_system_p1.count_lecturer,
-        'studentCategory', educational_system_p1.student_category,
-        'money', COALESCE(lecture_invitation_money_p1.money, 0),
-        'contractForm', educational_system_p1.contract_form,
-        'contractNumber', contract_numbers_p1.contract_number,
-        'liquidationNumber', contract_numbers_p1.liquidation_number,
-        'firstCharacter', contract_numbers_p1.first_character,
-        'lastCharacter', contract_numbers_p1.last_character
-      )`
-      : `JSON_BUILD_OBJECT(
-        'id', educational_system_p1.id,
-        'educationLevels', educational_system_p1.education_levels,
-        'tuitions', educational_system_p1.tuitions,
-        'countLecturer', educational_system_p1.count_lecturer,
-        'studentCategory', educational_system_p1.student_category,
-        'money', COALESCE(lecture_invitation_money_p1.money, 0)
-      )`;
-
-    // Logic tính standardHours dựa trên settings:
-    // - Nếu có second lecturer: lấy firstVisitingLecturer từ settings
-    // - Nếu không có second lecturer: lấy total từ settings
-    this.queryBuilder.addSelect(
-      `
-    COALESCE(
-      JSON_AGG(
-        DISTINCT JSONB_BUILD_OBJECT(
-          'id', first_visiting_projects.id,
-          'topicName', first_visiting_projects.topic_name,
-          'studentName', first_visiting_projects.student_name,
-          'studentCode', first_visiting_projects.student_code,
-          'startDate', first_visiting_projects.start_date,
-          'endDate', first_visiting_projects.end_date,
-          'standardHours', 
-            CASE
-              WHEN first_visiting_projects.second_visiting_lecturer_id IS NOT NULL 
-                    OR first_visiting_projects.second_lecturer_id IS NOT NULL THEN
-                project_lecturer_hours_p1.first_lecturer_hours
-              ELSE
-                project_lecturer_hours_p1.first_lecturer_hours + project_lecturer_hours_p1.second_lecturer_hours
-            END,
-          'projectBatch', first_visiting_projects.project_batch,
-          'academicYear', JSON_BUILD_OBJECT(
-            'id', academic_year_p1.id,
-            'yearCode', academic_year_p1.year_code
-          ),
-          'facultyDepartment', JSON_BUILD_OBJECT(
-            'id', faculty_department_p1.id,
-            'name', faculty_department_p1.name,
-            'code', faculty_department_p1.code
-          ),
-          'educationalSystem', ${educationalSystemObject}
-        )
-      ) FILTER (WHERE first_visiting_projects.id IS NOT NULL),
-      '[]'
-    )
-  `,
-      'firstVisitingProjects',
-    );
-
-    // Add groupBy
-    this.queryBuilder.addGroupBy('project_lecturer_hours_p1.id').addGroupBy('lecture_invitation_money_p1.id');
-
-    if (this.filters.withContractNumber) {
-      this.queryBuilder.addGroupBy('contract_numbers_p1.id');
-    }
-  }
-
-  /**
-   * Thêm second visiting projects với logic tính standardHours
-   */
-  private addSecondVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
-    this.queryBuilder.leftJoin(
-      'visiting_lecturer.secondVisitingProjects',
-      'second_visiting_projects',
-      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'second_visiting_projects')}`,
-      whereParams,
-    );
-
-    this.queryBuilder
-      .leftJoin('second_visiting_projects.educationalSystem', 'educational_system_p2')
-      .leftJoin('second_visiting_projects.academicYear', 'academic_year_p2')
-      .leftJoin('second_visiting_projects.facultyDepartment', 'faculty_department_p2');
-
-    // Join với project_lecturer_hours
-    this.queryBuilder.leftJoin(
-      'tbl_project_lecturer_hours',
-      'project_lecturer_hours_p2',
-      `project_lecturer_hours_p2.educational_system_id = educational_system_p2.id`,
-    );
-
-    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
-    this.queryBuilder.leftJoin(
-      'tbl_lecture_invitation_money',
-      'lecture_invitation_money_p2',
-      `lecture_invitation_money_p2.id = (
-        SELECT id FROM (
-          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
-          FROM tbl_lecture_invitation_money lim1
-          WHERE lim1.educational_system_id = educational_system_p2.id
-            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
-          
-          UNION ALL
-          
-          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
-          FROM tbl_lecture_invitation_money lim2
-          WHERE lim2.educational_system_id = educational_system_p2.id
-            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-            AND NOT EXISTS (
-              SELECT 1
-              FROM tbl_lecture_invitation_money lim_check
-              WHERE lim_check.educational_system_id = educational_system_p2.id
-                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
-                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
-            )
-        ) combined
-        ORDER BY priority ASC, salary_coefficient_above DESC
-        LIMIT 1
-      )`,
-    );
-
-    // Join với contract_numbers nếu withContractNumber = true
-    if (this.filters.withContractNumber) {
-      let contractNumberConditions = `
-      contract_numbers_p2.visiting_lecturer_id = visiting_lecturer.id
-      AND contract_numbers_p2.educational_system_id = educational_system_p2.id
-      AND contract_numbers_p2.type = '${ContractNumberType.PROJECT}'
-    `;
-
-      if (this.filters.academicYearId) {
-        contractNumberConditions += ` AND contract_numbers_p2.academic_year_id = :academicYearId`;
-      }
-
-      if (this.filters.projectBatch) {
-        contractNumberConditions += ` AND contract_numbers_p2.project_batch = :projectBatch`;
-      }
-
-      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p2', contractNumberConditions);
-    }
-
-    // Build educationalSystem object với hoặc không có contract number
-    const educationalSystemObject = this.filters.withContractNumber
-      ? `JSON_BUILD_OBJECT(
-        'id', educational_system_p2.id,
-        'educationLevels', educational_system_p2.education_levels,
-        'countLecturer', educational_system_p2.count_lecturer,
-        'studentCategory', educational_system_p2.student_category,
-        'tuitions', educational_system_p2.tuitions,
-        'money', COALESCE(lecture_invitation_money_p2.money, 0),
-        'contractForm', educational_system_p2.contract_form,
-        'contractNumber', contract_numbers_p2.contract_number,
-        'liquidationNumber', contract_numbers_p2.liquidation_number,
-        'firstCharacter', contract_numbers_p2.first_character,
-        'lastCharacter', contract_numbers_p2.last_character
-      )`
-      : `JSON_BUILD_OBJECT(
-        'id', educational_system_p2.id,
-        'educationLevels', educational_system_p2.education_levels,
-        'countLecturer', educational_system_p2.count_lecturer,
-        'studentCategory', educational_system_p2.student_category,
-        'tuitions', educational_system_p2.tuitions,
-        'money', COALESCE(lecture_invitation_money_p2.money, 0)
-      )`;
-
-    // Logic tính standardHours dựa trên settings:
-    // - Nếu có second lecturer: lấy firstVisitingLecturer từ settings
-    // - Nếu không có second lecturer: lấy total từ settings
-    this.queryBuilder.addSelect(
-      `
-    COALESCE(
-      JSON_AGG(
-        DISTINCT JSONB_BUILD_OBJECT(
-          'id', second_visiting_projects.id,
-          'topicName', second_visiting_projects.topic_name,
-          'studentName', second_visiting_projects.student_name,
-          'studentCode', second_visiting_projects.student_code,
-          'startDate', second_visiting_projects.start_date,
-          'endDate', second_visiting_projects.end_date,
-          'standardHours', project_lecturer_hours_p2.second_lecturer_hours,
-          'projectBatch', second_visiting_projects.project_batch,
-          'academicYear', JSON_BUILD_OBJECT(
-            'id', academic_year_p2.id,
-            'yearCode', academic_year_p2.year_code
-          ),
-          'facultyDepartment', JSON_BUILD_OBJECT(
-            'id', faculty_department_p2.id,
-            'name', faculty_department_p2.name,
-            'code', faculty_department_p2.code
-          ),
-          'educationalSystem', ${educationalSystemObject}
-        )
-      ) FILTER (WHERE second_visiting_projects.id IS NOT NULL),
-      '[]'
-    )
-  `,
-      'secondVisitingProjects',
-    );
-
-    // Add groupBy
-    this.queryBuilder.addGroupBy('project_lecturer_hours_p2.id').addGroupBy('lecture_invitation_money_p2.id');
-
-    if (this.filters.withContractNumber) {
-      this.queryBuilder.addGroupBy('contract_numbers_p2.id');
-    }
   }
 
   /**
@@ -2125,6 +1371,767 @@ export class VisitingLecturerQueryBuilder {
   }
 
   /**
+   * Build và trả về query builder
+   */
+  build(): SelectQueryBuilder<VisitingLecturerEntity> {
+    return this.queryBuilder;
+  }
+
+  private initialize(): this {
+    this.withBasicFilters()
+      .selectBasicFields()
+      .withFacultyDepartment()
+      .withAcademicCredential()
+      .withProfessionalRank()
+      .withAcademicYear()
+      .withSemester()
+      .withProjectBatch();
+
+    return this;
+  }
+
+  /**
+   * Thêm điều kiện filter cơ bản
+   */
+  private withBasicFilters(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      visitingLecturerId: this.filters.visitingLecturerId,
+      facultyDepartmentId: this.filters.facultyDepartmentId,
+      isMilitary: this.filters.isMilitary !== undefined ? this.filters.isMilitary : false,
+      isRetired: this.filters.isRetired !== undefined ? this.filters.isRetired : false,
+      isVisitingLecturerApproved:
+        this.filters.isVisitingLecturerApproved !== undefined ? this.filters.isVisitingLecturerApproved : undefined,
+    });
+
+    if (filterConditions.length > 0) {
+      this.queryBuilder.where(
+        this.prefixFilterConditions(filterConditions.join(' AND '), 'visiting_lecturer'),
+        whereParams,
+      );
+    }
+
+    return this;
+  }
+
+  /**
+   * Thêm academic year vào object của visiting lecturer
+   */
+  private withAcademicYear(): this {
+    if (!this.filters.academicYearId) {
+      return this;
+    }
+
+    this.queryBuilder
+      .leftJoin('tbl_academic_years', 'academic_year_filter', 'academic_year_filter.id = :academicYearId')
+      .addSelect(
+        `JSON_BUILD_OBJECT(
+        'id', academic_year_filter.id,
+        'yearCode', academic_year_filter.year_code
+      )`,
+        'academicYear',
+      );
+
+    this.applyGroupBy();
+
+    return this;
+  }
+
+  /**
+   * Thêm semester vào object của visiting lecturer
+   */
+  private withSemester(): this {
+    if (!this.filters.semester) {
+      return this;
+    }
+
+    this.queryBuilder.addSelect(`'${this.filters.semester}'`, 'semester');
+
+    return this;
+  }
+
+  /**
+   * Thêm projectBatch vào object của visiting lecturer
+   */
+  private withProjectBatch(): this {
+    if (!this.filters.projectBatch) {
+      return this;
+    }
+
+    this.queryBuilder.addSelect(`${this.filters.projectBatch}`, 'projectBatch');
+
+    return this;
+  }
+
+  /**
+   * Select các fields cơ bản của VisitingLecturer
+   */
+  private selectBasicFields(): this {
+    this.queryBuilder
+      .select('visiting_lecturer.id', 'id')
+      .addSelect('visiting_lecturer.full_name', 'fullName')
+      .addSelect('visiting_lecturer.code', 'code')
+      .addSelect('visiting_lecturer.gender', 'gender')
+      .addSelect('visiting_lecturer.are_teaching', 'areTeaching')
+      .addSelect('visiting_lecturer.salary_coefficient', 'salaryCoefficient')
+      .addSelect('visiting_lecturer.academy_approved', 'academyApproved')
+      .addSelect('visiting_lecturer.faculty_department_id', 'facultyDepartmentId')
+      .addSelect('visiting_lecturer.academic_credential_id', 'academicCredentialId')
+      .addSelect('visiting_lecturer.professional_rank_id', 'professionalRankId');
+
+    return this;
+  }
+
+  /**
+   * Join với FacultyDepartment
+   */
+  private withFacultyDepartment(): this {
+    this.queryBuilder.leftJoin('visiting_lecturer.facultyDepartment', 'faculty_department');
+
+    this.queryBuilder.addSelect(
+      `JSON_BUILD_OBJECT(
+        'id', faculty_department.id,
+        'name', faculty_department.name,
+        'code', faculty_department.code
+      )`,
+      'facultyDepartment',
+    );
+
+    return this;
+  }
+
+  /**
+   * Join với ProfessionalRank
+   */
+  private withProfessionalRank(): this {
+    this.queryBuilder.leftJoin('visiting_lecturer.professionalRank', 'professional_rank');
+
+    this.queryBuilder.addSelect(
+      `JSON_BUILD_OBJECT(
+        'id', professional_rank.id,
+        'name', professional_rank.name
+      )`,
+      'professionalRank',
+    );
+
+    this.applyGroupBy();
+
+    return this;
+  }
+
+  /**
+   * Join với AcademicCredential
+   */
+  private withAcademicCredential(): this {
+    this.queryBuilder.leftJoin('visiting_lecturer.academicCredential', 'academic_credential');
+
+    this.queryBuilder.addSelect(
+      `JSON_BUILD_OBJECT(
+        'id', academic_credential.id,
+        'name', academic_credential.name
+      )`,
+      'academicCredential',
+    );
+
+    return this;
+  }
+
+  /**
+   * Thêm first visiting standards với logic tính standardHours
+   */
+  private addFirstVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
+    this.queryBuilder.leftJoin(
+      'visiting_lecturer.firstVisitingStandards',
+      'first_visiting_standards',
+      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'first_visiting_standards')}`,
+      whereParams,
+    );
+
+    this.queryBuilder
+      .leftJoin('first_visiting_standards.educationalSystem', 'educational_system_1')
+      .leftJoin('first_visiting_standards.academicYear', 'academic_year_1')
+      .leftJoin('first_visiting_standards.facultyDepartment', 'faculty_department_1')
+      .leftJoin('first_visiting_standards.course', 'course_1');
+
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
+    this.queryBuilder.leftJoin(
+      'tbl_lecture_invitation_money',
+      'lecture_invitation_money_1',
+      `lecture_invitation_money_1.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_1.id
+            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_1.id
+            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_1.id
+                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
+    );
+
+    // Join với contract_numbers nếu withContractNumber = true
+    if (this.filters.withContractNumber) {
+      let contractNumberConditions = `
+        contract_numbers_1.visiting_lecturer_id = visiting_lecturer.id
+        AND contract_numbers_1.educational_system_id = educational_system_1.id
+        AND contract_numbers_1.type = '${ContractNumberType.INVITATION}'
+      `;
+
+      if (this.filters.academicYearId) {
+        contractNumberConditions += ` AND contract_numbers_1.academic_year_id = :academicYearId`;
+      }
+
+      if (this.filters.semester) {
+        contractNumberConditions += ` AND contract_numbers_1.semester::text = (:semester)::text`;
+      }
+
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_1', contractNumberConditions);
+    }
+
+    // Build educationalSystem object với hoặc không có contract number
+    const educationalSystemObject = this.filters.withContractNumber
+      ? `JSON_BUILD_OBJECT(
+        'id', educational_system_1.id,
+        'educationLevels', educational_system_1.education_levels,
+        'tuitions', educational_system_1.tuitions,
+        'countLecturer', educational_system_1.count_lecturer,
+        'studentCategory', educational_system_1.student_category,
+        'money', COALESCE(lecture_invitation_money_1.money, 0),
+        'contractForm', educational_system_1.contract_form,
+        'contractNumber', contract_numbers_1.contract_number,
+        'liquidationNumber', contract_numbers_1.liquidation_number,
+        'firstCharacter', contract_numbers_1.first_character,
+        'lastCharacter', contract_numbers_1.last_character
+      )`
+      : `JSON_BUILD_OBJECT(
+        'id', educational_system_1.id,
+        'educationLevels', educational_system_1.education_levels,
+        'tuitions', educational_system_1.tuitions,
+        'countLecturer', educational_system_1.count_lecturer,
+        'studentCategory', educational_system_1.student_category,
+        'money', COALESCE(lecture_invitation_money_1.money, 0)
+      )`;
+
+    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
+    this.queryBuilder.leftJoin(
+      'tbl_settings',
+      'settings_1',
+      `settings_1.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
+    );
+
+    this.queryBuilder.addSelect(
+      `
+    COALESCE(
+      JSON_AGG(
+        DISTINCT JSONB_BUILD_OBJECT(
+          'id', first_visiting_standards.id,
+          'className', first_visiting_standards.class_name,
+          'standardHours', 
+            CASE
+              WHEN first_visiting_standards.second_visiting_lecturer_id IS NOT NULL THEN
+                ROUND(
+                  CAST(first_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
+                    CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) / (
+                      CAST(settings_1.value->>'numerator' AS DECIMAL(10, 2)) +
+                        CAST(settings_1.value->>'denominator' AS DECIMAL(10, 2))
+                      )
+                    )
+                , 2)
+              ELSE
+                first_visiting_standards.standard_hours
+            END,
+          'semester', first_visiting_standards.semester,
+          'startDate', first_visiting_standards.start_date,
+          'endDate', first_visiting_standards.end_date,
+          'academicYear', JSON_BUILD_OBJECT(
+            'id', academic_year_1.id,
+            'yearCode', academic_year_1.year_code
+          ),
+          'course', JSON_BUILD_OBJECT(
+            'id', course_1.id,
+            'courseCode', course_1.course_code,
+            'courseName', course_1.course_name,
+            'credits', course_1.credits
+          ),
+          'facultyDepartment', JSON_BUILD_OBJECT(
+            'id', faculty_department_1.id,
+            'name', faculty_department_1.name,
+            'code', faculty_department_1.code
+          ),
+          'educationalSystem', ${educationalSystemObject}
+        )
+      ) FILTER (WHERE first_visiting_standards.id IS NOT NULL),
+      '[]'
+    )
+  `,
+      'firstVisitingStandards',
+    );
+
+    // Add groupBy
+    this.queryBuilder.addGroupBy('lecture_invitation_money_1.id').addGroupBy('settings_1.id');
+
+    if (this.filters.withContractNumber) {
+      this.queryBuilder.addGroupBy('contract_numbers_1.id');
+    }
+  }
+
+  /**
+   * Thêm second visiting standards với logic tính standardHours
+   */
+  private addSecondVisitingStandards(filterConditionsString: string, whereParams: Record<string, any>): void {
+    this.queryBuilder.leftJoin(
+      'visiting_lecturer.secondVisitingStandards',
+      'second_visiting_standards',
+      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'second_visiting_standards')}`,
+      whereParams,
+    );
+
+    this.queryBuilder
+      .leftJoin('second_visiting_standards.educationalSystem', 'educational_system_2')
+      .leftJoin('second_visiting_standards.academicYear', 'academic_year_2')
+      .leftJoin('second_visiting_standards.facultyDepartment', 'faculty_department_2')
+      .leftJoin('second_visiting_standards.course', 'course_2');
+
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
+    this.queryBuilder.leftJoin(
+      'tbl_lecture_invitation_money',
+      'lecture_invitation_money_2',
+      `lecture_invitation_money_2.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_2.id
+            AND lim1.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_2.id
+            AND lim2.academic_credential_id = visiting_lecturer.academic_credential_id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_2.id
+                AND lim_check.academic_credential_id = visiting_lecturer.academic_credential_id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
+    );
+
+    // Join với contract_numbers nếu withContractNumber = true
+    if (this.filters.withContractNumber) {
+      let contractNumberConditions = `
+      contract_numbers_2.visiting_lecturer_id = visiting_lecturer.id
+      AND contract_numbers_2.educational_system_id = educational_system_2.id
+      AND contract_numbers_2.type = '${ContractNumberType.INVITATION}'
+    `;
+
+      if (this.filters.academicYearId) {
+        contractNumberConditions += ` AND contract_numbers_2.academic_year_id = :academicYearId`;
+      }
+
+      if (this.filters.semester) {
+        contractNumberConditions += ` AND contract_numbers_2.semester::text = (:semester)::text`;
+      }
+
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_2', contractNumberConditions);
+    }
+
+    // Build educationalSystem object với hoặc không có contract number
+    const educationalSystemObject = this.filters.withContractNumber
+      ? `JSON_BUILD_OBJECT(
+        'id', educational_system_2.id,
+        'educationLevels', educational_system_2.education_levels,
+        'tuitions', educational_system_2.tuitions,
+        'countLecturer', educational_system_2.count_lecturer,
+        'studentCategory', educational_system_2.student_category,
+        'money', COALESCE(lecture_invitation_money_2.money, 0),
+        'contractForm', educational_system_2.contract_form,
+        'contractNumber', contract_numbers_2.contract_number,
+        'liquidationNumber', contract_numbers_2.liquidation_number,
+        'firstCharacter', contract_numbers_2.first_character,
+        'lastCharacter', contract_numbers_2.last_character
+      )`
+      : `JSON_BUILD_OBJECT(
+        'id', educational_system_2.id,
+        'educationLevels', educational_system_2.education_levels,
+        'tuitions', educational_system_2.tuitions,
+        'countLecturer', educational_system_2.count_lecturer,
+        'studentCategory', educational_system_2.student_category,
+        'money', COALESCE(lecture_invitation_money_2.money, 0)
+      )`;
+
+    // Lấy tỷ lệ số tiết định mức từ settings JOIN với tbl_settings
+    this.queryBuilder.leftJoin(
+      'tbl_settings',
+      'settings_2',
+      `settings_2.key = '${SETTINGS_KEYS.STANDARD_HOURS_RATIO}'`,
+    );
+
+    // Logic tính standardHours: giảng viên 2 luôn tính 30% (100% - 70%)
+    this.queryBuilder.addSelect(
+      `
+        COALESCE(
+          JSON_AGG(
+            DISTINCT JSONB_BUILD_OBJECT(
+              'id', second_visiting_standards.id,
+              'className', second_visiting_standards.class_name,
+              'standardHours', 
+                CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) - 
+                ROUND(
+                  CAST(second_visiting_standards.standard_hours AS DECIMAL(10, 2)) * (
+                    CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) / (
+                      CAST(settings_2.value->>'numerator' AS DECIMAL(10, 2)) +
+                        CAST(settings_2.value->>'denominator' AS DECIMAL(10, 2))
+                      )
+                    )
+                , 2),
+              'semester', second_visiting_standards.semester,
+              'startDate', second_visiting_standards.start_date,
+              'endDate', second_visiting_standards.end_date,
+              'academicYear', JSON_BUILD_OBJECT(
+                'id', academic_year_2.id,
+                'yearCode', academic_year_2.year_code
+              ),
+              'course', JSON_BUILD_OBJECT(
+                'id', course_2.id,
+                'courseCode', course_2.course_code,
+                'courseName', course_2.course_name,
+                'credits', course_2.credits
+              ),
+              'facultyDepartment', JSON_BUILD_OBJECT(
+                'id', faculty_department_2.id,
+                'name', faculty_department_2.name,
+                'code', faculty_department_2.code
+              ),
+              'educationalSystem', ${educationalSystemObject}
+            )
+          ) FILTER (WHERE second_visiting_standards.id IS NOT NULL),
+          '[]'
+        )
+      `,
+      'secondVisitingStandards',
+    );
+
+    // Add groupBy
+    this.queryBuilder.addGroupBy('lecture_invitation_money_2.id').addGroupBy('settings_2.id');
+
+    if (this.filters.withContractNumber) {
+      this.queryBuilder.addGroupBy('contract_numbers_2.id');
+    }
+  }
+
+  /**
+   * Thêm first visiting projects với logic tính standardHours
+   */
+  private addFirstVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
+    this.queryBuilder.leftJoin(
+      'visiting_lecturer.firstVisitingProjects',
+      'first_visiting_projects',
+      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'first_visiting_projects')}`,
+      whereParams,
+    );
+
+    this.queryBuilder
+      .leftJoin('first_visiting_projects.educationalSystem', 'educational_system_p1')
+      .leftJoin('first_visiting_projects.academicYear', 'academic_year_p1')
+      .leftJoin('first_visiting_projects.facultyDepartment', 'faculty_department_p1');
+
+    // Join với project_lecturer_hours
+    this.queryBuilder.leftJoin(
+      'tbl_project_lecturer_hours',
+      'project_lecturer_hours_p1',
+      `project_lecturer_hours_p1.educational_system_id = educational_system_p1.id`,
+    );
+
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
+    this.queryBuilder.leftJoin(
+      'tbl_lecture_invitation_money',
+      'lecture_invitation_money_p1',
+      `lecture_invitation_money_p1.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_p1.id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_p1.id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_p1.id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
+    );
+
+    // Join với contract_numbers nếu withContractNumber = true
+    if (this.filters.withContractNumber) {
+      let contractNumberConditions = `
+      contract_numbers_p1.visiting_lecturer_id = visiting_lecturer.id
+      AND contract_numbers_p1.educational_system_id = educational_system_p1.id
+      AND contract_numbers_p1.type = '${ContractNumberType.PROJECT}'
+    `;
+
+      if (this.filters.academicYearId) {
+        contractNumberConditions += ` AND contract_numbers_p1.academic_year_id = :academicYearId`;
+      }
+
+      if (this.filters.projectBatch) {
+        contractNumberConditions += ` AND contract_numbers_p1.project_batch = :projectBatch`;
+      }
+
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p1', contractNumberConditions);
+    }
+
+    // Build educationalSystem object với hoặc không có contract number
+    const educationalSystemObject = this.filters.withContractNumber
+      ? `JSON_BUILD_OBJECT(
+        'id', educational_system_p1.id,
+        'educationLevels', educational_system_p1.education_levels,
+        'tuitions', educational_system_p1.tuitions,
+        'countLecturer', educational_system_p1.count_lecturer,
+        'studentCategory', educational_system_p1.student_category,
+        'money', COALESCE(lecture_invitation_money_p1.money, 0),
+        'contractForm', educational_system_p1.contract_form,
+        'contractNumber', contract_numbers_p1.contract_number,
+        'liquidationNumber', contract_numbers_p1.liquidation_number,
+        'firstCharacter', contract_numbers_p1.first_character,
+        'lastCharacter', contract_numbers_p1.last_character
+      )`
+      : `JSON_BUILD_OBJECT(
+        'id', educational_system_p1.id,
+        'educationLevels', educational_system_p1.education_levels,
+        'tuitions', educational_system_p1.tuitions,
+        'countLecturer', educational_system_p1.count_lecturer,
+        'studentCategory', educational_system_p1.student_category,
+        'money', COALESCE(lecture_invitation_money_p1.money, 0)
+      )`;
+
+    // Logic tính standardHours dựa trên settings:
+    // - Nếu có second lecturer: lấy firstVisitingLecturer từ settings
+    // - Nếu không có second lecturer: lấy total từ settings
+    this.queryBuilder.addSelect(
+      `
+    COALESCE(
+      JSON_AGG(
+        DISTINCT JSONB_BUILD_OBJECT(
+          'id', first_visiting_projects.id,
+          'topicName', first_visiting_projects.topic_name,
+          'studentName', first_visiting_projects.student_name,
+          'studentCode', first_visiting_projects.student_code,
+          'startDate', first_visiting_projects.start_date,
+          'endDate', first_visiting_projects.end_date,
+          'standardHours', 
+            CASE
+              WHEN first_visiting_projects.second_visiting_lecturer_id IS NOT NULL 
+                    OR first_visiting_projects.second_lecturer_id IS NOT NULL THEN
+                project_lecturer_hours_p1.first_lecturer_hours
+              ELSE
+                project_lecturer_hours_p1.first_lecturer_hours + project_lecturer_hours_p1.second_lecturer_hours
+            END,
+          'projectBatch', first_visiting_projects.project_batch,
+          'academicYear', JSON_BUILD_OBJECT(
+            'id', academic_year_p1.id,
+            'yearCode', academic_year_p1.year_code
+          ),
+          'facultyDepartment', JSON_BUILD_OBJECT(
+            'id', faculty_department_p1.id,
+            'name', faculty_department_p1.name,
+            'code', faculty_department_p1.code
+          ),
+          'educationalSystem', ${educationalSystemObject}
+        )
+      ) FILTER (WHERE first_visiting_projects.id IS NOT NULL),
+      '[]'
+    )
+  `,
+      'firstVisitingProjects',
+    );
+
+    // Add groupBy
+    this.queryBuilder.addGroupBy('project_lecturer_hours_p1.id').addGroupBy('lecture_invitation_money_p1.id');
+
+    if (this.filters.withContractNumber) {
+      this.queryBuilder.addGroupBy('contract_numbers_p1.id');
+    }
+  }
+
+  /**
+   * Thêm second visiting projects với logic tính standardHours
+   */
+  private addSecondVisitingProjects(filterConditionsString: string, whereParams: Record<string, any>): void {
+    this.queryBuilder.leftJoin(
+      'visiting_lecturer.secondVisitingProjects',
+      'second_visiting_projects',
+      `1 = 1 ${this.prefixFilterConditions(filterConditionsString, 'second_visiting_projects')}`,
+      whereParams,
+    );
+
+    this.queryBuilder
+      .leftJoin('second_visiting_projects.educationalSystem', 'educational_system_p2')
+      .leftJoin('second_visiting_projects.academicYear', 'academic_year_p2')
+      .leftJoin('second_visiting_projects.facultyDepartment', 'faculty_department_p2');
+
+    // Join với project_lecturer_hours
+    this.queryBuilder.leftJoin(
+      'tbl_project_lecturer_hours',
+      'project_lecturer_hours_p2',
+      `project_lecturer_hours_p2.educational_system_id = educational_system_p2.id`,
+    );
+
+    // Join với lecture_invitation_money với logic ưu tiên professional_rank_id
+    this.queryBuilder.leftJoin(
+      'tbl_lecture_invitation_money',
+      'lecture_invitation_money_p2',
+      `lecture_invitation_money_p2.id = (
+        SELECT id FROM (
+          SELECT lim1.id, lim1.salary_coefficient_above, 1 as priority
+          FROM tbl_lecture_invitation_money lim1
+          WHERE lim1.educational_system_id = educational_system_p2.id
+            AND lim1.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND lim1.professional_rank_id = visiting_lecturer.professional_rank_id
+          
+          UNION ALL
+          
+          SELECT lim2.id, lim2.salary_coefficient_above, 2 as priority
+          FROM tbl_lecture_invitation_money lim2
+          WHERE lim2.educational_system_id = educational_system_p2.id
+            AND lim2.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+            AND NOT EXISTS (
+              SELECT 1
+              FROM tbl_lecture_invitation_money lim_check
+              WHERE lim_check.educational_system_id = educational_system_p2.id
+                AND lim_check.salary_coefficient_above <= visiting_lecturer.salary_coefficient
+                AND lim_check.professional_rank_id = visiting_lecturer.professional_rank_id
+            )
+        ) combined
+        ORDER BY priority ASC, salary_coefficient_above DESC
+        LIMIT 1
+      )`,
+    );
+
+    // Join với contract_numbers nếu withContractNumber = true
+    if (this.filters.withContractNumber) {
+      let contractNumberConditions = `
+      contract_numbers_p2.visiting_lecturer_id = visiting_lecturer.id
+      AND contract_numbers_p2.educational_system_id = educational_system_p2.id
+      AND contract_numbers_p2.type = '${ContractNumberType.PROJECT}'
+    `;
+
+      if (this.filters.academicYearId) {
+        contractNumberConditions += ` AND contract_numbers_p2.academic_year_id = :academicYearId`;
+      }
+
+      if (this.filters.projectBatch) {
+        contractNumberConditions += ` AND contract_numbers_p2.project_batch = :projectBatch`;
+      }
+
+      this.queryBuilder.leftJoin('tbl_contract_numbers', 'contract_numbers_p2', contractNumberConditions);
+    }
+
+    // Build educationalSystem object với hoặc không có contract number
+    const educationalSystemObject = this.filters.withContractNumber
+      ? `JSON_BUILD_OBJECT(
+        'id', educational_system_p2.id,
+        'educationLevels', educational_system_p2.education_levels,
+        'countLecturer', educational_system_p2.count_lecturer,
+        'studentCategory', educational_system_p2.student_category,
+        'tuitions', educational_system_p2.tuitions,
+        'money', COALESCE(lecture_invitation_money_p2.money, 0),
+        'contractForm', educational_system_p2.contract_form,
+        'contractNumber', contract_numbers_p2.contract_number,
+        'liquidationNumber', contract_numbers_p2.liquidation_number,
+        'firstCharacter', contract_numbers_p2.first_character,
+        'lastCharacter', contract_numbers_p2.last_character
+      )`
+      : `JSON_BUILD_OBJECT(
+        'id', educational_system_p2.id,
+        'educationLevels', educational_system_p2.education_levels,
+        'countLecturer', educational_system_p2.count_lecturer,
+        'studentCategory', educational_system_p2.student_category,
+        'tuitions', educational_system_p2.tuitions,
+        'money', COALESCE(lecture_invitation_money_p2.money, 0)
+      )`;
+
+    // Logic tính standardHours dựa trên settings:
+    // - Nếu có second lecturer: lấy firstVisitingLecturer từ settings
+    // - Nếu không có second lecturer: lấy total từ settings
+    this.queryBuilder.addSelect(
+      `
+    COALESCE(
+      JSON_AGG(
+        DISTINCT JSONB_BUILD_OBJECT(
+          'id', second_visiting_projects.id,
+          'topicName', second_visiting_projects.topic_name,
+          'studentName', second_visiting_projects.student_name,
+          'studentCode', second_visiting_projects.student_code,
+          'startDate', second_visiting_projects.start_date,
+          'endDate', second_visiting_projects.end_date,
+          'standardHours', project_lecturer_hours_p2.second_lecturer_hours,
+          'projectBatch', second_visiting_projects.project_batch,
+          'academicYear', JSON_BUILD_OBJECT(
+            'id', academic_year_p2.id,
+            'yearCode', academic_year_p2.year_code
+          ),
+          'facultyDepartment', JSON_BUILD_OBJECT(
+            'id', faculty_department_p2.id,
+            'name', faculty_department_p2.name,
+            'code', faculty_department_p2.code
+          ),
+          'educationalSystem', ${educationalSystemObject}
+        )
+      ) FILTER (WHERE second_visiting_projects.id IS NOT NULL),
+      '[]'
+    )
+  `,
+      'secondVisitingProjects',
+    );
+
+    // Add groupBy
+    this.queryBuilder.addGroupBy('project_lecturer_hours_p2.id').addGroupBy('lecture_invitation_money_p2.id');
+
+    if (this.filters.withContractNumber) {
+      this.queryBuilder.addGroupBy('contract_numbers_p2.id');
+    }
+  }
+
+  /**
    * Apply group by mặc định
    */
   private applyGroupBy(): void {
@@ -2220,12 +2227,5 @@ export class VisitingLecturerQueryBuilder {
     if (!conditions) return conditions;
     // dùng replacement function để giữ tên cột và operator ( '=' hoặc 'IN' )
     return conditions.replace(/(\w+)\s*(=|IN)/g, (_m, col, op) => `${alias}.${col} ${op}`);
-  }
-
-  /**
-   * Build và trả về query builder
-   */
-  build(): SelectQueryBuilder<VisitingLecturerEntity> {
-    return this.queryBuilder;
   }
 }

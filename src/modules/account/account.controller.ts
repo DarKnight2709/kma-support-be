@@ -2,8 +2,9 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Query } from '
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { AccountParamDto, QueryAccountDto, UpdateAccountDto } from './account.dto';
+import { AccountQueryDto, UpdateAccountDto } from './account.dto';
 import { AccountService } from './account.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Tài khoản')
 @Controller('accounts')
@@ -13,7 +14,7 @@ export class AccountController {
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách tài khoản' })
   findAll(
-    @Query() queryDto: QueryAccountDto,
+    @Query() queryDto: AccountQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -24,7 +25,7 @@ export class AccountController {
   @ApiOperation({ summary: 'Cập nhật tài khoản' })
   @HttpCode(HttpStatus.OK)
   update(
-    @Param() params: AccountParamDto,
+    @Param() params: IdDto,
     @Body() updateAccountDto: UpdateAccountDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,

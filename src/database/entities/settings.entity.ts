@@ -6,6 +6,7 @@ export const SETTINGS_KEYS = {
   OVERTIME_COEFFICIENT: 'overtime_coefficient',
   DEFAULT_SETTING: 'default_setting',
   STANDARD_HOURS_RATIO: 'standard_hours_ratio',
+  TAX_SETTING: 'tax_setting',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

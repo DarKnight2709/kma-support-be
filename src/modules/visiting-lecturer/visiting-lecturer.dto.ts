@@ -12,13 +12,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   Min,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 /**
  * Enum định nghĩa các loại thống kê giảng viên mời
@@ -366,8 +366,17 @@ export class CreateVisitingLecturerDto {
   professionalRankId: string;
 }
 
-// DTO cho thống kê lớp mời theo giảng viên
-export class QueryVisitingLecturerStatsDto {
+// DTO cho query có pagination
+export class QueryVisitingLecturerStatsWithPaginationDto extends PaginationDto {
+  @ApiProperty({
+    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  search?: string;
+
   @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -409,195 +418,7 @@ export class QueryVisitingLecturerStatsDto {
   facultyDepartmentId?: string;
 }
 
-// DTO cho thông tin lớp học trong stats
-export class ClassInStatsDto {
-  @ApiProperty({
-    description: 'ID lớp học',
-  })
-  classId: string;
-
-  @ApiProperty({
-    description: 'Tên lớp học',
-  })
-  className: string;
-
-  @ApiProperty({
-    description: 'Mã môn học',
-  })
-  subjectCode: string;
-
-  @ApiProperty({
-    description: 'Tên môn học',
-  })
-  subjectName: string;
-
-  @ApiProperty({
-    description: 'Số tín chỉ',
-  })
-  credits: number;
-
-  @ApiProperty({
-    description: 'Kỳ học',
-  })
-  semester: string;
-
-  @ApiProperty({
-    description: 'Năm học',
-  })
-  academicYear: string;
-
-  @ApiProperty({
-    description: 'Ngày bắt đầu',
-  })
-  startDate?: Date;
-
-  @ApiProperty({
-    description: 'Ngày kết thúc',
-  })
-  endDate?: Date;
-
-  @ApiProperty({
-    description: 'Số tiết quy chuẩn',
-  })
-  standardHours?: number;
-
-  @ApiProperty({
-    description: 'Tên khoa',
-  })
-  facultyName: string;
-
-  @ApiProperty({
-    description: 'Loại giảng viên (chính/phụ)',
-  })
-  lecturerType: 'main' | 'assistant';
-
-  @ApiProperty({
-    description: 'Thông tin hệ đào tạo',
-  })
-  educationalSystem?: {
-    id: string;
-    code: string[];
-    nameClass: string;
-    educationLevel: string;
-    tuition: string;
-    studentCategory: string;
-  };
-}
-
-// DTO cho một giảng viên và các lớp của họ
-export class VisitingLecturerWithClassesDto {
-  @ApiProperty({
-    description: 'ID giảng viên mời',
-  })
-  visitingLecturerId: string;
-
-  @ApiProperty({
-    description: 'Tên giảng viên mời',
-  })
-  lecturerName: string;
-
-  @ApiProperty({
-    description: 'Mã giảng viên mời',
-  })
-  lecturerCode: string;
-
-  @ApiProperty({
-    description: 'Giới tính',
-  })
-  gender: string;
-
-  @ApiProperty({
-    description: 'Email',
-  })
-  email?: string;
-
-  @ApiProperty({
-    description: 'Số điện thoại',
-  })
-  phone?: string;
-
-  @ApiProperty({
-    description: 'Nơi công tác',
-  })
-  workPlace?: string;
-
-  @ApiProperty({
-    description: 'Tên khoa',
-  })
-  facultyName: string;
-
-  @ApiProperty({
-    description: 'Tổng số tiết quy chuẩn',
-  })
-  totalStandardHours: number;
-
-  @ApiProperty({
-    description: 'Số lớp đang giảng dạy',
-  })
-  totalClasses: number;
-
-  @ApiProperty({
-    description: 'Danh sách lớp học',
-    type: [ClassInStatsDto],
-  })
-  classes: ClassInStatsDto[];
-}
-
-// DTO response có phân trang
-export class VisitingLecturerStatsResponseDto {
-  @ApiProperty({
-    description: 'Dữ liệu giảng viên',
-    type: [VisitingLecturerWithClassesDto],
-  })
-  data: VisitingLecturerWithClassesDto[];
-
-  @ApiProperty({
-    description: 'Thông tin phân trang',
-  })
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    totalPages: number;
-  };
-}
-
-// DTO cho query có pagination
-export class QueryVisitingLecturerStatsWithPaginationDto extends QueryVisitingLecturerStatsDto {
-  @ApiProperty({
-    description: 'Trang hiện tại',
-    example: 1,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số bản ghi trên mỗi trang',
-    example: 10,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
-  @ApiProperty({
-    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
-}
-
-export class ExpectedContractDto {
+export class ExpectedContractDto extends PaginationDto {
   @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -637,29 +458,6 @@ export class ExpectedContractDto {
   facultyDepartmentId?: string;
 
   @ApiProperty({
-    description: 'Trang hiện tại',
-    example: 1,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số bản ghi trên mỗi trang',
-    example: 10,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
-  @ApiProperty({
     description: 'Tìm kiếm theo tên hoặc mã giảng viên',
     required: false,
   })
@@ -669,7 +467,7 @@ export class ExpectedContractDto {
   search?: string;
 }
 
-export class ContractToApproveDto {
+export class ContractToApproveDto extends PaginationDto {
   @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -708,29 +506,6 @@ export class ContractToApproveDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'Trang hiện tại',
-    example: 1,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số bản ghi trên mỗi trang',
-    example: 10,
-    required: false,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
 
   @ApiProperty({
     description: 'Tìm kiếm theo tên hoặc mã giảng viên',
@@ -1169,33 +944,7 @@ export class UpdateVisitingLecturerDto {
   professionalRankId: string;
 }
 
-export class QueryVisitingLecturerDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
+export class QueryVisitingLecturerDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã giảng viên mời)',
     required: false,
@@ -1331,132 +1080,6 @@ export class QueryVisitingLecturerDto {
   visitingLecturerIds?: string[];
 }
 
-export class QueryVisitingLecturerDeletedDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
-  @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã giảng viên mời)',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
-
-  @ApiProperty({
-    description: 'ID phòng ban/khoa để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'ID bộ môn để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  subjectId?: string;
-
-  @ApiProperty({
-    description: 'ID học hàm/học vị để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  academicCredentialId?: string;
-
-  @ApiProperty({
-    description: 'Giới tính để lọc',
-    enum: Gender,
-    required: false,
-  })
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
-
-  @ApiProperty({
-    description: 'Tình trạng giảng dạy để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  areTeaching?: boolean;
-
-  @ApiProperty({
-    description: 'Đào tạo duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  trainingApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Khoa duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  facultyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Học viện duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  academyApproved?: boolean;
-}
-
 export class PreviewVisitingLecturerCodeDto {
   @ApiProperty({
     description: 'ID phòng ban/khoa',
@@ -1473,29 +1096,6 @@ export class VisitingLecturerParamDto {
   })
   @IsUUID()
   id: string;
-}
-
-export class ApprovalActionVisitingLecturerDto {
-  @ApiProperty({
-    description: 'Ghi chú khi duyệt hoặc bỏ duyệt',
-    example: 'Hồ sơ đã đầy đủ và phù hợp',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-}
-
-export class RejectionActionVisitingLecturerDto {
-  @ApiProperty({
-    description: 'Lý do bỏ duyệt (bắt buộc)',
-    example: 'Thiếu bằng cấp chứng minh trình độ chuyên môn',
-  })
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  notes: string;
 }
 
 export class ExportVisitingLecturerAppendixDto {

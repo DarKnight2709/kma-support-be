@@ -42,4 +42,8 @@ export const SETTINGS_DEFAULT_VALUES = {
     numerator: 7.0,
     denominator: 3.0,
   },
+  TAX_SETTING: {
+    taxRate: 10,
+    minimumTaxableIncome: 2000000,
+  },
 } as const;

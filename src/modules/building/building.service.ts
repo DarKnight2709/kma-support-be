@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import { CreateBuildingDto, QueryBuildingDto, UpdateBuildingDto } from './building.dto';
+import { BuildingDto, BuildingQueryDto } from './building.dto';
 import merge from '../../shared/utils/merge';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class BuildingService {
     private readonly buildingRepository: Repository<BuildingEntity>,
   ) {}
 
-  async create(createBuildingDto: CreateBuildingDto) {
+  async create(createBuildingDto: BuildingDto) {
     try {
       const building = this.buildingRepository.create(createBuildingDto);
 
@@ -28,7 +28,7 @@ export class BuildingService {
     }
   }
 
-  async findAll(queryDto: QueryBuildingDto) {
+  async findAll(queryDto: BuildingQueryDto) {
     try {
       const { page, limit, search } = queryDto;
       const skip = (page - 1) * limit;
@@ -59,7 +59,7 @@ export class BuildingService {
     }
   }
 
-  async update(id: string, updateBuildingDto: UpdateBuildingDto) {
+  async update(id: string, updateBuildingDto: BuildingDto) {
     const building = await this.buildingRepository.findOne({
       where: {
         id,

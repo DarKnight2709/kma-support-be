@@ -8,6 +8,7 @@ import { GetOnlyOfficeConfigDto, OnlyOfficeDocumentConfig } from './dto/onlyoffi
 import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
+import { TaxSettingDto } from './dto/tax-setting';
 import { OnlyOfficeConfigService } from './onlyoffice-config.service';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
@@ -110,6 +111,27 @@ export class SettingsController {
   async updateStandardHoursRatio(@Body() standardHoursRatioDto: StandardHoursRatioDto) {
     await this.settingsHelperService.setStandardHoursRatio(standardHoursRatioDto);
     return standardHoursRatioDto;
+  }
+
+  /**
+   * Lấy cấu hình thuế
+   */
+  @Get('tax-setting')
+  @IsProtected()
+  @ApiOperation({ summary: 'Lấy cấu hình thuế' })
+  getTaxSetting() {
+    return this.settingsHelperService.getTaxSetting();
+  }
+
+  /**
+   * Cập nhật cấu hình thuế
+   */
+  @Put('tax-setting')
+  @ApiOperation({ summary: 'Cập nhật cấu hình thuế' })
+  @HttpCode(HttpStatus.OK)
+  async updateTaxSetting(@Body() taxSettingDto: TaxSettingDto) {
+    await this.settingsHelperService.setTaxSetting(taxSettingDto);
+    return taxSettingDto;
   }
 
   /**
