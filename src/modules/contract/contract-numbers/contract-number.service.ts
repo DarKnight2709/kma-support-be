@@ -6,18 +6,16 @@ import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/Visitin
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';
-import { ContractToApproveDto, ExpectedContractDto } from '../visiting-lecturer/visiting-lecturer.dto';
 import {
   ContractNumberPreviewResponseDto,
   CreateContractNumberDto,
   LecturerContractInfoDto,
   PreviewContractNumberDto,
-} from './contract.dto';
+} from '../contract.dto';
 
 @Injectable()
-export class ContractService {
-  private readonly logger = new Logger(ContractService.name);
-
+export class ContractNumberService {
+  private readonly logger = new Logger(ContractNumberService.name);
   constructor(
     @InjectRepository(ContractNumberEntity)
     private readonly contractNumberRepository: Repository<ContractNumberEntity>,
@@ -25,106 +23,6 @@ export class ContractService {
     private readonly standardRepository: Repository<StandardEntity>,
     private readonly dataSource: DataSource,
   ) {}
-
-  async getContractToApproveRefactored(
-    queryDto: ContractToApproveDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-    try {
-      const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-      });
-
-      const builder = newQueryBuilder
-        .withStandardsGroupByEducationalSystem()
-        .withTotalStandardHoursInYear()
-        .withMinOneStandard()
-        .withTotalStandardHours()
-        .withAllTrainingApprovedStandards()
-        .build();
-
-      const [totalLecturers, paginatedResults] = await Promise.all([
-        builder.clone().getCount(),
-        builder.offset(skip).limit(limit).getRawMany(),
-      ]);
-
-      return {
-        data: paginatedResults,
-        meta: {
-          total: totalLecturers,
-          page,
-          limit,
-          totalPages: Math.ceil(totalLecturers / limit),
-          totalStandardHoursAllLecturers: 0,
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi khi lấy danh sách hợp đồng cần duyệt', error);
-      throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng cần duyệt');
-    }
-  }
-
-  async getExpectedContractRefactored(
-    queryDto: ExpectedContractDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-    try {
-      const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-      });
-
-      const builder = newQueryBuilder
-        .selectDetailLecturer()
-        .withTotalStandardHoursInYear()
-        .withTotalStandardHours()
-        .withMinOneStandard()
-        .withStartEndDate()
-        .build();
-
-      const [totalLecturers, paginatedResults] = await Promise.all([
-        builder.clone().getCount(),
-        builder.offset(skip).limit(limit).getRawMany(),
-      ]);
-
-      return {
-        data: paginatedResults,
-        meta: {
-          total: totalLecturers,
-          page,
-          limit,
-          totalPages: Math.ceil(totalLecturers / limit),
-          totalStandardHoursAllLecturers: 0,
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án dự kiến', error);
-      throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án dự kiến');
-    }
-  }
 
   async previewContractNumbers(
     queryDto: PreviewContractNumberDto,
@@ -352,127 +250,6 @@ export class ContractService {
       }
       throw new BadRequestException('Lỗi không xác định khi tạo số hợp đồng');
     }
-  }
-
-  /**
-   * Batch approve visiting lecture contracts
-   * Sets office_approved = true for eligible standards
-   */
-  async batchApproveContracts(batchApproveDto: {
-    items: Array<{
-      visitingLecturerId: string;
-      academicYearId: string;
-      educationalSystemId: string;
-      semester: string;
-      isApproved: boolean;
-      notes?: string;
-    }>;
-  }) {
-    const { items } = batchApproveDto;
-
-    // Kiểm tra xem đào tạo đã duyệt toàn bộ các quy chuẩn chưa
-    const trainingApprovedAll = await this.standardRepository.exists({
-      where: [
-        {
-          academicYearId: items[0].academicYearId,
-          semester: items[0].semester as KyHoc,
-          trainingApproved: false,
-          isOfficialStandard: true,
-          firstVisitingLecturerId: Not(IsNull()),
-        },
-        {
-          academicYearId: items[0].academicYearId,
-          semester: items[0].semester as KyHoc,
-          trainingApproved: false,
-          isOfficialStandard: true,
-          secondVisitingLecturerId: Not(IsNull()),
-        },
-      ],
-    });
-    if (trainingApprovedAll) {
-      throw new BadRequestException('Đào tạo chưa duyệt toàn bộ quy chuẩn. Vui lòng kiểm tra lại danh sách quy chuẩn');
-    }
-
-    const results = await Promise.all(
-      items.map(async (item) => {
-        try {
-          // Create a new builder instance with filters matching QueryFilters interface
-          const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-            visitingLecturerId: item.visitingLecturerId,
-            academicYearId: item.academicYearId,
-            educationalSystemId: item.educationalSystemId,
-            semester: item.semester as KyHoc,
-          });
-
-          const query = newQueryBuilder.withMinOneStandard().withStandards().withAllTrainingApprovedStandards().build();
-          const lecturerData = await query.getRawMany();
-
-          // Check if no data found
-          if (lecturerData.length === 0) {
-            return {
-              success: false,
-              visitingLecturer: {
-                id: item.visitingLecturerId,
-                name: lecturerData[0].fullName,
-              },
-              reason: 'Không tìm thấy quy chuẩn nào',
-            };
-          }
-
-          const standards = [
-            ...(lecturerData[0].firstVisitingStandards || []),
-            ...(lecturerData[0].secondVisitingStandards || []),
-          ];
-          const standardIds = standards.map((s) => s.id);
-          if (standardIds.length === 0) {
-            return {
-              success: false,
-              visitingLecturer: {
-                id: item.visitingLecturerId,
-                name: lecturerData[0].fullName,
-              },
-              reason: 'Không tìm thấy quy chuẩn nào',
-            };
-          }
-          await this.dataSource.query(
-            `
-              UPDATE tbl_standards
-              SET office_approved = $2, training_approved = $2, notes = $3, updated_at = NOW()
-              WHERE id = ANY($1::uuid[])
-            `,
-            [standardIds, item.isApproved, item.notes],
-          );
-          return {
-            success: true,
-            visitingLecturer: {
-              id: item.visitingLecturerId,
-              name: lecturerData[0].fullName,
-            },
-            updatedRecords: standardIds.length,
-          };
-        } catch (error) {
-          this.logger.error(`Error processing visitingLecturerId: ${item.visitingLecturerId}`, error);
-          return {
-            success: false,
-            visitingLecturerId: item.visitingLecturerId,
-            reason: 'Lỗi khi duyệt quy chuẩn',
-          };
-        }
-      }),
-    );
-
-    // Aggregate results
-    const successItems = results.filter((r) => r.success);
-    const errorItems = results.filter((r) => !r.success);
-    return {
-      total: items.length,
-      successCount: successItems.length,
-      errorCount: errorItems.length,
-      errors: errorItems.map((r) => ({
-        visitingLecturer: r.visitingLecturer,
-        reason: r.reason,
-      })),
-    };
   }
 
   /**

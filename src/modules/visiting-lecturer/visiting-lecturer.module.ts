@@ -9,8 +9,6 @@ import { StandardEntity } from 'src/database/entities/standard.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { SharedModule } from 'src/shared/shared.module';
-import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
-import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import { VisitingLecturerController } from './visiting-lecturer.controller';
 import { VisitingLecturerService } from './visiting-lecturer.service';
 
@@ -29,7 +27,7 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
     SharedModule,
   ],
   controllers: [VisitingLecturerController],
-  providers: [VisitingLecturerService, SupportingAppendixExportService, ExportVisitingLecturerAppendixService],
-  exports: [VisitingLecturerService, SupportingAppendixExportService, ExportVisitingLecturerAppendixService],
+  providers: [VisitingLecturerService],
+  exports: [VisitingLecturerService],
 })
 export class VisitingLecturerModule {}

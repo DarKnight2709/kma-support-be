@@ -17,8 +17,8 @@ import {
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { FileUploadResponseDto } from '../files/files.dto';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { FileUploadResponseDto } from '../files/files.dto';
 
 /**
  * Enum định nghĩa các loại thống kê giảng viên mời
@@ -515,88 +515,6 @@ export class ContractToApproveDto extends PaginationDto {
   @Trim()
   @IsString()
   search?: string;
-}
-
-export class PreviewContractDto {
-  @ApiProperty({
-    description: 'ID giảng viên mời',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsUUID()
-  visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174001',
-    required: true,
-  })
-  @IsUUID()
-  educationalSystemId: string;
-
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học', required: true })
-  @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
-}
-
-export class ExportContractsDto {
-  @ApiProperty({
-    description: 'Tại đâu xuất hợp đồng',
-    example: 'Học viện Kỹ thuật Mật mã',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  where?: string;
-
-  @ApiProperty({
-    description: 'ID giảng viên mời',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174001',
-    required: true,
-  })
-  @IsUUID()
-  educationalSystemId: string;
-
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học', required: true })
-  @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
-
-  @ApiProperty({
-    description: 'ID khoa/phòng ban',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
 }
 
 export class UpdateVisitingLecturerDto {
@@ -1096,98 +1014,6 @@ export class VisitingLecturerParamDto {
   })
   @IsUUID()
   id: string;
-}
-
-export class ExportVisitingLecturerAppendixDto {
-  @IsNotEmpty()
-  @IsString()
-  @ApiProperty({
-    description: 'ID năm học (bắt buộc)',
-    example: 'e614f2ea-35df-4800-bedf-64eb466a961c',
-    required: true,
-  })
-  academicYearId: string;
-
-  @ApiProperty({
-    description: 'Kỳ học để lọc',
-    enum: KyHoc,
-    required: true,
-  })
-  @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
-
-  @IsNotEmpty()
-  @IsString()
-  @ApiProperty({
-    description: 'ID hệ đào tạo (bắt buộc)',
-    example: '9a3d720a-924a-4053-aea0-7623bd7a5bd8',
-    required: true,
-  })
-  educationalSystemId?: string;
-
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @ApiProperty({
-    description: 'ID khoa (không bắt buộc)',
-    example: '90022085-81c9-4b89-aaa8-5284ad0e96f6',
-    required: false,
-  })
-  facultyDepartmentId?: string;
-
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @ApiProperty({
-    description: 'ID của giảng viên mời (không bắt buộc)',
-    example: '90022085-81c9-4b89-aaa8-5284ad0e96f6',
-    required: false,
-  })
-  visitingLecturerId?: string;
-}
-
-export class QuerySupportingAppendixExportDto {
-  @ApiProperty({
-    description: 'ID giảng viên mời để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID phòng ban/khoa để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-
-  @ApiProperty({
-    description: 'Kỳ học để lọc',
-    enum: KyHoc,
-    required: false,
-  })
-  @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
 }
 
 /**

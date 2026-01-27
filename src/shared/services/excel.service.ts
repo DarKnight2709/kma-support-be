@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import * as archiver from 'archiver';
 import * as ExcelJS from 'exceljs';
-import { ExportContractsDto } from '../../modules/visiting-lecturer/visiting-lecturer.dto';
+import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
+import { ExportContractDataType } from '../types/ExportContractDataType';
 import { cleanBankNameAndBranch, formatContractNumber, formatDate, numberToVietnameseWords } from '../utils/utils';
 import { TaxService } from './tax.service';
-import { ExportContractDataType } from '../types/ExportContractDataType';
-import * as archiver from 'archiver';
-import { ExportProjectContractsDto } from '../../modules/project/project.dto';
 
 @Injectable()
 export class ExcelService {

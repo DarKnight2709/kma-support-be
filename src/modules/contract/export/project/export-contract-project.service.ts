@@ -2,33 +2,33 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
+import { DocxtemplateService } from 'src/shared/services/docxtemplate.service';
+import { ExcelService } from 'src/shared/services/excel.service';
+import { MinioService } from 'src/shared/services/minio.service';
+import { TaxService } from 'src/shared/services/tax.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, Repository } from 'typeorm';
-import { FileUploadResponseDto } from '../files/files.dto';
-import { ExportProjectContractsDto, PreviewContractProjectDto } from './project.dto';
-import { TaxService } from '../../shared/services/tax.service';
-import { ExcelService } from '../../shared/services/excel.service';
-import { DocxtemplateService } from '../../shared/services/docxtemplate.service';
-import { MinioService } from '../../shared/services/minio.service';
+import { ExportProjectContractsDto, PreviewContractProjectDto } from '../../contract.dto';
 
 @Injectable()
-export class ProjectContractFormService {
-  private readonly logger = new Logger(ProjectContractFormService.name);
+export class ExportContractProjectService {
+  private readonly logger = new Logger(ExportContractProjectService.name);
   private readonly bucketName: string;
   private readonly bucketNameTemp: string;
 
   constructor(
     private readonly configService: ConfigService,
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepository: Repository<AcademicYearEntity>,
     private readonly dataSource: DataSource,
     private readonly taxService: TaxService,
     private readonly excelService: ExcelService,
     private readonly docxtemplateService: DocxtemplateService,
     private readonly minioService: MinioService,
+    @InjectRepository(AcademicYearEntity)
+    private readonly academicYearRepository: Repository<AcademicYearEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';

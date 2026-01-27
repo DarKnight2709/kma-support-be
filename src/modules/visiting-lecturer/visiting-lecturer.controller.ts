@@ -1,31 +1,12 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpException,
-  HttpStatus,
-  Param,
-  Post,
-  Put,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Response } from 'express';
-import { Readable } from 'node:stream';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { ExportVisitingLecturerAppendixService } from './export/export-visiting-lecturer-appendix.service';
-import { SupportingAppendixExportService } from './export/supporting-appendix-export.service';
 import {
   CreateVisitingLecturerDto,
-  ExportVisitingLecturerAppendixDto,
   PreviewVisitingLecturerCodeDto,
-  QuerySupportingAppendixExportDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatisticsDto,
   QueryVisitingLecturerStatsWithPaginationDto,
@@ -37,39 +18,7 @@ import { VisitingLecturerService } from './visiting-lecturer.service';
 @ApiTags('Giảng viên mời')
 @Controller('visiting-lecturers')
 export class VisitingLecturerController {
-  constructor(
-    private readonly visitingLecturerService: VisitingLecturerService,
-    private readonly exportVisitingLecturerAppendixService: ExportVisitingLecturerAppendixService,
-    private readonly supportingAppendixExportService: SupportingAppendixExportService,
-  ) {}
-
-  //export visiting lecturer appendix
-  @Get('export-appendix')
-  @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
-  async exportAppendix(
-    @Query() dto: ExportVisitingLecturerAppendixDto,
-    @Res() res: Response,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    const { buffer, filename } = await this.exportVisitingLecturerAppendixService.exportVisitingLecturerContract(
-      dto,
-      permission,
-      isAdmin,
-    );
-
-    const stream = Readable.from(buffer);
-
-    // Set response headers
-    res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length,
-    });
-
-    // Send response
-    stream.pipe(res);
-  }
+  constructor(private readonly visitingLecturerService: VisitingLecturerService) {}
 
   @Post()
   @ApiOperation({ summary: 'Tạo giảng viên mời mới' })
@@ -90,39 +39,6 @@ export class VisitingLecturerController {
     @IsAdmin() isAdmin: boolean,
   ) {
     return this.visitingLecturerService.findAll(queryDto, permission, isAdmin);
-  }
-
-  @Get('supporting-appendix-export')
-  @ApiOperation({
-    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời',
-  })
-  async exportSupportingAppendix(
-    @Query() queryDto: QuerySupportingAppendixExportDto,
-    @Res() res: Response,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    try {
-      const { archive, filename, metadata } = await this.supportingAppendixExportService.exportSupportingAppendix(
-        queryDto,
-        permission,
-        isAdmin,
-      );
-
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
-      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
-      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
-      res.setHeader('X-File-Size', metadata.size.toString());
-
-      archive.pipe(res);
-      archive.finalize();
-    } catch (error: any) {
-      throw new HttpException(
-        error?.message || 'Không thể xuất phụ lục minh chứng giảng viên mời',
-        error?.status || HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
   }
 
   @Get('class-stats')

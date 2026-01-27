@@ -7,9 +7,20 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { ContractService } from './base/contract.service';
 import { ContractFormService } from './contract-form.service';
+import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
+import { ContractNumberService } from './contract-numbers/contract-number.service';
 import { ContractController } from './contract.controller';
-import { ContractService } from './contract.service';
+import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
+import { ExportContractProjectService } from './export/project/export-contract-project.service';
+import { ExportSupportingAppendixProjectService } from './export/project/export-supporting-appendix-project.service';
+import { ExportAppendixService } from './export/visiting-lecturer/export-appendix.service';
+import { ExportContractService } from './export/visiting-lecturer/export-contract.service';
+import { ExportSupportingAppendixService } from './export/visiting-lecturer/export-supporting-appendix.service';
+import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
+import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
+import { ContractProjectService } from './base/contract-project.service';
 
 @Module({
   imports: [
@@ -24,6 +35,20 @@ import { ContractService } from './contract.service';
     HttpModule,
   ],
   controllers: [ContractController],
-  providers: [ContractService, ContractFormService],
+  providers: [
+    ContractService,
+    ContractFormService,
+    ExportContractService,
+    ExportContractProjectService,
+    ExportAppendixService,
+    ExportSupportingAppendixService,
+    ExportAppendixProjectService,
+    ExportSupportingAppendixProjectService,
+    ContractNumberService,
+    ContractNumberProjectService,
+    ApproveContractsService,
+    ApproveContractsProjectsService,
+    ContractProjectService,
+  ],
 })
 export class ContractModule {}

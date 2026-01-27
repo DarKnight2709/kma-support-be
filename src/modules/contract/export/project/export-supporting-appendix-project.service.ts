@@ -1,19 +1,18 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
-import { Client } from 'minio';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
+import { MinioService } from 'src/shared/services/minio.service';
+import { Readable } from 'stream';
 import { DataSource, Repository } from 'typeorm';
-import { QuerySupportingAppendixExportDto } from '../visiting-lecturer.dto';
+import { ExportSupportingAppendixProjectDto } from '../../contract.dto';
 
-export interface SupportingAppendixExportResult {
+export interface ExportSupportingAppendixProjectResult {
   archive: archiver.Archiver;
   filename: string;
   metadata: {
@@ -24,8 +23,8 @@ export interface SupportingAppendixExportResult {
 }
 
 @Injectable()
-export class SupportingAppendixExportService {
-  private readonly logger = new Logger(SupportingAppendixExportService.name);
+export class ExportSupportingAppendixProjectService {
+  private readonly logger = new Logger(ExportSupportingAppendixProjectService.name);
   private readonly bucketName: string;
 
   constructor(
@@ -33,9 +32,7 @@ export class SupportingAppendixExportService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepository: Repository<StandardEntity>,
-    @InjectMinio() private readonly minioClient: Client,
+    private readonly minioService: MinioService,
     private readonly configService: ConfigService,
     private readonly dataSource: DataSource,
   ) {
@@ -43,18 +40,18 @@ export class SupportingAppendixExportService {
   }
 
   /**
-   * Export Supporting Appendix - Xuất phụ lục minh chứng giảng viên mời
-   * 1. Lấy danh sách giảng viên có profileFile với filter theo Standards
+   * Export Supporting Appendix - Xuất phụ lục minh chứng đồ án
+   * 1. Lấy danh sách giảng viên mời có profileFile với filter theo Projects
    * 2. Download từng file từ MinIO và zip lại
    * 3. Trả về stream để download
    */
   async exportSupportingAppendix(
-    queryDto: QuerySupportingAppendixExportDto,
+    queryDto: ExportSupportingAppendixProjectDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
-  ): Promise<SupportingAppendixExportResult> {
+  ): Promise<ExportSupportingAppendixProjectResult> {
     if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này');
+      throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng đồ án ở khoa này');
     }
 
     const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
@@ -67,8 +64,9 @@ export class SupportingAppendixExportService {
       isVisitingLecturerApproved: true,
     });
 
-    const builder = newQueryBuilder.withMinOneStandard().withProfileFile().withAllOfficeApprovedStandards().build();
+    const builder = newQueryBuilder.withMinOneProject().withProfileFile().withAllOfficeApprovedProjects().build();
 
+    // 1. Lấy danh sách giảng viên có profileFile với filter theo Projects
     const lecturers = await builder.getRawMany();
 
     if (lecturers.length === 0) {
@@ -87,7 +85,6 @@ export class SupportingAppendixExportService {
           originalName: file.originalName || `${lecturer.code}.pdf`,
           lecturerCode: lecturer.code,
           lecturerName: lecturer.fullName,
-          lecturerFacultyDepartmentCode: lecturer.facultyDepartment.code,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -98,7 +95,7 @@ export class SupportingAppendixExportService {
 
     this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
 
-    const { academicYearId, semester = 'Tất cả các học kỳ', educationalSystemId } = queryDto || {};
+    const { academicYearId, projectBatch = 'Tất cả các đợt', educationalSystemId } = queryDto || {};
 
     // academicYear
     const academicYearEntity = await this.academicYearRepository
@@ -122,7 +119,7 @@ export class SupportingAppendixExportService {
       ? `${educationalSystemEntity.educationLevels} ${educationalSystemEntity.tuitions}`
       : 'Tất cả hệ đào tạo';
 
-    const parts = [academicYear, semester, educationalSystem];
+    const parts = [academicYear, `Dot-${projectBatch}`, educationalSystem];
 
     const normalize = (str: string) =>
       str
@@ -133,7 +130,7 @@ export class SupportingAppendixExportService {
         .replace(/\s+/g, '-') // khoảng trắng → -
         .toLowerCase();
 
-    const zipFileName = `Phu-luc-minh-chung-giang-vien-moi-${parts.map(normalize).join('-')}.zip`;
+    const zipFileName = `Phu-luc-minh-chung-do-an-${parts.map(normalize).join('-')}.zip`;
 
     // 4. Tạo zip file từ các file trên MinIO
     const archive = await this.createZipFromMinioFiles(filesToExport);
@@ -159,7 +156,6 @@ export class SupportingAppendixExportService {
       originalName: string;
       lecturerCode: string;
       lecturerName: string;
-      lecturerFacultyDepartmentCode: string;
     }>,
   ) {
     const archive = archiver('zip', { zlib: { level: 9 } });
@@ -167,44 +163,43 @@ export class SupportingAppendixExportService {
       throw new BadRequestException(`Không thể tạo zip: ${err.message}`);
     });
     try {
-      const BATCH_SIZE = 10;
+      // Set để theo dõi tên file đã sử dụng và tránh trùng lặp
+      const usedFileNames = new Set<string>();
 
-      for (let i = 0; i < files.length; i += BATCH_SIZE) {
-        const batch = files.slice(i, i + BATCH_SIZE);
+      for (const file of files) {
+        try {
+          // Download file từ MinIO thông qua MinioService
+          const buffer = await this.minioService.getFile(file.objectKey, this.bucketName);
+          if (!buffer) {
+            this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: buffer null`);
+            continue;
+          }
 
-        const results = await Promise.allSettled(
-          batch.map(async (file) => {
-            try {
-              // Download file từ MinIO
-              const objectStream = await this.minioClient.getObject(this.bucketName, file.objectKey);
+          const objectStream = Readable.from(buffer);
 
-              const ext = path.extname(file.originalName);
-              const finalZipEntryName = `${file.lecturerFacultyDepartmentCode}_${file.lecturerName}_${file.lecturerCode}${ext}`;
+          // Tạo tên file trong zip (chỉ dùng originalName, không có folder)
+          // Làm sạch tên file để tránh ký tự không hợp lệ
+          const ext = path.extname(file.originalName);
+          let finalZipEntryName = `${file.lecturerCode}_${file.lecturerName}${ext}`;
 
-              // Append file vào zip
-              archive.append(objectStream, { name: finalZipEntryName });
+          // Nếu tên file với mã giảng viên vẫn trùng (trường hợp hiếm), thêm số thứ tự
+          let counter = 1;
+          while (usedFileNames.has(finalZipEntryName)) {
+            finalZipEntryName = `${file.lecturerCode}_${file.lecturerName}_${counter}${ext}`;
+            counter++;
+          }
 
-              this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
-              return { success: true, file: finalZipEntryName };
-            } catch (error: any) {
-              this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: ${error.message}`);
-              return {
-                success: false,
-                file: file.objectKey,
-                error: error.message,
-              };
-            }
-          }),
-        );
+          // Đánh dấu tên file đã sử dụng
+          usedFileNames.add(finalZipEntryName);
 
-        // Log kết quả batch
-        const succeeded = results.filter((r) => r.status === 'fulfilled' && r.value.success).length;
-        const failed = results.filter((r) => r.status === 'fulfilled' && !r.value.success).length;
+          // Append file vào zip (trực tiếp trong root, không có folder)
+          archive.append(objectStream, { name: finalZipEntryName });
 
-        this.logger.log(`📦 Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${succeeded} thành công, ${failed} thất bại`);
+          this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
+        } catch (error: any) {
+          this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: ${error.message}`);
+        }
       }
-
-      this.logger.log(`✅ Hoàn thành xử lý ${files.length} files`);
     } catch (error: any) {
       throw new BadRequestException(`Không thể tạo zip: ${error.message}`);
     }

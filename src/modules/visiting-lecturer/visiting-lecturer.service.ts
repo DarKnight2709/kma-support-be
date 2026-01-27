@@ -72,9 +72,8 @@ export class VisitingLecturerService {
     const prefix = `GVM_${facultyDepartment.code}_`;
 
     // Tạo mã mới
-    const newCode = `${prefix}${nextNumber.toString().padStart(3, '0')}`;
 
-    return newCode;
+    return `${prefix}${nextNumber.toString().padStart(3, '0')}`;
   }
 
   async create(
@@ -137,9 +136,7 @@ export class VisitingLecturerService {
         professionalRankId: createVisitingLecturerDto.professionalRankId,
       });
 
-      const newVisitingLecturer = await this.visitingLecturerRepository.save(visitingLecturer);
-
-      return newVisitingLecturer;
+      return await this.visitingLecturerRepository.save(visitingLecturer);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -330,28 +327,6 @@ export class VisitingLecturerService {
     }
   }
 
-  private async findVisitingLecturerIdsByLecturerName(lecturerName: string): Promise<string[]> {
-    const names = new Set<string>();
-    const parsed = parseLecturerNames(lecturerName);
-    for (const p of parsed) if (p.isVisiting && p.name) names.add(p.name);
-    if (names.size === 0) return [];
-
-    const all = await this.visitingLecturerRepository.find({
-      select: { id: true, fullName: true },
-    });
-    const ids: string[] = [];
-    for (const v of all) {
-      const nv = normalizeLecturerName(v.fullName);
-      for (const name of names) {
-        if (isNameMatch(name, nv) || isNameMatch(nv, name)) {
-          ids.push(v.id);
-          break;
-        }
-      }
-    }
-    return [...new Set(ids)];
-  }
-
   async findOneWithPermission(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
     try {
       const visitingLecturer = await this.visitingLecturerRepository.findOne({
@@ -382,35 +357,6 @@ export class VisitingLecturerService {
         throw error;
       }
       if (error instanceof ForbiddenException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin giảng viên mời', error);
-      throw new BadRequestException('Không thể lấy thông tin giảng viên mời');
-    }
-  }
-
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const visitingLecturer = await this.visitingLecturerRepository.findOne({
-        where: {
-          id,
-        },
-        withDeleted: includeDeleted,
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-          professionalRank: true,
-        },
-      });
-
-      if (!visitingLecturer) {
-        throw new NotFoundException('Không tìm thấy giảng viên mời');
-      }
-
-      return visitingLecturer;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
         throw error;
       }
       this.logger.error('Lỗi lấy thông tin giảng viên mời', error);
@@ -542,8 +488,6 @@ export class VisitingLecturerService {
       throw new BadRequestException('Không thể xóa vĩnh viễn giảng viên mời');
     }
   }
-
-  // === APPROVAL WORKFLOW METHODS ===
 
   // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
   async batchFacultyApprove(
@@ -725,6 +669,8 @@ export class VisitingLecturerService {
       return results;
     });
   }
+
+  // === APPROVAL WORKFLOW METHODS ===
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
   async batchAcademyApprove(
@@ -954,6 +900,57 @@ export class VisitingLecturerService {
       }
       this.logger.error('Lỗi khi lấy thống kê giảng viên mời', error);
       throw new BadRequestException('Không thể lấy thống kê giảng viên mời');
+    }
+  }
+
+  private async findVisitingLecturerIdsByLecturerName(lecturerName: string): Promise<string[]> {
+    const names = new Set<string>();
+    const parsed = parseLecturerNames(lecturerName);
+    for (const p of parsed) if (p.isVisiting && p.name) names.add(p.name);
+    if (names.size === 0) return [];
+
+    const all = await this.visitingLecturerRepository.find({
+      select: { id: true, fullName: true },
+    });
+    const ids: string[] = [];
+    for (const v of all) {
+      const nv = normalizeLecturerName(v.fullName);
+      for (const name of names) {
+        if (isNameMatch(name, nv) || isNameMatch(nv, name)) {
+          ids.push(v.id);
+          break;
+        }
+      }
+    }
+    return [...new Set(ids)];
+  }
+
+  private async findOne(id: string, includeDeleted = false) {
+    try {
+      const visitingLecturer = await this.visitingLecturerRepository.findOne({
+        where: {
+          id,
+        },
+        withDeleted: includeDeleted,
+        relations: {
+          facultyDepartment: true,
+          subject: true,
+          academicCredential: true,
+          professionalRank: true,
+        },
+      });
+
+      if (!visitingLecturer) {
+        throw new NotFoundException('Không tìm thấy giảng viên mời');
+      }
+
+      return visitingLecturer;
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error('Lỗi lấy thông tin giảng viên mời', error);
+      throw new BadRequestException('Không thể lấy thông tin giảng viên mời');
     }
   }
 

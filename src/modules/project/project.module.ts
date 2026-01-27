@@ -9,9 +9,6 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { SharedModule } from 'src/shared/shared.module';
-import { ExportProjectAppendixService } from './export/export-project-appendix.service';
-import { SupportingAppendixExportProjectService } from './export/supporting-appendix-export-project.service';
-import { ProjectContractFormService } from './project-contract-form.service';
 import { ProjectController } from './project.controller';
 import { ProjectService } from './project.service';
 import { ProjectWordParserService } from './word-parser.service';
@@ -31,13 +28,7 @@ import { ProjectWordParserService } from './word-parser.service';
     SharedModule,
   ],
   controllers: [ProjectController],
-  providers: [
-    ProjectService,
-    ProjectWordParserService,
-    ExportProjectAppendixService,
-    SupportingAppendixExportProjectService,
-    ProjectContractFormService,
-  ],
+  providers: [ProjectService, ProjectWordParserService],
   exports: [ProjectService],
 })
 export class ProjectModule {}

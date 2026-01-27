@@ -21,21 +21,40 @@ import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { sanitizeFilename } from 'src/shared/utils/utils';
+import { Readable } from 'stream';
+import { ExpectedProjectContractDto, ProjectContractToApproveDto } from '../project/project.dto';
 import { WordFileValidator } from '../standard/word-file.validator';
-import {
-  ContractToApproveDto,
-  ExpectedContractDto,
-  ExportContractsDto,
-  PreviewContractDto,
-} from '../visiting-lecturer/visiting-lecturer.dto';
+import { ContractToApproveDto, ExpectedContractDto } from '../visiting-lecturer/visiting-lecturer.dto';
+import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
+import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
+import { ContractProjectService } from './base/contract-project.service';
+import { ContractService } from './base/contract.service';
 import { ContractFormService } from './contract-form.service';
+import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
+import { ContractNumberService } from './contract-numbers/contract-number.service';
 import {
   BatchApproveDto,
+  BatchApproveProjectDto,
   CreateContractNumberDto,
+  CreateProjectContractNumberDto,
+  ExportAppendixDto,
+  ExportAppendixProjectDto,
+  ExportContractsDto,
+  ExportProjectContractsDto,
+  ExportSupportingAppendixDto,
+  ExportSupportingAppendixProjectDto,
+  PreviewContractDto,
   PreviewContractNumberDto,
+  PreviewContractProjectDto,
+  PreviewProjectContractNumberDto,
   UploadContractFormDto,
 } from './contract.dto';
-import { ContractService } from './contract.service';
+import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
+import { ExportContractProjectService } from './export/project/export-contract-project.service';
+import { ExportSupportingAppendixProjectService } from './export/project/export-supporting-appendix-project.service';
+import { ExportAppendixService } from './export/visiting-lecturer/export-appendix.service';
+import { ExportContractService } from './export/visiting-lecturer/export-contract.service';
+import { ExportSupportingAppendixService } from './export/visiting-lecturer/export-supporting-appendix.service';
 
 @ApiTags('Hợp đồng')
 @Controller('contract')
@@ -43,9 +62,20 @@ export class ContractController {
   constructor(
     private readonly contractService: ContractService,
     private readonly contractFormService: ContractFormService,
+    private readonly exportContractService: ExportContractService,
+    private readonly exportContractProjectService: ExportContractProjectService,
+    private readonly exportAppendixService: ExportAppendixService,
+    private readonly exportSupportingAppendixService: ExportSupportingAppendixService,
+    private readonly exportAppendixProjectService: ExportAppendixProjectService,
+    private readonly exportSupportingAppendixProjectService: ExportSupportingAppendixProjectService,
+    private readonly contractNumberService: ContractNumberService,
+    private readonly contractNumberProjectService: ContractNumberProjectService,
+    private readonly approveContractsService: ApproveContractsService,
+    private readonly contractProjectService: ContractProjectService,
+    private readonly approveContractsProjectsService: ApproveContractsProjectsService,
   ) {}
 
-  @Get('expected')
+  @Get('expected-contracts')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
   getExpectedContract(
     @Query() queryDto: ExpectedContractDto,
@@ -55,13 +85,7 @@ export class ContractController {
     return this.contractService.getExpectedContractRefactored(queryDto, permission, isAdmin);
   }
 
-  @Post('office-batch-approve')
-  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
-  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
-    return this.contractService.batchApproveContracts(batchApproveDto);
-  }
-
-  @Get('to-approve')
+  @Get('to-approve-contracts')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng cần phê duyệt' })
   getContractToApprove(
     @Query() queryDto: ContractToApproveDto,
@@ -71,6 +95,30 @@ export class ContractController {
     return this.contractService.getContractToApproveRefactored(queryDto, permission, isAdmin);
   }
 
+  @Get('expected-contracts-project')
+  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án dự kiến' })
+  getExpectedProjectContract(@Query() queryDto: ExpectedProjectContractDto) {
+    return this.contractProjectService.getExpectedProjectContract(queryDto);
+  }
+
+  @Get('to-approve-contracts-project')
+  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án cần phê duyệt' })
+  getProjectContractToApprove(@Query() queryDto: ProjectContractToApproveDto) {
+    return this.contractProjectService.getProjectContractToApprove(queryDto);
+  }
+
+  @Post('office-batch-approve')
+  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
+  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
+    return this.approveContractsService.batchApproveContracts(batchApproveDto);
+  }
+
+  @Post('project-office-batch-approve')
+  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng đồ án' })
+  batchApproveProjectContracts(@Body() batchApproveDto: BatchApproveProjectDto) {
+    return this.approveContractsProjectsService.batchApproveContracts(batchApproveDto);
+  }
+
   @Get('preview-contract-numbers')
   @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý' })
   previewContractNumbers(
@@ -78,7 +126,7 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.previewContractNumbers(queryDto, permission, isAdmin);
+    return this.contractNumberService.previewContractNumbers(queryDto, permission, isAdmin);
   }
 
   @Post('create-contract-numbers')
@@ -88,7 +136,19 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.createContractNumbers(createDto, permission, isAdmin);
+    return this.contractNumberService.createContractNumbers(createDto, permission, isAdmin);
+  }
+
+  @Get('preview-contract-numbers-project')
+  @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý cho đồ án' })
+  previewProjectContractNumbers(@Query() queryDto: PreviewProjectContractNumberDto) {
+    return this.contractNumberProjectService.previewProjectContractNumbers(queryDto);
+  }
+
+  @Post('create-contract-numbers-project')
+  @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý cho đồ án' })
+  createProjectContractNumbers(@Body() createDto: CreateProjectContractNumberDto) {
+    return this.contractNumberProjectService.createProjectContractNumbers(createDto);
   }
 
   @Get('contract-form')
@@ -137,6 +197,7 @@ export class ContractController {
     return this.contractFormService.uploadContractForm(uploadContractFormDto.educationSystemId, file);
   }
 
+  // MARK: Callback from OnlyOffice
   @Public()
   @HttpCode(200)
   @Post('callback')
@@ -176,7 +237,7 @@ export class ContractController {
   }
 
   @Get('export-contracts')
-  @ApiOperation({ summary: 'Xuất hợp đồng' })
+  @ApiOperation({ summary: 'Xuất hợp đồng mời giảng' })
   async exportContracts(
     @Query() queryDto: ExportContractsDto,
     @Res() res: Response,
@@ -184,13 +245,12 @@ export class ContractController {
     @IsAdmin() isAdmin: boolean,
   ) {
     const { archive, yearCode, semester, facultyDepartment, educationalSystem } =
-      await this.contractFormService.generateContractsZipRefactored(queryDto, permission, isAdmin);
+      await this.exportContractService.generateContractsZipRefactored(queryDto, permission, isAdmin);
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng');
     }
 
-    // Tạo tên file zip
     const fileName =
       sanitizeFilename(
         `HopDong_GiangDay_${semester}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
@@ -206,12 +266,168 @@ export class ContractController {
   }
 
   @Get('preview-contract')
-  @ApiOperation({ summary: 'Xem trước hợp đồng' })
+  @ApiOperation({ summary: 'Xem trước hợp đồng mời giảng' })
   async previewContracts(
     @Query() queryDto: PreviewContractDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.contractFormService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
+    return await this.exportContractService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
+  }
+
+  @Get('export-appendix')
+  @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
+  async exportAppendix(
+    @Query() dto: ExportAppendixDto,
+    @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    const { buffer, filename } = await this.exportAppendixService.exportAppendix(dto, permission, isAdmin);
+
+    const stream = Readable.from(buffer);
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length,
+    });
+
+    stream.pipe(res);
+  }
+
+  @Get('export-supporting-appendix')
+  @ApiOperation({
+    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời',
+  })
+  async exportSupportingAppendix(
+    @Query() queryDto: ExportSupportingAppendixDto,
+    @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    try {
+      const { archive, filename, metadata } = await this.exportSupportingAppendixService.exportSupportingAppendix(
+        queryDto,
+        permission,
+        isAdmin,
+      );
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+      res.setHeader('X-File-Size', metadata.size.toString());
+
+      archive.pipe(res);
+      archive.finalize();
+    } catch {
+      throw new BadRequestException('Không thể xuất phụ lục minh chứng giảng viên mời');
+    }
+  }
+
+  @Get('export-contracts-project')
+  @ApiOperation({ summary: 'Xuất hợp đồng đồ án' })
+  async exportProjectContracts(
+    @Query() queryDto: ExportProjectContractsDto,
+    @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    const { archive, yearCode, projectBatch, facultyDepartment, educationalSystem } =
+      await this.exportContractProjectService.generateContractsZipRefactored(queryDto, permission, isAdmin);
+
+    if (!archive) {
+      throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
+    }
+
+    // Tạo tên file zip
+    const fileName =
+      sanitizeFilename(
+        `HopDong_DoAn_Dot${projectBatch}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
+      ) + '.zip';
+
+    res.set({
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
+    });
+
+    archive.pipe(res);
+    await archive.finalize();
+  }
+
+  @Get('preview-contracts-project')
+  @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
+  async previewProjectContracts(
+    @Query() queryDto: PreviewContractProjectDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.exportContractProjectService.generateAndUploadContractForLecturerRefactored(
+      queryDto,
+      permission,
+      isAdmin,
+    );
+  }
+
+  @Get('export-appendix-project')
+  @ApiOperation({
+    summary: 'Xuất phụ lục hợp đồng đồ án',
+    description:
+      'Xuất phụ lục hợp đồng đồ án cho giảng viên mời. ' +
+      'Số tiết: Đại học = 25 tiết, Cao học = 35 tiết. ' +
+      'Nếu có 2 GVHD: GVHD 1 nhận 60%, GVHD 2 nhận 40%.',
+  })
+  async exportAppendixProject(
+    @Query() dto: ExportAppendixProjectDto,
+    @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    const { buffer, filename } = await this.exportAppendixProjectService.exportAppendixProject(
+      dto,
+      permission,
+      isAdmin,
+    );
+
+    const stream = Readable.from(buffer);
+
+    // Set response headers
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length,
+    });
+
+    // Send response
+    stream.pipe(res);
+  }
+
+  @Get('export-supporting-appendix-project')
+  @ApiOperation({
+    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng đồ án',
+    description: 'Xuất phụ lục minh chứng (file hồ sơ) của giảng viên mời hướng dẫn đồ án.',
+  })
+  async exportSupportingAppendixProject(
+    @Query() queryDto: ExportSupportingAppendixProjectDto,
+    @Res() res: Response,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    try {
+      const { archive, filename, metadata } =
+        await this.exportSupportingAppendixProjectService.exportSupportingAppendix(queryDto, permission, isAdmin);
+
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+      res.setHeader('X-File-Size', metadata.size.toString());
+
+      archive.pipe(res);
+      archive.finalize();
+    } catch {
+      throw new BadRequestException('Không thể xuất phụ lục minh chứng đồ án');
+    }
   }
 }

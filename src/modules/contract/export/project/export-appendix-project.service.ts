@@ -1,18 +1,16 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import * as ExcelJS from 'exceljs';
-import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
-import { DataSource, Repository } from 'typeorm';
-import { ExportVisitingLecturerAppendixDto } from '../visiting-lecturer.dto';
+import { DataSource } from 'typeorm';
+import { ExportAppendixProjectDto } from '../../contract.dto';
 
 interface LecturerData {
   stt: number;
   lecturerName: string;
-  courseName: string;
-  className: string;
+  topicName: string;
+  studentName: string;
   startDate: string; // dạng dd/MM/yyyy
   endDate: string; // dạng dd/MM/yyyy
   currentAddress: string;
@@ -28,18 +26,16 @@ interface LecturerData {
 }
 
 @Injectable()
-export class ExportVisitingLecturerAppendixService {
+export class ExportAppendixProjectService {
   private readonly SHEET_NAME_MAX_LENGTH = 31;
-
-  private readonly COLUMN_WIDTHS = [5, 20, 25, 20, 10, 25, 12, 35, 8, 8, 10, 15, 15, 15];
+  private readonly COLUMN_WIDTHS = [5, 20, 35, 20, 10, 25, 35, 8, 8, 12, 15, 15, 15];
   private readonly HEADERS = [
     'STT',
     'Họ tên giảng viên',
-    'Tên học phần',
-    'Tên lớp',
+    'Tên đồ án',
+    'Sinh viên thực hiện',
     'Số tiết',
     'Thời gian thực hiện',
-    'Học kỳ',
     'Địa chỉ',
     'Học vị',
     'HS lương',
@@ -49,19 +45,15 @@ export class ExportVisitingLecturerAppendixService {
     'Còn lại',
   ];
 
-  constructor(
-    private readonly dataSource: DataSource,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepository: Repository<StandardEntity>,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
-  async exportVisitingLecturerContract(
-    dto: ExportVisitingLecturerAppendixDto,
+  async exportAppendixProject(
+    dto: ExportAppendixProjectDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<{ buffer: Buffer; filename: string }> {
     if (dto.facultyDepartmentId && !isAdmin && !permission.scope.includes(dto.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này');
+      throw new ForbiddenException('Bạn không có quyền xuất phụ lục hợp đồng đồ án ở khoa này');
     }
 
     try {
@@ -73,48 +65,45 @@ export class ExportVisitingLecturerAppendixService {
             ? permission.scope
             : undefined,
         withContractNumber: true,
+        isPublished: true,
         isVisitingLecturerApproved: true,
       });
 
       const builder = newQueryBuilder
         .selectDetailLecturer()
-        .withStandards()
-        .withMinOneStandard()
-        .withTotalStandardHours()
-        .withAllOfficeApprovedStandards()
-        .withStartEndDate()
+        .withProjects()
+        .withMinOneProject()
+        .withTotalProjectHours()
+        .withAllOfficeApprovedProjects()
+        .withProjectStartEndDate()
         .build();
 
-      const res = await builder.getRawMany();
+      const projectsData = await builder.getRawMany();
 
-      if (!res || !res.length) {
-        throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
-      }
+      const projects = this.transformLecturerData(projectsData);
 
-      const transformedData = this.transformLecturerData(res);
-
-      const workbook = this.createWorkbook(transformedData, dto);
+      const workbook = this.createWorkbook(projects, dto);
 
       const buffer = await workbook.xlsx.writeBuffer();
       const filename = this.generateFilename(dto, {
         academicYearCode:
-          res[0].firstVisitingStandards[0].academicYear?.yearCode ||
-          res[0].secondVisitingStandards[0].academicYear?.yearCode,
-        semester: dto.semester,
+          projectsData[0].firstVisitingProjects[0].academicYear?.yearCode ||
+          projectsData[0].secondVisitingProjects[0].academicYear?.yearCode,
+        projectBatch: dto.projectBatch,
         educationalSystem: {
           educationLevels:
-            res[0].firstVisitingStandards[0].educationalSystem?.educationLevels ||
-            res[0].secondVisitingStandards[0].educationalSystem?.educationLevels,
+            projectsData[0].firstVisitingProjects[0].educationalSystem?.educationLevels ||
+            projectsData[0].secondVisitingProjects[0].educationalSystem?.educationLevels,
           tuitions:
-            res[0].firstVisitingStandards[0].educationalSystem?.tuitions ||
-            res[0].secondVisitingStandards[0].educationalSystem?.tuitions,
+            projectsData[0].firstVisitingProjects[0].educationalSystem?.tuitions ||
+            projectsData[0].secondVisitingProjects[0].educationalSystem?.tuitions,
         },
         facultyDepartment: {
           name:
-            res[0].firstVisitingStandards[0].facultyDepartment?.name ||
-            res[0].secondVisitingStandards[0].facultyDepartment?.name,
+            projectsData[0].firstVisitingProjects[0].facultyDepartment?.name ||
+            projectsData[0].secondVisitingProjects[0].facultyDepartment?.name,
         },
-        lecturerName: res[0].fullName,
+        lecturerName: projectsData[0].fullName,
       });
 
       return { buffer: Buffer.from(buffer), filename };
@@ -140,39 +129,39 @@ export class ExportVisitingLecturerAppendixService {
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
-      const allStandards = [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])];
+      const allProjects = [...(item.firstVisitingProjects || []), ...(item.secondVisitingProjects || [])];
 
-      const isSkipTax = Number(allStandards[0].educationalSystem?.money) * Number(item.totalStandardHours) <= 2000000;
+      const isSkipTax = Number(allProjects[0].educationalSystem?.money) * Number(item.totalProjectHours) <= 2000000;
 
-      allStandards.forEach((standard, index) => {
-        const totalMoney = Number(standard.educationalSystem?.money) * Number(standard.standardHours);
+      allProjects.forEach((project, index) => {
+        const totalMoney = Number(project.educationalSystem?.money) * Number(project.standardHours);
         const taxAmount = isSkipTax ? 0 : totalMoney * 0.1;
         const netAmount = isSkipTax ? totalMoney : totalMoney - taxAmount || 0;
 
         const lecturerData: LecturerData = {
           stt: index + 1, // Số thứ tự
           lecturerName: item.fullName, // Họ và tên giảng viên
-          courseName: standard.course.courseName, // Tên học phần
-          className: this.extractClassCode(standard.className), // Tên lớp
-          startDate: formatDate(standard.startDate), // Ngày bắt đầu
-          endDate: formatDate(standard.endDate), // Ngày kết thúc
+          topicName: project.topicName, // Tên đồ án
+          studentName: project.studentName, // Sinh viên thực hiện
+          startDate: formatDate(project.startDate), // Ngày bắt đầu
+          endDate: formatDate(project.endDate), // Ngày kết Ngày_kết_thúc
           currentAddress: item.currentAddress, // Địa chỉ hiện tại
-          standardHours: standard.standardHours, // Số tiết quy chuẩn
+          standardHours: project.standardHours, // Số tiết quy chuẩn
           academicTitle: item.academicCredential?.name || '', // Học vị
           salaryCoefficient: item.salaryCoefficient, // Hệ số lương
-          hourlyRate: standard.educationalSystem?.money || '0', // Mức thanh toán (Tiền mời giảng)
-          totalMoney: totalMoney || 0, // Thành tiền
-          taxAmount: taxAmount || 0, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
-          netAmount: netAmount || 0, // Còn lại
+          hourlyRate: project.educationalSystem?.money || '0', // Mức thanh toán (Tiền mời giảng)
+          totalMoney: totalMoney, // Thành tiền
+          taxAmount: taxAmount, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
+          netAmount: netAmount, // Còn lại
           contractNumber: formatContractNumber(
-            standard.educationalSystem?.firstCharacter,
-            standard.educationalSystem?.contractNumber,
-            standard.educationalSystem?.lastCharacter,
+            project.educationalSystem?.firstCharacter,
+            project.educationalSystem?.contractNumber,
+            project.educationalSystem?.lastCharacter,
           ), // Số hợp đồng
           liquidationNumber: formatContractNumber(
-            standard.educationalSystem?.firstCharacter,
-            standard.educationalSystem?.liquidationNumber,
-            standard.educationalSystem?.lastCharacter,
+            project.educationalSystem?.firstCharacter,
+            project.educationalSystem?.liquidationNumber,
+            project.educationalSystem?.lastCharacter,
           ), // Số thanh lý
         };
 
@@ -185,7 +174,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private createWorkbook(
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
   ): ExcelJS.Workbook {
     const workbook = new ExcelJS.Workbook();
 
@@ -201,7 +190,7 @@ export class ExportVisitingLecturerAppendixService {
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
     this.setupSummaryHeader(summarySheet);
@@ -214,23 +203,27 @@ export class ExportVisitingLecturerAppendixService {
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
       const sheetConfigs = [
         {
           suffix: '_1',
-          title: `Hợp đồng số: ${contracts.data[0].contractNumber || '                 '} /HĐ-ĐT ${formatDate(contracts.startDate, 'text')}`,
+          title: `Hợp đồng số: ${contracts.data[0].contractNumber || '                 '}/HĐ-ĐT ${formatDate(contracts.startDate, 'text')}`,
         },
         {
           suffix: '_2',
           title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts.data[0].liquidationNumber || '                 '}/HĐNT-ĐT ${formatDate(contracts.endDate, 'text')}`,
         },
       ];
-      const sanitizedName = this.sanitizeSheetName(lecturerName);
+      // Sheet name format: {tên} - {mã}
+      const sheetName = lecturerName;
 
       sheetConfigs.forEach(({ suffix, title }) => {
-        const sheet = workbook.addWorksheet(`${sanitizedName}${suffix}`);
+        // Sanitize sheet name with suffix, ensuring total length <= 31
+        const fullSheetName = `${sheetName}${suffix}`;
+        const sanitizedName = this.sanitizeSheetName(fullSheetName);
+        const sheet = workbook.addWorksheet(sanitizedName);
         this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title, dto);
       });
     });
@@ -241,7 +234,7 @@ export class ExportVisitingLecturerAppendixService {
     contracts: { data: LecturerData[]; startDate: string; endDate: string },
     lecturerName: string,
     title: string,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
   ): void {
     this.setupIndividualHeader(sheet, title);
 
@@ -252,12 +245,73 @@ export class ExportVisitingLecturerAppendixService {
     this.addNote(sheet, lastRow + 3, contracts.data);
   }
 
+  private sanitizeSheetName(name: string): string {
+    // Remove invalid characters
+    let sanitized = name.replace(/[:\\\\/?*[\]]/g, '_');
+
+    // If name ends with _1 or _2, preserve the suffix
+    const hasSuffix = sanitized.endsWith('_1') || sanitized.endsWith('_2');
+    const suffix = hasSuffix ? sanitized.slice(-2) : '';
+    const baseName = hasSuffix ? sanitized.slice(0, -2) : sanitized;
+
+    // Truncate base name to fit within limit (reserving space for suffix)
+    const maxBaseLength = hasSuffix ? this.SHEET_NAME_MAX_LENGTH - suffix.length : this.SHEET_NAME_MAX_LENGTH;
+
+    if (baseName.length > maxBaseLength) {
+      sanitized = baseName.substring(0, maxBaseLength - 3) + '...' + suffix;
+    } else {
+      sanitized = baseName + suffix;
+    }
+
+    return sanitized;
+  }
+
+  private generateFilename(
+    dto: ExportAppendixProjectDto,
+    projects: {
+      academicYearCode?: string;
+      projectBatch?: number;
+      educationalSystem?: {
+        educationLevels: string;
+        tuitions: string;
+      };
+      facultyDepartment?: {
+        name: string;
+      };
+      lecturerName?: string;
+    },
+  ): string {
+    const parts = ['phu-luc-hop-dong-do-an'];
+
+    if (projects.academicYearCode) parts.push(projects.academicYearCode);
+
+    if (dto.projectBatch) {
+      parts.push(`Dot-${dto.projectBatch}`);
+    }
+
+    if (projects.educationalSystem && dto.educationalSystemId) {
+      const { educationLevels, tuitions } = projects.educationalSystem;
+      const eduSystemPart = `${educationLevels}-${tuitions}`;
+      if (eduSystemPart) parts.push(sanitizeFilename(eduSystemPart));
+    }
+
+    if (projects.facultyDepartment && dto.facultyDepartmentId) {
+      if (projects.facultyDepartment.name) parts.push(sanitizeFilename(projects.facultyDepartment.name));
+    }
+
+    if (projects.lecturerName && dto.visitingLecturerId) {
+      if (projects.lecturerName) parts.push(sanitizeFilename(projects.lecturerName));
+    }
+
+    return `${parts.join('-')}.xlsx`;
+  }
+
+  // Excel formatting methods
   private setupSummaryHeader(worksheet: ExcelJS.Worksheet): void {
     this.addInstitutionHeader(worksheet, 1, 2);
     this.addAppendixTitle(worksheet, 4);
-    this.addContractReferences(worksheet, 5, 6);
-    this.addUnitLabel(worksheet, 8);
-    this.addTableHeaders(worksheet, 9);
+    this.addUnitLabel(worksheet, 6);
+    this.addTableHeaders(worksheet, 7);
   }
 
   private setupIndividualHeader(worksheet: ExcelJS.Worksheet, title: string): void {
@@ -269,13 +323,13 @@ export class ExportVisitingLecturerAppendixService {
   }
 
   private addInstitutionHeader(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
+    this.mergeCellsAndStyle(worksheet, `A${row1}:M${row1}`, {
       value: 'Ban Cơ yếu Chính phủ',
       alignment: { horizontal: 'center', vertical: 'middle' },
       font: { bold: true, size: 16, name: 'Times New Roman' },
     });
 
-    this.mergeCellsAndStyle(worksheet, `A${row2}:N${row2}`, {
+    this.mergeCellsAndStyle(worksheet, `A${row2}:M${row2}`, {
       value: 'Học Viện Kỹ thuật Mật Mã',
       alignment: { horizontal: 'center', vertical: 'middle' },
       font: { bold: true, size: 16, name: 'Times New Roman' },
@@ -285,31 +339,15 @@ export class ExportVisitingLecturerAppendixService {
   }
 
   private addAppendixTitle(worksheet: ExcelJS.Worksheet, rowNum: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
+    this.mergeCellsAndStyle(worksheet, `A${rowNum}:M${rowNum}`, {
       value: 'Phụ lục',
       alignment: { horizontal: 'center', vertical: 'middle' },
       font: { bold: true, size: 20, name: 'Times New Roman' },
     });
   }
 
-  private addContractReferences(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
-      value: 'Hợp đồng số:             /HĐ-ĐT',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    this.mergeCellsAndStyle(worksheet, `A${row2}:N${row2}`, {
-      value: 'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    worksheet.addRow([]);
-  }
-
   private addCustomTitle(worksheet: ExcelJS.Worksheet, rowNum: number, title: string): void {
-    this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
+    this.mergeCellsAndStyle(worksheet, `A${rowNum}:M${rowNum}`, {
       value: title,
       alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
       font: { bold: true, size: 16, name: 'Times New Roman' },
@@ -320,12 +358,12 @@ export class ExportVisitingLecturerAppendixService {
 
   private addUnitLabel(worksheet: ExcelJS.Worksheet, rowNum: number): void {
     worksheet.mergeCells(`A${rowNum}:I${rowNum}`);
-    worksheet.mergeCells(`J${rowNum}:N${rowNum}`);
+    worksheet.mergeCells(`J${rowNum}:M${rowNum}`);
 
     const cell = worksheet.getCell(`J${rowNum}`);
     cell.value = 'Đơn vị tính: Đồng';
     cell.alignment = {
-      horizontal: 'right',
+      horizontal: 'center',
       vertical: 'middle',
       wrapText: true,
     };
@@ -366,14 +404,23 @@ export class ExportVisitingLecturerAppendixService {
     Object.assign(cell, style);
   }
 
+  private applyBorders(cell: ExcelJS.Cell): void {
+    cell.border = {
+      top: { style: 'thin' },
+      left: { style: 'thin' },
+      bottom: { style: 'thin' },
+      right: { style: 'thin' },
+    };
+  }
+
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
     isIndividualSheet: boolean,
   ): number {
     try {
-      let currentRow = isIndividualSheet ? 9 : 10;
+      let currentRow = isIndividualSheet ? 9 : 8;
       let rowIndex = 1;
 
       lecturerGroups.forEach((contracts) => {
@@ -395,18 +442,17 @@ export class ExportVisitingLecturerAppendixService {
     rowNum: number,
     contract: LecturerData,
     rowIndex: number,
-    dto: ExportVisitingLecturerAppendixDto,
+    dto: ExportAppendixProjectDto,
   ): void {
     const row = worksheet.getRow(rowNum);
 
     const values = [
       rowIndex,
       contract.lecturerName,
-      contract.courseName,
-      contract.className,
+      contract.topicName,
+      contract.studentName,
       contract.standardHours,
       `${contract.startDate} - ${contract.endDate}`,
-      dto.semester,
       contract.currentAddress,
       contract.academicTitle,
       contract.salaryCoefficient,
@@ -425,7 +471,7 @@ export class ExportVisitingLecturerAppendixService {
 
   private styleDataRow(row: ExcelJS.Row): void {
     // Center alignment for specific columns
-    [1, 5, 6, 7, 9, 10].forEach((col) => {
+    [1, 5, 6, 8, 9, 10].forEach((col) => {
       row.getCell(col).alignment = {
         horizontal: 'center',
         vertical: 'middle',
@@ -436,14 +482,14 @@ export class ExportVisitingLecturerAppendixService {
     row.getCell(5).numFmt = '0.00';
 
     // Number formatting for currency columns
-    [11, 12, 13, 14].forEach((col) => {
+    [10, 11, 12, 13].forEach((col) => {
       const cell = row.getCell(col);
       cell.numFmt = '#,##0';
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
     });
 
     // Apply borders and font to all cells
-    for (let i = 1; i <= 14; i++) {
+    for (let i = 1; i <= 13; i++) {
       const cell = row.getCell(i);
       this.applyBorders(cell);
       cell.font = { size: 11, name: 'Times New Roman' };
@@ -462,10 +508,10 @@ export class ExportVisitingLecturerAppendixService {
 
       const totals = this.calculateTotals(contracts);
 
-      totalRow.getCell(5).value = totals.hours;
-      totalRow.getCell(12).value = totals.totalMoney;
-      totalRow.getCell(13).value = totals.taxAmount;
-      totalRow.getCell(14).value = totals.netAmount;
+      totalRow.getCell(5).value = totals.standardHours;
+      totalRow.getCell(11).value = totals.totalMoney;
+      totalRow.getCell(12).value = totals.taxAmount;
+      totalRow.getCell(13).value = totals.netAmount;
 
       this.styleTotalRow(totalRow);
     } catch (error) {
@@ -477,12 +523,12 @@ export class ExportVisitingLecturerAppendixService {
   private calculateTotals(contracts: LecturerData[]) {
     return contracts.reduce(
       (acc, contract) => ({
-        hours: acc.hours + contract.standardHours,
+        standardHours: acc.standardHours + contract.standardHours,
         totalMoney: acc.totalMoney + contract.totalMoney,
         taxAmount: acc.taxAmount + contract.taxAmount,
         netAmount: acc.netAmount + contract.netAmount,
       }),
-      { hours: 0, totalMoney: 0, taxAmount: 0, netAmount: 0 },
+      { standardHours: 0, totalMoney: 0, taxAmount: 0, netAmount: 0 },
     );
   }
 
@@ -492,23 +538,23 @@ export class ExportVisitingLecturerAppendixService {
       horizontal: 'center',
       vertical: 'middle',
     };
-    totalRow.getCell(5).font = { bold: true };
+    totalRow.getCell(5).font = { bold: true, name: 'Times New Roman' };
 
-    [12, 13, 14].forEach((col) => {
+    [11, 12, 13].forEach((col) => {
       const cell = totalRow.getCell(col);
       cell.numFmt = '#,##0';
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
-      cell.font = { bold: true };
+      cell.font = { bold: true, name: 'Times New Roman' };
     });
 
-    for (let i = 1; i <= 14; i++) {
+    for (let i = 1; i <= 13; i++) {
       this.applyBorders(totalRow.getCell(i));
     }
   }
 
   private addNote(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {
     try {
-      worksheet.mergeCells(`A${rowNumber}:N${rowNumber}`);
+      worksheet.mergeCells(`A${rowNumber}:M${rowNumber}`);
       const noteCell = worksheet.getCell(`A${rowNumber}`);
 
       const totalRemaining = contracts.reduce((sum, c) => sum + c.netAmount, 0);
@@ -521,80 +567,6 @@ export class ExportVisitingLecturerAppendixService {
     } catch (error) {
       console.error('Error adding note:', error);
       throw new InternalServerErrorException('Không thể thêm ghi chú');
-    }
-  }
-
-  private applyBorders(cell: ExcelJS.Cell): void {
-    cell.border = {
-      top: { style: 'thin' },
-      left: { style: 'thin' },
-      bottom: { style: 'thin' },
-      right: { style: 'thin' },
-    };
-  }
-
-  private generateFilename(
-    dto: ExportVisitingLecturerAppendixDto,
-    standards: {
-      academicYearCode?: string;
-      semester?: string;
-      educationalSystem?: {
-        educationLevels: string;
-        tuitions: string;
-      };
-      facultyDepartment?: {
-        name: string;
-      };
-      lecturerName?: string;
-    },
-  ): string {
-    try {
-      const parts = ['phu-luc-hop-dong'];
-
-      if (standards.academicYearCode) parts.push(standards.academicYearCode);
-
-      if (dto.semester) {
-        parts.push(sanitizeFilename(dto.semester));
-      }
-
-      if (standards.educationalSystem && dto.educationalSystemId) {
-        const { educationLevels, tuitions } = standards.educationalSystem;
-        const eduSystemPart = `${educationLevels}-${tuitions}`;
-        if (eduSystemPart) parts.push(sanitizeFilename(eduSystemPart));
-      }
-
-      if (standards.facultyDepartment && dto.facultyDepartmentId) {
-        if (standards.facultyDepartment.name) parts.push(sanitizeFilename(standards.facultyDepartment.name));
-      }
-
-      if (standards.lecturerName && dto.visitingLecturerId) {
-        if (standards.lecturerName) parts.push(sanitizeFilename(standards.lecturerName));
-      }
-
-      return `${parts.join('-')}.xlsx`;
-    } catch (error) {
-      console.error('Error generating filename:', error);
-      return 'phu-luc-hop-dong.xlsx';
-    }
-  }
-
-  private sanitizeSheetName(name: string): string {
-    try {
-      return name.replace(/[\\/?*[\]]/g, '').substring(0, this.SHEET_NAME_MAX_LENGTH);
-    } catch (error) {
-      console.error('Error sanitizing sheet name:', error);
-      return 'Sheet';
-    }
-  }
-
-  private extractClassCode(className: string): string {
-    if (!className) return '';
-    try {
-      const match = className.match(/\(([^)]+)\)/);
-      return match ? match[1].trim() : '';
-    } catch (error) {
-      console.error('Error extracting class code:', error);
-      return '';
     }
   }
 }

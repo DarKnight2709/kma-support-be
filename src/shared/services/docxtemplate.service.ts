@@ -1,4 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import Docxtemplater from 'docxtemplater';
+import PizZip from 'pizzip';
+import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
+import { TaxSettingDto } from '../../modules/settings/dto/tax-setting';
 import { EducationalSystem, ExportContractDataType } from '../types/ExportContractDataType';
 import {
   cleanBankNameAndBranch,
@@ -8,12 +12,7 @@ import {
   getGenderTitle,
   numberToVietnameseWords,
 } from '../utils/utils';
-import Docxtemplater from 'docxtemplater';
-import PizZip from 'pizzip';
 import { TaxService } from './tax.service';
-import { TaxSettingDto } from '../../modules/settings/dto/tax-setting';
-import { ExportContractsDto } from '../../modules/visiting-lecturer/visiting-lecturer.dto';
-import { ExportProjectContractsDto } from '../../modules/project/project.dto';
 
 @Injectable()
 export class DocxtemplateService {
