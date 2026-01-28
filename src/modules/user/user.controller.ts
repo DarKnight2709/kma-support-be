@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
-import { CreateUserDto, PreviewUserCodeDto, QueryUserDto, UpdateUserDto, UserParamDto } from './user.dto';
+import { CreateUserDto, PreviewUserCodeDto, QueryUserDto, UpdateUserDto } from './user.dto';
 import { UserService } from './user.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Nhân viên')
 @Controller('users')
@@ -31,20 +32,20 @@ export class UserController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Lấy thông tin chi tiết nhân viên' })
-  findOne(@Param() params: UserParamDto) {
+  findOne(@Param() params: IdDto) {
     return this.userService.findOne(params.id);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật nhân viên' })
-  update(@Param() params: UserParamDto, @Body() updateUserDto: UpdateUserDto) {
+  update(@Param() params: IdDto, @Body() updateUserDto: UpdateUserDto) {
     return this.userService.update(params.id, updateUserDto);
   }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn nhân viên' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: UserParamDto) {
+  hardRemove(@Param() params: IdDto) {
     return this.userService.hardRemove(params.id);
   }
 }

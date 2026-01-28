@@ -112,7 +112,7 @@ export class RoleService {
   }
 
   async findAll(queryDto: GetRolesQueryDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const { page = 1, limit = 24, search, isSystemRole, isActive, scopeFacultyDepartmentId } = queryDto;
+    const { page, limit, search, isSystemRole, isActive, scopeFacultyDepartmentId } = queryDto;
 
     if (scopeFacultyDepartmentId && !isAdmin && !permission.scope.includes(scopeFacultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');

@@ -3,11 +3,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   CreateEducationalSystemDto,
-  EducationalSystemParamDto,
   QueryEducationalSystemDto,
   UpdateEducationalSystemDto,
 } from './educational-system.dto';
 import { EducationalSystemService } from './educational-system.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Hệ đào tạo')
 @Controller('educational-systems')
@@ -30,14 +30,14 @@ export class EducationalSystemController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật hệ đào tạo' })
-  update(@Param() params: EducationalSystemParamDto, @Body() updateEducationalSystemDto: UpdateEducationalSystemDto) {
+  update(@Param() params: IdDto, @Body() updateEducationalSystemDto: UpdateEducationalSystemDto) {
     return this.educationalSystemService.update(params.id, updateEducationalSystemDto);
   }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn hệ đào tạo' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: EducationalSystemParamDto) {
+  hardRemove(@Param() params: IdDto) {
     return this.educationalSystemService.hardRemove(params.id);
   }
 }

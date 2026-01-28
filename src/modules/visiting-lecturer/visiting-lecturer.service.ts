@@ -151,8 +151,8 @@ export class VisitingLecturerService {
 
   async findAll(queryDto: QueryVisitingLecturerDto, permission: CurrentPermissionType, isAdmin: boolean) {
     const {
-      page = 1,
-      limit = 24,
+      page,
+      limit,
       search,
       facultyDepartmentId,
       subjectId,
@@ -162,7 +162,6 @@ export class VisitingLecturerService {
       trainingApproved,
       facultyApproved,
       academyApproved,
-      includeDeleted = false,
       standardClassName,
       visitingLecturerIds,
     } = queryDto;
@@ -205,11 +204,6 @@ export class VisitingLecturerService {
           'professionalRank.id',
           'professionalRank.name',
         ]);
-
-      // Thêm withDeleted nếu cần
-      if (includeDeleted) {
-        queryBuilder.withDeleted();
-      }
 
       // Áp dụng các điều kiện where cơ bản
       if (!isAdmin) {
@@ -470,20 +464,30 @@ export class VisitingLecturerService {
   }
 
   async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
+    const visitingLecturer = await this.visitingLecturerRepository.findOne({
+      where: {
+        id,
+      },
+      relations: {
+        facultyDepartment: true,
+        subject: true,
+        academicCredential: true,
+        professionalRank: true,
+      },
+    });
+
+    if (!visitingLecturer) {
+      throw new NotFoundException('Không tìm thấy giảng viên mời');
+    }
+
+    if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+      throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
+    }
     try {
-      const visitingLecturer = await this.findOne(id, true);
-
-      if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-        throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
-      }
-
       await this.visitingLecturerRepository.remove(visitingLecturer);
 
       return { id };
     } catch (error) {
-      if (error instanceof NotFoundException || error instanceof ForbiddenException) {
-        throw error;
-      }
       this.logger.error('Lỗi xóa vĩnh viễn giảng viên mời', error);
       throw new BadRequestException('Không thể xóa vĩnh viễn giảng viên mời');
     }
@@ -783,7 +787,7 @@ export class VisitingLecturerService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
-      const { page = 1, limit = 24, search, ...filters } = queryDto;
+      const { page, limit, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
@@ -829,8 +833,8 @@ export class VisitingLecturerService {
    */
   async getStatistics(
     queryDto: QueryVisitingLecturerStatisticsDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
+    _permission: CurrentPermissionType,
+    _isAdmin: boolean,
   ) {
     // Kiểm tra quyền truy cập
     // if (
@@ -923,35 +927,6 @@ export class VisitingLecturerService {
       }
     }
     return [...new Set(ids)];
-  }
-
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const visitingLecturer = await this.visitingLecturerRepository.findOne({
-        where: {
-          id,
-        },
-        withDeleted: includeDeleted,
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-          professionalRank: true,
-        },
-      });
-
-      if (!visitingLecturer) {
-        throw new NotFoundException('Không tìm thấy giảng viên mời');
-      }
-
-      return visitingLecturer;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin giảng viên mời', error);
-      throw new BadRequestException('Không thể lấy thông tin giảng viên mời');
-    }
   }
 
   /**

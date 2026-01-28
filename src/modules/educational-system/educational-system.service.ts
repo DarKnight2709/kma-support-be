@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
@@ -15,6 +8,7 @@ import {
   QueryEducationalSystemDto,
   UpdateEducationalSystemDto,
 } from './educational-system.dto';
+import merge from '../../shared/utils/merge';
 
 @Injectable()
 export class EducationalSystemService {
@@ -32,19 +26,15 @@ export class EducationalSystemService {
         code: code.split(',').map((item) => item.trim()),
       });
 
-      const newEducationalSystem = await this.educationalSystemRepository.save(educationalSystem);
-
-      return newEducationalSystem;
+      return await this.educationalSystemRepository.save(educationalSystem);
     } catch (error) {
       this.logger.error('Lỗi tạo hệ đào tạo', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
           message: 'Hệ đào tạo đã tồn tại',
         });
       }
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể tạo hệ đào tạo',
       });
     }
@@ -52,29 +42,53 @@ export class EducationalSystemService {
 
   async findAll(queryDto: QueryEducationalSystemDto) {
     try {
-      const { page = 1, limit = 24, educationLevels, tuitions, includeDeleted = false, isProject } = queryDto;
+      const { page, limit, educationLevels, tuitions, isProject, search } = queryDto;
       const skip = (page - 1) * limit;
 
-      const [data, total] = await this.educationalSystemRepository.findAndCount({
-        where: {
-          educationLevels: educationLevels,
-          tuitions: tuitions,
-        },
-        skip,
-        take: limit,
-        order: {
-          createdAt: 'DESC',
-        },
-        withDeleted: includeDeleted,
-      });
+      const qb = this.educationalSystemRepository
+        .createQueryBuilder('es')
+        .skip(skip)
+        .take(limit)
+        .orderBy('es.educationLevels', 'ASC')
+        .addOrderBy('es.tuitions', 'ASC');
+
+      if (educationLevels) {
+        qb.andWhere('es.educationLevels = :educationLevels', {
+          educationLevels,
+        });
+      }
+
+      if (tuitions) {
+        qb.andWhere('es.tuitions = :tuitions', {
+          tuitions,
+        });
+      }
+
+      if (isProject !== undefined) {
+        if (isProject) {
+          qb.andWhere('es.educationLevels = :projectLevel', {
+            projectLevel: EducationLevels.Project,
+          });
+        } else {
+          qb.andWhere('es.educationLevels != :projectLevel', {
+            projectLevel: EducationLevels.Project,
+          });
+        }
+      }
+
+      if (search) {
+        qb.andWhere(
+          `(CAST(es.educationLevels AS TEXT) ILIKE :search OR CAST(es.tuitions AS TEXT) ILIKE :search) or es.studentCategory ILIKE :search`,
+          {
+            search: `%${search}%`,
+          },
+        );
+      }
+
+      const [data, total] = await qb.getManyAndCount();
 
       return {
-        data:
-          isProject !== undefined
-            ? isProject
-              ? data.filter((item) => item.educationLevels === EducationLevels.Project)
-              : data.filter((item) => item.educationLevels !== EducationLevels.Project)
-            : data,
+        data,
         meta: {
           page,
           limit,
@@ -85,87 +99,75 @@ export class EducationalSystemService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách hệ đào tạo', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể lấy danh sách hệ đào tạo',
       });
     }
   }
 
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const educationalSystem = await this.educationalSystemRepository.findOne({
-        where: {
-          id,
-        },
-        withDeleted: includeDeleted,
-      });
+  async update(id: string, { code, ...updateEducationalSystemDto }: UpdateEducationalSystemDto) {
+    const educationalSystem = await this.educationalSystemRepository.findOne({
+      where: {
+        id,
+      },
+    });
 
-      if (!educationalSystem) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy hệ đào tạo',
-        });
-      }
-
-      return educationalSystem;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin hệ đào tạo', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy thông tin hệ đào tạo',
+    if (!educationalSystem) {
+      throw new NotFoundException({
+        message: 'Không tìm thấy hệ đào tạo',
       });
     }
-  }
-
-  async update(id: string, { code, ...updateEducationalSystemDto }: UpdateEducationalSystemDto) {
     try {
-      const educationalSystem = await this.findOne(id);
+      const updatedEducationalSystem = merge(
+        educationalSystem,
+        updateEducationalSystemDto,
+        ['educationLevels', 'tuitions', 'studentCategory', 'countLecturer', 'coefficient', 'nameClass'],
+        {
+          defaults: {
+            studentCategory: '',
+            countLecturer: 1,
+            coefficient: 1,
+            nameClass: '',
+          },
+        },
+      );
 
-      Object.assign(educationalSystem, updateEducationalSystemDto);
-
-      // Convert code string to array if provided
       if (code) {
-        educationalSystem.code = code.split(',').map((item) => item.trim());
+        updatedEducationalSystem.code = code.split(',').map((item) => item.trim());
       }
 
-      const updatedEducationalSystem = await this.educationalSystemRepository.save(educationalSystem);
-
-      return updatedEducationalSystem;
+      return await this.educationalSystemRepository.save(updatedEducationalSystem);
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi cập nhật hệ đào tạo', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
           message: 'Hệ đào tạo với cùng trình độ đào tạo và học phí đã tồn tại',
         });
       }
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể cập nhật hệ đào tạo',
       });
     }
   }
 
   async hardRemove(id: string) {
-    try {
-      const educationalSystem = await this.findOne(id, true);
+    const educationalSystem = await this.educationalSystemRepository.findOne({
+      where: {
+        id,
+      },
+    });
 
+    if (!educationalSystem) {
+      throw new NotFoundException({
+        message: 'Không tìm thấy hệ đào tạo',
+      });
+    }
+    try {
       await this.educationalSystemRepository.remove(educationalSystem);
 
       return { id };
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi xóa vĩnh viễn hệ đào tạo', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn hệ đào tạo',
       });
     }

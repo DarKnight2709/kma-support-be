@@ -1,9 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsObject,
@@ -13,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+
 // import { ScientificResearchMember } from 'src/database/entities/scientific-research.entity';
 
 export class ScientificResearchMember {
@@ -163,20 +163,6 @@ export class QueryScientificResearchDto {
   @IsOptional()
   @IsUUID()
   memberId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
 }
 
 export class UpdateScientificResearchDto {

@@ -80,15 +80,13 @@ export class PermissionService {
       return Array.from(permissionSet);
     }
 
-    const permissions = await this.permissionRepository.find({
+    return await this.permissionRepository.find({
       where: { module },
       order: {
         path: 'ASC',
         method: 'ASC',
       },
     });
-
-    return permissions;
   }
 
   async syncPermissions(routes: IRouteInfo[]) {

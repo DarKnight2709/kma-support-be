@@ -3,11 +3,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   CreateLectureInvitationMoneyDto,
-  LectureInvitationMoneyParamDto,
   QueryLectureInvitationMoneyDto,
   UpdateLectureInvitationMoneyDto,
 } from './lecture-invitation-money.dto';
 import { LectureInvitationMoneyService } from './lecture-invitation-money.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Tiền mời giảng')
 @Controller('lecture-invitation-money')
@@ -30,17 +30,14 @@ export class LectureInvitationMoneyController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật tiền mời giảng' })
-  update(
-    @Param() params: LectureInvitationMoneyParamDto,
-    @Body() updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto,
-  ) {
+  update(@Param() params: IdDto, @Body() updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
     return this.lectureInvitationMoneyService.update(params.id, updateLectureInvitationMoneyDto);
   }
 
   @Delete(':id/hard')
   @ApiOperation({ summary: 'Xóa vĩnh viễn tiền mời giảng' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: LectureInvitationMoneyParamDto) {
+  hardRemove(@Param() params: IdDto) {
     return this.lectureInvitationMoneyService.hardRemove(params.id);
   }
 }

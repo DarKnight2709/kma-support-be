@@ -32,7 +32,7 @@ export class SubjectEntity extends AuditableEntity {
     nullable: true,
     comment: 'ID trưởng khoa/phòng ban',
   })
-  headOfDepartmentId?: string;
+  headOfDepartmentId?: string | null;
 
   @ManyToOne(() => UserEntity, { nullable: true })
   @JoinColumn({ name: 'head_of_department_id' })

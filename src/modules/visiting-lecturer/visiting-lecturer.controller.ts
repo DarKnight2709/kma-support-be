@@ -113,8 +113,6 @@ export class VisitingLecturerController {
     return this.visitingLecturerService.hardRemove(params.id, permission, isAdmin);
   }
 
-  // === APPROVAL ENDPOINTS ===
-
   @Post('batch-faculty-approve')
   @ApiOperation({
     summary: 'Duyệt batch giảng viên mời của khoa',

@@ -1,11 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CreateProfessionalRankDto,
-  ProfessionalRankQueryDto,
   QueryProfessionalRankDto,
   UpdateProfessionalRankDto,
 } from './professional-rank.dto';
 import { ProfessionalRankService } from './professional-rank.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @Controller('professional-rank')
 export class ProfessionalRankController {
@@ -22,12 +22,12 @@ export class ProfessionalRankController {
   }
 
   @Patch(':id')
-  update(@Param() params: ProfessionalRankQueryDto, @Body() updateProfessionalRankDto: UpdateProfessionalRankDto) {
+  update(@Param() params: IdDto, @Body() updateProfessionalRankDto: UpdateProfessionalRankDto) {
     return this.professionalRankService.update(params.id, updateProfessionalRankDto);
   }
 
   @Delete(':id')
-  remove(@Param() params: ProfessionalRankQueryDto) {
+  remove(@Param() params: IdDto) {
     return this.professionalRankService.remove(params.id);
   }
 }

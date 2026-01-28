@@ -14,6 +14,7 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import { CreateSubjectDto, QuerySubjectDto, UpdateSubjectDto } from './subject.dto';
+import merge from '../../shared/utils/merge';
 
 @Injectable()
 export class SubjectService {
@@ -42,9 +43,7 @@ export class SubjectService {
 
       const subject = this.subjectRepository.create(createSubjectDto);
 
-      const newSubject = await this.subjectRepository.save(subject);
-
-      return newSubject;
+      return await this.subjectRepository.save(subject);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -64,7 +63,7 @@ export class SubjectService {
   }
 
   async findAll(queryDto: QuerySubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const { page = 1, limit = 24, search, facultyDepartmentId, includeDeleted = false } = queryDto;
+    const { page, limit, search, facultyDepartmentId } = queryDto;
     const skip = (page - 1) * limit;
 
     if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
@@ -100,7 +99,6 @@ export class SubjectService {
         order: {
           createdAt: 'DESC',
         },
-        withDeleted: includeDeleted,
       });
 
       return {
@@ -115,39 +113,7 @@ export class SubjectService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách bộ môn', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể lấy danh sách bộ môn',
-      });
-    }
-  }
-
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const subject = await this.subjectRepository.findOne({
-        where: { id },
-        relations: {
-          facultyDepartment: true,
-          headOfDepartment: true,
-        },
-        withDeleted: includeDeleted,
-      });
-
-      if (!subject) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy bộ môn',
-        });
-      }
-
-      return subject;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin bộ môn', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy thông tin bộ môn',
       });
     }
   }
@@ -161,13 +127,12 @@ export class SubjectService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
+    const subject = await this.findOne(id);
+
+    if (!isAdmin && !permission.scope.includes(subject.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
     try {
-      const subject = await this.findOne(id);
-
-      if (!isAdmin && !permission.scope.includes(subject.facultyDepartmentId)) {
-        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-      }
-
       if (updateSubjectDto.facultyDepartmentId) {
         subject.facultyDepartment = await this.validateFaculty(updateSubjectDto.facultyDepartmentId);
       }
@@ -176,11 +141,19 @@ export class SubjectService {
         subject.headOfDepartment = await this.validateUser(updateSubjectDto.headOfDepartmentId);
       }
 
-      Object.assign(subject, updateSubjectDto);
+      const updatedSubject = merge(
+        subject,
+        updateSubjectDto,
+        ['code', 'name', 'description', 'facultyDepartmentId', 'headOfDepartmentId'],
+        {
+          defaults: {
+            headOfDepartmentId: null,
+            description: '',
+          },
+        },
+      );
 
-      const updatedSubject = await this.subjectRepository.save(subject);
-
-      return updatedSubject;
+      return await this.subjectRepository.save(updatedSubject);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -194,6 +167,24 @@ export class SubjectService {
       }
       throw new BadRequestException('Không thể cập nhật bộ môn');
     }
+  }
+
+  private async findOne(id: string) {
+    const subject = await this.subjectRepository.findOne({
+      where: { id },
+      relations: {
+        facultyDepartment: true,
+        headOfDepartment: true,
+      },
+    });
+
+    if (!subject) {
+      throw new NotFoundException({
+        message: 'Không tìm thấy bộ môn',
+      });
+    }
+
+    return subject;
   }
 
   private async validateFaculty(facultyDepartmentId: string) {
@@ -219,116 +210,4 @@ export class SubjectService {
 
     return user;
   }
-
-  // async hardRemove(id: string) {
-  //   try {
-  //     const subject = await this.findOne(id, true);
-
-  //     await this.subjectRepository.remove(subject);
-
-  //     return { id };
-  //   } catch (error) {
-  //     if (error instanceof NotFoundException) {
-  //       throw error;
-  //     }
-  //     this.logger.error('Lỗi xóa vĩnh viễn bộ môn', error);
-  //     throw new BadRequestException({
-  //       statusCode: HttpStatus.BAD_REQUEST,
-  //       message: 'Không thể xóa vĩnh viễn bộ môn',
-  //     });
-  //   }
-  // }
-
-  // async softRemove(id: string) {
-  //   try {
-  //     const subject = await this.findOne(id);
-
-  //     await this.subjectRepository.softRemove(subject);
-
-  //     return { id };
-  //   } catch (error) {
-  //     if (error instanceof NotFoundException) {
-  //       throw error;
-  //     }
-  //     this.logger.error('Lỗi xóa mềm bộ môn', error);
-  //     throw new BadRequestException({
-  //       statusCode: HttpStatus.BAD_REQUEST,
-  //       message: 'Không thể xóa mềm bộ môn',
-  //     });
-  //   }
-  // }
-
-  // async restore(id: string) {
-  //   this.logger.debug(`Khôi phục bộ môn ${id}`);
-  //   try {
-  //     const subject = await this.findOne(id, true);
-
-  //     await this.subjectRepository.restore(id);
-
-  //     return subject;
-  //   } catch (error) {
-  //     if (error instanceof NotFoundException) {
-  //       throw error;
-  //     }
-  //     this.logger.error('Lỗi khôi phục bộ môn', error);
-  //     throw new BadRequestException({
-  //       statusCode: HttpStatus.BAD_REQUEST,
-  //       message: 'Không thể khôi phục bộ môn',
-  //     });
-  //   }
-  // }
-
-  // async getDeletedRecords(queryDto: QuerySubjectDeletedDto) {
-  //   try {
-  //     const { page = 1, limit = 24, search, facultyDepartmentId } = queryDto;
-  //     const skip = (page - 1) * limit;
-
-  //     const whereConditions: any = {
-  //       deletedAt: Not(IsNull()),
-  //     };
-
-  //     if (facultyDepartmentId) {
-  //       whereConditions.facultyDepartmentId = facultyDepartmentId;
-  //     }
-
-  //     const [data, total] = await this.subjectRepository.findAndCount({
-  //       where: [
-  //         { ...whereConditions, name: ILike(`%${search || ''}%`) },
-  //         { ...whereConditions, code: ILike(`%${search || ''}%`) },
-  //       ].filter((condition) => {
-  //         if (!search) {
-  //           const { name, code, ...rest } = condition;
-  //           return Object.keys(rest).length > 0 ? rest : {};
-  //         }
-  //         return condition;
-  //       }),
-  //       relations: {
-  //         facultyDepartment: true,
-  //         headOfDepartment: true,
-  //       },
-  //       skip,
-  //       take: limit,
-  //       order: {
-  //         deletedAt: 'DESC',
-  //       },
-  //       withDeleted: true,
-  //     });
-
-  //     return {
-  //       data,
-  //       meta: {
-  //         page,
-  //         limit,
-  //         total,
-  //         totalPages: Math.ceil(total / limit),
-  //       },
-  //     };
-  //   } catch (error) {
-  //     this.logger.error('Lỗi lấy danh sách bộ môn đã xóa', error);
-  //     throw new BadRequestException({
-  //       statusCode: HttpStatus.BAD_REQUEST,
-  //       message: 'Không thể lấy danh sách bộ môn đã xóa',
-  //     });
-  //   }
-  // }
 }

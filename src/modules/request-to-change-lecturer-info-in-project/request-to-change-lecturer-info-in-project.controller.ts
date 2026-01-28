@@ -1,15 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
-  RequestToChangeLecturerInfoInProjectParamDto,
-  UpdateRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
 import { RequestToChangeLecturerInfoInProjectService } from './request-to-change-lecturer-info-in-project.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Yêu cầu thay đổi thông tin giảng viên đồ án')
 @Controller('request-to-change-lecturer-info-in-project')
@@ -19,16 +18,6 @@ export class RequestToChangeLecturerInfoInProjectController {
   @Post()
   @ApiOperation({ summary: 'Tạo yêu cầu thay đổi thông tin giảng viên mới' })
   @ApiBody({ type: CreateRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({
-    status: 201,
-    description: 'Yêu cầu thay đổi thông tin giảng viên đã được tạo thành công',
-  })
-  @ApiResponse({ status: 400, description: 'Dữ liệu đầu vào không hợp lệ' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy đồ án' })
-  @ApiResponse({
-    status: 409,
-    description: 'Yêu cầu thay đổi thông tin giảng viên đã tồn tại',
-  })
   async create(@Body() createDto: CreateRequestToChangeLecturerInfoInProjectDto) {
     return await this.requestService.create(createDto);
   }
@@ -38,49 +27,15 @@ export class RequestToChangeLecturerInfoInProjectController {
     summary: 'Lấy danh sách yêu cầu thay đổi thông tin giảng viên đồ án',
   })
   @ApiQuery({ type: QueryRequestToChangeLecturerInfoInProjectDto })
-  @ApiResponse({
-    status: 200,
-    description: 'Danh sách yêu cầu thay đổi thông tin giảng viên đã được lấy thành công',
-  })
   async findAll(@Query() queryDto: QueryRequestToChangeLecturerInfoInProjectDto) {
     return await this.requestService.findAll(queryDto);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: 'Cập nhật yêu cầu thay đổi thông tin giảng viên' })
-  @ApiResponse({
-    status: 200,
-    description: 'Yêu cầu thay đổi thông tin giảng viên đã được cập nhật thành công',
-  })
-  @ApiResponse({ status: 400, description: 'Dữ liệu đầu vào không hợp lệ' })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  @ApiResponse({
-    status: 409,
-    description: 'Yêu cầu thay đổi thông tin giảng viên đã tồn tại',
-  })
-  async update(
-    @Param() params: RequestToChangeLecturerInfoInProjectParamDto,
-    @Body() updateDto: UpdateRequestToChangeLecturerInfoInProjectDto,
-  ) {
-    return await this.requestService.update(params.id, updateDto);
   }
 
   @Delete(':id/hard')
   @ApiOperation({
     summary: 'Xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên',
   })
-  @ApiResponse({
-    status: 200,
-    description: 'Yêu cầu thay đổi thông tin giảng viên đã được xóa vĩnh viễn thành công',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy yêu cầu thay đổi thông tin giảng viên',
-  })
-  async hardRemove(@Param() params: RequestToChangeLecturerInfoInProjectParamDto) {
+  async hardRemove(@Param() params: IdDto) {
     return await this.requestService.hardRemove(params.id);
   }
 
@@ -130,10 +85,6 @@ export class RequestToChangeLecturerInfoInProjectController {
     summary: 'Ban hành tất cả yêu cầu thay đổi thông tin giảng viên đã được văn phòng duyệt',
     description:
       'Endpoint này sẽ ban hành toàn bộ những yêu cầu đã được văn phòng duyệt và cập nhật instructorName trong đồ án tương ứng. Sử dụng batch operations để tối ưu hiệu suất.',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Không thể ban hành yêu cầu hoặc đã được ban hành trước đó',
   })
   async publish() {
     return await this.requestService.publish();

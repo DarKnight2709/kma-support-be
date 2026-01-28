@@ -88,7 +88,7 @@ export class BackupService {
   }
 
   async getBackups(query: QueryBackupDto) {
-    const { page = 1, limit = 10 } = query;
+    const { page, limit } = query;
 
     const { data, total } = await this.backupMetadataService.findMany({
       status: query.status,

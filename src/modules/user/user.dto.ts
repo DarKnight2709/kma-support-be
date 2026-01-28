@@ -6,18 +6,17 @@ import {
   IsDate,
   IsEmail,
   IsEnum,
-  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class CreateUserDto {
   @ApiProperty({
@@ -670,33 +669,7 @@ export class PreviewUserCodeDto {
   facultyDepartmentId: string;
 }
 
-export class QueryUserDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
+export class QueryUserDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',
     required: false,
@@ -744,28 +717,8 @@ export class QueryUserDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   areTeaching?: boolean;
-
-  @ApiProperty({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
 
   @ApiProperty({
     description: 'Tên lớp học phần trong Standard để suy ra giảng viên',
@@ -788,97 +741,4 @@ export class QueryUserDto {
   @Type(() => String)
   @Transform(({ value }) => (Array.isArray(value) ? value : [value]))
   userIds?: string[];
-}
-
-export class QueryUserDeletedDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
-  @ApiProperty({
-    description: 'Từ khóa tìm kiếm (tìm trong họ tên, mã nhân viên, username)',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
-
-  @ApiProperty({
-    description: 'ID phòng ban/khoa để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'ID bộ môn để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  subjectId?: string;
-
-  @ApiProperty({
-    description: 'ID học hàm/học vị để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  academicCredentialId?: string;
-
-  @ApiProperty({
-    description: 'Giới tính để lọc',
-    enum: Gender,
-    required: false,
-  })
-  @IsOptional()
-  @IsEnum(Gender)
-  gender?: Gender;
-
-  @ApiProperty({
-    description: 'Tình trạng giảng dạy để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  areTeaching?: boolean;
-}
-
-export class UserParamDto {
-  @ApiProperty({
-    description: 'ID của nhân viên',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
 }

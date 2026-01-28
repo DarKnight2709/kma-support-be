@@ -1,5 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDate,
@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
@@ -139,7 +140,7 @@ export class CreateProjectDto {
   isSecondVisitingLecturer?: boolean;
 }
 
-export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
+export class UpdateProjectDto extends CreateProjectDto {}
 
 export class UpdateProjectNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
@@ -212,13 +213,7 @@ export class ProjectQueryDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Trạng thái ban hành' })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   isPublished?: boolean;
 }
 
@@ -357,21 +352,7 @@ export class UpdateProjectsByFilterDto {
   updateData!: UpdateProjectDataDto;
 }
 
-export class QueryProjectStatsWithPaginationDto {
-  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({ description: 'Số lượng mỗi trang', default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  limit?: number = 24;
-
+export class QueryProjectStatsWithPaginationDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên' })
   @IsOptional()
   @Trim()

@@ -1,9 +1,9 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class CreateProfessionalRankDto {
-  @ApiProperty({ description: 'Hạng chứ danh nghề nghiệp' })
+  @ApiProperty({ description: 'Hạng chức danh nghề nghiệp' })
   @Trim()
   @IsString()
   @IsNotEmpty()
@@ -15,13 +15,7 @@ export class CreateProfessionalRankDto {
   description?: string;
 }
 
-export class UpdateProfessionalRankDto extends PartialType(CreateProfessionalRankDto) {}
-
-export class ProfessionalRankQueryDto {
-  @ApiProperty({ description: 'ID' })
-  @IsUUID()
-  id: string;
-}
+export class UpdateProfessionalRankDto extends CreateProfessionalRankDto {}
 
 export class QueryProfessionalRankDto {
   @ApiProperty({ description: 'Từ khóa tìm kiếm' })

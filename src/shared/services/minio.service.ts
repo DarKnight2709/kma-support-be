@@ -132,6 +132,7 @@ export class MinioService {
   private async initializeBucket(): Promise<void> {
     try {
       await Promise.all([
+        this.createBucket(this.configService.get('MINIO_BUCKET_NAME'), true),
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME'), true),
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp', true),
       ]);

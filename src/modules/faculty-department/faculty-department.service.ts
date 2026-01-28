@@ -108,7 +108,6 @@ export class FacultyDepartmentService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách khoa/phòng ban', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể lấy danh sách khoa/phòng ban',
       });
     }

@@ -38,7 +38,6 @@ export class FilesService {
     private readonly userService: UserService,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
-    this.initializeBucket();
   }
 
   async uploadFile(file: Express.Multer.File, userId: string): Promise<FileUploadResponseDto> {
@@ -139,7 +138,7 @@ export class FilesService {
 
   /**
    * Xử lý đổi tên folder khi user thay đổi code hoặc fullName
-   * @param userId ID của user
+   * @param user
    * @param oldCode Mã nhân viên cũ
    * @param oldFullName Tên nhân viên cũ
    */
@@ -160,39 +159,6 @@ export class FilesService {
       // Không throw error để không ảnh hưởng đến việc update user
       // Chỉ log lỗi
     }
-  }
-
-  private async initializeBucket(): Promise<void> {
-    try {
-      const bucketExists = await this.minioClient.bucketExists(this.bucketName);
-      if (!bucketExists) {
-        await this.minioClient.makeBucket(this.bucketName, 'us-east-1');
-        this.logger.log(`✅ Bucket "${this.bucketName}" đã được tạo thành công`);
-
-        // Set bucket public
-        await this.setBucketPublic(this.bucketName);
-        this.logger.log(`🌐 Bucket "${this.bucketName}" đã được set PUBLIC`);
-      }
-    } catch (error) {
-      this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);
-      throw new Error('Không thể khởi tạo bucket MinIO');
-    }
-  }
-
-  private async setBucketPublic(bucketName: string): Promise<void> {
-    const policy = {
-      Version: '2012-10-17',
-      Statement: [
-        {
-          Effect: 'Allow',
-          Principal: { AWS: ['*'] },
-          Action: ['s3:GetObject'],
-          Resource: [`arn:aws:s3:::${bucketName}/*`],
-        },
-      ],
-    };
-
-    await this.minioClient.setBucketPolicy(bucketName, JSON.stringify(policy));
   }
 
   private isImageFile(mimeType: string): boolean {
@@ -254,11 +220,11 @@ export class FilesService {
   }
 
   private async createFolderPath(userId: string): Promise<string> {
+    const user = await this.userService.findOne(userId);
+    if (!user) {
+      throw new BadRequestException('Không tìm thấy thông tin người dùng');
+    }
     try {
-      const user = await this.userService.findOne(userId);
-      if (!user) {
-        throw new BadRequestException('Không tìm thấy thông tin người dùng');
-      }
       return `${user.facultyDepartment.name}/${user.code} - ${user.fullName}`;
     } catch (error) {
       this.logger.error('❌ Lỗi khi tạo đường dẫn folder:', error);

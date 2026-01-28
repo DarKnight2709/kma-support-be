@@ -5,11 +5,11 @@ import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import {
   CreateFacultyDepartmentDto,
-  FacultyDepartmentParamDto,
   QueryFacultyDepartmentDto,
   UpdateFacultyDepartmentDto,
 } from './faculty-department.dto';
 import { FacultyDepartmentService } from './faculty-department.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Khoa/Phòng ban')
 @Controller('faculty-departments')
@@ -33,7 +33,7 @@ export class FacultyDepartmentController {
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật khoa/phòng ban' })
   update(
-    @Param() params: FacultyDepartmentParamDto,
+    @Param() params: IdDto,
     @Body() updateFacultyDepartmentDto: UpdateFacultyDepartmentDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,

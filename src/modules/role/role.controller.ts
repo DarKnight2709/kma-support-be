@@ -3,8 +3,9 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { CreateRoleDto, GetRolesQueryDto, RoleParamDto, UpdateRoleDto } from './role.dto';
+import { CreateRoleDto, GetRolesQueryDto, UpdateRoleDto } from './role.dto';
 import { RoleService } from './role.service';
+import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Vai trò')
 @Controller('roles')
@@ -35,7 +36,7 @@ export class RoleController {
   @Get(':id')
   @ApiOperation({ summary: 'Lấy vai trò theo ID' })
   async findOne(
-    @Param() params: RoleParamDto,
+    @Param() params: IdDto,
     @CurrentUser() user: CurrentUserType,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
@@ -46,7 +47,7 @@ export class RoleController {
   @Put(':id')
   @ApiOperation({ summary: 'Cập nhật vai trò' })
   async update(
-    @Param() params: RoleParamDto,
+    @Param() params: IdDto,
     @Body() updateRoleDto: UpdateRoleDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
@@ -58,7 +59,7 @@ export class RoleController {
   @Delete(':id')
   @ApiOperation({ summary: 'Xóa vai trò' })
   async remove(
-    @Param() params: RoleParamDto,
+    @Param() params: IdDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
     @CurrentUser() user: CurrentUserType,

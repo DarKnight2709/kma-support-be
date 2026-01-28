@@ -19,6 +19,7 @@ import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 import { FileUploadResponseDto } from '../files/files.dto';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
 
 /**
  * Enum định nghĩa các loại thống kê giảng viên mời
@@ -910,13 +911,7 @@ export class QueryVisitingLecturerDto extends PaginationDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   areTeaching?: boolean;
 
   @ApiProperty({
@@ -924,13 +919,7 @@ export class QueryVisitingLecturerDto extends PaginationDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   trainingApproved?: boolean;
 
   @ApiProperty({
@@ -938,13 +927,7 @@ export class QueryVisitingLecturerDto extends PaginationDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   facultyApproved?: boolean;
 
   @ApiProperty({
@@ -952,28 +935,8 @@ export class QueryVisitingLecturerDto extends PaginationDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   academyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
 
   @ApiProperty({
     description: 'Tên lớp học phần trong Standard để suy ra giảng viên mời',
@@ -1085,13 +1048,7 @@ export class QueryVisitingLecturerStatisticsDto {
     example: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   isMilitary?: boolean;
 
   @ApiPropertyOptional({
@@ -1099,13 +1056,7 @@ export class QueryVisitingLecturerStatisticsDto {
     example: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   isRetired?: boolean;
 
   @ApiPropertyOptional({
@@ -1113,12 +1064,6 @@ export class QueryVisitingLecturerStatisticsDto {
     example: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   withContractNumber?: boolean;
 }

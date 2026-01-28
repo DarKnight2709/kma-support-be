@@ -17,6 +17,7 @@ import {
   QueryLectureInvitationMoneyDto,
   UpdateLectureInvitationMoneyDto,
 } from './lecture-invitation-money.dto';
+import merge from '../../shared/utils/merge';
 
 @Injectable()
 export class LectureInvitationMoneyService {
@@ -35,91 +36,60 @@ export class LectureInvitationMoneyService {
     // this.init();
   }
 
-  private async init() {
-    try {
-      const educationalSystems = await this.educationalSystemRepository.find({
-        where: {
-          code: Not(IsNull()),
-        },
-      });
-      const academicCredentials = await this.academicCredentialRepository.find();
+  async create(createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
+    const exist = await this.lectureInvitationMoneyRepository.exists({
+      where: {
+        educationalSystemId: createLectureInvitationMoneyDto.educationalSystemId,
+        academicCredentialId: createLectureInvitationMoneyDto.academicCredentialId,
+        professionalRankId: createLectureInvitationMoneyDto.professionalRankId,
+        salaryCoefficientAbove: createLectureInvitationMoneyDto.salaryCoefficientAbove,
+      },
+    });
 
-      const lectureInvitationMoneys: LectureInvitationMoneyEntity[] = [];
-
-      for (const educationalSystem of educationalSystems) {
-        for (const academicCredential of academicCredentials) {
-          const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
-            where: {
-              educationalSystemId: educationalSystem.id,
-              academicCredentialId: academicCredential.id,
-            },
-          });
-
-          if (!lectureInvitationMoney) {
-            const newLectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
-              educationalSystemId: educationalSystem.id,
-              academicCredentialId: academicCredential.id,
-              money: 100000,
-              salaryCoefficientAbove: 0,
-            });
-
-            lectureInvitationMoneys.push(newLectureInvitationMoney);
-          }
-        }
-      }
-      await this.lectureInvitationMoneyRepository.save(lectureInvitationMoneys);
-    } catch (error) {
-      this.logger.error('Lỗi khởi tạo tiền mời giảng', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể khởi tạo tiền mời giảng',
+    if (exist) {
+      throw new ConflictException({
+        message: 'Tiền mời giảng đã tồn tại',
       });
     }
-  }
 
-  async create(createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
+    let educationalSystem: EducationalSystemEntity | null = null;
+    if (createLectureInvitationMoneyDto.educationalSystemId) {
+      educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: createLectureInvitationMoneyDto.educationalSystemId },
+      });
+
+      if (!educationalSystem) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy hệ đào tạo',
+        });
+      }
+    }
+
+    let academicCredential: AcademicCredentialsEntity | null = null;
+    if (createLectureInvitationMoneyDto.academicCredentialId) {
+      academicCredential = await this.academicCredentialRepository.findOne({
+        where: { id: createLectureInvitationMoneyDto.academicCredentialId },
+      });
+
+      if (!academicCredential) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy học hàm/học vị',
+        });
+      }
+    }
+
+    let professionalRank: ProfessionalRankEntity | null = null;
+    if (createLectureInvitationMoneyDto.professionalRankId) {
+      professionalRank = await this.professionalRankRepository.findOne({
+        where: { id: createLectureInvitationMoneyDto.professionalRankId },
+      });
+      if (!professionalRank) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
+        });
+      }
+    }
     try {
-      let educationalSystem: EducationalSystemEntity | null = null;
-      if (createLectureInvitationMoneyDto.educationalSystemId) {
-        educationalSystem = await this.educationalSystemRepository.findOne({
-          where: { id: createLectureInvitationMoneyDto.educationalSystemId },
-        });
-
-        if (!educationalSystem) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy hệ đào tạo',
-          });
-        }
-      }
-
-      let academicCredential: AcademicCredentialsEntity | null = null;
-      if (createLectureInvitationMoneyDto.academicCredentialId) {
-        academicCredential = await this.academicCredentialRepository.findOne({
-          where: { id: createLectureInvitationMoneyDto.academicCredentialId },
-        });
-
-        if (!academicCredential) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy học hàm/học vị',
-          });
-        }
-      }
-
-      let professionalRank: ProfessionalRankEntity | null = null;
-      if (createLectureInvitationMoneyDto.professionalRankId) {
-        professionalRank = await this.professionalRankRepository.findOne({
-          where: { id: createLectureInvitationMoneyDto.professionalRankId },
-        });
-        if (!professionalRank) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
-          });
-        }
-      }
-
       const lectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
         ...createLectureInvitationMoneyDto,
         academicCredential: academicCredential || undefined,
@@ -127,22 +97,15 @@ export class LectureInvitationMoneyService {
         professionalRank: professionalRank || undefined,
       });
 
-      const newLectureInvitationMoney = await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
-
-      return newLectureInvitationMoney;
+      return await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi tạo tiền mời giảng', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
           message: 'Tiền mời giảng đã tồn tại',
         });
       }
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể tạo tiền mời giảng',
       });
     }
@@ -150,14 +113,7 @@ export class LectureInvitationMoneyService {
 
   async findAll(queryDto: QueryLectureInvitationMoneyDto) {
     try {
-      const {
-        page = 1,
-        limit = 24,
-        academicCredentialId,
-        educationalSystemId,
-        professionalRankId,
-        includeDeleted = false,
-      } = queryDto;
+      const { page, limit, academicCredentialId, educationalSystemId, professionalRankId } = queryDto;
       const skip = (page - 1) * limit;
 
       const whereCondition: any = {
@@ -196,7 +152,6 @@ export class LectureInvitationMoneyService {
           },
           money: 'DESC',
         },
-        withDeleted: includeDeleted,
         relations: {
           academicCredential: true,
           educationalSystem: true,
@@ -238,121 +193,128 @@ export class LectureInvitationMoneyService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách tiền mời giảng', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể lấy danh sách tiền mời giảng',
       });
     }
   }
 
-  private async findOne(id: string, includeDeleted = false) {
-    try {
-      const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
-        where: {
-          id,
-        },
-        withDeleted: includeDeleted,
-        relations: {
-          academicCredential: true,
-          educationalSystem: true,
-          professionalRank: true,
-        },
-      });
+  async update(id: string, updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
+    const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+      where: { id },
+      select: { id: true, academicCredentialId: true },
+    });
 
-      if (!lectureInvitationMoney) {
-        throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy tiền mời giảng',
-        });
-      }
-
-      return lectureInvitationMoney;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin tiền mời giảng', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể lấy thông tin tiền mời giảng',
+    if (!lectureInvitationMoney) {
+      throw new NotFoundException({
+        message: 'Không tìm thấy tiền mời giảng',
       });
     }
-  }
 
-  async update(id: string, updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
-    try {
-      const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
-        where: { id },
-        select: { id: true, academicCredentialId: true },
+    const exist = await this.lectureInvitationMoneyRepository.exists({
+      where: {
+        educationalSystemId: updateLectureInvitationMoneyDto.educationalSystemId,
+        academicCredentialId: updateLectureInvitationMoneyDto.academicCredentialId,
+        professionalRankId: updateLectureInvitationMoneyDto.professionalRankId,
+        salaryCoefficientAbove: updateLectureInvitationMoneyDto.salaryCoefficientAbove,
+      },
+    });
+
+    if (exist) {
+      throw new ConflictException({
+        message: 'Tiền mời giảng đã tồn tại',
+      });
+    }
+
+    if (
+      updateLectureInvitationMoneyDto.educationalSystemId &&
+      updateLectureInvitationMoneyDto.educationalSystemId !== lectureInvitationMoney.educationalSystemId
+    ) {
+      const educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: updateLectureInvitationMoneyDto.educationalSystemId },
       });
 
-      if (!lectureInvitationMoney) {
+      if (!educationalSystem) {
         throw new NotFoundException({
-          statusCode: HttpStatus.NOT_FOUND,
-          message: 'Không tìm thấy tiền mời giảng',
+          message: 'Không tìm thấy hệ đào tạo',
         });
       }
+    }
 
-      // Kiểm tra academicCredentialId có tồn tại không nếu có cập nhật
-      if (
-        updateLectureInvitationMoneyDto.academicCredentialId &&
-        updateLectureInvitationMoneyDto.academicCredentialId !== lectureInvitationMoney.academicCredentialId
-      ) {
-        const academicCredential = await this.academicCredentialRepository.findOne({
-          where: { id: updateLectureInvitationMoneyDto.academicCredentialId },
+    if (
+      updateLectureInvitationMoneyDto.academicCredentialId &&
+      updateLectureInvitationMoneyDto.academicCredentialId !== lectureInvitationMoney.academicCredentialId
+    ) {
+      const academicCredential = await this.academicCredentialRepository.findOne({
+        where: { id: updateLectureInvitationMoneyDto.academicCredentialId },
+      });
+
+      if (!academicCredential) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy học hàm/học vị',
         });
-
-        if (!academicCredential) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy học hàm/học vị',
-          });
-        }
       }
+    }
 
-      // Kiểm tra professionalRankId có tồn tại không nếu có cập nhật
-      if (
-        updateLectureInvitationMoneyDto.professionalRankId &&
-        updateLectureInvitationMoneyDto.professionalRankId !== lectureInvitationMoney.professionalRankId
-      ) {
-        const professionalRank = await this.professionalRankRepository.findOne({
-          where: { id: updateLectureInvitationMoneyDto.professionalRankId },
+    if (
+      updateLectureInvitationMoneyDto.professionalRankId &&
+      updateLectureInvitationMoneyDto.professionalRankId !== lectureInvitationMoney.professionalRankId
+    ) {
+      const professionalRank = await this.professionalRankRepository.findOne({
+        where: { id: updateLectureInvitationMoneyDto.professionalRankId },
+      });
+
+      if (!professionalRank) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
         });
-
-        if (!professionalRank) {
-          throw new NotFoundException({
-            statusCode: HttpStatus.NOT_FOUND,
-            message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
-          });
-        }
       }
+    }
 
-      Object.assign(lectureInvitationMoney, updateLectureInvitationMoneyDto);
+    try {
+      const updatedLectureInvitationMoney = merge(
+        lectureInvitationMoney,
+        updateLectureInvitationMoneyDto,
+        ['money', 'salaryCoefficientAbove', 'educationalSystemId', 'academicCredentialId', 'professionalRankId'],
+        {
+          defaults: {
+            professionalRankId: null,
+            salaryCoefficientAbove: 0,
+          },
+        },
+      );
 
-      const updatedLectureInvitationMoney = await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
-
-      return updatedLectureInvitationMoney;
+      return await this.lectureInvitationMoneyRepository.save(updatedLectureInvitationMoney);
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi cập nhật tiền mời giảng', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
           message: 'Tiền mời giảng đã tồn tại',
         });
       }
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể cập nhật tiền mời giảng',
       });
     }
   }
 
   async hardRemove(id: string) {
-    try {
-      const lectureInvitationMoney = await this.findOne(id, true);
+    const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+      where: {
+        id,
+      },
+      relations: {
+        academicCredential: true,
+        educationalSystem: true,
+        professionalRank: true,
+      },
+    });
 
+    if (!lectureInvitationMoney) {
+      throw new NotFoundException({
+        message: 'Không tìm thấy tiền mời giảng',
+      });
+    }
+    try {
       await this.lectureInvitationMoneyRepository.remove(lectureInvitationMoney);
 
       return { id };
@@ -364,6 +326,47 @@ export class LectureInvitationMoneyService {
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể xóa vĩnh viễn tiền mời giảng',
+      });
+    }
+  }
+
+  private async init() {
+    try {
+      const educationalSystems = await this.educationalSystemRepository.find({
+        where: {
+          code: Not(IsNull()),
+        },
+      });
+      const academicCredentials = await this.academicCredentialRepository.find();
+
+      const lectureInvitationMoneys: LectureInvitationMoneyEntity[] = [];
+
+      for (const educationalSystem of educationalSystems) {
+        for (const academicCredential of academicCredentials) {
+          const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
+            where: {
+              educationalSystemId: educationalSystem.id,
+              academicCredentialId: academicCredential.id,
+            },
+          });
+
+          if (!lectureInvitationMoney) {
+            const newLectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
+              educationalSystemId: educationalSystem.id,
+              academicCredentialId: academicCredential.id,
+              money: 100000,
+              salaryCoefficientAbove: 0,
+            });
+
+            lectureInvitationMoneys.push(newLectureInvitationMoney);
+          }
+        }
+      }
+      await this.lectureInvitationMoneyRepository.save(lectureInvitationMoneys);
+    } catch (error) {
+      this.logger.error('Lỗi khởi tạo tiền mời giảng', error);
+      throw new BadRequestException({
+        message: 'Không thể khởi tạo tiền mời giảng',
       });
     }
   }

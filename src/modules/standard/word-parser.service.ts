@@ -37,7 +37,7 @@ export class StandardWordParserService {
     let mainTable = tables[tables.length - 1];
     if (tables.length > 1) {
       let maxRows = 0;
-      tables.forEach((table, i) => {
+      tables.forEach((table, _i) => {
         const rowCount = table.querySelectorAll('tr').length;
         if (rowCount > maxRows) {
           maxRows = rowCount;

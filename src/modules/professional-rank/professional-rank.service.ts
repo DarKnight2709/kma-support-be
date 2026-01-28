@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
@@ -14,6 +7,7 @@ import {
   QueryProfessionalRankDto,
   UpdateProfessionalRankDto,
 } from './professional-rank.dto';
+import merge from '../../shared/utils/merge';
 
 @Injectable()
 export class ProfessionalRankService {
@@ -26,78 +20,72 @@ export class ProfessionalRankService {
     try {
       const professionalRank = this.professionalRankRepository.create(createProfessionalRankDto);
 
-      const newProfessionalRank = await this.professionalRankRepository.save(professionalRank);
-
-      return newProfessionalRank;
+      return await this.professionalRankRepository.save(professionalRank);
     } catch (error) {
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Hạng chứ danh nghề nghiệp đã tồn tại',
+          message: 'Hạng chức danh nghề nghiệp đã tồn tại',
         });
       }
-      Logger.error('Lỗi tạo hạng chứ danh nghề nghiệp', error);
-      throw new BadRequestException('Lỗi tạo hạng chứ danh nghề nghiệp');
+      Logger.error('Lỗi tạo hạng chức danh nghề nghiệp', error);
+      throw new BadRequestException('Lỗi tạo hạng chức danh nghề nghiệp');
     }
   }
 
   async findAll(query: QueryProfessionalRankDto) {
     try {
       const { search } = query;
-      const professionalRanks = await this.professionalRankRepository.find({
+
+      return await this.professionalRankRepository.find({
         where: {
           name: search ? ILike(`%${search}%`) : undefined,
         },
       });
-      return professionalRanks;
     } catch (error) {
-      Logger.error('Lỗi lấy danh sách hạng chứ danh nghề nghiệp', error);
-      throw new BadRequestException('Lỗi lấy danh sách hạng chứ danh nghề nghiệp');
+      Logger.error('Lỗi lấy danh sách hạng chức danh nghề nghiệp', error);
+      throw new BadRequestException('Lỗi lấy danh sách hạng chức danh nghề nghiệp');
     }
   }
 
   async update(id: string, updateProfessionalRankDto: UpdateProfessionalRankDto) {
+    const professionalRank = await this.professionalRankRepository.findOne({
+      where: { id },
+    });
+    if (!professionalRank) {
+      throw new NotFoundException('Hạng chức danh nghề nghiệp không tồn tại');
+    }
     try {
-      const professionalRank = await this.professionalRankRepository.findOne({
-        where: { id },
+      const updatedProfessionalRank = merge(professionalRank, updateProfessionalRankDto, ['name', 'description'], {
+        defaults: { description: '' },
       });
-      if (!professionalRank) {
-        throw new NotFoundException('Hạng chứ danh nghề nghiệp không tồn tại');
-      }
-      Object.assign(professionalRank, updateProfessionalRankDto);
-      const updatedProfessionalRank = await this.professionalRankRepository.save(professionalRank);
-      return updatedProfessionalRank;
+
+      return await this.professionalRankRepository.save(updatedProfessionalRank);
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      Logger.error('Lỗi cập nhật hạng chứ danh nghề nghiệp', error);
+      Logger.error('Lỗi cập nhật hạng chức danh nghề nghiệp', error);
       if (error instanceof QueryFailedError) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Hạng chứ danh nghề nghiệp đã tồn tại',
+          message: 'Hạng chức danh nghề nghiệp đã tồn tại',
         });
       }
-      throw new BadRequestException('Lỗi cập nhật hạng chứ danh nghề nghiệp');
+      throw new BadRequestException('Lỗi cập nhật hạng chức danh nghề nghiệp');
     }
   }
 
   async remove(id: string) {
+    const professionalRank = await this.professionalRankRepository.findOne({
+      where: { id },
+    });
+    if (!professionalRank) {
+      throw new NotFoundException('Hạng chức danh nghề nghiệp không tồn tại');
+    }
     try {
-      const professionalRank = await this.professionalRankRepository.findOne({
-        where: { id },
-      });
-      if (!professionalRank) {
-        throw new NotFoundException('Hạng chứ danh nghề nghiệp không tồn tại');
-      }
       await this.professionalRankRepository.remove(professionalRank);
       return {
-        statusCode: HttpStatus.OK,
-        message: 'Xóa hạng chứ danh nghề nghiệp thành công',
+        message: 'Xóa hạng chức danh nghề nghiệp thành công',
       };
     } catch (error) {
-      Logger.error('Lỗi xóa hạng chứ danh nghề nghiệp', error);
-      throw new BadRequestException('Lỗi xóa hạng chứ danh nghề nghiệp');
+      Logger.error('Lỗi xóa hạng chức danh nghề nghiệp', error);
+      throw new BadRequestException('Lỗi xóa hạng chức danh nghề nghiệp');
     }
   }
 }

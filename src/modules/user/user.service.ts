@@ -69,8 +69,8 @@ export class UserService {
     const nextNumber = Number(maxNumber) + 1;
 
     // Tạo mã mới
-    const newCode = `${facultyDepartment.code}_${nextNumber.toString().padStart(3, '0')}`;
-    return newCode;
+
+    return `${facultyDepartment.code}_${nextNumber.toString().padStart(3, '0')}`;
   }
 
   async create(createUserDto: CreateUserDto) {
@@ -151,9 +151,7 @@ export class UserService {
         user.roles = roles;
       }
 
-      const newUser = await this.userRepository.save(user);
-
-      return newUser;
+      return await this.userRepository.save(user);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -169,15 +167,14 @@ export class UserService {
   async findAll(queryDto: QueryUserDto) {
     try {
       const {
-        page = 1,
-        limit = 24,
+        page,
+        limit,
         search,
         facultyDepartmentId,
         subjectId,
         academicCredentialId,
         gender,
         areTeaching,
-        includeDeleted = false,
         standardClassName,
         userIds,
       } = queryDto;
@@ -209,11 +206,6 @@ export class UserService {
           'academicCredential.id',
           'academicCredential.name',
         ]);
-
-      // Thêm withDeleted nếu cần
-      if (includeDeleted) {
-        queryBuilder.withDeleted();
-      }
 
       // Áp dụng các điều kiện where cơ bản
       if (facultyDepartmentId) {
@@ -303,115 +295,12 @@ export class UserService {
     }
   }
 
-  /**
-   * Từ Standard.lecturerName => suy ra danh sách User IDs bằng cách parse lecturerName (loại GVM)
-   */
-  private async findUserIdsByLecturersOnTimetable(lecturerName: string): Promise<string[]> {
-    const names = new Set<string>();
-    const parsed = this.parseLecturerNames(lecturerName);
-    for (const p of parsed) if (!p.isVisiting && p.name) names.add(p.name);
-    if (names.size === 0) return [];
-
-    const users = await this.userRepository.find({
-      select: { id: true, fullName: true },
-    });
-    const ids: string[] = [];
-    for (const u of users) {
-      const nu = this.normalizeLecturerName(u.fullName);
-      for (const name of names) {
-        if (this.isAbbrevNameMatch(name, nu) || this.isAbbrevNameMatch(nu, name)) {
-          ids.push(u.id);
-          break;
-        }
-      }
-    }
-    return [...new Set(ids)];
-  }
-
-  private parseLecturerNames(lecturerName: string): Array<{ name: string; isVisiting: boolean }> {
-    if (!lecturerName || lecturerName.trim() === '') return [];
-    const parts = lecturerName.split(/[;,+]/);
-    const result: Array<{ name: string; isVisiting: boolean }> = [];
-    for (const part of parts) {
-      const trimmed = part.trim();
-      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') continue;
-      const isVisiting = trimmed.endsWith('(GVM)');
-      let name = isVisiting ? trimmed.substring(0, trimmed.length - 5).trim() : trimmed;
-      name = this.removeNumberPrefix(name);
-      name = this.removeAcademicTitles(name);
-      name = this.normalizeLecturerName(name);
-      if (name) result.push({ name, isVisiting });
-    }
-    return result;
-  }
-
-  /**
-   * Loại bỏ số thứ tự ở đầu tên
-   * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
-   *     "10. Trần Thị B" => "Trần Thị B"
-   *     "1) Lê Văn C" => "Lê Văn C"
-   */
-  private removeNumberPrefix(name: string): string {
-    if (!name) return name;
-
-    // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
-    const numberPrefixPattern = /^\d+[.)]\s*/;
-
-    return name.replace(numberPrefixPattern, '').trim();
-  }
-
-  private removeAcademicTitles(name: string): string {
-    if (!name) return name;
-    const titlePattern =
-      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
-    let cleaned = name;
-    let prev = '';
-    while (cleaned !== prev) {
-      prev = cleaned;
-      cleaned = cleaned.replace(titlePattern, '').trim();
-    }
-    return cleaned;
-  }
-
-  private normalizeLecturerName(name: string): string {
-    if (!name) return name;
-    let normalized = name.trim().replace(/^[.,\s]+|[.,\s]+$/g, '');
-    normalized = normalized.replace(/\s+/g, ' ');
-    return normalized;
-  }
-
-  private isAbbrevNameMatch(abbreviatedName: string, fullName: string): boolean {
-    const abbr = abbreviatedName.toLowerCase().trim();
-    const full = fullName.toLowerCase().trim();
-    if (abbr === full) return true;
-    let abbrParts: string[];
-    if (abbr.includes('.')) {
-      const normalized = abbr.replace(/\.\s*/g, '.').replace(/\./g, ' ').replace(/\s+/g, ' ');
-      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
-    } else {
-      abbrParts = abbr.split(/\s+/);
-    }
-    const fullParts = full.split(/\s+/);
-    if (abbrParts.length !== fullParts.length) return false;
-    for (let i = 0; i < abbrParts.length; i++) {
-      const aw = abbrParts[i];
-      const fw = fullParts[i];
-      if (aw.length === 1) {
-        if (fw[0] !== aw[0]) return false;
-      } else {
-        if (aw !== fw) return false;
-      }
-    }
-    return true;
-  }
-
-  async findOne(id: string, includeDeleted = false) {
+  async findOne(id: string) {
     try {
       const user = await this.userRepository.findOne({
         where: {
           id,
         },
-        withDeleted: includeDeleted,
         relations: {
           facultyDepartment: true,
           subject: true,
@@ -598,52 +487,15 @@ export class UserService {
     }
   }
 
-  async softRemove(id: string) {
-    try {
-      const user = await this.findOne(id);
-
-      await this.userRepository.softRemove(user);
-
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa mềm nhân viên', error);
-      throw new BadRequestException('Không thể xóa mềm nhân viên');
-    }
-  }
-
   async hardRemove(id: string) {
+    const user = await this.findOne(id);
     try {
-      const user = await this.findOne(id, true);
-
       await this.userRepository.remove(user);
 
       return { id };
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi xóa vĩnh viễn nhân viên', error);
       throw new BadRequestException('Không thể xóa vĩnh viễn nhân viên');
-    }
-  }
-
-  async restore(id: string) {
-    this.logger.debug(`Khôi phục nhân viên ${id}`);
-    try {
-      const user = await this.findOne(id, true);
-
-      await this.userRepository.restore(id);
-
-      return user;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khôi phục nhân viên', error);
-      throw new BadRequestException('Không thể khôi phục nhân viên');
     }
   }
 
@@ -752,5 +604,107 @@ export class UserService {
     } catch (error) {
       console.error('Lỗi khi tạo user admin:', error);
     }
+  }
+
+  /**
+   * Từ Standard.lecturerName => suy ra danh sách User IDs bằng cách parse lecturerName (loại GVM)
+   */
+  private async findUserIdsByLecturersOnTimetable(lecturerName: string): Promise<string[]> {
+    const names = new Set<string>();
+    const parsed = this.parseLecturerNames(lecturerName);
+    for (const p of parsed) if (!p.isVisiting && p.name) names.add(p.name);
+    if (names.size === 0) return [];
+
+    const users = await this.userRepository.find({
+      select: { id: true, fullName: true },
+    });
+    const ids: string[] = [];
+    for (const u of users) {
+      const nu = this.normalizeLecturerName(u.fullName);
+      for (const name of names) {
+        if (this.isAbbrevNameMatch(name, nu) || this.isAbbrevNameMatch(nu, name)) {
+          ids.push(u.id);
+          break;
+        }
+      }
+    }
+    return [...new Set(ids)];
+  }
+
+  private parseLecturerNames(lecturerName: string): Array<{ name: string; isVisiting: boolean }> {
+    if (!lecturerName || lecturerName.trim() === '') return [];
+    const parts = lecturerName.split(/[;,+]/);
+    const result: Array<{ name: string; isVisiting: boolean }> = [];
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') continue;
+      const isVisiting = trimmed.endsWith('(GVM)');
+      let name = isVisiting ? trimmed.substring(0, trimmed.length - 5).trim() : trimmed;
+      name = this.removeNumberPrefix(name);
+      name = this.removeAcademicTitles(name);
+      name = this.normalizeLecturerName(name);
+      if (name) result.push({ name, isVisiting });
+    }
+    return result;
+  }
+
+  /**
+   * Loại bỏ số thứ tự ở đầu tên
+   * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
+   *     "10. Trần Thị B" => "Trần Thị B"
+   *     "1) Lê Văn C" => "Lê Văn C"
+   */
+  private removeNumberPrefix(name: string): string {
+    if (!name) return name;
+
+    // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
+    const numberPrefixPattern = /^\d+[.)]\s*/;
+
+    return name.replace(numberPrefixPattern, '').trim();
+  }
+
+  private removeAcademicTitles(name: string): string {
+    if (!name) return name;
+    const titlePattern =
+      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+    let cleaned = name;
+    let prev = '';
+    while (cleaned !== prev) {
+      prev = cleaned;
+      cleaned = cleaned.replace(titlePattern, '').trim();
+    }
+    return cleaned;
+  }
+
+  private normalizeLecturerName(name: string): string {
+    if (!name) return name;
+    let normalized = name.trim().replace(/^[.,\s]+|[.,\s]+$/g, '');
+    normalized = normalized.replace(/\s+/g, ' ');
+    return normalized;
+  }
+
+  private isAbbrevNameMatch(abbreviatedName: string, fullName: string): boolean {
+    const abbr = abbreviatedName.toLowerCase().trim();
+    const full = fullName.toLowerCase().trim();
+    if (abbr === full) return true;
+    let abbrParts: string[];
+    if (abbr.includes('.')) {
+      const normalized = abbr.replace(/\.\s*/g, '.').replace(/\./g, ' ').replace(/\s+/g, ' ');
+      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
+    } else {
+      abbrParts = abbr.split(/\s+/);
+    }
+    const fullParts = full.split(/\s+/);
+    if (abbrParts.length !== fullParts.length) return false;
+    for (let i = 0; i < abbrParts.length; i++) {
+      const aw = abbrParts[i];
+      const fw = fullParts[i];
+      if (aw.length === 1) {
+        if (fw[0] !== aw[0]) return false;
+      } else {
+        if (aw !== fw) return false;
+      }
+    }
+    return true;
   }
 }

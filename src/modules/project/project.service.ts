@@ -42,71 +42,53 @@ export class ProjectService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async findAll(query: ProjectQueryDto) {
-    const { page = 1, limit = 20, ...filters } = query;
+  async findAll(query: ProjectQueryDto, whereConditionsProps?: FindOptionsWhere<ProjectEntity>) {
+    const { page, limit, ...filters } = query;
     const skip = (page - 1) * limit;
+    const whereConditions: FindOptionsWhere<ProjectEntity> = whereConditionsProps
+      ? whereConditionsProps
+      : {
+          educationalSystemId: filters.educationalSystemId || undefined,
+          projectBatch: filters.projectBatch || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
+        };
+
     const [data, total] = await this.projectRepository.findAndCount({
       where: [
         {
+          ...whereConditions,
           studentName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
         },
         {
+          ...whereConditions,
           studentCode: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
         },
         {
+          ...whereConditions,
           topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
         },
         {
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
+          ...whereConditions,
           firstLecturer: {
             fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
           },
         },
         {
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
+          ...whereConditions,
           secondLecturer: {
             fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
           },
         },
         {
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
+          ...whereConditions,
           firstVisitingLecturer: {
             fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
           },
         },
         {
-          educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
+          ...whereConditions,
           secondVisitingLecturer: {
             fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
           },
@@ -214,159 +196,23 @@ export class ProjectService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    const { page = 1, limit = 20, ...filters } = query;
-    const skip = (page - 1) * limit;
-
-    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
+    if (query.facultyDepartmentId && !isAdmin && !permission.scope.includes(query.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const whereConditions: FindOptionsWhere<ProjectEntity> = {
-      educationalSystemId: filters.educationalSystemId || undefined,
-      projectBatch: filters.projectBatch || undefined,
-      academicYearId: filters.academicYearId || undefined,
+      educationalSystemId: query.educationalSystemId || undefined,
+      projectBatch: query.projectBatch || undefined,
+      academicYearId: query.academicYearId || undefined,
       facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
       isPublished: true,
     };
 
-    if (filters.facultyDepartmentId) {
-      whereConditions.facultyDepartmentId = filters.facultyDepartmentId;
+    if (query.facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = query.facultyDepartmentId;
     }
 
-    const [data, total] = await this.projectRepository.findAndCount({
-      where: [
-        {
-          ...whereConditions,
-          studentName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          studentCode: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          firstLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          secondLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          firstVisitingLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          secondVisitingLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-      ].filter((condition) => {
-        if (!filters.search) {
-          const { studentName, studentCode, topicName, ...rest } = condition;
-          return Object.keys(rest).length > 0 ? rest : {};
-        }
-        return condition;
-      }),
-      relations: {
-        academicYear: true,
-        facultyDepartment: true,
-        firstLecturer: true,
-        secondLecturer: true,
-        firstVisitingLecturer: true,
-        secondVisitingLecturer: true,
-        educationalSystem: true,
-      },
-      select: {
-        id: true,
-        studentName: true,
-        studentCode: true,
-        educationalSystem: {
-          id: true,
-          educationLevels: true,
-          tuitions: true,
-        },
-        topicName: true,
-        instructorName: true,
-        workUnit: true,
-        projectBatch: true,
-        decisionNumber: true,
-        startDate: true,
-        endDate: true,
-        notes: true,
-        isPublished: true,
-        facultyApproved: true,
-        trainingApproved: true,
-        officeApproved: true,
-        isFirstVisitingLecturer: true,
-        isSecondVisitingLecturer: true,
-        academicYear: {
-          id: true,
-          yearCode: true,
-        },
-        facultyDepartment: {
-          id: true,
-          name: true,
-          code: true,
-        },
-        firstLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        firstVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-      },
-      skip,
-      take: limit,
-      order: {
-        firstLecturer: {
-          fullName: 'ASC',
-        },
-        secondLecturer: {
-          fullName: 'ASC',
-        },
-        firstVisitingLecturer: {
-          fullName: 'ASC',
-        },
-        secondVisitingLecturer: {
-          fullName: 'ASC',
-        },
-      },
-    });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return await this.findAll(query, whereConditions);
   }
 
   // Khoa chỉ có thể duyệt khi đồ án chưa được duyệt
@@ -1168,7 +1014,7 @@ export class ProjectService {
    */
   async getProjectStatsByInstructor(queryDto: QueryProjectStatsWithPaginationDto) {
     try {
-      const { page = 1, limit = 24, search, ...filters } = queryDto;
+      const { page, limit, search, ...filters } = queryDto;
       const skip = (page - 1) * limit;
 
       const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {

@@ -1,18 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import {
-  ArrayNotEmpty,
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayNotEmpty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
 
 export class CreateRequestToChangeLecturerInfoInProjectItemDto {
   @ApiProperty({
@@ -122,33 +113,7 @@ export class UpdateRequestToChangeLecturerInfoInProjectDto {
   isPublished?: boolean;
 }
 
-export class QueryRequestToChangeLecturerInfoInProjectDto {
-  @ApiProperty({
-    description: 'Số trang',
-    example: 1,
-    required: false,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiProperty({
-    description: 'Số lượng bản ghi trên một trang',
-    example: 10,
-    required: false,
-    minimum: 1,
-    maximum: 100,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit?: number = 24;
-
+export class QueryRequestToChangeLecturerInfoInProjectDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên giảng viên mới)',
     required: false,
@@ -163,13 +128,7 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   trainingApproved?: boolean;
 
   @ApiProperty({
@@ -177,13 +136,7 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   facultyApproved?: boolean;
 
   @ApiProperty({
@@ -191,13 +144,7 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   officeApproved?: boolean;
 
   @ApiProperty({
@@ -205,58 +152,6 @@ export class QueryRequestToChangeLecturerInfoInProjectDto {
     required: false,
   })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   isPublished?: boolean;
-
-  @ApiProperty({
-    description: 'Bao gồm các bản ghi đã xóa mềm',
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  includeDeleted?: boolean = false;
-}
-
-export class RequestToChangeLecturerInfoInProjectParamDto {
-  @ApiProperty({
-    description: 'ID của yêu cầu thay đổi thông tin giảng viên',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
-}
-
-export class ApprovalActionRequestToChangeLecturerInfoInProjectDto {
-  @ApiProperty({
-    description: 'Ghi chú khi duyệt hoặc bỏ duyệt',
-    example: 'Yêu cầu phù hợp và đầy đủ thông tin',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-}
-
-export class RejectionActionRequestToChangeLecturerInfoInProjectDto {
-  @ApiProperty({
-    description: 'Lý do bỏ duyệt (bắt buộc)',
-    example: 'Thông tin giảng viên mới không đầy đủ',
-  })
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  notes: string;
 }

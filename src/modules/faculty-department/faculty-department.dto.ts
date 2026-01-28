@@ -1,8 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
 
 export class CreateFacultyDepartmentDto {
   @ApiProperty({
@@ -67,21 +67,6 @@ export class QueryFacultyDepartmentDto extends PaginationDto {
     required: false,
   })
   @IsOptional()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
-  @IsBoolean()
+  @IsBooleanCustom()
   isFaculty?: boolean;
-}
-
-export class FacultyDepartmentParamDto {
-  @ApiProperty({
-    description: 'ID của khoa/phòng ban',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
 }

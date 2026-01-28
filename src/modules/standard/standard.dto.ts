@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -19,6 +19,7 @@ import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
@@ -264,13 +265,7 @@ export class StandardQueryDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Quy chuẩn chính thức' })
   @IsOptional()
-  @IsBoolean()
-  @Transform(({ obj, key }) => {
-    const val = obj[key];
-    if (val === 'true' || val === '1' || val === 'yes') return true;
-    if (val === 'false' || val === '0' || val === 'no') return false;
-    return val;
-  })
+  @IsBooleanCustom()
   isOfficialStandard?: boolean;
 
   @ApiPropertyOptional({

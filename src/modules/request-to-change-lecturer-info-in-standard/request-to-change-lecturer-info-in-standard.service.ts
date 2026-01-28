@@ -1,9 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { RequestToChangeLecturerInfoInStandardEntity } from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -13,7 +11,6 @@ import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
-  UpdateRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
 
 @Injectable()
@@ -25,34 +22,29 @@ export class RequestToChangeLecturerInfoInStandardService {
     private readonly requestRepository: Repository<RequestToChangeLecturerInfoInStandardEntity>,
     @InjectRepository(StandardEntity)
     private readonly standardRepository: Repository<StandardEntity>,
-    @InjectRepository(TimetableEntity)
-    private readonly timetableRepository: Repository<TimetableEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
-    @InjectRepository(EducationalSystemEntity)
-    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
+    const standardIds = createDto.data.map((item) => item.standardId);
+    const standards = await this.standardRepository.find({
+      where: { id: In(standardIds) },
+      select: {
+        id: true,
+        lecturerName: true,
+        className: true,
+        notes: true,
+      },
+    });
+
+    if (standards.length !== standardIds.length) {
+      throw new NotFoundException('Không tìm thấy quy chuẩn nào');
+    }
     try {
-      const standardIds = createDto.data.map((item) => item.standardId);
-      const standards = await this.standardRepository.find({
-        where: { id: In(standardIds) },
-        select: {
-          id: true,
-          lecturerName: true,
-          className: true,
-          notes: true,
-        },
-      });
-
-      if (standards.length !== standardIds.length) {
-        throw new NotFoundException('Không tìm thấy quy chuẩn nào');
-      }
-
       const requests = createDto.data.map((item) => {
         const standard = standards.find((s) => s.id === item.standardId);
 
@@ -72,9 +64,8 @@ export class RequestToChangeLecturerInfoInStandardService {
           notes: item?.notes || '',
         });
       });
-      const newRequests = await this.requestRepository.save(requests);
 
-      return newRequests;
+      return await this.requestRepository.save(requests);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
         throw error;
@@ -91,16 +82,7 @@ export class RequestToChangeLecturerInfoInStandardService {
 
   async findAll(queryDto: QueryRequestToChangeLecturerInfoInStandardDto) {
     try {
-      const {
-        page = 1,
-        limit = 24,
-        search,
-        trainingApproved,
-        facultyApproved,
-        educationApproved,
-        isPublished,
-        includeDeleted = false,
-      } = queryDto;
+      const { page, limit, search, trainingApproved, facultyApproved, educationApproved, isPublished } = queryDto;
       const skip = (page - 1) * limit;
 
       const whereConditions: any = {
@@ -120,7 +102,6 @@ export class RequestToChangeLecturerInfoInStandardService {
         order: {
           oldLecturerName: 'ASC',
         },
-        withDeleted: includeDeleted,
         relations: {
           standard: {
             course: true,
@@ -173,91 +154,36 @@ export class RequestToChangeLecturerInfoInStandardService {
     }
   }
 
-  async findOne(id: string, includeDeleted = false) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-        withDeleted: includeDeleted,
-        relations: {
-          standard: {
-            course: true,
-            academicYear: true,
-            facultyDepartment: true,
-          },
+  async findOne(id: string) {
+    const request = await this.requestRepository.findOne({
+      where: { id },
+      relations: {
+        standard: {
+          course: true,
+          academicYear: true,
+          facultyDepartment: true,
         },
-      });
+      },
+    });
 
-      if (!request) {
-        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
-      }
-
-      return request;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin yêu cầu thay đổi thông tin giảng viên', error);
-      throw new BadRequestException('Không thể lấy thông tin yêu cầu thay đổi thông tin giảng viên');
+    if (!request) {
+      throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
     }
-  }
 
-  async update(id: string, updateDto: UpdateRequestToChangeLecturerInfoInStandardDto) {
-    try {
-      const request = await this.requestRepository.findOne({
-        where: { id },
-      });
-
-      if (!request) {
-        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
-      }
-
-      // Kiểm tra không cho phép cập nhật khi đã publish
-      if (request.isPublished) {
-        throw new BadRequestException('Không thể cập nhật yêu cầu đã được ban hành');
-      }
-
-      // Kiểm tra standardId mới nếu có
-      if (updateDto.standardId) {
-        const standard = await this.standardRepository.findOne({
-          where: { id: updateDto.standardId },
-        });
-
-        if (!standard) {
-          throw new NotFoundException('Không tìm thấy quy chuẩn');
-        }
-      }
-
-      Object.assign(request, updateDto);
-
-      return await this.requestRepository.save(request);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-
-      this.logger.error('Lỗi cập nhật yêu cầu thay đổi thông tin giảng viên', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Yêu cầu thay đổi thông tin giảng viên đã tồn tại');
-      }
-      throw new BadRequestException('Không thể cập nhật yêu cầu thay đổi thông tin giảng viên');
-    }
+    return request;
   }
 
   async hardRemove(id: string) {
+    const request = await this.findOne(id);
+
+    if (request.isPublished) {
+      throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu đã được ban hành');
+    }
     try {
-      const request = await this.findOne(id, true);
-
-      if (request.isPublished) {
-        throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu đã được ban hành');
-      }
-
       await this.requestRepository.remove(request);
 
       return { id };
     } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
       this.logger.error('Lỗi xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên', error);
       throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên');
     }

@@ -72,29 +72,27 @@ export class StandardService {
     private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
-  async create(createStandardDto: CreateStandardDto): Promise<StandardEntity> {
-    return await this.dataSource.transaction(async (manager) => {
-      return await this.createWithManager(createStandardDto, manager);
-    });
-  }
-
-  async findAll(query: StandardQueryDto) {
-    const { page = 1, limit = 20, ...filters } = query;
+  async findAll(query: StandardQueryDto, whereConditions?: FindOptionsWhere<StandardEntity>) {
+    const { page, limit, ...filters } = query;
     const skip = (page - 1) * limit;
 
+    const finalWhereConditions: FindOptionsWhere<StandardEntity> = whereConditions
+      ? whereConditions
+      : {
+          className: filters.className ? ILike(`%${filters.className}%`) : undefined,
+          lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
+          courseId: filters.courseId || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          semester: filters.semester || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          educationalSystemId: filters.educationalSystemId || undefined,
+          isOfficialStandard: filters.isOfficialStandard !== undefined ? filters.isOfficialStandard : undefined,
+          startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
+          endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
+        };
+
     const [data, total] = await this.standardRepository.findAndCount({
-      where: {
-        className: filters.className ? ILike(`%${filters.className}%`) : undefined,
-        lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
-        courseId: filters.courseId || undefined,
-        academicYearId: filters.academicYearId || undefined,
-        semester: filters.semester || undefined,
-        facultyDepartmentId: filters.facultyDepartmentId || undefined,
-        educationalSystemId: filters.educationalSystemId || undefined,
-        isOfficialStandard: filters.isOfficialStandard !== undefined ? filters.isOfficialStandard : undefined,
-        startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
-        endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
-      },
+      where: finalWhereConditions,
       relations: {
         course: {
           facultyDepartment: true,
@@ -204,134 +202,28 @@ export class StandardService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    const { page, limit, ...filters } = query;
-    const skip = (page - 1) * limit;
-
-    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
+    if (query.facultyDepartmentId && !isAdmin && !permission.scope.includes(query.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const whereConditions: FindOptionsWhere<StandardEntity> = {
-      className: filters.className ? ILike(`%${filters.className}%`) : undefined,
-      lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
-      courseId: filters.courseId || undefined,
-      academicYearId: filters.academicYearId || undefined,
-      semester: filters.semester || undefined,
+      className: query.className ? ILike(`%${query.className}%`) : undefined,
+      lecturerName: query.lecturerName ? ILike(`%${query.lecturerName}%`) : undefined,
+      courseId: query.courseId || undefined,
+      academicYearId: query.academicYearId || undefined,
+      semester: query.semester || undefined,
       facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
-      educationalSystemId: filters.educationalSystemId || undefined,
+      educationalSystemId: query.educationalSystemId || undefined,
       isOfficialStandard: true,
-      startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
-      endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
+      startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
+      endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
     };
 
-    if (filters.facultyDepartmentId) {
-      whereConditions.facultyDepartmentId = filters.facultyDepartmentId;
+    if (query.facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = query.facultyDepartmentId;
     }
 
-    const [data, total] = await this.standardRepository.findAndCount({
-      where: whereConditions,
-      relations: {
-        course: {
-          facultyDepartment: true,
-        },
-        academicYear: true,
-        facultyDepartment: true,
-        firstLecturer: true,
-        secondLecturer: true,
-        firstVisitingLecturer: true,
-        secondVisitingLecturer: true,
-        educationalSystem: true,
-      },
-      select: {
-        id: true,
-        className: true,
-        semester: true,
-        studentCount: true,
-        classType: true,
-        crowdClassCoefficient: true,
-        actualHours: true,
-        facultyDepartmentId: true,
-        educationalSystemId: true,
-        standardHours: true,
-        overtimeCoefficient: true,
-        startDate: true,
-        endDate: true,
-        lecturerName: true,
-        isOfficialStandard: true,
-        facultyApproved: true,
-        trainingApproved: true,
-        officeApproved: true,
-        notes: true,
-        firstLecturerId: true,
-        secondLecturerId: true,
-        firstVisitingLecturerId: true,
-        secondVisitingLecturerId: true,
-        isFirstVisitingLecturer: true,
-        isSecondVisitingLecturer: true,
-        academicYearId: true,
-        educationalSystem: {
-          id: true,
-          educationLevels: true,
-          tuitions: true,
-          countLecturer: true,
-          studentCategory: true,
-        },
-        firstLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        firstVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        academicYear: {
-          id: true,
-          yearCode: true,
-        },
-        course: {
-          id: true,
-          courseCode: true,
-          courseName: true,
-          facultyDepartment: {
-            id: true,
-            name: true,
-            code: true,
-          },
-        },
-        facultyDepartment: {
-          id: true,
-          name: true,
-          code: true,
-        },
-      },
-      skip,
-      take: limit,
-      order: {
-        className: 'ASC',
-      },
-    });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return await this.findAll(query, whereConditions);
   }
 
   async deleteByFilters(filters: DeleteStandardByFiltersDto): Promise<void> {
@@ -476,9 +368,7 @@ export class StandardService {
       );
     }
 
-    let educationalSystemChanged = false;
     if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
-      educationalSystemChanged = true;
       entitiesToCheck.push(
         this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } }).then((educationalSystem) => {
           if (!educationalSystem) throw new NotFoundException('Hệ đào tạo không tồn tại');

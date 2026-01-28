@@ -62,12 +62,3 @@ export class UpdateProjectLecturerHoursDto {
   @IsUUID()
   educationalSystemId?: string;
 }
-
-export class ProjectLecturerHoursParamDto {
-  @ApiProperty({
-    description: 'ID của cấu hình giờ giảng viên',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  id: string;
-}

@@ -19,6 +19,7 @@ import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
+import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class DetailTimeSlotsDto {
   @ApiProperty({
@@ -239,7 +240,7 @@ export class DeleteTimetableByFiltersDto {
   educationalSystemId?: string;
 }
 
-export class TimetableQueryDto {
+export class TimetableQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()
   @IsUUID()
@@ -286,21 +287,6 @@ export class TimetableQueryDto {
   @Trim()
   @IsString()
   lecturerName?: string;
-
-  @ApiPropertyOptional({ description: 'Số trang', default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @ApiPropertyOptional({ description: 'Số bản ghi mỗi trang', default: 20 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(500)
-  limit: number = 20;
 }
 
 export class TimetableConflictCheckDto {

@@ -43,7 +43,6 @@ export class ScientificResearchTypesService {
 
       if (existingNames.length > 0) {
         throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
           message: `Các loại nghiên cứu đã tồn tại: ${existingNames.map((e) => e.name).join(', ')}`,
         });
       }
@@ -61,7 +60,6 @@ export class ScientificResearchTypesService {
         if (item.dynamicFieldsSchema) {
           if (level !== 0) {
             throw new BadRequestException({
-              statusCode: HttpStatus.BAD_REQUEST,
               message: 'Chỉ các loại nghiên cứu khoa học level 0 mới có thể có dynamic fields schema',
             });
           }
@@ -86,6 +84,7 @@ export class ScientificResearchTypesService {
 
       return {
         message: 'Tạo loại nghiên cứu khoa học thành công',
+        data: createdItems,
       };
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -114,7 +113,6 @@ export class ScientificResearchTypesService {
     } catch (error) {
       this.logger.error('Lỗi lấy danh sách loại nghiên cứu khoa học', error);
       throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
         message: 'Không thể lấy danh sách loại nghiên cứu khoa học',
       });
     }
