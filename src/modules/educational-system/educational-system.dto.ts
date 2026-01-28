@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { EducationLevels } from '../../shared/enums/education-levels.enum';
-import { Tuitions } from '../../shared/enums/tuitions.enum';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
-import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
+import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import { Tuitions } from 'src/shared/enums/tuitions.enum';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class CreateEducationalSystemDto {
   @ApiProperty({

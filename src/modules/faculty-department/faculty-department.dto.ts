@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
-import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class CreateFacultyDepartmentDto {
   @ApiProperty({

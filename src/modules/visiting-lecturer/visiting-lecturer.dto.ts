@@ -17,9 +17,9 @@ import {
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { FileUploadResponseDto } from '../files/files.dto';
-import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 /**
  * Enum định nghĩa các loại thống kê giảng viên mời

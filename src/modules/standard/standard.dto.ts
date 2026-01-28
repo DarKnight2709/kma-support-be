@@ -19,7 +19,7 @@ import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { Location } from 'src/shared/enums/location.enum';
 import { KyHoc } from 'src/shared/enums/semester.enum';
-import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })

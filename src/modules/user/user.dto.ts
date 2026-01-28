@@ -15,8 +15,8 @@ import {
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { FileUploadResponseDto } from '../files/files.dto';
-import { IsBooleanCustom } from '../../shared/decorators/is-boolean-custom.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class CreateUserDto {
   @ApiProperty({
