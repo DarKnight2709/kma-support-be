@@ -7,8 +7,8 @@ import {
   MaxFileSizeValidator,
   Param,
   ParseFilePipe,
-  Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -179,7 +179,7 @@ export class ProjectController {
     return await this.projectService.publishProjects(dto);
   }
 
-  @Patch('update-by-filter')
+  @Put('update-by-filter')
   @ApiOperation({
     summary: 'Cập nhật hàng loạt đồ án theo filter',
     description:
@@ -191,7 +191,7 @@ export class ProjectController {
     return await this.projectService.updateByFilter(dto);
   }
 
-  @Patch(':id')
+  @Put(':id')
   @ApiOperation({
     summary: 'Cập nhật đồ án dự kiến',
     description: 'Chỉ cập nhật được đồ án dự kiến (chưa ban hành)',
@@ -202,7 +202,7 @@ export class ProjectController {
     return await this.projectService.update(id, updateProjectDto);
   }
 
-  @Patch(':id/notes')
+  @Put(':id/notes')
   @ApiOperation({ summary: 'Cập nhật ghi chú cho đồ án' })
   @ApiParam({ name: 'id', description: 'ID đồ án' })
   @HttpCode(HttpStatus.OK)
