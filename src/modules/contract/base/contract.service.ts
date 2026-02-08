@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
 
@@ -44,7 +44,7 @@ export class ContractService {
           total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalLecturers / limit),
+          totalPages: 1,
           totalStandardHoursAllLecturers: 0,
         },
       };

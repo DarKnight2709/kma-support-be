@@ -60,6 +60,7 @@ export default defineConfig([
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/no-misused-promises': 'off',
       '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-empty-object-type': 'off',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },

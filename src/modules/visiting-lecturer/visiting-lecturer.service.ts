@@ -15,7 +15,7 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
-import { QueryFilters, VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { QueryFilters, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,

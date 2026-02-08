@@ -3,10 +3,33 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { round2 } from 'src/shared/utils/utils';
-import { EducationalSystemSummary, ProjectBatchSummary, SemesterSummary, StandardHoursRatio } from '../types';
-import { MoneyLookupIndex, findMoney } from './money-lookup.helper';
-import { ProjectLecturerHoursMap, calcProjectHoursForLecturer } from './project-hours.calculator';
-import { calcStandardHoursForLecturer } from './standard-hours.calculator';
+import {
+  EducationalSystemSummary,
+  LecturerMode,
+  ProjectBatchSummary,
+  SemesterSummary,
+  StandardHoursRatio,
+} from '../types';
+import { calcProjectHours, calcStandardHours, ProjectLecturerHoursMap } from './calculators';
+import { findMoney, MoneyLookupIndex } from './money-lookup.helper';
+
+// ===================== COMMON OPTIONS =====================
+
+/**
+ * Options chung cho summary builder (hỗ trợ cả User và VisitingLecturer)
+ */
+export interface SummaryBuilderContext {
+  lecturerId: string;
+  mode: LecturerMode;
+  academicCredentialId: string;
+  salaryCoefficient: number;
+  /** null cho User, có giá trị cho VisitingLecturer */
+  professionalRankId?: string | null;
+  /** Chỉ dùng cho VisitingLecturer */
+  contractNumbers?: ContractNumberEntity[];
+  /** Filters cho contract number lookup */
+  filters?: { academicYearId?: string; semester?: string; projectBatch?: number };
+}
 
 // ===================== CONTRACT NUMBER HELPERS =====================
 
@@ -49,20 +72,17 @@ function findContractNumber(
 
 /**
  * Build summary nhóm theo educational system từ standards
+ *
+ * Hỗ trợ cả User (professionalRankId = null, không có contractNumbers)
+ * và VisitingLecturer (có professionalRankId, contractNumbers)
  */
 export function buildStandardsGroupByEducationalSystem(
   standards: StandardEntity[],
-  lecturerId: string,
   ratio: StandardHoursRatio,
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
-  academicCredentialId: string,
-  salaryCoefficient: number,
-  professionalRankId: string | null,
-  contractNumbers?: ContractNumberEntity[],
-  filters?: { academicYearId?: string; semester?: string },
+  ctx: SummaryBuilderContext,
 ): EducationalSystemSummary[] {
-  // Nhóm standards theo educationalSystemId
   const byES = new Map<string, StandardEntity[]>();
   for (const s of standards) {
     if (!s.educationalSystemId) continue;
@@ -79,15 +99,21 @@ export function buildStandardsGroupByEducationalSystem(
     if (!es) continue;
 
     const totalHours = round2(
-      esStandards.reduce((sum, s) => sum + calcStandardHoursForLecturer(s, lecturerId, ratio), 0),
+      esStandards.reduce((sum, s) => sum + calcStandardHours(s, ctx.lecturerId, ratio, ctx.mode), 0),
     );
 
-    const money = findMoney(moneyIndex, esId, academicCredentialId, salaryCoefficient, professionalRankId);
-    const allOfficeApproved = esStandards.length > 0 && esStandards.every((s) => s.officeApproved === true);
+    const money = findMoney(
+      moneyIndex,
+      esId,
+      ctx.academicCredentialId,
+      ctx.salaryCoefficient,
+      ctx.professionalRankId ?? null,
+    );
+    const allOfficeApproved = esStandards.length > 0 && esStandards.every((s) => s.officeApproved);
 
     const cnInfo =
-      contractNumbers && filters
-        ? findContractNumber(contractNumbers, lecturerId, esId, ContractNumberType.INVITATION, filters)
+      ctx.contractNumbers && ctx.filters
+        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractNumberType.INVITATION, ctx.filters)
         : {};
 
     results.push({
@@ -100,12 +126,11 @@ export function buildStandardsGroupByEducationalSystem(
       money,
       totalMoney: round2(totalHours * money),
       allOfficeApproved,
-      contractForm: contractNumbers ? es.contractForm : undefined,
+      contractForm: ctx.contractNumbers ? es.contractForm : undefined,
       ...cnInfo,
     });
   }
 
-  // Sort theo educationLevels, tuitions
   results.sort((a, b) => {
     const cmp = a.educationLevels.localeCompare(b.educationLevels);
     return cmp !== 0 ? cmp : a.tuitions.localeCompare(b.tuitions);
@@ -119,15 +144,11 @@ export function buildStandardsGroupByEducationalSystem(
  */
 export function buildStandardsGroupBySemester(
   standards: StandardEntity[],
-  lecturerId: string,
   ratio: StandardHoursRatio,
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
-  academicCredentialId: string,
-  salaryCoefficient: number,
-  professionalRankId: string | null,
+  ctx: SummaryBuilderContext,
 ): SemesterSummary[] {
-  // Nhóm standards theo semester
   const bySemester = new Map<string, StandardEntity[]>();
   for (const s of standards) {
     if (!s.semester) continue;
@@ -140,29 +161,30 @@ export function buildStandardsGroupBySemester(
   const results: SemesterSummary[] = [];
 
   for (const [semester, semesterStandards] of bySemester) {
-    // Tính tổng hours và money cho semester
     let totalHours = 0;
     let totalMoney = 0;
 
     for (const s of semesterStandards) {
-      const hours = calcStandardHoursForLecturer(s, lecturerId, ratio);
+      const hours = calcStandardHours(s, ctx.lecturerId, ratio, ctx.mode);
       const money = s.educationalSystemId
-        ? findMoney(moneyIndex, s.educationalSystemId, academicCredentialId, salaryCoefficient, professionalRankId)
+        ? findMoney(
+            moneyIndex,
+            s.educationalSystemId,
+            ctx.academicCredentialId,
+            ctx.salaryCoefficient,
+            ctx.professionalRankId ?? null,
+          )
         : 0;
       totalHours += hours;
       totalMoney += hours * money;
     }
 
-    // Build educationalSystems summary cho semester này
     const esSummary = buildStandardsGroupByEducationalSystem(
       semesterStandards,
-      lecturerId,
       ratio,
       educationalSystems,
       moneyIndex,
-      academicCredentialId,
-      salaryCoefficient,
-      professionalRankId,
+      ctx,
     );
 
     results.push({
@@ -184,17 +206,11 @@ export function buildStandardsGroupBySemester(
  */
 export function buildProjectsGroupByEducationalSystem(
   projects: ProjectEntity[],
-  lecturerId: string,
   hoursMap: ProjectLecturerHoursMap,
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
-  academicCredentialId: string,
-  salaryCoefficient: number,
-  professionalRankId: string | null,
-  contractNumbers?: ContractNumberEntity[],
-  filters?: { academicYearId?: string; projectBatch?: number },
+  ctx: SummaryBuilderContext,
 ): EducationalSystemSummary[] {
-  // Nhóm projects theo educationalSystemId
   const byES = new Map<string, ProjectEntity[]>();
   for (const p of projects) {
     if (!p.educationalSystemId) continue;
@@ -211,15 +227,21 @@ export function buildProjectsGroupByEducationalSystem(
     if (!es) continue;
 
     const totalHours = round2(
-      esProjects.reduce((sum, p) => sum + calcProjectHoursForLecturer(p, lecturerId, hoursMap), 0),
+      esProjects.reduce((sum, p) => sum + calcProjectHours(p, ctx.lecturerId, hoursMap, ctx.mode), 0),
     );
 
-    const money = findMoney(moneyIndex, esId, academicCredentialId, salaryCoefficient, professionalRankId);
+    const money = findMoney(
+      moneyIndex,
+      esId,
+      ctx.academicCredentialId,
+      ctx.salaryCoefficient,
+      ctx.professionalRankId ?? null,
+    );
     const allOfficeApproved = esProjects.length > 0 && esProjects.every((p) => p.officeApproved === true);
 
     const cnInfo =
-      contractNumbers && filters
-        ? findContractNumber(contractNumbers, lecturerId, esId, ContractNumberType.PROJECT, filters)
+      ctx.contractNumbers && ctx.filters
+        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractNumberType.PROJECT, ctx.filters)
         : {};
 
     results.push({
@@ -232,7 +254,7 @@ export function buildProjectsGroupByEducationalSystem(
       money,
       totalMoney: round2(totalHours * money),
       allOfficeApproved,
-      contractForm: contractNumbers ? es.contractForm : undefined,
+      contractForm: ctx.contractNumbers ? es.contractForm : undefined,
       ...cnInfo,
     });
   }
@@ -250,15 +272,11 @@ export function buildProjectsGroupByEducationalSystem(
  */
 export function buildProjectsGroupByProjectBatch(
   projects: ProjectEntity[],
-  lecturerId: string,
   hoursMap: ProjectLecturerHoursMap,
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
-  academicCredentialId: string,
-  salaryCoefficient: number,
-  professionalRankId: string | null,
+  ctx: SummaryBuilderContext,
 ): ProjectBatchSummary[] {
-  // Nhóm projects theo projectBatch
   const byBatch = new Map<number, ProjectEntity[]>();
   for (const p of projects) {
     if (!p.projectBatch) continue;
@@ -275,24 +293,26 @@ export function buildProjectsGroupByProjectBatch(
     let totalMoney = 0;
 
     for (const p of batchProjects) {
-      const hours = calcProjectHoursForLecturer(p, lecturerId, hoursMap);
+      const hours = calcProjectHours(p, ctx.lecturerId, hoursMap, ctx.mode);
       const money = p.educationalSystemId
-        ? findMoney(moneyIndex, p.educationalSystemId, academicCredentialId, salaryCoefficient, professionalRankId)
+        ? findMoney(
+            moneyIndex,
+            p.educationalSystemId,
+            ctx.academicCredentialId,
+            ctx.salaryCoefficient,
+            ctx.professionalRankId ?? null,
+          )
         : 0;
       totalHours += hours;
       totalMoney += hours * money;
     }
 
-    // Build educationalSystems summary cho batch này
     const esSummary = buildProjectsGroupByEducationalSystem(
       batchProjects,
-      lecturerId,
       hoursMap,
       educationalSystems,
       moneyIndex,
-      academicCredentialId,
-      salaryCoefficient,
-      professionalRankId,
+      ctx,
     );
 
     results.push({

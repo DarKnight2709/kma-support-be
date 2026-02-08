@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ExpectedProjectContractDto, ProjectContractToApproveDto } from 'src/modules/project/project.dto';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 
 @Injectable()

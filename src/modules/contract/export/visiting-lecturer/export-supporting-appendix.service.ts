@@ -4,7 +4,7 @@ import * as archiver from 'archiver';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';

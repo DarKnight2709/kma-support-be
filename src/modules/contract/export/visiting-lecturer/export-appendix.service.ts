@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';

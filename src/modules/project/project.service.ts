@@ -9,7 +9,7 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource, FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
 import {
   ProjectInfoLecturersQueryDto,

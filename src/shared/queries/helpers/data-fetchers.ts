@@ -1,0 +1,107 @@
+import { PersonInfoEntity } from 'src/database/base/person-info.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
+import { ProjectEntity } from 'src/database/entities/project.entity';
+import { SETTINGS_KEYS, SettingsEntity } from 'src/database/entities/settings.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { BaseQueryFilters, StandardHoursRatio } from '../types';
+
+// ==================== COMMON DATA FETCHERS ====================
+
+export async function fetchStandardHoursRatio(dataSource: DataSource): Promise<StandardHoursRatio> {
+  const repo = dataSource.getRepository(SettingsEntity);
+  const setting = await repo.findOne({ where: { key: SETTINGS_KEYS.STANDARD_HOURS_RATIO } });
+
+  if (!setting?.value) {
+    return { numerator: 7, denominator: 3 }; // default ratio
+  }
+
+  return {
+    numerator: Number(setting.value.numerator) || 7,
+    denominator: Number(setting.value.denominator) || 3,
+  };
+}
+
+export async function fetchMoneyTable(dataSource: DataSource): Promise<LectureInvitationMoneyEntity[]> {
+  const repo = dataSource.getRepository(LectureInvitationMoneyEntity);
+  return repo.find();
+}
+
+export async function fetchEducationalSystems(dataSource: DataSource): Promise<EducationalSystemEntity[]> {
+  const repo = dataSource.getRepository(EducationalSystemEntity);
+  return repo.find();
+}
+
+export async function fetchProjectLecturerHours(dataSource: DataSource): Promise<ProjectLecturerHoursEntity[]> {
+  const repo = dataSource.getRepository(ProjectLecturerHoursEntity);
+  return repo.find();
+}
+
+// ==================== COMMON FILTER BUILDERS ====================
+
+export function applyStandardFilters(qb: SelectQueryBuilder<StandardEntity>, filters: BaseQueryFilters): void {
+  if (filters.academicYearId) {
+    qb.andWhere('s.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
+  }
+  if (filters.semester) {
+    qb.andWhere('s.semester = :semester', { semester: filters.semester });
+  }
+  if (filters.educationalSystemId) {
+    qb.andWhere('s.educational_system_id = :educationalSystemId', {
+      educationalSystemId: filters.educationalSystemId,
+    });
+  }
+  if (filters.isStandardPublished !== undefined) {
+    qb.andWhere('s.is_official_standard = :isStandardPublished', {
+      isStandardPublished: filters.isStandardPublished,
+    });
+  }
+  if (filters.isApproved !== undefined) {
+    qb.andWhere('s.office_approved = :isApproved', { isApproved: filters.isApproved });
+  }
+}
+
+export function applyProjectFilters(qb: SelectQueryBuilder<ProjectEntity>, filters: BaseQueryFilters): void {
+  if (filters.academicYearId) {
+    qb.andWhere('p.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
+  }
+  if (filters.projectBatch) {
+    qb.andWhere('p.project_batch = :projectBatch', { projectBatch: filters.projectBatch });
+  }
+  if (filters.educationalSystemId) {
+    qb.andWhere('p.educational_system_id = :educationalSystemId', {
+      educationalSystemId: filters.educationalSystemId,
+    });
+  }
+  if (filters.isPublished !== undefined) {
+    qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isPublished });
+  }
+  if (filters.isApproved !== undefined) {
+    qb.andWhere('p.office_approved = :isApproved', { isApproved: filters.isApproved });
+  }
+}
+
+// ==================== COMMON MAPPING HELPERS ====================
+
+/**
+ * Trích xuất thông tin chi tiết từ PersonInfoEntity (chung cho User và VisitingLecturer)
+ */
+export function extractDetailInfo(person: PersonInfoEntity) {
+  return {
+    email: person.email,
+    phone: person.phone,
+    workPlace: person.workPlace,
+    citizenId: person.citizenId,
+    citizenIdAddress: person.citizenIdAddress,
+    currentAddress: person.currentAddress,
+    position: person.position,
+    bankAccount: person.bankAccount,
+    bankName: person.bankName,
+    bankBranch: person.bankBranch,
+    taxCode: person.taxCode,
+    citizenIdIssueDate: person.citizenIdIssueDate,
+    citizenIdIssuePlace: person.citizenIdIssuePlace,
+  };
+}

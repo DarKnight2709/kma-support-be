@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';

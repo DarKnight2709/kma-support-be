@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
 
