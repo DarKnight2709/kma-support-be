@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { DataSource, Repository } from 'typeorm';
 import {
   CreateProjectContractNumberDto,
@@ -418,19 +418,20 @@ export class ContractNumberProjectService {
       tuitions: string;
     }>
   > {
-    // Use VisitingLecturerQueryBuilder to get lecturer-educational system combinations
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, {
-      academicYearId,
-      projectBatch,
-      facultyDepartmentId: facultyDepartmentIds,
-      isPublished: true,
-    });
-
-    // Add filters to get only lecturers with at least one project
-    builder.withMinOneProject().withProjectsGroupByEducationalSystem().withAllOfficeApprovedProjects();
-
-    const queryBuilder = builder.build();
-    const results = await queryBuilder.getRawMany();
+    // Use VisitingLecturerQueryService to get lecturer-educational system combinations
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: results } = await service.queryWithProjects(
+      {
+        academicYearId,
+        projectBatch,
+        facultyDepartmentId: facultyDepartmentIds,
+        isPublished: true,
+      },
+      {
+        groupBy: 'educationalSystem',
+        onlyOfficeApproved: true,
+      },
+    );
 
     // Transform results to flat combination format
     const combinations: Array<{
@@ -446,23 +447,15 @@ export class ContractNumberProjectService {
     }> = [];
 
     for (const result of results) {
-      // Parse educationalSystems if it's a string, otherwise use as is
-      const educationalSystems =
-        typeof result.educationalSystems === 'string'
-          ? JSON.parse(result.educationalSystems || '[]')
-          : result.educationalSystems || [];
+      const educationalSystems = result.educationalSystems || [];
 
       // Filter by educationalSystemIds if provided
       const filteredEducationalSystems =
         educationalSystemIds && educationalSystemIds.length > 0
-          ? educationalSystems.filter((es: any) => educationalSystemIds.includes(es.educationalSystemId))
+          ? educationalSystems.filter((es) => educationalSystemIds.includes(es.educationalSystemId))
           : educationalSystems;
 
-      // Parse facultyDepartment if it's a string, otherwise use as is
-      const facultyDepartment =
-        typeof result.facultyDepartment === 'string'
-          ? JSON.parse(result.facultyDepartment || '{}')
-          : result.facultyDepartment || {};
+      const facultyDepartment = result.facultyDepartment || { code: '', name: '' };
 
       // Create combination for each educational system
       for (const eduSystem of filteredEducationalSystems) {

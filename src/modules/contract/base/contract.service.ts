@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
 
@@ -20,29 +20,23 @@ export class ContractService {
     }
     try {
       const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-      });
-
-      const builder = newQueryBuilder
-        .withStandardsGroupByEducationalSystem()
-        .withTotalStandardHoursInYear()
-        .withMinOneStandard()
-        .withTotalStandardHours()
-        .withAllTrainingApprovedStandards()
-        .build();
-
-      const [totalLecturers, paginatedResults] = await Promise.all([
-        builder.clone().getCount(),
-        builder.offset(skip).limit(limit).getRawMany(),
-      ]);
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
+        {
+          ...filters,
+          facultyDepartmentId: filters.facultyDepartmentId
+            ? filters.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+        },
+        {
+          groupBy: 'educationalSystem',
+          includeTotalHoursInYear: true,
+          onlyTrainingApproved: true,
+        },
+      );
 
       return {
         data: paginatedResults,
@@ -70,29 +64,23 @@ export class ContractService {
     }
     try {
       const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-      });
-
-      const builder = newQueryBuilder
-        .selectDetailLecturer()
-        .withTotalStandardHoursInYear()
-        .withStartEndDate()
-        .withTotalStandardHours()
-        .withMinOneStandard()
-        .build();
-
-      const [totalLecturers, paginatedResults] = await Promise.all([
-        builder.clone().getCount(),
-        builder.offset(skip).limit(limit).getRawMany(),
-      ]);
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
+        {
+          ...filters,
+          facultyDepartmentId: filters.facultyDepartmentId
+            ? filters.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+        },
+        {
+          includeDetailFields: true,
+          includeTotalHoursInYear: true,
+          includeStartEndDate: true,
+        },
+      );
 
       return {
         data: paginatedResults,

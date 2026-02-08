@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
@@ -57,51 +57,42 @@ export class ExportAppendixProjectService {
     }
 
     try {
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...dto,
-        facultyDepartmentId: dto.facultyDepartmentId
-          ? dto.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-        withContractNumber: true,
-        isPublished: true,
-        isVisitingLecturerApproved: true,
-      });
-
-      const builder = newQueryBuilder
-        .selectDetailLecturer()
-        .withProjects()
-        .withMinOneProject()
-        .withTotalProjectHours()
-        .withAllOfficeApprovedProjects()
-        .withProjectStartEndDate()
-        .build();
-
-      const projectsData = await builder.getRawMany();
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: projectsData } = await service.queryWithProjects(
+        {
+          ...dto,
+          facultyDepartmentId: dto.facultyDepartmentId
+            ? dto.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+          isPublished: true,
+          isVisitingLecturerApproved: true,
+        },
+        {
+          includeDetailFields: true,
+          includeDetail: true,
+          includeContractNumbers: true,
+          includeStartEndDate: true,
+          onlyOfficeApproved: true,
+        },
+      );
 
       const projects = this.transformLecturerData(projectsData);
 
       const workbook = this.createWorkbook(projects, dto);
 
       const buffer = await workbook.xlsx.writeBuffer();
+      const firstProject = projectsData[0].firstVisitingProjects?.[0] || projectsData[0].secondVisitingProjects?.[0];
       const filename = this.generateFilename(dto, {
-        academicYearCode:
-          projectsData[0].firstVisitingProjects[0].academicYear?.yearCode ||
-          projectsData[0].secondVisitingProjects[0].academicYear?.yearCode,
+        academicYearCode: firstProject?.academicYear?.yearCode || '',
         projectBatch: dto.projectBatch,
         educationalSystem: {
-          educationLevels:
-            projectsData[0].firstVisitingProjects[0].educationalSystem?.educationLevels ||
-            projectsData[0].secondVisitingProjects[0].educationalSystem?.educationLevels,
-          tuitions:
-            projectsData[0].firstVisitingProjects[0].educationalSystem?.tuitions ||
-            projectsData[0].secondVisitingProjects[0].educationalSystem?.tuitions,
+          educationLevels: firstProject?.educationalSystem?.educationLevels || '',
+          tuitions: firstProject?.educationalSystem?.tuitions || '',
         },
         facultyDepartment: {
-          name:
-            projectsData[0].firstVisitingProjects[0].facultyDepartment?.name ||
-            projectsData[0].secondVisitingProjects[0].facultyDepartment?.name,
+          name: firstProject?.facultyDepartment?.name || '',
         },
         lecturerName: projectsData[0].fullName,
       });

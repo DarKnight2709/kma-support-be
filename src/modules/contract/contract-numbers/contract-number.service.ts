@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource, IsNull, Not, Repository } from 'typeorm';
@@ -584,19 +584,20 @@ export class ContractNumberService {
         : permission.scope
       : facultyDepartmentIds;
 
-    // Use VisitingLecturerQueryBuilder to get lecturer-educational system combinations
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, {
-      academicYearId,
-      semester: semester as KyHoc,
-      facultyDepartmentId: facultyDepartmentFilter,
-      isStandardPublished: true,
-    });
-
-    // Add filters to get only lecturers with at least one standard
-    builder.withMinOneStandard().withStandardsGroupByEducationalSystem().withAllOfficeApprovedStandards();
-
-    const queryBuilder = builder.build();
-    const results = await queryBuilder.getRawMany();
+    // Use VisitingLecturerQueryService to get lecturer-educational system combinations
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: results } = await service.queryWithStandards(
+      {
+        academicYearId,
+        semester: semester as KyHoc,
+        facultyDepartmentId: facultyDepartmentFilter,
+        isStandardPublished: true,
+      },
+      {
+        groupBy: 'educationalSystem',
+        onlyOfficeApproved: true,
+      },
+    );
 
     // Transform results to flat combination format
     const combinations: Array<{
@@ -612,23 +613,15 @@ export class ContractNumberService {
     }> = [];
 
     for (const result of results) {
-      // Parse educationalSystems if it's a string, otherwise use as is
-      const educationalSystems =
-        typeof result.educationalSystems === 'string'
-          ? JSON.parse(result.educationalSystems || '[]')
-          : result.educationalSystems || [];
+      const educationalSystems = result.educationalSystems || [];
 
       // Filter by educationalSystemIds if provided
       const filteredEducationalSystems =
         educationalSystemIds && educationalSystemIds.length > 0
-          ? educationalSystems.filter((es: any) => educationalSystemIds.includes(es.educationalSystemId))
+          ? educationalSystems.filter((es) => educationalSystemIds.includes(es.educationalSystemId))
           : educationalSystems;
 
-      // Parse facultyDepartment if it's a string, otherwise use as is
-      const facultyDepartment =
-        typeof result.facultyDepartment === 'string'
-          ? JSON.parse(result.facultyDepartment || '{}')
-          : result.facultyDepartment || {};
+      const facultyDepartment = result.facultyDepartment || { code: '', name: '' };
 
       // Create combination for each educational system
       for (const eduSystem of filteredEducationalSystems) {

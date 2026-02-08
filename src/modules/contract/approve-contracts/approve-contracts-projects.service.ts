@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
 
@@ -14,17 +14,20 @@ export class ApproveContractsProjectsService {
     const results = await Promise.all(
       items.map(async (item) => {
         try {
-          // Create a new builder instance with filters matching QueryFilters interface
-          const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-            visitingLecturerId: item.visitingLecturerId,
-            academicYearId: item.academicYearId,
-            educationalSystemId: item.educationalSystemId,
-            projectBatch: item.projectBatch,
-            isPublished: true,
-          });
-
-          const query = newQueryBuilder.withMinOneProject().withProjects().withAllTrainingApprovedProjects().build();
-          const lecturerData = await query.getRawMany();
+          const service = new VisitingLecturerQueryService(this.dataSource);
+          const { data: lecturerData } = await service.queryWithProjects(
+            {
+              visitingLecturerId: item.visitingLecturerId,
+              academicYearId: item.academicYearId,
+              educationalSystemId: item.educationalSystemId,
+              projectBatch: item.projectBatch,
+              isPublished: true,
+            },
+            {
+              includeDetail: true,
+              onlyTrainingApproved: true,
+            },
+          );
 
           // Check if no data found
           if (lecturerData.length === 0) {

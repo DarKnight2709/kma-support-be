@@ -12,10 +12,10 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { QueryFilters, VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
+import { QueryFilters, VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
@@ -788,28 +788,22 @@ export class VisitingLecturerService {
     }
     try {
       const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-      });
-
-      const builder = newQueryBuilder
-        .withStandards()
-        .withTotalStandardHoursInYear()
-        .withMinOneStandard()
-        .withTotalStandardHours()
-        .build();
-
-      const [totalLecturers, paginatedResults] = await Promise.all([
-        builder.clone().getCount(),
-        builder.offset(skip).limit(limit).getRawMany(),
-      ]);
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
+        {
+          ...filters,
+          facultyDepartmentId: filters.facultyDepartmentId
+            ? filters.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+        },
+        {
+          includeDetail: true,
+          includeTotalHoursInYear: true,
+        },
+      );
 
       return {
         data: paginatedResults,
@@ -934,15 +928,11 @@ export class VisitingLecturerService {
    */
   private async getStatisticsByFacultyDepartment(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách giảng viên với thông tin khoa
-    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
-
-    const builder = queryBuilder
-      .withMinOneStandard()
-      .withTotalStandardHours()
-      .withStandardsGroupByEducationalSystem()
-      .build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithStandards(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Nhóm theo khoa
     const facultyMap = new Map<
@@ -976,11 +966,11 @@ export class VisitingLecturerService {
 
       const faculty = facultyMap.get(facultyId)!;
       faculty.totalLecturers++;
-      faculty.totalStandardHours += parseFloat(lecturer.totalStandardHours || '0');
+      faculty.totalStandardHours += lecturer.totalStandardHours || 0;
       faculty.lecturers.push(lecturer);
 
-      for (const es of lecturer.educationalSystems) {
-        faculty.totalMoney += parseFloat(es?.totalMoney || '0');
+      for (const es of lecturer.educationalSystems || []) {
+        faculty.totalMoney += es?.totalMoney || 0;
       }
     }
 
@@ -1008,15 +998,11 @@ export class VisitingLecturerService {
    */
   private async getStatisticsByFacultyDepartmentProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
     // Lấy danh sách giảng viên với thông tin khoa
-    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
-
-    const builder = queryBuilder
-      .withMinOneProject()
-      .withTotalProjectHours()
-      .withProjectsGroupByEducationalSystem()
-      .build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithProjects(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Nhóm theo khoa
     const facultyMap = new Map<
@@ -1050,11 +1036,11 @@ export class VisitingLecturerService {
 
       const faculty = facultyMap.get(facultyId)!;
       faculty.totalLecturers++;
-      faculty.totalProjectHours += parseFloat(lecturer.totalProjectHours || '0');
+      faculty.totalProjectHours += lecturer.totalProjectHours || 0;
       faculty.lecturers.push(lecturer);
 
-      for (const es of lecturer.educationalSystems) {
-        faculty.totalMoney += parseFloat(es?.totalMoney || '0');
+      for (const es of lecturer.educationalSystems || []) {
+        faculty.totalMoney += es?.totalMoney || 0;
       }
     }
 
@@ -1081,15 +1067,11 @@ export class VisitingLecturerService {
    * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem
    */
   private async getStatisticsByEducationalSystem(filters: QueryFilters & { withContractNumber?: boolean }) {
-    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
-
-    const builder = queryBuilder
-      .withMinOneStandard()
-      .withStandardsGroupByEducationalSystem()
-      .withTotalStandardHours()
-      .build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithStandards(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Nhóm theo hệ đào tạo
     const educationalSystemMap = new Map<
@@ -1107,7 +1089,7 @@ export class VisitingLecturerService {
     >();
 
     for (const lecturer of lecturers) {
-      for (const es of lecturer.educationalSystems) {
+      for (const es of lecturer.educationalSystems || []) {
         const educationalSystemId = es?.educationalSystemId;
         if (!educationalSystemId) continue;
 
@@ -1127,9 +1109,9 @@ export class VisitingLecturerService {
         const educationalSystem = educationalSystemMap.get(educationalSystemId)!;
         educationalSystem.totalLecturers++;
         educationalSystem.totalStandardHours = round2(
-          educationalSystem.totalStandardHours + parseFloat(es?.totalStandardHours || '0'),
+          educationalSystem.totalStandardHours + (es?.totalStandardHours || 0),
         );
-        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'));
+        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + (es?.totalMoney || 0));
         educationalSystem.lecturers.push(lecturer);
       }
     }
@@ -1139,7 +1121,7 @@ export class VisitingLecturerService {
     // Tính tổng
     const summary = {
       totalLecturers: lecturers.length,
-      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
+      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + (item.totalStandardHours || 0), 0)),
     };
 
     return {
@@ -1153,19 +1135,11 @@ export class VisitingLecturerService {
    * Thống kê theo hệ đào tạo - sử dụng builder với groupByEducationalSystem cho projects
    */
   private async getStatisticsByEducationalSystemProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
-    const queryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, filters);
-
-    const builder = queryBuilder
-      .withMinOneProject()
-      .withProjectsGroupByEducationalSystem()
-      .withTotalProjectHours()
-      .build();
-
-    const lecturers = await builder.getRawMany();
-    console.log(
-      '🚀 ~ VisitingLecturerService ~ getStatisticsByEducationalSystemProjects ~ lecturers:',
-      JSON.stringify(lecturers, null, 2),
-    );
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithProjects(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Nhóm theo hệ đào tạo
     const educationalSystemMap = new Map<
@@ -1183,7 +1157,7 @@ export class VisitingLecturerService {
     >();
 
     for (const lecturer of lecturers) {
-      for (const es of lecturer.educationalSystems) {
+      for (const es of lecturer.educationalSystems || []) {
         const educationalSystemId = es?.educationalSystemId;
         if (!educationalSystemId) continue;
 
@@ -1203,9 +1177,9 @@ export class VisitingLecturerService {
         const educationalSystem = educationalSystemMap.get(educationalSystemId)!;
         educationalSystem.totalLecturers++;
         educationalSystem.totalProjectHours = round2(
-          educationalSystem.totalProjectHours + parseFloat(es?.totalStandardHours || '0'),
+          educationalSystem.totalProjectHours + (es?.totalStandardHours || 0),
         );
-        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + parseFloat(es?.totalMoney || '0'));
+        educationalSystem.totalMoney = round2(educationalSystem.totalMoney + (es?.totalMoney || 0));
         educationalSystem.lecturers.push(lecturer);
       }
     }
@@ -1215,7 +1189,7 @@ export class VisitingLecturerService {
     // Tính tổng
     const summary = {
       totalLecturers: lecturers.length,
-      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
+      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + (item.totalProjectHours || 0), 0)),
     };
 
     return {
@@ -1229,28 +1203,20 @@ export class VisitingLecturerService {
    * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder
    */
   private async getStatisticsByVisitingLecturer(filters: QueryFilters & { withContractNumber?: boolean }) {
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
-      .withMinOneStandard()
-      .withTotalStandardHours()
-      .withStandardsGroupByEducationalSystem()
-      .build();
-
-    const data = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data } = await service.queryWithStandards(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Tính tổng
     const summary = {
       totalLecturers: data.length,
-      totalStandardHours: round2(data.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
+      totalStandardHours: round2(data.reduce((acc, item) => acc + (item.totalStandardHours || 0), 0)),
       totalMoney: round2(
         data.reduce(
           (acc, item) =>
-            acc +
-            parseFloat(
-              item.educationalSystems?.reduce(
-                (acc: number, item: any) => acc + parseFloat(item.totalMoney || '0'),
-                0,
-              ) || '0',
-            ),
+            acc + (item.educationalSystems || []).reduce((esAcc: number, es: any) => esAcc + (es.totalMoney || 0), 0),
           0,
         ),
       ),
@@ -1267,28 +1233,20 @@ export class VisitingLecturerService {
    * Thống kê chi tiết theo từng giảng viên mời - sử dụng builder cho projects
    */
   private async getStatisticsByVisitingLecturerProjects(filters: QueryFilters & { withContractNumber?: boolean }) {
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
-      .withMinOneProject()
-      .withTotalProjectHours()
-      .withProjectsGroupByEducationalSystem()
-      .build();
-
-    const data = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data } = await service.queryWithProjects(filters, {
+      groupBy: 'educationalSystem',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     // Tính tổng
     const summary = {
       totalLecturers: data.length,
-      totalProjectHours: round2(data.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
+      totalProjectHours: round2(data.reduce((acc, item) => acc + (item.totalProjectHours || 0), 0)),
       totalMoney: round2(
         data.reduce(
           (acc, item) =>
-            acc +
-            parseFloat(
-              item.educationalSystems?.reduce(
-                (acc: number, item: any) => acc + parseFloat(item.totalMoney || '0'),
-                0,
-              ) || '0',
-            ),
+            acc + (item.educationalSystems || []).reduce((esAcc: number, es: any) => esAcc + (es.totalMoney || 0), 0),
           0,
         ),
       ),
@@ -1305,14 +1263,11 @@ export class VisitingLecturerService {
    * Thống kê theo kỳ học - sử dụng builder với các kỳ khác nhau
    */
   private async getStatisticsBySemester(filters: QueryFilters & { withContractNumber?: boolean }) {
-    // Lấy danh sách các kỳ học từ enum KyHoc
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
-      .withMinOneStandard()
-      .withTotalStandardHours()
-      .withStandardsGroupBySemester()
-      .build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithStandards(filters, {
+      groupBy: 'semester',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     const semesterMap = new Map<
       string,
@@ -1326,7 +1281,7 @@ export class VisitingLecturerService {
     >();
 
     for (const lecturer of lecturers) {
-      for (const s of lecturer.standardsBySemester) {
+      for (const s of lecturer.standardsBySemester || []) {
         const semesterName = s?.semester;
         if (!semesterName) continue;
 
@@ -1342,8 +1297,8 @@ export class VisitingLecturerService {
 
         const semester = semesterMap.get(semesterName)!;
         semester.totalLecturers++;
-        semester.totalStandardHours = round2(semester.totalStandardHours + parseFloat(s?.totalStandardHours || '0'));
-        semester.totalMoney = round2(semester.totalMoney + parseFloat(s?.totalMoney || '0'));
+        semester.totalStandardHours = round2(semester.totalStandardHours + (s?.totalStandardHours || 0));
+        semester.totalMoney = round2(semester.totalMoney + (s?.totalMoney || 0));
         semester.lecturers.push(lecturer);
       }
     }
@@ -1352,7 +1307,7 @@ export class VisitingLecturerService {
     const summary = {
       totalSemesters: semesterMap.size,
       totalLecturers: lecturers.length,
-      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalStandardHours || '0'), 0)),
+      totalStandardHours: round2(lecturers.reduce((acc, item) => acc + (item.totalStandardHours || 0), 0)),
     };
 
     return {
@@ -1366,14 +1321,11 @@ export class VisitingLecturerService {
    * Thống kê theo đợt đồ án - sử dụng builder với các đợt đồ án khác nhau cho projects
    */
   private async getStatisticsByProjectBatch(filters: QueryFilters & { withContractNumber?: boolean }) {
-    // Lấy danh sách các đợt đồ án từ enum ProjectBatch
-    const builder = new VisitingLecturerQueryBuilder(this.dataSource, filters)
-      .withMinOneProject()
-      .withTotalProjectHours()
-      .withProjectsGroupByProjectBatch()
-      .build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithProjects(filters, {
+      groupBy: 'projectBatch',
+      includeContractNumbers: filters.withContractNumber,
+    });
 
     const projectBatchMap = new Map<
       string,
@@ -1387,8 +1339,8 @@ export class VisitingLecturerService {
     >();
 
     for (const lecturer of lecturers) {
-      for (const s of lecturer.projectsByBatch) {
-        const projectBatchName = s?.projectBatch;
+      for (const s of lecturer.projectsByBatch || []) {
+        const projectBatchName = String(s?.projectBatch);
         if (!projectBatchName) continue;
 
         if (!projectBatchMap.has(projectBatchName)) {
@@ -1403,10 +1355,8 @@ export class VisitingLecturerService {
 
         const projectBatch = projectBatchMap.get(projectBatchName)!;
         projectBatch.totalLecturers++;
-        projectBatch.totalProjectHours = round2(
-          projectBatch.totalProjectHours + parseFloat(s?.totalProjectHours || '0'),
-        );
-        projectBatch.totalMoney = round2(projectBatch.totalMoney + parseFloat(s?.totalMoney || '0'));
+        projectBatch.totalProjectHours = round2(projectBatch.totalProjectHours + (s?.totalProjectHours || 0));
+        projectBatch.totalMoney = round2(projectBatch.totalMoney + (s?.totalMoney || 0));
         projectBatch.lecturers.push(lecturer);
       }
     }
@@ -1415,7 +1365,7 @@ export class VisitingLecturerService {
     const summary = {
       totalProjectBatches: projectBatchMap.size,
       totalLecturers: lecturers.length,
-      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + parseFloat(item.totalProjectHours || '0'), 0)),
+      totalProjectHours: round2(lecturers.reduce((acc, item) => acc + (item.totalProjectHours || 0), 0)),
     };
 
     return {

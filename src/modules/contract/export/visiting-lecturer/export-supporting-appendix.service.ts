@@ -4,7 +4,7 @@ import * as archiver from 'archiver';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
@@ -54,19 +54,22 @@ export class ExportSupportingAppendixService {
       throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này');
     }
 
-    const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-      ...queryDto,
-      facultyDepartmentId: queryDto.facultyDepartmentId
-        ? queryDto.facultyDepartmentId
-        : !isAdmin
-          ? permission.scope
-          : undefined,
-      isVisitingLecturerApproved: true,
-    });
-
-    const builder = newQueryBuilder.withMinOneStandard().withProfileFile().withAllOfficeApprovedStandards().build();
-
-    const lecturers = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: lecturers } = await service.queryWithStandards(
+      {
+        ...queryDto,
+        facultyDepartmentId: queryDto.facultyDepartmentId
+          ? queryDto.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+        isVisitingLecturerApproved: true,
+      },
+      {
+        includeProfileFile: true,
+        onlyOfficeApproved: true,
+      },
+    );
 
     if (lecturers.length === 0) {
       throw new NotFoundException('Không có hồ sơ minh chứng nào của giảng viên mời để xuất');

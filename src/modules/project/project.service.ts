@@ -6,10 +6,10 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { DataSource, FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
 import {
   ProjectInfoLecturersQueryDto,
@@ -1015,25 +1015,19 @@ export class ProjectService {
   async getProjectStatsByInstructor(queryDto: QueryProjectStatsWithPaginationDto) {
     try {
       const { page, limit, search, ...filters } = queryDto;
-      const skip = (page - 1) * limit;
 
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...filters,
-        visitingLecturerId: filters.instructorId,
-        isPublished: true,
-      });
-
-      const builder = newQueryBuilder
-        .withProjects()
-        .withMinOneProject()
-        .withTotalProjectHours()
-        .withTotalStandardHoursInYear()
-        .build();
-
-      const [paginatedResults, totalLecturers] = await Promise.all([
-        builder.offset(skip).limit(limit).getRawMany(),
-        builder.clone().getCount(),
-      ]);
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: paginatedResults, total: totalLecturers } = await service.queryWithProjects(
+        {
+          ...filters,
+          visitingLecturerId: filters.instructorId,
+          isPublished: true,
+        },
+        {
+          includeDetail: true,
+          includeTotalHoursInYear: true,
+        },
+      );
 
       return {
         data: paginatedResults,
@@ -1041,7 +1035,7 @@ export class ProjectService {
           total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalLecturers / limit),
+          totalPages: 1,
         },
       };
     } catch (error) {

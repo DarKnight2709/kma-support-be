@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource } from 'typeorm';
 import { BatchApproveDto } from '../contract.dto';
@@ -16,17 +16,20 @@ export class ApproveContractsService {
     const results = await Promise.all(
       items.map(async (item) => {
         try {
-          // Create a new builder instance with filters matching QueryFilters interface
-          const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-            visitingLecturerId: item.visitingLecturerId,
-            academicYearId: item.academicYearId,
-            educationalSystemId: item.educationalSystemId,
-            semester: item.semester as KyHoc,
-            isPublished: true,
-          });
-
-          const query = newQueryBuilder.withMinOneStandard().withStandards().withAllTrainingApprovedStandards().build();
-          const lecturerData = await query.getRawMany();
+          const service = new VisitingLecturerQueryService(this.dataSource);
+          const { data: lecturerData } = await service.queryWithStandards(
+            {
+              visitingLecturerId: item.visitingLecturerId,
+              academicYearId: item.academicYearId,
+              educationalSystemId: item.educationalSystemId,
+              semester: item.semester as KyHoc,
+              isPublished: true,
+            },
+            {
+              includeDetail: true,
+              onlyTrainingApproved: true,
+            },
+          );
 
           // Check if no data found
           if (lecturerData.length === 0) {
@@ -34,7 +37,7 @@ export class ApproveContractsService {
               success: false,
               visitingLecturer: {
                 id: item.visitingLecturerId,
-                name: lecturerData[0].fullName,
+                name: '',
               },
               reason: 'Không tìm thấy quy chuẩn nào',
             };

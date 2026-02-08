@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { DocxtemplateService } from 'src/shared/services/docxtemplate.service';
@@ -81,10 +81,10 @@ export class ExportContractProjectService {
         facultyDepartment = contractsData[0].facultyDepartment?.name || '';
       }
       if (filters.educationalSystemId) {
-        educationalSystem = `${contractsData[0].educationalSystems[0].educationLevels}_${contractsData[0].educationalSystems[0].tuitions}`;
+        educationalSystem = `${contractsData[0].educationalSystems?.[0]?.educationLevels}_${contractsData[0].educationalSystems?.[0]?.tuitions}`;
       }
 
-      await this.excelService.createAllSummaryExcel(archive, contractsData, filters, yearCode);
+      await this.excelService.createAllSummaryExcel(archive, contractsData as any, filters, yearCode);
 
       return {
         archive,
@@ -156,39 +156,28 @@ export class ExportContractProjectService {
     permission: CurrentPermissionType,
     isPreview: boolean = false,
   ) {
-    const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-      ...filters,
-      facultyDepartmentId: filters.facultyDepartmentId
-        ? filters.facultyDepartmentId
-        : !isAdmin
-          ? permission.scope
-          : undefined,
-      withContractNumber: true,
-      isPublished: true,
-      isVisitingLecturerApproved: isPreview ? undefined : true,
-    });
-
-    const builder = isPreview
-      ? newQueryBuilder
-          .selectDetailLecturer()
-          .withProjectsGroupByEducationalSystem()
-          .withTotalStandardHoursInYear()
-          .withMinOneProject()
-          .withTotalProjectHours()
-          .withProjectStartEndDate()
-          .withAllTrainingApprovedProjects()
-          .build()
-      : newQueryBuilder
-          .selectDetailLecturer()
-          .withProjectsGroupByEducationalSystem()
-          .withTotalStandardHoursInYear()
-          .withMinOneProject()
-          .withTotalProjectHours()
-          .withProjectStartEndDate()
-          .withAllOfficeApprovedProjects()
-          .build();
-
-    const contractsData = await builder.getRawMany();
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: contractsData } = await service.queryWithProjects(
+      {
+        ...filters,
+        facultyDepartmentId: filters.facultyDepartmentId
+          ? filters.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+        isPublished: true,
+        isVisitingLecturerApproved: isPreview ? undefined : true,
+      },
+      {
+        includeDetailFields: true,
+        groupBy: 'educationalSystem',
+        includeTotalHoursInYear: true,
+        includeStartEndDate: true,
+        includeContractNumbers: true,
+        onlyTrainingApproved: isPreview ? true : undefined,
+        onlyOfficeApproved: isPreview ? undefined : true,
+      },
+    );
 
     if (!contractsData || contractsData.length === 0 || !Array.isArray(contractsData)) {
       throw new BadRequestException(
@@ -201,7 +190,7 @@ export class ExportContractProjectService {
     const contractForms = new Map<string, Buffer>();
     const contractFiles = new Map<string, Buffer>();
 
-    for (const contractData of contractsData) {
+    for (const contractData of contractsData as any[]) {
       for (const eduSystem of contractData.educationalSystems || []) {
         try {
           // --- Lấy contract form từ cache hoặc MinIO ---

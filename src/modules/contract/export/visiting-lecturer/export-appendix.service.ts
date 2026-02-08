@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { VisitingLecturerQueryBuilder } from 'src/shared/builder-pattern/VisitingLecturerQueryBuilder';
+import { VisitingLecturerQueryService } from 'src/shared/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
@@ -59,28 +59,25 @@ export class ExportAppendixService {
     }
 
     try {
-      const newQueryBuilder = new VisitingLecturerQueryBuilder(this.dataSource, {
-        ...dto,
-        facultyDepartmentId: dto.facultyDepartmentId
-          ? dto.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-        withContractNumber: true,
-        isPublished: true,
-        isVisitingLecturerApproved: true,
-      });
-
-      const builder = newQueryBuilder
-        .selectDetailLecturer()
-        .withStandards()
-        .withMinOneStandard()
-        .withTotalStandardHours()
-        .withAllOfficeApprovedStandards()
-        .withStartEndDate()
-        .build();
-
-      const res = await builder.getRawMany();
+      const service = new VisitingLecturerQueryService(this.dataSource);
+      const { data: res } = await service.queryWithStandards(
+        {
+          ...dto,
+          facultyDepartmentId: dto.facultyDepartmentId
+            ? dto.facultyDepartmentId
+            : !isAdmin
+              ? permission.scope
+              : undefined,
+          isVisitingLecturerApproved: true,
+        },
+        {
+          includeDetailFields: true,
+          includeDetail: true,
+          includeContractNumbers: true,
+          includeStartEndDate: true,
+          onlyOfficeApproved: true,
+        },
+      );
 
       if (!res || !res.length) {
         throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
@@ -91,23 +88,16 @@ export class ExportAppendixService {
       const workbook = this.createWorkbook(transformedData, dto);
 
       const buffer = await workbook.xlsx.writeBuffer();
+      const firstStandard = res[0].firstVisitingStandards?.[0] || res[0].secondVisitingStandards?.[0];
       const filename = this.generateFilename(dto, {
-        academicYearCode:
-          res[0].firstVisitingStandards[0].academicYear?.yearCode ||
-          res[0].secondVisitingStandards[0].academicYear?.yearCode,
+        academicYearCode: firstStandard?.academicYear?.yearCode || '',
         semester: dto.semester,
         educationalSystem: {
-          educationLevels:
-            res[0].firstVisitingStandards[0].educationalSystem?.educationLevels ||
-            res[0].secondVisitingStandards[0].educationalSystem?.educationLevels,
-          tuitions:
-            res[0].firstVisitingStandards[0].educationalSystem?.tuitions ||
-            res[0].secondVisitingStandards[0].educationalSystem?.tuitions,
+          educationLevels: firstStandard?.educationalSystem?.educationLevels || '',
+          tuitions: firstStandard?.educationalSystem?.tuitions || '',
         },
         facultyDepartment: {
-          name:
-            res[0].firstVisitingStandards[0].facultyDepartment?.name ||
-            res[0].secondVisitingStandards[0].facultyDepartment?.name,
+          name: firstStandard?.facultyDepartment?.name || '',
         },
         lecturerName: res[0].fullName,
       });
