@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
+import { EducationalSystemSummary } from 'src/shared/queries/types';
 import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
-import { TaxSettingDto } from '../../modules/settings/dto/tax-setting';
-import { EducationalSystem, ExportContractDataType } from '../types/ExportContractDataType';
+import { ExportContractDataType } from '../types/ExportContractDataType';
 import {
   cleanBankNameAndBranch,
   formatContractNumber,
@@ -12,28 +12,23 @@ import {
   getGenderTitle,
   numberToVietnameseWords,
 } from '../utils/utils';
-import { TaxService } from './tax.service';
 
 @Injectable()
 export class DocxtemplateService {
-  constructor(private readonly taxService: TaxService) {}
-
   async assignData(
     template: Buffer,
     data: ExportContractDataType,
     filters: ExportContractsDto | ExportProjectContractsDto,
-    eduSystem: EducationalSystem,
-    taxSetting: TaxSettingDto,
+    eduSystem: EducationalSystemSummary,
   ) {
-    // Date string
     const startDateString = formatDate(data.startDate, 'text');
     const endDateString = formatDate(data.endDate, 'text');
     const startDateNumeric = formatDate(data.startDate);
     const endDateNumeric = formatDate(data.endDate);
 
-    // --- Tính toán ---
-    const totalMoney = eduSystem.totalMoney || 0;
-    const { taxAmount, netAmount } = this.taxService.calculateTax(totalMoney, taxSetting);
+    const gross = eduSystem.gross || 0;
+    const tax = eduSystem.tax || 0;
+    const net = eduSystem.net || 0;
 
     const baseTemplateData = {
       Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
@@ -60,11 +55,11 @@ export class DocxtemplateService {
       Thời_gian_thực_hiện: `${startDateNumeric} - ${endDateNumeric}`,
       Số_tiết: eduSystem.totalStandardHours ? Number(eduSystem.totalStandardHours).toFixed(2) : '0.00',
       Mức_tiền: formatMoney(eduSystem.money || 0),
-      Tiền_text: formatMoney(totalMoney),
-      Bằng_chữ_số_tiền: numberToVietnameseWords(totalMoney),
-      Tiền_thuế_Text: formatMoney(taxAmount),
-      Tiền_thực_nhận_Text: formatMoney(netAmount),
-      Bằng_chữ_của_thực_nhận: numberToVietnameseWords(netAmount),
+      Tiền_text: formatMoney(gross),
+      Bằng_chữ_số_tiền: numberToVietnameseWords(gross),
+      Tiền_thuế_Text: formatMoney(tax),
+      Tiền_thực_nhận_Text: formatMoney(net),
+      Bằng_chữ_của_thực_nhận: numberToVietnameseWords(net),
       Số_thanh_lý: formatContractNumber(eduSystem.firstCharacter, eduSystem.liquidationNumber, eduSystem.lastCharacter),
     };
 
@@ -72,7 +67,7 @@ export class DocxtemplateService {
       filters instanceof ExportContractsDto
         ? {
             ...baseTemplateData,
-            Kỳ: filters.semester || '',
+            Kỳ: data.semester?.name || '',
           }
         : {
             ...baseTemplateData,
@@ -82,7 +77,6 @@ export class DocxtemplateService {
             Khoá: data.facultyDepartment?.code || 'Không xác định',
           };
 
-    // --- Tạo file docx ---
     const zip = new PizZip(template);
     const doc = new Docxtemplater(zip, {
       paragraphLoop: true,

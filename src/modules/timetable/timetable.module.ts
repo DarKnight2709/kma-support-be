@@ -8,17 +8,16 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { TimetableEntity } from 'src/database/entities/timetable.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { SettingsModule } from '../settings/settings.module';
 import { ExcelParserService } from './excel-parser.service';
 import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
+import { SemesterEntity } from '../../database/entities/semester.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      TimetableEntity,
       TimeSlotEntity,
       CourseEntity,
       AcademicYearEntity,
@@ -28,6 +27,7 @@ import { TimetableService } from './timetable.service';
       UserEntity,
       StandardEntity,
       EducationalSystemEntity,
+      SemesterEntity,
     ]),
     SettingsModule,
   ],

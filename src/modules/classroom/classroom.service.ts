@@ -174,10 +174,7 @@ export class ClassroomService {
     });
 
     if (!building) {
-      throw new NotFoundException({
-        statusCode: HttpStatus.NOT_FOUND,
-        message: 'Không tìm thấy tòa nhà',
-      });
+      throw new NotFoundException('Không tìm thấy tòa nhà');
     }
 
     try {
@@ -238,7 +235,7 @@ export class ClassroomService {
           startDate: slot.startDate,
           endDate: slot.endDate,
           dayOfWeek: slot.dayOfWeek,
-          timetableId: slot.timetableId,
+          timetableId: slot.standardId,
         });
       });
 

@@ -7,7 +7,6 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
 import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { KyHoc } from '../enums/semester.enum';
 import { IRouteInfo } from '../types';
 
 export function buildFullPath(...segments: string[]) {
@@ -512,46 +511,6 @@ export function calculateCrowdClassCoefficientWithConvention(
 }
 
 export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-
-export function getSemester(startDateStr: string, endDateStr: string): KyHoc {
-  const startDate = normalizeToPgDate(startDateStr);
-  const endDate = normalizeToPgDate(endDateStr);
-
-  const startMonth = startDate.getMonth() + 1;
-
-  // Tính điểm giữa của khoảng thời gian để xác định kỳ học chính
-  const midDate = new Date((startDate.getTime() + endDate.getTime()) / 2);
-  const midMonth = midDate.getMonth() + 1;
-
-  // Học kỳ 1 (tháng 8-12)
-  // KI_1_1: tháng 8, 9, đầu tháng 10
-  if (midMonth === 8 || midMonth === 9 || (midMonth === 10 && startMonth <= 9)) {
-    return KyHoc.KI_1_1;
-  }
-
-  // KI_1_2: cuối tháng 10, 11, 12
-  if (midMonth === 10 || midMonth === 11 || midMonth === 12) {
-    return KyHoc.KI_1_2;
-  }
-
-  // Học kỳ 2 (tháng 1-7)
-  // KI_2_1: tháng 1, 2, 3, đầu tháng 4
-  if (midMonth === 1 || midMonth === 2 || midMonth === 3 || (midMonth === 4 && startMonth <= 3)) {
-    return KyHoc.KI_2_1;
-  }
-
-  // KI_2_2: cuối tháng 4, 5, 6, 7
-  if (midMonth === 4 || midMonth === 5 || midMonth === 6 || midMonth === 7) {
-    return KyHoc.KI_2_2;
-  }
-
-  // Fallback: dựa vào tháng bắt đầu
-  if (startMonth >= 8 && startMonth <= 9) return KyHoc.KI_1_1;
-  if (startMonth >= 10 && startMonth <= 12) return KyHoc.KI_1_2;
-  if (startMonth >= 1 && startMonth <= 3) return KyHoc.KI_2_1;
-
-  return KyHoc.KI_2_2;
-}
 
 export function numberToVietnameseWords(num: number): string {
   try {

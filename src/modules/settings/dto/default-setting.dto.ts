@@ -1,6 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsUUID } from 'class-validator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
+import { IsNumber, IsUUID } from 'class-validator';
 
 export class DefaultSettingDto {
   // Default chung cho năm học và kỳ học
@@ -20,9 +19,19 @@ export class DefaultSettingDto {
   @IsUUID()
   professionalRankId: string;
 
-  @ApiProperty({ description: 'Kỳ học mặc định' })
-  @IsEnum(KyHoc)
-  semester: KyHoc;
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  semesterId?: string;
+
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  semesterChildId?: string;
 
   @ApiProperty({ description: 'Giới hạn mặc định' })
   @IsNumber()

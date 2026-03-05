@@ -1,88 +1,62 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ProjectEntity } from 'src/database/entities/project.entity';
+import { ProjectContractToApproveDto } from 'src/modules/project/project.dto';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
 
 @Injectable()
 export class ApproveContractsProjectsService {
-  private readonly logger = new Logger(ApproveContractsProjectsService.name);
-
   constructor(private readonly dataSource: DataSource) {}
 
-  async batchApproveContracts(batchApproveDto: BatchApproveProjectDto) {
+  async batchApproveContracts(batchApproveDto: BatchApproveProjectDto, queryDto: ProjectContractToApproveDto) {
     const { items } = batchApproveDto;
-    const results = await Promise.all(
-      items.map(async (item) => {
-        try {
-          const service = new VisitingLecturerQueryService(this.dataSource);
-          const { data: lecturerData } = await service.queryWithProjects(
-            {
-              visitingLecturerId: item.visitingLecturerId,
-              academicYearId: item.academicYearId,
-              educationalSystemId: item.educationalSystemId,
-              projectBatch: item.projectBatch,
-              isPublished: true,
-            },
-            {
-              includeDetail: true,
-              onlyTrainingApproved: true,
-            },
-          );
+    const { academicYearId, projectBatch } = queryDto;
 
-          // Check if no data found
-          if (lecturerData.length === 0) {
-            return {
-              success: false,
-              reason: 'Không tìm thấy đồ án nào',
-            };
-          }
+    if (!items?.length) {
+      throw new BadRequestException('Danh sách duyệt không được để trống');
+    }
 
-          // If we have data, use the raw SQL methods to check faculty approval and update
-          const projects = [
-            ...(lecturerData[0].firstVisitingProjects || []),
-            ...(lecturerData[0].secondVisitingProjects || []),
-          ];
-          const projectIds = projects.map((s) => s.id);
-          if (projectIds.length === 0) {
-            return {
-              success: false,
-              reason: 'Không tìm thấy đồ án nào',
-            };
-          }
-          await this.dataSource.query(
-            `
-                UPDATE tbl_projects
-                SET office_approved = $2, training_approved = $2, notes = $3, updated_at = NOW()
-                WHERE id = ANY($1::uuid[])
-                `,
-            [projectIds, item.isApproved, item.notes],
-          );
-          return {
-            success: true,
-            updatedRecords: projectIds.length,
-          };
-        } catch (error) {
-          this.logger.error(`Error processing visitingLecturerId: ${item.visitingLecturerId}`, error);
-          return {
-            success: false,
-            visitingLecturer: item.visitingLecturerId,
-            reason: 'Lỗi khi duyệt đồ án',
-          };
+    const visitingLecturerService = new VisitingLecturerQueryService(this.dataSource);
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of items) {
+        const { data: lecturerData } = await visitingLecturerService.queryWithProjects(
+          {
+            visitingLecturerId: item.visitingLecturerId,
+            academicYearId,
+            educationalSystemId: item.educationalSystemId,
+            projectBatch,
+            isProjectPublished: true,
+          },
+          { includeDetail: true, onlyTrainingApproved: true },
+        );
+
+        const lecturer = lecturerData[0];
+        if (!lecturer) {
+          throw new NotFoundException(`Không tìm thấy dữ liệu giảng viên: ${item.visitingLecturerId}`);
         }
-      }),
-    );
 
-    // Aggregate results
-    const successItems = results.filter((r) => r.success);
-    const errorItems = results.filter((r) => !r.success);
-    return {
-      total: items.length,
-      successCount: successItems.length,
-      errorCount: errorItems.length,
-      errors: errorItems.map((r) => ({
-        visitingLecturer: r.visitingLecturer,
-        reason: r.reason,
-      })),
-    };
+        const projectIds = [...(lecturer.firstVisitingProjects ?? []), ...(lecturer.secondVisitingProjects ?? [])].map(
+          (p) => p.id,
+        );
+
+        if (projectIds.length === 0) {
+          throw new NotFoundException(`Không tìm thấy đồ án nào cho giảng viên: ${lecturer.fullName}`);
+        }
+
+        await manager
+          .createQueryBuilder()
+          .update(ProjectEntity)
+          .set({
+            approvalStatus: item.isApproved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
+            approval: item.isApproved ? 3 : 1,
+            updatedAt: new Date(),
+          })
+          .whereInIds(projectIds)
+          .execute();
+      }
+    });
   }
 }

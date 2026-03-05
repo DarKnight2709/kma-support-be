@@ -40,7 +40,7 @@ export class ContractProjectService {
 
       const service = new VisitingLecturerQueryService(this.dataSource);
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithProjects(
-        { ...filters, isPublished: true },
+        { ...filters, isProjectPublished: true },
         {
           groupBy: 'educationalSystem',
           includeTotalHoursInYear: true,
@@ -54,7 +54,7 @@ export class ContractProjectService {
           total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalLecturers / limit),
+          totalPages: 1,
         },
       };
     } catch (error) {

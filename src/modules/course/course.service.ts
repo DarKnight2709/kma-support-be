@@ -12,7 +12,7 @@ import { CourseEntity } from 'src/database/entities/course.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
 import { CreateCourseDto, QueryCourseDto, UpdateCourseDto } from './course.dto';
 import merge from '../../shared/utils/merge';
 
@@ -36,6 +36,19 @@ export class CourseService {
       permission.scope.includes(createCourseDto.facultyDepartmentId)
     ) {
       throw new ForbiddenException('Không có quyền tạo học phần cho khoa này');
+    }
+
+    // Kiểm tra kì học tồn tại nếu có
+    if (createCourseDto.semesterId) {
+      const semester = await this.courseRepository.manager.findOne('SemesterEntity', {
+        where: { id: createCourseDto.semesterId },
+      });
+
+      if (!semester) {
+        throw new NotFoundException({
+          message: 'Không tìm thấy kì học',
+        });
+      }
     }
 
     // Kiểm tra khoa tồn tại nếu có
@@ -84,7 +97,7 @@ export class CourseService {
   }
 
   async findAll(queryDto: QueryCourseDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const { page, limit, search, facultyDepartmentId, subjectId, semester } = queryDto;
+    const { page, limit, search, facultyDepartmentId, subjectId, semesterId } = queryDto;
     const skip = (page - 1) * limit;
 
     if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
@@ -92,10 +105,10 @@ export class CourseService {
     }
 
     try {
-      const whereConditions: any = {
+      const whereConditions: FindOptionsWhere<CourseEntity> = {
         facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
         subjectId: subjectId || undefined,
-        semester: semester || undefined,
+        semesterId: semesterId || undefined,
       };
 
       if (facultyDepartmentId) {

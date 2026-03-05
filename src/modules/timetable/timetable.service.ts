@@ -6,10 +6,9 @@ import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { TimetableEntity } from 'src/database/entities/timetable.entity';
-import { CreateStandardDto } from 'src/modules/standard/standard.dto';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Location } from 'src/shared/enums/location.enum';
@@ -32,8 +31,6 @@ import {
 @Injectable()
 export class TimetableService {
   constructor(
-    @InjectRepository(TimetableEntity)
-    private readonly timetableRepository: Repository<TimetableEntity>,
     @InjectRepository(CourseEntity)
     private readonly courseRepository: Repository<CourseEntity>,
     @InjectRepository(AcademicYearEntity)
@@ -44,6 +41,8 @@ export class TimetableService {
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     @InjectRepository(StandardEntity)
     private readonly standardRepository: Repository<StandardEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepository: Repository<SemesterEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
@@ -53,17 +52,18 @@ export class TimetableService {
     const { page, limit, ...filters } = query;
     const skip = (page - 1) * limit;
 
-    const [data, total] = await this.timetableRepository.findAndCount({
+    const [data, total] = await this.standardRepository.findAndCount({
       where: {
         className: filters.className ? ILike(`%${filters.className}%`) : undefined,
         courseId: filters.courseId || undefined,
         academicYearId: filters.academicYearId || undefined,
-        semester: filters.semester || undefined,
+        semesterId: filters.semesterId || undefined,
         facultyDepartmentId: filters.facultyDepartmentId || undefined,
         educationalSystemId: filters.educationalSystemId || undefined,
         lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
         startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
         endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
+        isTimetable: true,
       },
       relations: {
         course: {
@@ -72,6 +72,7 @@ export class TimetableService {
         academicYear: true,
         facultyDepartment: true,
         educationalSystem: true,
+        semester: true,
       },
       skip,
       take: limit,
@@ -81,8 +82,13 @@ export class TimetableService {
       select: {
         id: true,
         className: true,
-        semester: true,
         studentCount: true,
+        isTimetable: true,
+        semesterId: true,
+        semester: {
+          id: true,
+          name: true,
+        },
         classType: true,
         crowdClassCoefficient: true,
         actualHours: true,
@@ -134,12 +140,13 @@ export class TimetableService {
     };
   }
 
-  async findOne(id: string): Promise<TimetableEntity> {
-    const timetable = await this.timetableRepository.findOne({
-      where: { id },
+  async findOne(id: string, isTimetable?: boolean): Promise<StandardEntity> {
+    const timetable = await this.standardRepository.findOne({
+      where: { id, isTimetable },
       relations: {
         course: true,
         academicYear: true,
+        semester: true,
         timeSlots: true,
       },
     });
@@ -151,8 +158,8 @@ export class TimetableService {
     return timetable;
   }
 
-  async update(id: string, updateTimetableDto: UpdateTimetableDto): Promise<TimetableEntity> {
-    const timetable = await this.findOne(id);
+  async update(id: string, updateTimetableDto: UpdateTimetableDto): Promise<StandardEntity> {
+    const timetable = await this.findOne(id, true);
     const {
       courseId,
       academicYearId,
@@ -161,34 +168,35 @@ export class TimetableService {
       actualHours,
       studentCount,
       className,
-      semester,
+      semesterId,
       overtimeCoefficient,
       lecturerName,
       ...rest
     } = updateTimetableDto;
 
-    // Check for duplicate combination if className, semester, or academicYearId changes
+    // Check for duplicate combination if className, semesterId, or academicYearId changes
     if (
       (className && className !== timetable.className) ||
-      (semester && semester !== timetable.semester) ||
+      (semesterId && semesterId !== timetable.semesterId) ||
       (academicYearId && academicYearId !== timetable.academicYearId)
     ) {
       const duplicateCheckClassName = className || timetable.className;
-      const duplicateCheckSemester = semester || timetable.semester;
+      const duplicateCheckSemesterId = semesterId || timetable.semesterId;
       const duplicateCheckAcademicYearId = academicYearId || timetable.academicYearId;
 
-      const existingTimetable = await this.timetableRepository.findOne({
+      const existingTimetable = await this.standardRepository.findOne({
         where: {
           className: duplicateCheckClassName,
-          semester: duplicateCheckSemester,
-          academicYearId: duplicateCheckAcademicYearId,
-          id: Not(id), // Exclude current timetable
+          semesterId: duplicateCheckSemesterId,
+          academicYearId: duplicateCheckAcademicYearId || undefined,
+          id: Not(id),
+          isTimetable: true,
         },
       });
 
       if (existingTimetable) {
         throw new ConflictException(
-          `Thời khóa biểu đã tồn tại cho lớp "${duplicateCheckClassName}" trong kì học ${duplicateCheckSemester} năm học này`,
+          `Thời khóa biểu đã tồn tại cho lớp "${duplicateCheckClassName}" trong kì học của năm học này`,
         );
       }
     }
@@ -213,6 +221,16 @@ export class TimetableService {
           if (!year) throw new NotFoundException('Năm học không tồn tại');
           timetable.academicYearId = year.id;
           timetable.academicYear = year;
+        }),
+      );
+    }
+
+    if (semesterId && semesterId !== timetable.semesterId) {
+      entitiesToCheck.push(
+        this.semesterRepository.findOne({ where: { id: semesterId } }).then((semester) => {
+          if (!semester) throw new NotFoundException('Kì học không tồn tại');
+          timetable.semesterId = semester.id;
+          timetable.semester = semester;
         }),
       );
     }
@@ -315,20 +333,19 @@ export class TimetableService {
 
     // Update remaining fields
     if (className) timetable.className = className;
-    if (semester) timetable.semester = semester;
     if (lecturerName) timetable.lecturerName = lecturerName;
 
     Object.assign(timetable, rest);
-    return await this.timetableRepository.save(timetable);
+    return await this.standardRepository.save(timetable);
   }
 
-  async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<TimetableEntity> {
-    const timetable = await this.findOne(id);
+  async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<StandardEntity> {
+    const timetable = await this.findOne(id, true);
 
     // Cập nhật ghi chú
     timetable.notes = updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
 
-    return await this.timetableRepository.save(timetable);
+    return await this.standardRepository.save(timetable);
   }
 
   async batchUpdateTimetables(dto: {
@@ -336,14 +353,14 @@ export class TimetableService {
     educationalSystemId?: string;
     courseId?: string;
     academicYearId?: string;
-    semester?: any;
+    semesterId?: string;
     startDate?: string;
     endDate?: string;
   }): Promise<{
     updatedCount: number;
     message: string;
   }> {
-    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semester, startDate, endDate } = dto;
+    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semesterId, startDate, endDate } = dto;
 
     // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
     if (!startDate && !endDate) {
@@ -351,7 +368,9 @@ export class TimetableService {
     }
 
     // Build filter conditions
-    const whereConditions: any = {};
+    const whereConditions: FindOptionsWhere<StandardEntity> = {
+      isTimetable: true,
+    };
 
     if (facultyDepartmentId) {
       whereConditions.facultyDepartmentId = facultyDepartmentId;
@@ -369,12 +388,12 @@ export class TimetableService {
       whereConditions.academicYearId = academicYearId;
     }
 
-    if (semester) {
-      whereConditions.semester = semester;
+    if (semesterId) {
+      whereConditions.semesterId = semesterId;
     }
 
     // Tìm tất cả thời khóa biểu phù hợp với filter
-    const timetables = await this.timetableRepository.find({
+    const timetables = await this.standardRepository.find({
       where: whereConditions,
     });
 
@@ -396,7 +415,7 @@ export class TimetableService {
     }
 
     // Lưu tất cả thay đổi
-    await this.timetableRepository.save(timetables);
+    await this.standardRepository.save(timetables);
 
     return {
       updatedCount: timetables.length,
@@ -405,7 +424,7 @@ export class TimetableService {
   }
 
   async remove(id: string): Promise<void> {
-    const result = await this.timetableRepository.delete(id);
+    const result = await this.standardRepository.delete({ id, isTimetable: true });
     if (result.affected === 0) {
       throw new NotFoundException('Không tìm thấy thời khóa biểu');
     }
@@ -424,29 +443,6 @@ export class TimetableService {
       }>,
     };
 
-    // Kiểm tra xem quy chuẩn của kì học này đã được học viện duyệt hết chưa
-    const [standardsApproved, existingTimetables] = await Promise.all([
-      this.standardRepository.exists({
-        where: {
-          academicYearId: uploadDto.academicYearId,
-          semester: uploadDto.semester,
-          officeApproved: false,
-        },
-      }),
-      this.standardRepository.exists({
-        where: {
-          academicYearId: uploadDto.academicYearId,
-          semester: uploadDto.semester,
-        },
-      }),
-    ]);
-
-    if (!standardsApproved && existingTimetables) {
-      throw new BadRequestException(
-        `Thời khoá biểu ${uploadDto.semester} đã được chuyển sang quy chuẩn chính thức và đã được học viện duyệt toàn bộ nên không thể thêm thời khóa biểu mới vào kì học này`,
-      );
-    }
-
     await this.dataSource.transaction(async (manager) => {
       // PHASE 1: Collect all unique identifiers
       const courseCodeSet = new Set<string>();
@@ -457,11 +453,17 @@ export class TimetableService {
         where: { id: uploadDto.academicYearId },
       });
 
+      const semester = await this.semesterRepository.findOne({
+        where: { id: uploadDto.semesterId },
+      });
+
+      if (!semester) {
+        throw new NotFoundException('Kì học không tồn tại');
+      }
+
       if (!academicYear) {
         throw new NotFoundException('Năm học không tồn tại');
       }
-
-      const semester = uploadDto.semester;
 
       for (const item of uploadDto.data) {
         courseCodeSet.add(item.courseCode);
@@ -501,10 +503,10 @@ export class TimetableService {
           relations: { classrooms: true },
         }),
         // Query existing timetables for the same academicYear & semester
-        manager.find(TimetableEntity, {
+        manager.find(StandardEntity, {
           where: {
             className: In(Array.from(classNameSet)),
-            semester,
+            semesterId: semester.id,
             academicYearId: academicYear.id,
           },
         }),
@@ -546,13 +548,13 @@ export class TimetableService {
       const coursesToInsert: CourseEntity[] = [];
       const buildingsToInsert: BuildingEntity[] = [];
       const classroomsToInsert: ClassroomEntity[] = [];
-      const timetablesToInsert: TimetableEntity[] = [];
+      const timetablesToInsert: StandardEntity[] = [];
       const timeSlotsToInsert: TimeSlotEntity[] = [];
 
       const validatedData: Array<{
         index: number;
         item: TimetableUploadDataDto;
-        timetable: TimetableEntity;
+        timetable: StandardEntity;
       }> = [];
 
       // PHASE 6: Process and validate all data
@@ -563,7 +565,7 @@ export class TimetableService {
           // Check duplicate timetable (using className only since academicYear & semester are fixed from body)
           if (existingTimetableSet.has(item.className)) {
             throw new Error(
-              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester} năm học ${academicYear.yearCode}`,
+              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester.name} năm học ${academicYear.yearCode}`,
             );
           }
 
@@ -583,7 +585,7 @@ export class TimetableService {
               courseCode: item.courseCode,
               courseName: item.className.replace(/(-\d+-\d+.*|\(.*)$/, '').trim(),
               credits: item.credits,
-              semester,
+              semesterId: semester.id,
               facultyDepartmentId,
             });
             coursesToInsert.push(course);
@@ -619,10 +621,10 @@ export class TimetableService {
             item.actualHours * crowdClassCoefficient * overtimeCoefficient * educationalSystemCoefficient;
 
           // Create timetable entity
-          const timetable = manager.create(TimetableEntity, {
+          const timetable = manager.create(StandardEntity, {
             className: item.className,
             classType,
-            semester,
+            semesterId: semester.id,
             studentCount: item.studentCount,
             crowdClassCoefficient,
             actualHours: item.actualHours,
@@ -717,7 +719,7 @@ export class TimetableService {
 
       // PHASE 10: Batch insert timetables
       if (timetablesToInsert.length > 0) {
-        const savedTimetables = await manager.save(TimetableEntity, timetablesToInsert);
+        const savedTimetables = await manager.save(StandardEntity, timetablesToInsert);
 
         // PHASE 11: Create all timeslots
         for (let i = 0; i < validatedData.length; i++) {
@@ -735,7 +737,7 @@ export class TimetableService {
               classroomId,
               startDate: normalizeToPgDate(slot.startDate),
               endDate: normalizeToPgDate(slot.endDate),
-              timetableId: savedTimetable.id,
+              standardId: savedTimetable.id,
             });
             timeSlotsToInsert.push(timeSlot);
           }
@@ -756,13 +758,14 @@ export class TimetableService {
   async deleteByFilters(filters: DeleteTimetableByFiltersDto): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
-        const timetables = await manager.find(TimetableEntity, {
+        const timetables = await manager.find(StandardEntity, {
           where: {
             courseId: filters.courseId || undefined,
             academicYearId: filters.academicYearId || undefined,
-            semester: filters.semester || undefined,
+            semesterId: filters.semesterId || undefined,
             facultyDepartmentId: filters.facultyDepartmentId || undefined,
             educationalSystemId: filters.educationalSystemId || undefined,
+            isTimetable: true,
           },
         });
 
@@ -770,7 +773,7 @@ export class TimetableService {
           throw new NotFoundException('Không tìm thấy thời khóa biểu nào');
         }
 
-        await manager.remove(TimetableEntity, timetables);
+        await manager.remove(StandardEntity, timetables);
       });
     } catch (error) {
       Logger.error('Lỗi xóa thời khóa biểu', error);
@@ -778,34 +781,20 @@ export class TimetableService {
     }
   }
 
-  async addToStandard(addToStandardDto: AddToStandardTimetableDto): Promise<{
-    success: number;
-    skipped: number;
-    errors: Array<{ timetableId: string; className: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      skipped: 0,
-      errors: [] as Array<{
-        timetableId: string;
-        className: string;
-        error: string;
-      }>,
-    };
-
+  async addToStandard(addToStandardDto: AddToStandardTimetableDto) {
     return await this.dataSource.transaction(async (manager) => {
-      const { academicYearId, semester, facultyDepartmentId, educationalSystemId } = addToStandardDto;
+      const { academicYearId, semesterId, facultyDepartmentId, educationalSystemId } = addToStandardDto;
 
-      const whereConditions: FindOptionsWhere<TimetableEntity> = {
-        isStandard: false,
+      const whereConditions: FindOptionsWhere<StandardEntity> = {
+        isTimetable: true,
       };
 
       if (academicYearId) {
         whereConditions.academicYearId = academicYearId;
       }
 
-      if (semester) {
-        whereConditions.semester = semester;
+      if (semesterId) {
+        whereConditions.semesterId = semesterId;
       }
 
       if (facultyDepartmentId) {
@@ -817,7 +806,7 @@ export class TimetableService {
       }
 
       // Tìm tất cả timetables chưa được thêm vào standard
-      const timetables = await manager.find(TimetableEntity, {
+      const timetables = await manager.find(StandardEntity, {
         where: whereConditions,
         relations: {
           facultyDepartment: true,
@@ -827,63 +816,11 @@ export class TimetableService {
         },
       });
 
-      for (const timetable of timetables) {
-        try {
-          // Kiểm tra xem standard đã tồn tại chưa
-          const existingStandard = await manager.findOne(StandardEntity, {
-            where: {
-              className: timetable.className,
-              semester: timetable.semester,
-              academicYearId: timetable.academicYearId || undefined,
-            },
-          });
-
-          if (existingStandard) {
-            // Nếu đã tồn tại, bỏ qua và đánh dấu isStandard = true
-            timetable.isStandard = true;
-            await manager.save(TimetableEntity, timetable);
-            results.skipped++;
-            continue;
-          }
-
-          // Tạo CreateStandardDto từ timetable
-          const createStandardDto: CreateStandardDto = {
-            className: timetable.className,
-            semester: timetable.semester,
-            classType: timetable.classType,
-            studentCount: timetable.studentCount,
-            crowdClassCoefficient: timetable.crowdClassCoefficient,
-            actualHours: timetable.actualHours,
-            overtimeCoefficient: timetable.overtimeCoefficient,
-            standardHours: timetable.standardHours,
-            startDate: timetable.startDate,
-            endDate: timetable.endDate,
-            lecturerName: timetable.lecturerName,
-            courseId: timetable.courseId || undefined,
-            academicYearId: timetable.academicYearId || undefined,
-            facultyDepartmentId: timetable.facultyDepartmentId || timetable.course.facultyDepartmentId || undefined,
-            educationalSystemId: timetable.educationalSystemId || undefined,
-          };
-
-          // Tạo standard entity
-          const standard = manager.create(StandardEntity, createStandardDto);
-          await manager.save(StandardEntity, standard);
-
-          // Đánh dấu timetable đã được thêm vào standard
-          timetable.isStandard = true;
-          await manager.save(TimetableEntity, timetable);
-
-          results.success++;
-        } catch (error: any) {
-          results.errors.push({
-            timetableId: timetable.id,
-            className: timetable.className,
-            error: error.message || 'Lỗi không xác định',
-          });
-        }
-      }
-
-      return results;
+      await manager.update(
+        StandardEntity,
+        timetables.map((t) => t.id),
+        { isTimetable: false },
+      );
     });
   }
 

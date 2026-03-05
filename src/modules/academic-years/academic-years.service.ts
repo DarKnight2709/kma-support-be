@@ -2,8 +2,8 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { ILike, QueryFailedError, Repository } from 'typeorm';
-import { AcademicYearDto, AcademicYearQueryDto } from './academic-years.dto';
 import merge from '../../shared/utils/merge';
+import { AcademicYearDto, AcademicYearQueryDto } from './academic-years.dto';
 
 @Injectable()
 export class AcademicYearsService {
@@ -71,7 +71,7 @@ export class AcademicYearsService {
     }
 
     try {
-      const updatedAcademicYear = merge(academicYear, updateAcademicYearDto, ['yearCode']);
+      const updatedAcademicYear = merge(academicYear, updateAcademicYearDto, ['yearCode', 'status']);
       return await this.academicYearRepository.save(updatedAcademicYear);
     } catch (error) {
       this.logger.error('Lỗi cập nhật năm học', error);

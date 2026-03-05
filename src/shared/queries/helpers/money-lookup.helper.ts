@@ -1,4 +1,6 @@
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { round2 } from '../../utils/utils';
+import { TaxSettingDto } from '../../../modules/settings/dto/tax-setting';
 
 /**
  * Composite key cho money lookup cache
@@ -75,4 +77,20 @@ export function findMoney(
   }
 
   return 0;
+}
+
+export function calucateTax(
+  gross: number,
+  taxSettings: TaxSettingDto,
+  forceSkipTax?: boolean,
+): { net: number; tax: number } {
+  const isApplyTax = forceSkipTax !== undefined ? !forceSkipTax : gross > taxSettings.minimumTaxableIncome;
+  let net = gross;
+  let tax = 0;
+  if (isApplyTax) {
+    tax = round2((gross * taxSettings.taxRate) / 100);
+    net = round2(gross - tax);
+  }
+
+  return { net, tax };
 }

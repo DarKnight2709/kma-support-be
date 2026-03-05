@@ -15,11 +15,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { Location } from 'src/shared/enums/location.enum';
-import { KyHoc } from 'src/shared/enums/semester.enum';
-import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
@@ -27,9 +26,9 @@ export class CreateStandardDto {
   @IsString()
   className!: string;
 
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
-  semester!: KyHoc;
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
+  semesterId!: string;
 
   @ApiPropertyOptional({ description: 'Hình thức học' })
   @IsOptional()
@@ -150,9 +149,9 @@ export class UpdateExpectedStandardsBatchDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học để lọc' })
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @ApiPropertyOptional({ description: 'ID kì học để lọc' })
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({
     description: 'Ngày bắt đầu mới',
@@ -182,10 +181,10 @@ export class StandardInfoLecturersQueryDto extends PaginationDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
   @IsOptional()
@@ -236,10 +235,10 @@ export class StandardQueryDto extends PaginationDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
   @IsOptional()
@@ -298,10 +297,10 @@ export class StandardUploadFormDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsNotEmpty()
-  semester!: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 }
 
 // DTO cho upload Word quy chuẩn
@@ -386,11 +385,10 @@ export class StandardUploadDataDto {
   @IsString()
   note?: string;
 
-  @ApiPropertyOptional({ description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @Trim()
-  @IsString()
-  semester?: string;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
@@ -419,10 +417,10 @@ export class StandardUploadDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsNotEmpty()
-  semester!: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 }
 
 export class PublishOfficialStandardsDto {
@@ -436,11 +434,11 @@ export class PublishOfficialStandardsDto {
 
   @ApiPropertyOptional({
     description: 'Kỳ học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả kỳ học)',
-    enum: KyHoc,
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({
     description: 'ID khoa/phòng ban để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả khoa/phòng ban)',
@@ -552,11 +550,11 @@ export class StandardBatchApprovalDto {
 
   @ApiPropertyOptional({
     description: 'Kỳ học để lọc quy chuẩn cần duyệt',
-    enum: KyHoc,
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({
     description: 'ID khoa/phòng ban để lọc quy chuẩn cần duyệt',
@@ -578,10 +576,10 @@ export class DeleteStandardByFiltersDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()

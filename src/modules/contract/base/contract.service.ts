@@ -3,6 +3,7 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
+import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
 
 @Injectable()
 export class ContractService {
@@ -19,12 +20,14 @@ export class ContractService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
-      const { page, limit, search, ...filters } = queryDto;
+      const { page, limit, search, semesterId, ...filters } = queryDto;
 
+      const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
       const service = new VisitingLecturerQueryService(this.dataSource);
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
         {
           ...filters,
+          semesterId: semesterIds,
           facultyDepartmentId: filters.facultyDepartmentId
             ? filters.facultyDepartmentId
             : !isAdmin
@@ -45,7 +48,6 @@ export class ContractService {
           page,
           limit,
           totalPages: 1,
-          totalStandardHoursAllLecturers: 0,
         },
       };
     } catch (error) {
@@ -63,12 +65,15 @@ export class ContractService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
     try {
-      const { page, limit, search, ...filters } = queryDto;
+      const { page, limit, search, semesterId, ...filters } = queryDto;
+
+      const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
 
       const service = new VisitingLecturerQueryService(this.dataSource);
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
         {
           ...filters,
+          semesterId: semesterIds,
           facultyDepartmentId: filters.facultyDepartmentId
             ? filters.facultyDepartmentId
             : !isAdmin
@@ -88,7 +93,7 @@ export class ContractService {
           total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalLecturers / limit),
+          totalPages: 1,
         },
       };
     } catch (error) {

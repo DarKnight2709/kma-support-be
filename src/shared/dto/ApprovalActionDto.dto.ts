@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsBoolean, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import { IsBooleanCustom } from '../decorators/is-boolean-custom.decorator';
 
 export class BatchApprovalActionDto {
   @ApiProperty({
@@ -41,6 +42,14 @@ export class StandardBatchApprovalItemDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'trạng thái duyệt',
+    example: 1,
+  })
+  @IsOptional()
+  @IsBooleanCustom()
+  isApprove?: boolean;
 
   @ApiPropertyOptional({
     description: 'trạng thái duyệt của khoa',

@@ -8,13 +8,13 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, FindOptionsWhere, ILike, In, IsNull, Repository } from 'typeorm';
+import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
+import { DataSource, Equal, FindOptionsWhere, ILike, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import {
   ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
-  ProjectUploadDataDto,
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
@@ -127,6 +127,8 @@ export class ProjectService {
         endDate: true,
         notes: true,
         isPublished: true,
+        approval: true,
+        approvalStatus: true,
         facultyApproved: true,
         trainingApproved: true,
         officeApproved: true,
@@ -165,18 +167,8 @@ export class ProjectService {
       skip,
       take: limit,
       order: {
-        firstLecturer: {
-          fullName: 'ASC',
-        },
-        secondLecturer: {
-          fullName: 'ASC',
-        },
-        firstVisitingLecturer: {
-          fullName: 'ASC',
-        },
-        secondVisitingLecturer: {
-          fullName: 'ASC',
-        },
+        instructorName: 'ASC',
+        studentCode: 'ASC',
       },
     });
 
@@ -216,366 +208,264 @@ export class ProjectService {
   }
 
   // Khoa chỉ có thể duyệt khi đồ án chưa được duyệt
-  async batchFacultyApprove(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        projectId: string;
-        studentName: string;
-        error: string;
-      }>,
-    };
-    const ids = new Set(dto.data.map((s) => s.id));
+  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    if (!dto.data?.length) {
+      throw new BadRequestException('Danh sách đồ án không được để trống');
+    }
 
-    // Kiểm tra xem các đồ án đã có đầy đủ thông tin của giảng viên giảng dạy chưa
-    const projectsWithLecturerInfo = await this.projectRepository.exists({
-      where: {
-        id: In(Array.from(ids)),
-        firstVisitingLecturerId: IsNull(),
-        firstLecturerId: IsNull(),
-        isPublished: true,
-        facultyDepartmentId: isAdmin ? undefined : In(permission.scope),
-      },
-    });
+    const ids = [...new Set(dto.data.map((s) => s.id))];
 
-    if (projectsWithLecturerInfo) {
-      throw new BadRequestException(
-        'Các đồ án chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách đồ án',
-      );
+    if (ids.length !== dto.data.length) {
+      throw new BadRequestException('Danh sách ID đồ án bị trùng lặp');
     }
 
     return await this.dataSource.transaction(async (manager) => {
+      // 1. Lấy danh sách đồ án cần duyệt
       const projects = await manager.find(ProjectEntity, {
         where: {
-          id: In(Array.from(ids)),
+          id: In(ids),
           isPublished: true,
-          facultyApproved: false,
-          trainingApproved: false,
-          officeApproved: false,
+          approval: LessThanOrEqual(0),
+          ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
         select: {
           id: true,
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          officeApproved: true,
-          studentName: true,
+          approval: true,
+          approvalStatus: true,
           facultyDepartmentId: true,
+          studentName: true,
           notes: true,
+          firstLecturerId: true,
+          firstVisitingLecturerId: true,
         },
       });
 
       if (projects.length === 0) {
-        throw new NotFoundException('Không tìm thấy đồ án nào');
+        throw new NotFoundException('Không tìm thấy đồ án nào hợp lệ');
       }
 
-      if (projects.length !== ids.size) {
-        throw new BadRequestException('Danh sách ID đồ án không hợp lệ');
+      // 2. Kiểm tra các ID không tồn tại hoặc không có quyền
+      const foundIds = new Set(projects.map((p) => p.id));
+      const notFoundIds = ids.filter((id) => !foundIds.has(id));
+      if (notFoundIds.length > 0) {
+        throw new BadRequestException('Các đồ án không tồn tại, không hợp lệ hoặc không có quyền duyệt.');
       }
 
+      // 3. Kiểm tra đầy đủ thông tin giảng viên (firstLecturer HOẶC firstVisitingLecturer)
+      const incompleteProjects = projects.filter((p) => !p.firstLecturerId && !p.firstVisitingLecturerId);
+
+      if (incompleteProjects.length > 0) {
+        throw new BadRequestException(
+          'Các đồ án chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách đồ án',
+        );
+      }
+
+      // 4. Build lookup map để tránh O(n²)
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
+
+      // 5. Cập nhật từng đồ án
       const projectsToUpdate: ProjectEntity[] = [];
+
       for (const project of projects) {
-        const projectDto = dto.data.find((s) => s.id === project.id);
-        if (!isAdmin && project.facultyDepartmentId && !permission.scope.includes(project.facultyDepartmentId)) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: 'Không có quyền truy cập đồ án này',
-          });
-          continue;
-        }
-        try {
-          project.facultyApproved = projectDto?.facultyApproved === true;
-          project.notes = projectDto?.notes || project.notes;
-          projectsToUpdate.push(project);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: error.message,
-          });
-        }
+        const projectDto = dtoMap.get(project.id)!;
+
+        // Chỉ cho phép cập nhật trạng thái duyệt của khoa khi đồ án chưa được đào tạo / văn phòng duyệt
+        project.approvalStatus = ApprovalStatus.APPROVED;
+        project.approval = 1;
+        project.notes = projectDto.isApprove ? project.notes : projectDto.notes || project.notes;
+
+        projectsToUpdate.push(project);
       }
 
       if (projectsToUpdate.length > 0) {
         await manager.save(ProjectEntity, projectsToUpdate);
       }
-
-      return results;
     });
   }
 
   // Đào tạo có thể duyệt đồ án khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
   async batchTrainingApprove(
     dto: BatchApprovalActionDto,
+    query: ProjectInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        projectId: string;
-        studentName: string;
-        error: string;
-      }>,
-    };
+  ) {
+    if (!dto.data?.length) {
+      throw new BadRequestException('Danh sách đồ án không được để trống');
+    }
 
-    const ids = new Set(dto.data.map((s) => s.id));
+    const ids = [...new Set(dto.data.map((s) => s.id))];
 
-    // Kiểm tra xem khoa đã duyệt toàn bộ chưa
-    const facultyApprovedAll = await this.projectRepository.exists({
-      where: {
-        facultyApproved: false,
-        isPublished: true,
-      },
-    });
-
-    if (facultyApprovedAll) {
-      throw new BadRequestException('Khoa chưa duyệt toàn bộ đồ án. Vui lòng kiểm tra lại danh sách đồ án');
+    if (ids.length !== dto.data.length) {
+      throw new BadRequestException('Danh sách ID đồ án bị trùng lặp');
     }
 
     return await this.dataSource.transaction(async (manager) => {
       const projects = await manager.find(ProjectEntity, {
         where: {
-          id: In(Array.from(ids)),
+          id: In(ids),
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: false,
-          officeApproved: false,
+          approval: Equal(1),
+          academicYearId: query.academicYearId,
+          projectBatch: query.projectBatch,
+          ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
         select: {
           id: true,
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          officeApproved: true,
-          studentName: true,
+          approval: true,
+          approvalStatus: true,
           facultyDepartmentId: true,
+          studentName: true,
           notes: true,
+          academicYearId: true,
+          projectBatch: true,
         },
       });
 
       if (projects.length === 0) {
-        throw new NotFoundException('Không tìm thấy đồ án nào hoặc đồ án chưa được khoa duyệt trước đó');
+        throw new NotFoundException('Không tìm thấy đồ án nào hợp lệ hoặc khoa chưa duyệt trước đó');
       }
 
-      if (projects.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách đồ án không hợp lệ. Đào tạo chỉ có thể duyệt khi khoa đã duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
-        );
+      // Phát hiện các ID không tìm thấy (không tồn tại / sai trạng thái / không có quyền)
+      const foundIds = new Set(projects.map((p) => p.id));
+      const notFoundIds = ids.filter((id) => !foundIds.has(id));
+      if (notFoundIds.length > 0) {
+        throw new BadRequestException('Các đồ án không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác');
       }
+
+      // Build lookup Map tránh O(n²)
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
 
       const projectsToUpdate: ProjectEntity[] = [];
+
       for (const project of projects) {
-        const projectDto = dto.data.find((s) => s.id === project.id);
-        if (projectDto?.facultyApproved === false && projectDto?.trainingApproved === true) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: 'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách đồ án',
-          });
-          continue;
+        const projectDto = dtoMap.get(project.id)!;
+
+        if (projectDto.isApprove === undefined) {
+          throw new BadRequestException('Trạng thái duyệt không được để trống');
         }
-        if (!isAdmin && project.facultyDepartmentId && !permission.scope.includes(project.facultyDepartmentId)) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: 'Không có quyền truy cập đồ án này',
-          });
-          continue;
-        }
-        try {
-          project.facultyApproved = projectDto?.facultyApproved === true;
-          project.trainingApproved = projectDto?.trainingApproved === true;
-          project.notes = projectDto?.notes || project.notes;
-          projectsToUpdate.push(project);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: error.message,
-          });
-        }
+
+        project.approval = projectDto.isApprove ? 2 : 0;
+        project.approvalStatus = projectDto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+        project.notes = projectDto.isApprove ? project.notes : projectDto.notes || project.notes;
+
+        projectsToUpdate.push(project);
       }
 
       if (projectsToUpdate.length > 0) {
         await manager.save(ProjectEntity, projectsToUpdate);
       }
-
-      return results;
     });
   }
 
   async update(id: string, updateProjectDto: UpdateProjectDto): Promise<ProjectEntity> {
-    const project = await this.projectRepository.findOne({
-      where: { id },
-    });
+    const project = await this.projectRepository.findOne({ where: { id } });
 
     if (!project) {
       throw new NotFoundException('Không tìm thấy đồ án hoặc đồ án đã được ban hành');
     }
 
-    if (project.officeApproved) {
+    if (project.approval >= 3) {
       throw new BadRequestException('Không thể cập nhật đồ án đã được duyệt');
     }
 
-    // Validate relationships if IDs are provided
-    const validationPromises: Promise<any>[] = [];
-
-    if (updateProjectDto.academicYearId && updateProjectDto.academicYearId !== project.academicYearId) {
-      validationPromises.push(
-        this.academicYearRepository.findOne({ where: { id: updateProjectDto.academicYearId } }).then((year) => {
-          if (!year) throw new NotFoundException('Năm học không tồn tại');
-        }),
-      );
-    }
-
-    if (updateProjectDto.facultyDepartmentId && updateProjectDto.facultyDepartmentId !== project.facultyDepartmentId) {
-      validationPromises.push(
-        this.facultyDepartmentRepository
-          .findOne({ where: { id: updateProjectDto.facultyDepartmentId } })
-          .then((department) => {
-            if (!department) throw new NotFoundException('Khoa/phòng ban không tồn tại');
+    // Validate relationships song song, loại bỏ duplicate facultyDepartmentId check
+    await Promise.all(
+      [
+        updateProjectDto.academicYearId &&
+          updateProjectDto.academicYearId !== project.academicYearId &&
+          this.academicYearRepository.findOne({ where: { id: updateProjectDto.academicYearId } }).then((r) => {
+            if (!r) throw new NotFoundException('Năm học không tồn tại');
           }),
-      );
-    }
 
-    if (updateProjectDto.educationalSystemId && updateProjectDto.educationalSystemId !== project.educationalSystemId) {
-      validationPromises.push(
-        this.educationalSystemRepository
-          .findOne({ where: { id: updateProjectDto.educationalSystemId } })
-          .then((educationalSystem) => {
-            if (!educationalSystem) throw new NotFoundException('Hệ đào tạo không tồn tại');
-          }),
-      );
-    }
+        updateProjectDto.facultyDepartmentId &&
+          updateProjectDto.facultyDepartmentId !== project.facultyDepartmentId &&
+          this.facultyDepartmentRepository
+            .findOne({ where: { id: updateProjectDto.facultyDepartmentId } })
+            .then((r) => {
+              if (!r) throw new NotFoundException('Khoa/phòng ban không tồn tại');
+            }),
 
-    if (updateProjectDto.facultyDepartmentId && updateProjectDto.facultyDepartmentId !== project.facultyDepartmentId) {
-      validationPromises.push(
-        this.facultyDepartmentRepository
-          .findOne({ where: { id: updateProjectDto.facultyDepartmentId } })
-          .then((facultyDepartment) => {
-            if (!facultyDepartment) throw new NotFoundException('Khoa/phòng ban không tồn tại');
-          }),
-      );
-    }
+        updateProjectDto.educationalSystemId &&
+          updateProjectDto.educationalSystemId !== project.educationalSystemId &&
+          this.educationalSystemRepository
+            .findOne({ where: { id: updateProjectDto.educationalSystemId } })
+            .then((r) => {
+              if (!r) throw new NotFoundException('Hệ đào tạo không tồn tại');
+            }),
+      ].filter(Boolean),
+    );
 
-    if (validationPromises.length > 0) {
-      await Promise.all(validationPromises);
-    }
-
-    // Assign update data
     Object.assign(project, updateProjectDto);
 
-    // Cập nhật giảng viên mời chính
-    if (updateProjectDto.isFirstVisitingLecturer === true) {
-      if (updateProjectDto.firstVisitingLecturerId) {
-        const visitingLecturer = await this.visitingLecturerRepository.findOne({
-          where: { id: updateProjectDto.firstVisitingLecturerId },
-        });
-        if (visitingLecturer) {
-          project.firstVisitingLecturerId = visitingLecturer.id;
-          project.firstVisitingLecturer = visitingLecturer;
-          project.firstLecturerId = null;
-          project.firstLecturer = null;
-          project.isFirstVisitingLecturer = true;
-        } else {
-          throw new NotFoundException('Giảng viên mời chính không tồn tại');
-        }
-      } else {
-        project.firstVisitingLecturerId = null;
-        project.firstVisitingLecturer = null;
-        project.isFirstVisitingLecturer = true;
-        project.firstLecturerId = null;
-        project.firstLecturer = null;
-      }
-    } else {
-      if (updateProjectDto.firstLecturerId) {
-        const lecturer = await this.userRepository.findOne({
-          where: { id: updateProjectDto.firstLecturerId },
-        });
-        if (lecturer) {
-          project.firstLecturerId = lecturer.id;
-          project.firstLecturer = lecturer;
-          project.firstVisitingLecturerId = null;
-          project.firstVisitingLecturer = null;
-          project.isFirstVisitingLecturer = false;
-        } else {
-          throw new NotFoundException('Giảng viên chính không tồn tại');
-        }
-      } else {
-        project.firstLecturerId = null;
-        project.firstLecturer = null;
-        project.firstVisitingLecturerId = null;
-        project.firstVisitingLecturer = null;
-        project.isFirstVisitingLecturer = false;
-      }
+    // Fetch cả 2 giảng viên song song nếu cần
+    const [firstLecturer, firstVisitingLecturer, secondLecturer, secondVisitingLecturer] = await Promise.all([
+      !updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstLecturerId
+        ? this.userRepository.findOne({ where: { id: updateProjectDto.firstLecturerId } })
+        : null,
+      updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstVisitingLecturerId
+        ? this.visitingLecturerRepository.findOne({ where: { id: updateProjectDto.firstVisitingLecturerId } })
+        : null,
+      !updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondLecturerId
+        ? this.userRepository.findOne({ where: { id: updateProjectDto.secondLecturerId } })
+        : null,
+      updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondVisitingLecturerId
+        ? this.visitingLecturerRepository.findOne({ where: { id: updateProjectDto.secondVisitingLecturerId } })
+        : null,
+    ]);
+
+    // Validate kết quả fetch
+    if (!updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstLecturerId && !firstLecturer) {
+      throw new NotFoundException('Giảng viên chính không tồn tại');
+    }
+    if (
+      updateProjectDto.isFirstVisitingLecturer &&
+      updateProjectDto.firstVisitingLecturerId &&
+      !firstVisitingLecturer
+    ) {
+      throw new NotFoundException('Giảng viên mời chính không tồn tại');
+    }
+    if (!updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondLecturerId && !secondLecturer) {
+      throw new NotFoundException('Giảng viên phụ không tồn tại');
+    }
+    if (
+      updateProjectDto.isSecondVisitingLecturer &&
+      updateProjectDto.secondVisitingLecturerId &&
+      !secondVisitingLecturer
+    ) {
+      throw new NotFoundException('Giảng viên mời phụ không tồn tại');
     }
 
-    // Cập nhật giảng viên mời phụ
-    if (updateProjectDto.isSecondVisitingLecturer === true) {
-      if (updateProjectDto.secondVisitingLecturerId) {
-        const visitingLecturer = await this.visitingLecturerRepository.findOne({
-          where: { id: updateProjectDto.secondVisitingLecturerId },
-        });
-        if (visitingLecturer) {
-          project.secondVisitingLecturerId = visitingLecturer.id;
-          project.secondVisitingLecturer = visitingLecturer;
-          project.secondLecturerId = null;
-          project.secondLecturer = null;
-          project.isSecondVisitingLecturer = true;
-        } else {
-          throw new NotFoundException('Giảng viên mời phụ không tồn tại');
-        }
-      } else {
-        project.secondVisitingLecturerId = null;
-        project.secondVisitingLecturer = null;
-        project.isSecondVisitingLecturer = true;
-        project.secondLecturerId = null;
-        project.secondLecturer = null;
-      }
+    // Gán giảng viên chính
+    if (updateProjectDto.isFirstVisitingLecturer) {
+      project.firstLecturerId = null;
+      project.firstLecturer = null;
+      project.isFirstVisitingLecturer = true;
+      project.firstVisitingLecturerId = firstVisitingLecturer?.id ?? null;
+      project.firstVisitingLecturer = firstVisitingLecturer ?? null;
     } else {
-      if (updateProjectDto.secondLecturerId) {
-        const lecturer = await this.userRepository.findOne({
-          where: { id: updateProjectDto.secondLecturerId },
-        });
-        if (lecturer) {
-          project.secondLecturerId = lecturer.id;
-          project.secondLecturer = lecturer;
-          project.secondVisitingLecturerId = null;
-          project.secondVisitingLecturer = null;
-          project.isSecondVisitingLecturer = false;
-        } else {
-          throw new NotFoundException('Giảng viên phụ không tồn tại');
-        }
-      } else {
-        project.secondLecturerId = null;
-        project.secondLecturer = null;
-        project.secondVisitingLecturerId = null;
-        project.secondVisitingLecturer = null;
-        project.isSecondVisitingLecturer = false;
-      }
+      project.firstVisitingLecturerId = null;
+      project.firstVisitingLecturer = null;
+      project.isFirstVisitingLecturer = false;
+      project.firstLecturerId = firstLecturer?.id ?? null;
+      project.firstLecturer = firstLecturer ?? null;
+    }
+
+    // Gán giảng viên phụ
+    if (updateProjectDto.isSecondVisitingLecturer) {
+      project.secondLecturerId = null;
+      project.secondLecturer = null;
+      project.isSecondVisitingLecturer = true;
+      project.secondVisitingLecturerId = secondVisitingLecturer?.id ?? null;
+      project.secondVisitingLecturer = secondVisitingLecturer ?? null;
+    } else {
+      project.secondVisitingLecturerId = null;
+      project.secondVisitingLecturer = null;
+      project.isSecondVisitingLecturer = false;
+      project.secondLecturerId = secondLecturer?.id ?? null;
+      project.secondLecturer = secondLecturer ?? null;
     }
 
     return await this.projectRepository.save(project);
@@ -590,7 +480,6 @@ export class ProjectService {
       throw new NotFoundException('Không tìm thấy đồ án');
     }
 
-    // Cập nhật ghi chú
     project.notes = updateNotesDto.notes;
 
     return await this.projectRepository.save(project);
@@ -599,20 +488,11 @@ export class ProjectService {
   async uploadFromWord(uploadDto: ProjectUploadDto): Promise<{
     inserted: number;
     updated: number;
-    errors: Array<{ row: number; data: ProjectUploadDataDto; error: string }>;
   }> {
-    const results = {
-      inserted: 0,
-      updated: 0,
-      errors: [] as Array<{
-        row: number;
-        data: ProjectUploadDataDto;
-        error: string;
-      }>,
-    };
+    let inserted = 0;
+    let updated = 0;
 
     await this.dataSource.transaction(async (manager) => {
-      // Validate academic year
       const academicYear = await manager.findOne(AcademicYearEntity, {
         where: { id: uploadDto.academicYearId },
       });
@@ -620,114 +500,103 @@ export class ProjectService {
         throw new NotFoundException('Năm học không tồn tại');
       }
 
-      // Load TẤT CẢ giảng viên cơ hữu và giảng viên mời để dùng fuzzy matching
       const [users, visitingLecturers] = await Promise.all([
         manager.find(UserEntity, {
-          select: ['id', 'fullName', 'facultyDepartmentId'],
+          select: {
+            id: true,
+            fullName: true,
+            facultyDepartmentId: true,
+          },
         }),
         manager.find(VisitingLecturerEntity, {
-          select: ['id', 'fullName', 'facultyDepartmentId'],
+          select: {
+            id: true,
+            fullName: true,
+            facultyDepartmentId: true,
+          },
         }),
       ]);
 
-      // Tạo map với key là fullName đã normalize để tìm kiếm nhanh hơn
       const userMap = new Map(users.map((u) => [normalizeLecturerName(u.fullName), u]));
       const visitingLecturerMap = new Map(visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]));
 
-      // Process each row
+      // Resolve facultyDepartmentId từ uploadDto một lần nếu có
+      let globalFacultyDepartmentId: string | null = null;
+      if (uploadDto.facultyDepartmentId) {
+        const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
+          where: { id: uploadDto.facultyDepartmentId },
+        });
+        if (facultyDepartment) {
+          globalFacultyDepartmentId = facultyDepartment.id;
+        }
+      }
+
       for (const [index, item] of uploadDto.data.entries()) {
-        try {
-          // Parse và gán giảng viên tự động
-          const instructorInfo = assignLecturers(item.instructorName, userMap, visitingLecturerMap, undefined, true);
+        const instructorInfo = assignLecturers(item.instructorName, userMap, visitingLecturerMap, undefined, true);
 
-          // Tự động lấy khoa từ GVHD 1 (giảng viên hướng dẫn chính)
-          let facultyDepartmentId: string | null = null;
-          if (uploadDto.facultyDepartmentId) {
-            const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
-              where: { id: uploadDto.facultyDepartmentId },
-            });
-            if (facultyDepartment) {
-              facultyDepartmentId = facultyDepartment.id;
-            }
-          } else {
-            if (instructorInfo.firstLecturerId) {
-              const firstLecturer = users.find((u) => u.id === instructorInfo.firstLecturerId);
-              if (firstLecturer?.facultyDepartmentId) {
-                facultyDepartmentId = firstLecturer.facultyDepartmentId;
-              }
-            } else if (instructorInfo.firstVisitingLecturerId) {
-              const firstVisitingLecturer = visitingLecturers.find(
-                (v) => v.id === instructorInfo.firstVisitingLecturerId,
-              );
-              if (firstVisitingLecturer?.facultyDepartmentId) {
-                facultyDepartmentId = firstVisitingLecturer.facultyDepartmentId;
-              }
-            }
+        // Resolve facultyDepartmentId theo từng row nếu không có global
+        let facultyDepartmentId = globalFacultyDepartmentId;
+        if (!facultyDepartmentId) {
+          if (instructorInfo.firstLecturerId) {
+            facultyDepartmentId =
+              users.find((u) => u.id === instructorInfo.firstLecturerId)?.facultyDepartmentId ?? null;
+          } else if (instructorInfo.firstVisitingLecturerId) {
+            facultyDepartmentId =
+              visitingLecturers.find((v) => v.id === instructorInfo.firstVisitingLecturerId)?.facultyDepartmentId ??
+              null;
           }
+        }
 
-          if (!facultyDepartmentId) {
-            throw new BadRequestException('Không tìm thấy khoa/phòng ban');
-          }
+        if (!facultyDepartmentId) {
+          throw new BadRequestException(`Row ${index + 1}: Không tìm thấy khoa/phòng ban`);
+        }
 
-          // Check unique theo tổ hợp: năm, đợt, mã sv, tên sv, tên đề tài, ngày bđ, ngày kt
-          const existingProject = await manager.findOne(ProjectEntity, {
-            where: {
-              academicYearId: uploadDto.academicYearId,
-              projectBatch: uploadDto.projectBatch,
-              studentCode: item.studentCode,
-              studentName: item.studentName,
-              topicName: item.topicName,
-              startDate: uploadDto.startDate,
-              endDate: uploadDto.endDate,
-            },
-          });
-
-          const projectData = {
-            studentName: item.studentName,
-            studentCode: item.studentCode,
-            educationalSystemId: uploadDto.educationalSystemId,
-            topicName: item.topicName,
-            instructorName: item.instructorName,
-            workUnit: item.workUnit,
-            projectBatch: uploadDto.projectBatch,
+        const existingProject = await manager.findOne(ProjectEntity, {
+          where: {
             academicYearId: uploadDto.academicYearId,
-            decisionNumber: uploadDto.decisionNumber,
+            projectBatch: uploadDto.projectBatch,
+            studentCode: item.studentCode,
+            studentName: item.studentName,
+            topicName: item.topicName,
             startDate: uploadDto.startDate,
             endDate: uploadDto.endDate,
-            notes: uploadDto.notes,
-            // Gán giảng viên đã parse
-            firstLecturerId: instructorInfo.firstLecturerId,
-            firstVisitingLecturerId: instructorInfo.firstVisitingLecturerId,
-            isFirstVisitingLecturer: instructorInfo.isFirstVisitingLecturer,
-            secondLecturerId: instructorInfo.secondLecturerId,
-            secondVisitingLecturerId: instructorInfo.secondVisitingLecturerId,
-            isSecondVisitingLecturer: instructorInfo.isSecondVisitingLecturer,
-            // Gán khoa tự động từ GVHD 1
-            facultyDepartmentId,
-          };
+          },
+        });
 
-          if (existingProject) {
-            // Ghi đè nếu đã tồn tại
-            Object.assign(existingProject, projectData);
-            await manager.save(ProjectEntity, existingProject);
-            results.updated++;
-          } else {
-            // Tạo mới nếu chưa có
-            const newProject = manager.create(ProjectEntity, projectData);
-            await manager.save(ProjectEntity, newProject);
-            results.inserted++;
-          }
-        } catch (error: any) {
-          results.errors.push({
-            row: index + 1,
-            data: item,
-            error: error.message,
-          });
+        const projectData = {
+          studentName: item.studentName,
+          studentCode: item.studentCode,
+          educationalSystemId: uploadDto.educationalSystemId,
+          topicName: item.topicName,
+          instructorName: item.instructorName,
+          workUnit: item.workUnit,
+          projectBatch: uploadDto.projectBatch,
+          academicYearId: uploadDto.academicYearId,
+          decisionNumber: uploadDto.decisionNumber,
+          startDate: uploadDto.startDate,
+          endDate: uploadDto.endDate,
+          notes: uploadDto.notes,
+          firstLecturerId: instructorInfo.firstLecturerId,
+          firstVisitingLecturerId: instructorInfo.firstVisitingLecturerId,
+          isFirstVisitingLecturer: instructorInfo.isFirstVisitingLecturer,
+          secondLecturerId: instructorInfo.secondLecturerId,
+          secondVisitingLecturerId: instructorInfo.secondVisitingLecturerId,
+          isSecondVisitingLecturer: instructorInfo.isSecondVisitingLecturer,
+          facultyDepartmentId,
+        };
+
+        if (existingProject) {
+          Object.assign(existingProject, projectData);
+          await manager.save(ProjectEntity, existingProject);
+          updated++;
+        } else {
+          await manager.save(ProjectEntity, manager.create(ProjectEntity, projectData));
+          inserted++;
         }
       }
     });
 
-    return results;
+    return { inserted, updated };
   }
 
   /**
@@ -928,81 +797,27 @@ export class ProjectService {
   /**
    * Cập nhật hàng loạt đồ án theo filter
    */
-  async updateByFilter(dto: UpdateProjectsByFilterDto): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        projectId: string;
-        studentName: string;
-        error: string;
-      }>,
-    };
-
-    return await this.dataSource.transaction(async (manager) => {
-      // Build where conditions
-      const whereConditions: any = {
-        isPublished: false, // Chỉ cập nhật đồ án dự kiến
+  async updateByFilter(dto: UpdateProjectsByFilterDto): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const whereConditions: FindOptionsWhere<ProjectEntity> = {
+        isPublished: false,
+        ...(dto.academicYearId && { academicYearId: dto.academicYearId }),
+        ...(dto.projectBatch && { projectBatch: dto.projectBatch }),
+        ...(dto.facultyDepartmentId && { facultyDepartmentId: dto.facultyDepartmentId }),
+        ...(dto.educationalSystemId && { educationalSystemId: dto.educationalSystemId }),
       };
 
-      if (dto.academicYearId) {
-        whereConditions.academicYearId = dto.academicYearId;
-      }
+      const updateData: Partial<ProjectEntity> = {};
+      const { startDate, endDate, notes, decisionNumber } = dto.updateData;
 
-      if (dto.projectBatch) {
-        whereConditions.projectBatch = dto.projectBatch;
-      }
+      if (startDate !== undefined) updateData.startDate = startDate;
+      if (endDate !== undefined) updateData.endDate = endDate;
+      if (notes !== undefined) updateData.notes = notes;
+      if (decisionNumber !== undefined) updateData.decisionNumber = decisionNumber;
 
-      if (dto.facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
-      }
+      if (Object.keys(updateData).length === 0) return;
 
-      if (dto.educationalSystemId) {
-        whereConditions.educationalSystemId = dto.educationalSystemId;
-      }
-
-      // Tìm tất cả đồ án đáp ứng điều kiện
-      const projects = await manager.find(ProjectEntity, {
-        where: whereConditions,
-      });
-
-      if (projects.length === 0) {
-        return results;
-      }
-
-      // Cập nhật từng đồ án
-      for (const project of projects) {
-        try {
-          if (dto.updateData.startDate !== undefined) {
-            project.startDate = dto.updateData.startDate;
-          }
-          if (dto.updateData.endDate !== undefined) {
-            project.endDate = dto.updateData.endDate;
-          }
-          if (dto.updateData.notes !== undefined) {
-            project.notes = dto.updateData.notes;
-          }
-          if (dto.updateData.decisionNumber !== undefined) {
-            project.decisionNumber = dto.updateData.decisionNumber;
-          }
-
-          await manager.save(ProjectEntity, project);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: error.message,
-          });
-        }
-      }
-
-      return results;
+      await manager.update(ProjectEntity, whereConditions, updateData);
     });
   }
 
@@ -1021,7 +836,7 @@ export class ProjectService {
         {
           ...filters,
           visitingLecturerId: filters.instructorId,
-          isPublished: true,
+          isProjectPublished: true,
         },
         {
           includeDetail: true,

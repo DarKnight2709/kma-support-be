@@ -44,7 +44,7 @@ export interface ProjectsQueryOptions extends BaseProjectsQueryOptions {
 // ===================== OUTPUT TYPES =====================
 
 export interface LecturerBaseInfo extends BasePersonInfo {
-  academyApproved: boolean;
+  approval: number;
   professionalRankId: string;
   professionalRank: { id: string; name: string };
 }

@@ -6,6 +6,8 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
 import { SETTINGS_KEYS, SettingsEntity } from 'src/database/entities/settings.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { SETTINGS_DEFAULT_VALUES } from '../../../modules/settings/constants/settings.constants';
+import { TaxSettingDto } from '../../../modules/settings/dto/tax-setting';
 import { BaseQueryFilters, StandardHoursRatio } from '../types';
 
 // ==================== COMMON DATA FETCHERS ====================
@@ -22,6 +24,17 @@ export async function fetchStandardHoursRatio(dataSource: DataSource): Promise<S
     numerator: Number(setting.value.numerator) || 7,
     denominator: Number(setting.value.denominator) || 3,
   };
+}
+
+export async function fetchTaxSettings(dataSource: DataSource): Promise<TaxSettingDto> {
+  const repo = dataSource.getRepository(SettingsEntity);
+  const setting = await repo.findOne({ where: { key: SETTINGS_KEYS.TAX_SETTING } });
+
+  if (!setting) {
+    return SETTINGS_DEFAULT_VALUES.TAX_SETTING;
+  }
+
+  return setting.value;
 }
 
 export async function fetchMoneyTable(dataSource: DataSource): Promise<LectureInvitationMoneyEntity[]> {
@@ -45,8 +58,12 @@ export function applyStandardFilters(qb: SelectQueryBuilder<StandardEntity>, fil
   if (filters.academicYearId) {
     qb.andWhere('s.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
   }
-  if (filters.semester) {
-    qb.andWhere('s.semester = :semester', { semester: filters.semester });
+  if (filters.semesterId) {
+    if (Array.isArray(filters.semesterId)) {
+      qb.andWhere('s.semester_id IN (:...semesterIds)', { semesterIds: filters.semesterId });
+    } else {
+      qb.andWhere('s.semester_id = :semesterId', { semesterId: filters.semesterId });
+    }
   }
   if (filters.educationalSystemId) {
     qb.andWhere('s.educational_system_id = :educationalSystemId', {
@@ -59,7 +76,9 @@ export function applyStandardFilters(qb: SelectQueryBuilder<StandardEntity>, fil
     });
   }
   if (filters.isApproved !== undefined) {
-    qb.andWhere('s.office_approved = :isApproved', { isApproved: filters.isApproved });
+    filters.isApproved
+      ? qb.andWhere('s.approval >= :minApproval', { minApproval: 3 })
+      : qb.andWhere('s.approval < :minApproval', { minApproval: 3 });
   }
 }
 
@@ -75,11 +94,13 @@ export function applyProjectFilters(qb: SelectQueryBuilder<ProjectEntity>, filte
       educationalSystemId: filters.educationalSystemId,
     });
   }
-  if (filters.isPublished !== undefined) {
-    qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isPublished });
+  if (filters.isProjectPublished !== undefined) {
+    qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isProjectPublished });
   }
   if (filters.isApproved !== undefined) {
-    qb.andWhere('p.office_approved = :isApproved', { isApproved: filters.isApproved });
+    filters.isApproved
+      ? qb.andWhere('p.approval >= :minApproval', { minApproval: 3 })
+      : qb.andWhere('p.approval < :minApproval', { minApproval: 3 });
   }
 }
 

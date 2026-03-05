@@ -1,10 +1,19 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
+import { LecturerProjectsResult, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import {
+  formatContractNumber,
+  formatDate,
+  numberToVietnameseWords,
+  round2,
+  sanitizeFilename,
+} from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
 import { ExportAppendixProjectDto } from '../../contract.dto';
+import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
+import { TaxSettingDto } from '../../../settings/dto/tax-setting';
+import { TaxService } from '../../../../shared/services/tax.service';
 
 interface LecturerData {
   stt: number;
@@ -41,11 +50,14 @@ export class ExportAppendixProjectService {
     'HS lương',
     'Mức thanh toán',
     'Thành tiền',
-    'Trừ thuế TNCN 10%',
+    'Trừ thuế TNCN',
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly taxService: TaxService,
+  ) {}
 
   async exportAppendixProject(
     dto: ExportAppendixProjectDto,
@@ -66,10 +78,11 @@ export class ExportAppendixProjectService {
             : !isAdmin
               ? permission.scope
               : undefined,
-          isPublished: true,
+          isProjectPublished: true,
           isVisitingLecturerApproved: true,
         },
         {
+          groupBy: 'educationalSystem',
           includeDetailFields: true,
           includeDetail: true,
           includeContractNumbers: true,
@@ -78,7 +91,9 @@ export class ExportAppendixProjectService {
         },
       );
 
-      const projects = this.transformLecturerData(projectsData);
+      const taxSettings = await this.taxService.getTaxSetting();
+
+      const projects = this.transformLecturerData(projectsData, taxSettings);
 
       const workbook = this.createWorkbook(projects, dto);
 
@@ -106,7 +121,7 @@ export class ExportAppendixProjectService {
     }
   }
 
-  private transformLecturerData(lecturer: any[]) {
+  private transformLecturerData(lecturer: LecturerProjectsResult[], taxSettings: TaxSettingDto) {
     const result = new Map<string, { data: LecturerData[]; startDate: string; endDate: string }>();
     lecturer.forEach((item) => {
       const sheetName = item.fullName;
@@ -114,20 +129,17 @@ export class ExportAppendixProjectService {
       if (!result.has(sheetName)) {
         result.set(sheetName, {
           data: [],
-          startDate: item.startDate,
-          endDate: item.endDate,
+          startDate: item.startDate ? formatDate(item.startDate) : '',
+          endDate: item.endDate ? formatDate(item.endDate) : '',
         });
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
       const allProjects = [...(item.firstVisitingProjects || []), ...(item.secondVisitingProjects || [])];
 
-      const isSkipTax = Number(allProjects[0].educationalSystem?.money) * Number(item.totalProjectHours) <= 2000000;
-
       allProjects.forEach((project, index) => {
-        const totalMoney = Number(project.educationalSystem?.money) * Number(project.standardHours);
-        const taxAmount = isSkipTax ? 0 : totalMoney * 0.1;
-        const netAmount = isSkipTax ? totalMoney : totalMoney - taxAmount || 0;
+        const gross = round2(project.educationalSystem.money * project.standardHours);
+        const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
 
         const lecturerData: LecturerData = {
           stt: index + 1, // Số thứ tự
@@ -136,14 +148,14 @@ export class ExportAppendixProjectService {
           studentName: project.studentName, // Sinh viên thực hiện
           startDate: formatDate(project.startDate), // Ngày bắt đầu
           endDate: formatDate(project.endDate), // Ngày kết Ngày_kết_thúc
-          currentAddress: item.currentAddress, // Địa chỉ hiện tại
+          currentAddress: item.currentAddress || '', // Địa chỉ hiện tại
           standardHours: project.standardHours, // Số tiết quy chuẩn
           academicTitle: item.academicCredential?.name || '', // Học vị
           salaryCoefficient: item.salaryCoefficient, // Hệ số lương
-          hourlyRate: project.educationalSystem?.money || '0', // Mức thanh toán (Tiền mời giảng)
-          totalMoney: totalMoney, // Thành tiền
-          taxAmount: taxAmount, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
-          netAmount: netAmount, // Còn lại
+          hourlyRate: project.educationalSystem?.money || 0, // Mức thanh toán (Tiền mời giảng)
+          totalMoney: gross, // Thành tiền
+          taxAmount: tax, // Thuế TNCN (Dưới 2tr thì không thuế)
+          netAmount: net, // Còn lại
           contractNumber: formatContractNumber(
             project.educationalSystem?.firstCharacter,
             project.educationalSystem?.contractNumber,
@@ -433,7 +445,7 @@ export class ExportAppendixProjectService {
     rowNum: number,
     contract: LecturerData,
     rowIndex: number,
-    dto: ExportAppendixProjectDto,
+    _: ExportAppendixProjectDto,
   ): void {
     const row = worksheet.getRow(rowNum);
 

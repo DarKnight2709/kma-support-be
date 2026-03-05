@@ -3,7 +3,6 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
-  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -14,7 +13,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 
 export class PreviewContractNumberDto {
   @ApiProperty({
@@ -60,12 +58,13 @@ export class PreviewContractNumberDto {
   academicYearId!: string;
 
   @ApiProperty({
-    description: 'Kỳ học',
-    enum: KyHoc,
+    description: 'ID kì học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  semester!: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 
   @ApiProperty({
     description: 'Danh sách ID hệ đào tạo',
@@ -138,12 +137,13 @@ export class CreateContractNumberDto {
   academicYearId!: string;
 
   @ApiProperty({
-    description: 'Kỳ học',
-    enum: KyHoc,
+    description: 'ID kì học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  semester!: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 
   @ApiProperty({
     description: 'Danh sách ID hệ đào tạo',
@@ -286,28 +286,12 @@ export class BatchApproveItemDto {
   visitingLecturerId!: string;
 
   @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
-
-  @ApiProperty({
     description: 'ID hệ đào tạo',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsNotEmpty()
   @IsUUID()
   educationalSystemId!: string;
-
-  @ApiProperty({
-    description: 'Kỳ học',
-    enum: KyHoc,
-  })
-  @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester!: KyHoc;
 
   @ApiProperty({
     description: 'Trạng thái duyệt',
@@ -375,10 +359,10 @@ export class ExportContractsDto {
   @IsUUID()
   educationalSystemId: string;
 
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học', required: true })
+  @ApiProperty({ description: 'ID kì học', example: '123e4567-e89b-12d3-a456-426614174000', required: true })
   @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 
   @ApiProperty({
     description: 'ID khoa/phòng ban',
@@ -415,10 +399,10 @@ export class PreviewContractDto {
   @IsUUID()
   educationalSystemId: string;
 
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học', required: true })
+  @ApiProperty({ description: 'ID kì học', example: '123e4567-e89b-12d3-a456-426614174000', required: true })
   @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 }
 
 export class ExportAppendixDto {
@@ -433,12 +417,12 @@ export class ExportAppendixDto {
 
   @ApiProperty({
     description: 'Kỳ học để lọc',
-    enum: KyHoc,
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  @IsEnum(KyHoc)
-  semester: KyHoc;
+  @IsUUID()
+  semesterId!: string;
 
   @IsNotEmpty()
   @IsString()
@@ -489,28 +473,25 @@ export class ExportSupportingAppendixDto {
 
   @ApiProperty({
     description: 'ID năm học để lọc',
-    required: false,
+    required: true,
   })
-  @IsOptional()
   @IsUUID()
-  academicYearId?: string;
+  academicYearId: string;
 
   @ApiProperty({
     description: 'ID hệ đào tạo để lọc',
-    required: false,
+    required: true,
   })
-  @IsOptional()
   @IsUUID()
-  educationalSystemId?: string;
+  educationalSystemId: string;
 
   @ApiProperty({
-    description: 'Kỳ học để lọc',
-    enum: KyHoc,
-    required: false,
+    description: 'ID kì học để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
   })
-  @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId: string;
 }
 
 // DTOs for export
@@ -928,26 +909,12 @@ export class BatchApproveProjectItemDto {
   visitingLecturerId!: string;
 
   @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
-
-  @ApiProperty({
     description: 'ID hệ đào tạo',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsNotEmpty()
   @IsUUID()
   educationalSystemId!: string;
-
-  @ApiProperty({ description: 'Đợt đồ án' })
-  @IsInt()
-  @Min(1)
-  @IsNotEmpty()
-  projectBatch!: number;
 
   @ApiProperty({
     description: 'Trạng thái duyệt',

@@ -234,10 +234,11 @@ export class ProjectController {
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(
     @Body() dto: BatchApprovalActionDto,
+    @Query() query: ProjectInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.projectService.batchTrainingApprove(dto, permission, isAdmin);
+    return await this.projectService.batchTrainingApprove(dto, query, permission, isAdmin);
   }
 
   // ============ STATISTICS ENDPOINTS ============

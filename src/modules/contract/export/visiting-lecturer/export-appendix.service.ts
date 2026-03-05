@@ -1,9 +1,19 @@
 import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { formatContractNumber, formatDate, numberToVietnameseWords, sanitizeFilename } from 'src/shared/utils/utils';
+import { LecturerStandardsResult, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import {
+  formatContractNumber,
+  formatDate,
+  numberToVietnameseWords,
+  round2,
+  sanitizeFilename,
+} from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
+import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
+import { TaxService } from '../../../../shared/services/tax.service';
+import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
+import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { ExportAppendixDto } from '../../contract.dto';
 
 interface LecturerData {
@@ -11,6 +21,7 @@ interface LecturerData {
   lecturerName: string;
   courseName: string;
   className: string;
+  semester: { id: string; name: string };
   startDate: string; // dạng dd/MM/yyyy
   endDate: string; // dạng dd/MM/yyyy
   currentAddress: string;
@@ -43,11 +54,14 @@ export class ExportAppendixService {
     'HS lương',
     'Mức thanh toán',
     'Thành tiền',
-    'Trừ thuế TNCN 10%',
+    'Trừ thuế TNCN',
     'Còn lại',
   ];
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly taxService: TaxService,
+  ) {}
 
   async exportAppendix(
     dto: ExportAppendixDto,
@@ -58,32 +72,37 @@ export class ExportAppendixService {
       throw new ForbiddenException('Bạn không có quyền xuất phụ lục hợp đồng giảng viên mời ở khoa này');
     }
 
+    const { semesterIds, semesters } = await extractSemesterIds(dto.semesterId, this.dataSource);
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: res } = await service.queryWithStandards(
+      {
+        ...dto,
+        semesterId: semesterIds,
+        facultyDepartmentId: dto.facultyDepartmentId
+          ? dto.facultyDepartmentId
+          : !isAdmin
+            ? permission.scope
+            : undefined,
+        isVisitingLecturerApproved: true,
+      },
+      {
+        groupBy: 'educationalSystem',
+        includeDetailFields: true,
+        includeDetail: true,
+        includeContractNumbers: true,
+        includeStartEndDate: true,
+        onlyOfficeApproved: true,
+      },
+    );
+
+    const taxSettings = await this.taxService.getTaxSetting();
+
+    if (!res || !res.length) {
+      throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
+    }
+
     try {
-      const service = new VisitingLecturerQueryService(this.dataSource);
-      const { data: res } = await service.queryWithStandards(
-        {
-          ...dto,
-          facultyDepartmentId: dto.facultyDepartmentId
-            ? dto.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-          isVisitingLecturerApproved: true,
-        },
-        {
-          includeDetailFields: true,
-          includeDetail: true,
-          includeContractNumbers: true,
-          includeStartEndDate: true,
-          onlyOfficeApproved: true,
-        },
-      );
-
-      if (!res || !res.length) {
-        throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
-      }
-
-      const transformedData = this.transformLecturerData(res);
+      const transformedData = this.transformLecturerData(res, taxSettings);
 
       const workbook = this.createWorkbook(transformedData, dto);
 
@@ -91,7 +110,10 @@ export class ExportAppendixService {
       const firstStandard = res[0].firstVisitingStandards?.[0] || res[0].secondVisitingStandards?.[0];
       const filename = this.generateFilename(dto, {
         academicYearCode: firstStandard?.academicYear?.yearCode || '',
-        semester: dto.semester,
+        semester: {
+          id: semesters[0].id || '',
+          name: semesters[0].name || '',
+        },
         educationalSystem: {
           educationLevels: firstStandard?.educationalSystem?.educationLevels || '',
           tuitions: firstStandard?.educationalSystem?.tuitions || '',
@@ -111,7 +133,7 @@ export class ExportAppendixService {
     }
   }
 
-  private transformLecturerData(lecturer: any[]) {
+  private transformLecturerData(lecturer: LecturerStandardsResult[], taxSettings: TaxSettingDto) {
     const result = new Map<string, { data: LecturerData[]; startDate: string; endDate: string }>();
     lecturer.forEach((item) => {
       const sheetName = item.fullName;
@@ -119,36 +141,34 @@ export class ExportAppendixService {
       if (!result.has(sheetName)) {
         result.set(sheetName, {
           data: [],
-          startDate: item.startDate,
-          endDate: item.endDate,
+          startDate: item.startDate ? formatDate(item.startDate) : '',
+          endDate: item.endDate ? formatDate(item.endDate) : '',
         });
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
       const allStandards = [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])];
 
-      const isSkipTax = Number(allStandards[0].educationalSystem?.money) * Number(item.totalStandardHours) <= 2000000;
-
       allStandards.forEach((standard, index) => {
-        const totalMoney = Number(standard.educationalSystem?.money) * Number(standard.standardHours);
-        const taxAmount = isSkipTax ? 0 : totalMoney * 0.1;
-        const netAmount = isSkipTax ? totalMoney : totalMoney - taxAmount || 0;
+        const gross = round2(standard.educationalSystem.money * standard.standardHours);
+        const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
 
         const lecturerData: LecturerData = {
           stt: index + 1, // Số thứ tự
           lecturerName: item.fullName, // Họ và tên giảng viên
-          courseName: standard.course.courseName, // Tên học phần
+          courseName: this.extractClassName(standard.className), // Tên học phần
           className: this.extractClassCode(standard.className), // Tên lớp
+          semester: { id: standard.semester.id, name: standard.semester.name },
           startDate: formatDate(standard.startDate), // Ngày bắt đầu
           endDate: formatDate(standard.endDate), // Ngày kết thúc
-          currentAddress: item.currentAddress, // Địa chỉ hiện tại
+          currentAddress: item.currentAddress || '', // Địa chỉ hiện tại
           standardHours: standard.standardHours, // Số tiết quy chuẩn
           academicTitle: item.academicCredential?.name || '', // Học vị
           salaryCoefficient: item.salaryCoefficient, // Hệ số lương
-          hourlyRate: standard.educationalSystem?.money || '0', // Mức thanh toán (Tiền mời giảng)
-          totalMoney: totalMoney || 0, // Thành tiền
-          taxAmount: taxAmount || 0, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
-          netAmount: netAmount || 0, // Còn lại
+          hourlyRate: standard.educationalSystem?.money || 0, // Mức thanh toán (Tiền mời giảng)
+          totalMoney: gross || 0, // Thành tiền
+          taxAmount: tax || 0, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
+          netAmount: net || 0, // Còn lại
           contractNumber: formatContractNumber(
             standard.educationalSystem?.firstCharacter,
             standard.educationalSystem?.contractNumber,
@@ -175,10 +195,10 @@ export class ExportAppendixService {
     const workbook = new ExcelJS.Workbook();
 
     // Create summary sheet
-    this.createSummarySheet(workbook, lecturerGroups, dto);
+    this.createSummarySheet(workbook, lecturerGroups);
 
     // Create individual lecturer sheets
-    this.createLecturerSheets(workbook, lecturerGroups, dto);
+    this.createLecturerSheets(workbook, lecturerGroups);
 
     return workbook;
   }
@@ -186,12 +206,11 @@ export class ExportAppendixService {
   private createSummarySheet(
     workbook: ExcelJS.Workbook,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportAppendixDto,
   ): void {
     const summarySheet = workbook.addWorksheet('Tổng hợp');
     this.setupSummaryHeader(summarySheet);
 
-    const lastRow = this.addAllLecturerData(summarySheet, lecturerGroups, dto, false);
+    const lastRow = this.addAllLecturerData(summarySheet, lecturerGroups, false);
     const allContracts = Array.from(lecturerGroups.values()).flatMap((contract) => contract.data);
     this.addTotalRow(summarySheet, lastRow + 1, allContracts);
   }
@@ -199,7 +218,6 @@ export class ExportAppendixService {
   private createLecturerSheets(
     workbook: ExcelJS.Workbook,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportAppendixDto,
   ): void {
     lecturerGroups.forEach((contracts, lecturerName) => {
       const sheetConfigs = [
@@ -216,7 +234,7 @@ export class ExportAppendixService {
 
       sheetConfigs.forEach(({ suffix, title }) => {
         const sheet = workbook.addWorksheet(`${sanitizedName}${suffix}`);
-        this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title, dto);
+        this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title);
       });
     });
   }
@@ -226,12 +244,11 @@ export class ExportAppendixService {
     contracts: { data: LecturerData[]; startDate: string; endDate: string },
     lecturerName: string,
     title: string,
-    dto: ExportAppendixDto,
   ): void {
     this.setupIndividualHeader(sheet, title);
 
     const individualGroup = new Map([[lecturerName, contracts]]);
-    const lastRow = this.addAllLecturerData(sheet, individualGroup, dto, true);
+    const lastRow = this.addAllLecturerData(sheet, individualGroup, true);
 
     this.addTotalRow(sheet, lastRow + 1, contracts.data);
     this.addNote(sheet, lastRow + 3, contracts.data);
@@ -354,7 +371,6 @@ export class ExportAppendixService {
   private addAllLecturerData(
     worksheet: ExcelJS.Worksheet,
     lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportAppendixDto,
     isIndividualSheet: boolean,
   ): number {
     try {
@@ -363,7 +379,7 @@ export class ExportAppendixService {
 
       lecturerGroups.forEach((contracts) => {
         contracts.data.forEach((contract) => {
-          this.addContractRow(worksheet, currentRow, contract, rowIndex++, dto);
+          this.addContractRow(worksheet, currentRow, contract, rowIndex++);
           currentRow++;
         });
       });
@@ -375,13 +391,7 @@ export class ExportAppendixService {
     }
   }
 
-  private addContractRow(
-    worksheet: ExcelJS.Worksheet,
-    rowNum: number,
-    contract: LecturerData,
-    rowIndex: number,
-    dto: ExportAppendixDto,
-  ): void {
+  private addContractRow(worksheet: ExcelJS.Worksheet, rowNum: number, contract: LecturerData, rowIndex: number): void {
     const row = worksheet.getRow(rowNum);
 
     const values = [
@@ -391,7 +401,7 @@ export class ExportAppendixService {
       contract.className,
       contract.standardHours,
       `${contract.startDate} - ${contract.endDate}`,
-      dto.semester,
+      contract.semester.name,
       contract.currentAddress,
       contract.academicTitle,
       contract.salaryCoefficient,
@@ -522,7 +532,10 @@ export class ExportAppendixService {
     dto: ExportAppendixDto,
     standards: {
       academicYearCode?: string;
-      semester?: string;
+      semester?: {
+        id: string;
+        name: string;
+      };
       educationalSystem?: {
         educationLevels: string;
         tuitions: string;
@@ -538,8 +551,8 @@ export class ExportAppendixService {
 
       if (standards.academicYearCode) parts.push(standards.academicYearCode);
 
-      if (dto.semester) {
-        parts.push(sanitizeFilename(dto.semester));
+      if (standards.semester) {
+        parts.push(sanitizeFilename(standards.semester.name));
       }
 
       if (standards.educationalSystem && dto.educationalSystemId) {
@@ -580,6 +593,17 @@ export class ExportAppendixService {
     } catch (error) {
       console.error('Error extracting class code:', error);
       return '';
+    }
+  }
+
+  private extractClassName(className: string): string {
+    if (!className) return '';
+    try {
+      const match = className.match(/^(.*?)\s*\(/);
+      return match ? match[1].trim() : className.trim();
+    } catch (error) {
+      console.error('Error extracting class name:', error);
+      return className;
     }
   }
 }

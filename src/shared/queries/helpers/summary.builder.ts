@@ -3,6 +3,7 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { round2 } from 'src/shared/utils/utils';
+import { TaxSettingDto } from '../../../modules/settings/dto/tax-setting';
 import {
   EducationalSystemSummary,
   LecturerMode,
@@ -11,7 +12,7 @@ import {
   StandardHoursRatio,
 } from '../types';
 import { calcProjectHours, calcStandardHours, ProjectLecturerHoursMap } from './calculators';
-import { findMoney, MoneyLookupIndex } from './money-lookup.helper';
+import { calucateTax, findMoney, MoneyLookupIndex } from './money-lookup.helper';
 
 // ===================== COMMON OPTIONS =====================
 
@@ -54,8 +55,7 @@ function findContractNumber(
     if (cn.type !== type) return false;
     if (filters.academicYearId && cn.academicYearId !== filters.academicYearId) return false;
     if (filters.semester && cn.semester !== (filters.semester as any)) return false;
-    if (filters.projectBatch && cn.projectBatch !== filters.projectBatch) return false;
-    return true;
+    return !(filters.projectBatch && cn.projectBatch !== filters.projectBatch);
   });
 
   if (!found) return {};
@@ -82,6 +82,7 @@ export function buildStandardsGroupByEducationalSystem(
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
   ctx: SummaryBuilderContext,
+  taxSettings: TaxSettingDto,
 ): EducationalSystemSummary[] {
   const byES = new Map<string, StandardEntity[]>();
   for (const s of standards) {
@@ -109,7 +110,11 @@ export function buildStandardsGroupByEducationalSystem(
       ctx.salaryCoefficient,
       ctx.professionalRankId ?? null,
     );
-    const allOfficeApproved = esStandards.length > 0 && esStandards.every((s) => s.officeApproved);
+
+    const gross = round2(totalHours * money);
+    const { net, tax } = calucateTax(gross, taxSettings);
+
+    const allOfficeApproved = esStandards.length > 0 && esStandards.every((s) => s.approval >= 3);
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters
@@ -124,9 +129,11 @@ export function buildStandardsGroupByEducationalSystem(
       studentCategory: es.studentCategory,
       totalStandardHours: totalHours,
       money,
-      totalMoney: round2(totalHours * money),
+      gross,
+      net,
+      tax,
       allOfficeApproved,
-      contractForm: ctx.contractNumbers ? es.contractForm : undefined,
+      contractForm: es.contractForm,
       ...cnInfo,
     });
   }
@@ -148,54 +155,43 @@ export function buildStandardsGroupBySemester(
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
   ctx: SummaryBuilderContext,
+  taxSettings: TaxSettingDto,
 ): SemesterSummary[] {
   const bySemester = new Map<string, StandardEntity[]>();
   for (const s of standards) {
     if (!s.semester) continue;
-    if (!bySemester.has(s.semester)) {
-      bySemester.set(s.semester, []);
+    if (!bySemester.has(s.semesterId + '|' + s.semester.name)) {
+      bySemester.set(s.semesterId + '|' + s.semester.name, []);
     }
-    bySemester.get(s.semester)!.push(s);
+    bySemester.get(s.semesterId + '|' + s.semester.name)!.push(s);
   }
 
   const results: SemesterSummary[] = [];
 
-  for (const [semester, semesterStandards] of bySemester) {
-    let totalHours = 0;
-    let totalMoney = 0;
-
-    for (const s of semesterStandards) {
-      const hours = calcStandardHours(s, ctx.lecturerId, ratio, ctx.mode);
-      const money = s.educationalSystemId
-        ? findMoney(
-            moneyIndex,
-            s.educationalSystemId,
-            ctx.academicCredentialId,
-            ctx.salaryCoefficient,
-            ctx.professionalRankId ?? null,
-          )
-        : 0;
-      totalHours += hours;
-      totalMoney += hours * money;
-    }
-
+  for (const [semesterKey, semesterStandards] of bySemester) {
+    const semesterId = semesterKey.split('|')[0];
+    const semesterName = semesterKey.split('|')[1];
     const esSummary = buildStandardsGroupByEducationalSystem(
       semesterStandards,
       ratio,
       educationalSystems,
       moneyIndex,
       ctx,
+      taxSettings,
     );
 
     results.push({
-      semester,
-      totalStandardHours: round2(totalHours),
-      totalMoney: round2(totalMoney),
+      semesterId: semesterId,
+      semesterName: semesterName,
+      totalStandardHours: round2(esSummary.reduce((sum, es) => sum + es.totalStandardHours, 0)),
+      totalGross: round2(esSummary.reduce((sum, es) => sum + es.gross, 0)),
+      totalTax: round2(esSummary.reduce((sum, es) => sum + es.tax, 0)),
+      totalNet: round2(esSummary.reduce((sum, es) => sum + es.net, 0)),
       educationalSystems: esSummary,
     });
   }
 
-  results.sort((a, b) => a.semester.localeCompare(b.semester));
+  results.sort((a, b) => a.semesterName.localeCompare(b.semesterName));
   return results;
 }
 
@@ -210,6 +206,7 @@ export function buildProjectsGroupByEducationalSystem(
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
   ctx: SummaryBuilderContext,
+  taxSettings: TaxSettingDto,
 ): EducationalSystemSummary[] {
   const byES = new Map<string, ProjectEntity[]>();
   for (const p of projects) {
@@ -237,7 +234,11 @@ export function buildProjectsGroupByEducationalSystem(
       ctx.salaryCoefficient,
       ctx.professionalRankId ?? null,
     );
-    const allOfficeApproved = esProjects.length > 0 && esProjects.every((p) => p.officeApproved === true);
+
+    const gross = round2(totalHours * money);
+    const { net, tax } = calucateTax(gross, taxSettings);
+
+    const allOfficeApproved = esProjects.length > 0 && esProjects.every((p) => p.approval >= 3);
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters
@@ -252,9 +253,11 @@ export function buildProjectsGroupByEducationalSystem(
       studentCategory: es.studentCategory,
       totalStandardHours: totalHours,
       money,
-      totalMoney: round2(totalHours * money),
+      gross,
+      net,
+      tax,
       allOfficeApproved,
-      contractForm: ctx.contractNumbers ? es.contractForm : undefined,
+      contractForm: es.contractForm,
       ...cnInfo,
     });
   }
@@ -276,6 +279,7 @@ export function buildProjectsGroupByProjectBatch(
   educationalSystems: EducationalSystemEntity[],
   moneyIndex: MoneyLookupIndex,
   ctx: SummaryBuilderContext,
+  taxSettings: TaxSettingDto,
 ): ProjectBatchSummary[] {
   const byBatch = new Map<number, ProjectEntity[]>();
   for (const p of projects) {
@@ -289,9 +293,6 @@ export function buildProjectsGroupByProjectBatch(
   const results: ProjectBatchSummary[] = [];
 
   for (const [batch, batchProjects] of byBatch) {
-    let totalHours = 0;
-    let totalMoney = 0;
-
     for (const p of batchProjects) {
       const hours = calcProjectHours(p, ctx.lecturerId, hoursMap, ctx.mode);
       const money = p.educationalSystemId
@@ -303,8 +304,6 @@ export function buildProjectsGroupByProjectBatch(
             ctx.professionalRankId ?? null,
           )
         : 0;
-      totalHours += hours;
-      totalMoney += hours * money;
     }
 
     const esSummary = buildProjectsGroupByEducationalSystem(
@@ -313,12 +312,15 @@ export function buildProjectsGroupByProjectBatch(
       educationalSystems,
       moneyIndex,
       ctx,
+      taxSettings,
     );
 
     results.push({
       projectBatch: batch,
-      totalProjectHours: round2(totalHours),
-      totalMoney: round2(totalMoney),
+      totalProjectHours: round2(esSummary.reduce((sum, es) => sum + es.totalStandardHours, 0)),
+      totalGross: round2(esSummary.reduce((sum, es) => sum + es.gross, 0)),
+      totalTax: round2(esSummary.reduce((sum, es) => sum + es.tax, 0)),
+      totalNet: round2(esSummary.reduce((sum, es) => sum + es.net, 0)),
       educationalSystems: esSummary,
     });
   }

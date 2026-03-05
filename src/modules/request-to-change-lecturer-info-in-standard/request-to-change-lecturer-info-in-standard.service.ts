@@ -1,4 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { RequestToChangeLecturerInfoInStandardEntity } from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
@@ -7,7 +14,20 @@ import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
-import { DataSource, ILike, In, QueryFailedError, Repository } from 'typeorm';
+import {
+  DataSource,
+  Equal,
+  FindOperator,
+  FindOptionsWhere,
+  ILike,
+  In,
+  LessThan,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
+import { ApprovalStatus } from '../../shared/enums/approval-status';
 import {
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
@@ -30,9 +50,9 @@ export class RequestToChangeLecturerInfoInStandardService {
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
-    const standardIds = createDto.data.map((item) => item.standardId);
+    const standardIds = new Set(createDto.data.map((item) => item.standardId));
     const standards = await this.standardRepository.find({
-      where: { id: In(standardIds) },
+      where: { id: In([...standardIds]) },
       select: {
         id: true,
         lecturerName: true,
@@ -41,9 +61,23 @@ export class RequestToChangeLecturerInfoInStandardService {
       },
     });
 
-    if (standards.length !== standardIds.length) {
+    if (standards.length !== standardIds.size) {
       throw new NotFoundException('Không tìm thấy quy chuẩn nào');
     }
+
+    const existingRequest = await this.requestRepository.exists({
+      where: {
+        standardId: In([...standardIds]),
+        isPublished: false,
+      },
+    });
+
+    if (existingRequest) {
+      throw new ConflictException(
+        'Yêu cầu thay đổi thông tin giảng viên đã tồn tại vui lòng xoá bản ghi cũ để tạo mới',
+      );
+    }
+
     try {
       const requests = createDto.data.map((item) => {
         const standard = standards.find((s) => s.id === item.standardId);
@@ -82,13 +116,23 @@ export class RequestToChangeLecturerInfoInStandardService {
 
   async findAll(queryDto: QueryRequestToChangeLecturerInfoInStandardDto) {
     try {
-      const { page, limit, search, trainingApproved, facultyApproved, educationApproved, isPublished } = queryDto;
+      const { page, limit, search, trainingApproved, facultyApproved, officeApproved, isPublished } = queryDto;
       const skip = (page - 1) * limit;
 
-      const whereConditions: any = {
-        trainingApproved: trainingApproved !== undefined ? trainingApproved : undefined,
-        facultyApproved: facultyApproved !== undefined ? facultyApproved : undefined,
-        educationApproved: educationApproved !== undefined ? educationApproved : undefined,
+      let approval: number | FindOperator<number> | undefined = undefined;
+
+      if (facultyApproved !== undefined) {
+        approval = facultyApproved ? MoreThanOrEqual(1) : LessThan(1);
+      }
+      if (trainingApproved !== undefined) {
+        approval = trainingApproved ? MoreThanOrEqual(2) : LessThan(2);
+      }
+      if (officeApproved !== undefined) {
+        approval = officeApproved ? MoreThanOrEqual(3) : LessThan(3);
+      }
+
+      const whereConditions: FindOptionsWhere<RequestToChangeLecturerInfoInStandardEntity> = {
+        approval,
         isPublished: isPublished !== undefined ? isPublished : undefined,
       };
 
@@ -114,12 +158,11 @@ export class RequestToChangeLecturerInfoInStandardService {
           newLecturerName: true,
           oldLecturerName: true,
           notes: true,
-          trainingApproved: true,
-          facultyApproved: true,
-          educationApproved: true,
           isPublished: true,
           createdAt: true,
           updatedAt: true,
+          approval: true,
+          approvalStatus: true,
           standard: {
             id: true,
             className: true,
@@ -192,48 +235,20 @@ export class RequestToChangeLecturerInfoInStandardService {
   // === APPROVAL WORKFLOW METHODS ===
 
   // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
-  async batchFacultyApprove(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{
-      standardId: string;
-      requestId: string;
-      className: string;
-      error: string;
-    }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        standardId: string;
-        requestId: string;
-        className: string;
-        error: string;
-      }>,
-    };
+  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    await this.dataSource.transaction(async (manager) => {
+      const ids = dto.data.map((s) => s.id);
 
-    return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
         where: {
-          id: In(Array.from(ids)),
+          id: In(ids),
+          approval: LessThanOrEqual(0),
           isPublished: false,
-          facultyApproved: false,
-          trainingApproved: false,
-          educationApproved: false,
         },
         select: {
           id: true,
+          approval: true,
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          educationApproved: true,
-          notes: true,
           standard: {
             id: true,
             className: true,
@@ -246,95 +261,46 @@ export class RequestToChangeLecturerInfoInStandardService {
       });
 
       if (requests.length === 0) {
-        throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào');
+        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
       }
 
-      if (requests.length !== ids.size) {
-        throw new BadRequestException('Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ');
+      if (requests.length !== new Set(ids).size) {
+        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
       }
 
-      const requestsToUpdate: RequestToChangeLecturerInfoInStandardEntity[] = [];
       for (const request of requests) {
-        const requestDto = dto.data.find((s) => s.id === request.id);
         if (
           !isAdmin &&
-          request.standard?.facultyDepartmentId &&
+          request?.standard?.facultyDepartmentId &&
           !permission.scope.includes(request.standard.facultyDepartmentId)
         ) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
-          });
-          continue;
-        }
-        try {
-          request.facultyApproved = requestDto?.facultyApproved === true;
-          request.notes = requestDto?.notes || request.notes;
-          requestsToUpdate.push(request);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: error.message,
-          });
+          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${request.id}`);
         }
       }
 
-      if (requestsToUpdate.length > 0) {
-        await manager.save(RequestToChangeLecturerInfoInStandardEntity, requestsToUpdate);
-      }
-
-      return results;
+      await manager.update(
+        RequestToChangeLecturerInfoInStandardEntity,
+        { id: In(ids) },
+        { approval: 1, approvalStatus: ApprovalStatus.APPROVED, notes: '' },
+      );
     });
   }
 
   // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
-  async batchTrainingApprove(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{
-      standardId: string;
-      requestId: string;
-      className: string;
-      error: string;
-    }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        standardId: string;
-        requestId: string;
-        className: string;
-        error: string;
-      }>,
-    };
+  async batchTrainingApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    await this.dataSource.transaction(async (manager) => {
+      const ids = dto.data.map((s) => s.id);
 
-    return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
         where: {
-          id: In(Array.from(ids)),
+          id: In(ids),
+          approval: Equal(1),
           isPublished: false,
-          facultyApproved: true,
-          trainingApproved: false,
         },
         select: {
           id: true,
+          approval: true,
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          educationApproved: true,
           notes: true,
           standard: {
             id: true,
@@ -348,112 +314,60 @@ export class RequestToChangeLecturerInfoInStandardService {
       });
 
       if (requests.length === 0) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào hoặc yêu cầu thay đổi thông tin giảng viên chưa được khoa duyệt trước đó',
-        );
+        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
       }
 
-      if (requests.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách yêu cầu thay đổi thông tin giảng viên không hợp lệ. Đào tạo chỉ có thể duyệt khi khoa đã duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
-        );
+      if (requests.length !== new Set(ids).size) {
+        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
+      }
+
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
+
+      for (const request of requests) {
+        if (
+          !isAdmin &&
+          request?.standard?.facultyDepartmentId &&
+          !permission.scope.includes(request.standard.facultyDepartmentId)
+        ) {
+          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${request.id}`);
+        }
       }
 
       const requestsToUpdate: RequestToChangeLecturerInfoInStandardEntity[] = [];
+
       for (const request of requests) {
-        const requestDto = dto.data.find((s) => s.id === request.id);
-        if (requestDto?.facultyApproved === false && requestDto?.trainingApproved === true) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error:
-              'Không thể duyệt khi khoa chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
-          });
-          continue;
+        const requestDto = dtoMap.get(request.id)!;
+
+        if (requestDto.isApprove === undefined) {
+          throw new BadRequestException('Trạng thái duyệt không được để trống');
         }
-        if (
-          !isAdmin &&
-          request.standard?.facultyDepartmentId &&
-          !permission.scope.includes(request.standard.facultyDepartmentId)
-        ) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
-          });
-          continue;
-        }
-        try {
-          request.facultyApproved = requestDto?.facultyApproved === true;
-          request.trainingApproved = requestDto?.trainingApproved === true;
-          request.notes = requestDto?.notes || request.notes;
-          requestsToUpdate.push(request);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: error.message,
-          });
-        }
+
+        request.approval = requestDto.isApprove ? 2 : 0;
+        request.approvalStatus = requestDto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+        request.notes = requestDto.isApprove ? '' : requestDto.notes || request.notes;
+
+        requestsToUpdate.push(request);
       }
 
-      if (requestsToUpdate.length > 0) {
-        await manager.save(RequestToChangeLecturerInfoInStandardEntity, requestsToUpdate);
-      }
-
-      return results;
+      await manager.save(RequestToChangeLecturerInfoInStandardEntity, requestsToUpdate);
     });
   }
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
-  async batchOfficeApprove(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{
-      standardId: string;
-      requestId: string;
-      className: string;
-      error: string;
-    }>;
-  }> {
-    const results = {
-      success: 0,
-      failed: 0,
-      errors: [] as Array<{
-        standardId: string;
-        requestId: string;
-        className: string;
-        error: string;
-      }>,
-    };
+  async batchOfficeApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    await this.dataSource.transaction(async (manager) => {
+      const ids = dto.data.map((s) => s.id);
 
-    return await this.dataSource.transaction(async (manager) => {
-      const ids = new Set(dto.data.map((s) => s.id));
       const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
         where: {
-          id: In(Array.from(ids)),
+          id: In(ids),
+          approval: MoreThanOrEqual(2),
           isPublished: false,
-          facultyApproved: true,
-          trainingApproved: true,
-          educationApproved: false,
         },
         select: {
           id: true,
+          approval: true,
           isPublished: true,
-          facultyApproved: true,
-          trainingApproved: true,
-          educationApproved: true,
           notes: true,
           standard: {
             id: true,
@@ -467,68 +381,42 @@ export class RequestToChangeLecturerInfoInStandardService {
       });
 
       if (requests.length === 0) {
-        throw new NotFoundException(
-          'Không tìm thấy yêu cầu thay đổi thông tin giảng viên nào hoặc yêu cầu thay đổi thông tin giảng viên chưa được đào tạo duyệt trước đó',
-        );
+        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
       }
 
-      if (requests.length !== ids.size) {
-        throw new BadRequestException(
-          'Danh sách yêu cầu thay đổi thông tin giảng viên không hợp lệ. Chỉ có thể bỏ duyệt khi đào tạo đã duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
-        );
+      if (requests.length !== new Set(ids).size) {
+        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
+      }
+
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
+
+      for (const request of requests) {
+        if (
+          !isAdmin &&
+          request?.standard?.facultyDepartmentId &&
+          !permission.scope.includes(request.standard.facultyDepartmentId)
+        ) {
+          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${request.id}`);
+        }
       }
 
       const requestsToUpdate: RequestToChangeLecturerInfoInStandardEntity[] = [];
+
       for (const request of requests) {
-        const requestDto = dto.data.find((s) => s.id === request.id);
-        if (requestDto?.trainingApproved === false && requestDto?.educationApproved === true) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error:
-              'Không thể bỏ duyệt khi đào tạo chưa duyệt trước đó. Vui lòng kiểm tra lại danh sách yêu cầu thay đổi thông tin giảng viên',
-          });
-          continue;
+        const requestDto = dtoMap.get(request.id)!;
+
+        if (requestDto.isApprove === undefined) {
+          throw new BadRequestException('Trạng thái duyệt không được để trống');
         }
-        if (
-          !isAdmin &&
-          request.standard?.facultyDepartmentId &&
-          !permission.scope.includes(request.standard.facultyDepartmentId)
-        ) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: 'Không có quyền truy cập yêu cầu thay đổi thông tin giảng viên này',
-          });
-          continue;
-        }
-        try {
-          request.facultyApproved = true;
-          request.trainingApproved = requestDto?.trainingApproved === true;
-          request.educationApproved = requestDto?.educationApproved === true;
-          request.notes = requestDto?.notes || request.notes;
-          requestsToUpdate.push(request);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            standardId: request.standardId,
-            requestId: request.id,
-            className: request.standard.className,
-            error: error.message,
-          });
-        }
+
+        request.approval = requestDto.isApprove ? 3 : 1;
+        request.approvalStatus = requestDto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+        request.notes = requestDto.isApprove ? '' : requestDto.notes || request.notes;
+
+        requestsToUpdate.push(request);
       }
 
-      if (requestsToUpdate.length > 0) {
-        await manager.save(RequestToChangeLecturerInfoInStandardEntity, requestsToUpdate);
-      }
-
-      return results;
+      await manager.save(RequestToChangeLecturerInfoInStandardEntity, requestsToUpdate);
     });
   }
 
@@ -543,7 +431,7 @@ export class RequestToChangeLecturerInfoInStandardService {
       // Lấy tất cả các yêu cầu đã được bộ giáo dục duyệt và chưa ban hành
       const approvedRequests = await this.requestRepository.find({
         where: {
-          educationApproved: true,
+          approval: MoreThanOrEqual(3),
           isPublished: false,
         },
         relations: {
@@ -600,12 +488,6 @@ export class RequestToChangeLecturerInfoInStandardService {
         newLecturerName: string;
         lecturerAssignment: any;
       }[] = [];
-      const timetableUpdates: {
-        className: string;
-        semester: string;
-        academicYearId: string;
-        newLecturerName: string;
-      }[] = [];
       const requestIds: string[] = [];
 
       for (const request of approvedRequests) {
@@ -628,16 +510,6 @@ export class RequestToChangeLecturerInfoInStandardService {
           newLecturerName: request.newLecturerName,
           lecturerAssignment,
         });
-
-        // Chuẩn bị update cho timetable
-        if (request.standard.academicYearId) {
-          timetableUpdates.push({
-            className: request.standard.className,
-            semester: request.standard.semester,
-            academicYearId: request.standard.academicYearId,
-            newLecturerName: request.newLecturerName,
-          });
-        }
 
         requestIds.push(request.id);
       }
@@ -683,36 +555,6 @@ export class RequestToChangeLecturerInfoInStandardService {
         this.logger.log(`Đã cập nhật ${standardUpdates.length} bản ghi trong bảng standards với thông tin giảng viên`);
       }
 
-      // Batch update timetables - group theo conditions để optimize
-      const timetableGroups = new Map<string, typeof timetableUpdates>();
-      for (const update of timetableUpdates) {
-        const key = `${update.className}|${update.semester}|${update.academicYearId}`;
-        if (!timetableGroups.has(key)) {
-          timetableGroups.set(key, []);
-        }
-        timetableGroups.get(key)!.push(update);
-      }
-
-      let timetableUpdateCount = 0;
-      for (const [key, updates] of timetableGroups) {
-        const [className, semester, academicYearId] = key.split('|');
-        // Lấy lecturerName từ update đầu tiên trong group (vì cùng điều kiện thì cùng lecturerName)
-        const newLecturerName = updates[0].newLecturerName;
-
-        const result = await queryRunner.query(
-          `
-          UPDATE tbl_timetables 
-          SET lecturer_name = $1, updated_at = NOW()
-          WHERE class_name = $2 AND semester = $3 AND academic_year_id = $4
-        `,
-          [newLecturerName, className, semester, academicYearId],
-        );
-
-        timetableUpdateCount += result.affectedRows || 0;
-      }
-
-      this.logger.log(`Đã cập nhật ${timetableUpdateCount || 0} bản ghi trong bảng timetables`);
-
       // Batch update requests để đánh dấu đã publish
       if (requestIds.length > 0) {
         const requestIdsList = requestIds.map((id) => `'${id}'`).join(',');
@@ -732,13 +574,12 @@ export class RequestToChangeLecturerInfoInStandardService {
         publishedCount: requestIds.length,
         totalRequests: approvedRequests.length,
         standardsUpdated: standardUpdates.length,
-        timetablesUpdated: timetableUpdateCount,
         lecturersParsed: standardUpdates.length,
       };
 
       this.logger.log(
         `Ban hành hoàn tất: ${requestIds.length || 0}/${approvedRequests.length || 0} yêu cầu, ` +
-          `${standardUpdates.length || 0} standards với giảng viên đã được parse, ${timetableUpdateCount || 0} timetables đã được cập nhật`,
+          `${standardUpdates.length || 0} standards với giảng viên đã được parse`,
       );
 
       return result;

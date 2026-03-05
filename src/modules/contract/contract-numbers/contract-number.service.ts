@@ -2,16 +2,16 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
-import { DataSource, IsNull, Not, Repository } from 'typeorm';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import { DataSource, Repository } from 'typeorm';
 import {
   ContractNumberPreviewResponseDto,
   CreateContractNumberDto,
   LecturerContractInfoDto,
   PreviewContractNumberDto,
 } from '../contract.dto';
+import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
 
 @Injectable()
 export class ContractNumberService {
@@ -34,10 +34,12 @@ export class ContractNumberService {
       firstCharacter,
       lastCharacter,
       academicYearId,
-      semester,
+      semesterId,
       educationalSystemIds,
       facultyDepartmentIds,
     } = queryDto;
+
+    const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
 
     if (facultyDepartmentIds && !isAdmin) {
       for (const facultyDepartmentId of facultyDepartmentIds) {
@@ -47,34 +49,14 @@ export class ContractNumberService {
       }
     }
 
-    // Kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa
-    const standardsApprovedAll = await this.standardRepository.find({
-      where: [
-        {
-          academicYearId: academicYearId,
-          semester: semester,
-          officeApproved: false,
-          isOfficialStandard: true,
-          firstVisitingLecturerId: Not(IsNull()),
-        },
-        {
-          academicYearId: academicYearId,
-          semester: semester,
-          officeApproved: false,
-          isOfficialStandard: true,
-          secondVisitingLecturerId: Not(IsNull()),
-        },
-      ],
-    });
-    if (standardsApprovedAll.length > 0) {
-      throw new BadRequestException('Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.');
-    }
+    // TODO: Có thể thêm kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa trước khi tạo số hợp đồng.
+    //  Nếu chưa duyệt hết thì không cho tạo số hợp đồng.
 
     try {
       // Get all lecturer-educational system combinations
       const combinations = await this.getVisitingLecturerEducationalSystemCombinations(
         academicYearId,
-        semester,
+        semesterIds,
         permission,
         isAdmin,
         educationalSystemIds,
@@ -97,7 +79,7 @@ export class ContractNumberService {
       const existingContractNumbers = await this.getExistingContractNumbers(
         sortedCombinations,
         academicYearId,
-        semester,
+        semesterId,
       );
 
       // Group by faculty, education level, and tuition with sequential numbers
@@ -127,7 +109,7 @@ export class ContractNumberService {
       firstCharacter,
       lastCharacter,
       academicYearId,
-      semester,
+      semesterId,
       educationalSystemIds,
       facultyDepartmentIds,
     } = createDto;
@@ -139,33 +121,15 @@ export class ContractNumberService {
       }
     }
 
-    // Kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa
-    const standardsApprovedAll = await this.standardRepository.find({
-      where: [
-        {
-          academicYearId: academicYearId,
-          semester: semester,
-          officeApproved: false,
-          isOfficialStandard: true,
-          firstVisitingLecturerId: Not(IsNull()),
-        },
-        {
-          academicYearId: academicYearId,
-          semester: semester,
-          officeApproved: false,
-          isOfficialStandard: true,
-          secondVisitingLecturerId: Not(IsNull()),
-        },
-      ],
-    });
-    if (standardsApprovedAll.length > 0) {
-      throw new BadRequestException('Không thể xem trước số hợp đồng khi hợp đồng chưa duyệt toàn bộ.');
-    }
+    const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
+
+    // TODO: Có thể thêm kiểm tra xem tất cả các quy chuẩn chính thức đã được duyệt hết chưa trước khi tạo số hợp đồng, tương tự như trong phần preview.
+    //  Nếu chưa duyệt hết thì không cho tạo số hợp đồng.
 
     // Get all lecturer-educational system combinations
     const combinations = await this.getVisitingLecturerEducationalSystemCombinations(
       academicYearId,
-      semester,
+      semesterIds,
       permission,
       isAdmin,
       educationalSystemIds,
@@ -183,7 +147,7 @@ export class ContractNumberService {
       .where('contract.academic_year_id = :academicYearId', {
         academicYearId,
       })
-      .andWhere('contract.semester = :semester', { semester })
+      .andWhere('contract.semesterId = :semesterId', { semesterId })
       .andWhere('contract.type = :type', {
         type: ContractNumberType.INVITATION,
       })
@@ -225,7 +189,7 @@ export class ContractNumberService {
           firstCharacter: firstCharacter || '',
           lastCharacter: lastCharacter || '',
           visitingLecturerId: entityData.lecturerId,
-          semester,
+          semesterId,
           academicYearId,
           educationalSystemId: entityData.educationalSystemId,
         });
@@ -261,7 +225,7 @@ export class ContractNumberService {
       educationalSystemId: string;
     }>,
     academicYearId: string,
-    semester: string,
+    semesterId: string,
   ): Promise<
     Map<
       string,
@@ -288,7 +252,7 @@ export class ContractNumberService {
       .andWhere('contract.academic_year_id = :academicYearId', {
         academicYearId,
       })
-      .andWhere('contract.semester = :semester', { semester })
+      .andWhere('contract.semesterId = :semesterId', { semesterId })
       .andWhere('contract.type = :type', {
         type: ContractNumberType.INVITATION,
       })
@@ -559,7 +523,7 @@ export class ContractNumberService {
    */
   private async getVisitingLecturerEducationalSystemCombinations(
     academicYearId: string,
-    semester: string,
+    semesterIds: string[],
     permission: CurrentPermissionType,
     isAdmin: boolean,
     educationalSystemIds?: string[],
@@ -589,7 +553,7 @@ export class ContractNumberService {
     const { data: results } = await service.queryWithStandards(
       {
         academicYearId,
-        semester: semester as KyHoc,
+        semesterId: semesterIds,
         facultyDepartmentId: facultyDepartmentFilter,
         isStandardPublished: true,
       },
@@ -613,31 +577,27 @@ export class ContractNumberService {
     }> = [];
 
     for (const result of results) {
-      const educationalSystems = result.educationalSystems || [];
+      const eduSystem = result.educationalSystem;
+      if (!eduSystem) continue;
 
-      // Filter by educationalSystemIds if provided
-      const filteredEducationalSystems =
-        educationalSystemIds && educationalSystemIds.length > 0
-          ? educationalSystems.filter((es) => educationalSystemIds.includes(es.educationalSystemId))
-          : educationalSystems;
+      if (educationalSystemIds && educationalSystemIds.length > 0) {
+        if (!educationalSystemIds.includes(eduSystem.educationalSystemId)) continue;
+      }
 
       const facultyDepartment = result.facultyDepartment || { code: '', name: '' };
 
-      // Create combination for each educational system
-      for (const eduSystem of filteredEducationalSystems) {
-        if (eduSystem.educationalSystemId) {
-          combinations.push({
-            lecturerId: result.id,
-            lecturerCode: result.code,
-            lecturerName: result.fullName,
-            educationalSystemId: eduSystem.educationalSystemId,
-            facultyDepartmentId: result.facultyDepartmentId,
-            facultyDepartmentCode: facultyDepartment.code || '',
-            facultyDepartmentName: facultyDepartment.name || '',
-            educationLevels: eduSystem.educationLevels,
-            tuitions: eduSystem.tuitions,
-          });
-        }
+      if (eduSystem.educationalSystemId) {
+        combinations.push({
+          lecturerId: result.id,
+          lecturerCode: result.code,
+          lecturerName: result.fullName,
+          educationalSystemId: eduSystem.educationalSystemId,
+          facultyDepartmentId: result.facultyDepartmentId,
+          facultyDepartmentCode: facultyDepartment.code || '',
+          facultyDepartmentName: facultyDepartment.name || '',
+          educationLevels: eduSystem.educationLevels,
+          tuitions: eduSystem.tuitions,
+        });
       }
     }
 

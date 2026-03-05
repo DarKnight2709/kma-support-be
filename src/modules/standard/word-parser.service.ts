@@ -132,7 +132,6 @@ export class StandardWordParserService {
 
         currentCourse = {
           className: this.getPureClassName(className),
-          semester: match ? `Học kỳ ${match[1]}` : undefined,
           academicYearId: match ? `${match[2]}-${match[3]}` : undefined,
           lecturerName: lecturerName || undefined,
           department: currentDepartment || undefined,

@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class CreateCourseDto {
@@ -37,12 +36,11 @@ export class CreateCourseDto {
 
   @ApiProperty({
     description: 'Kỳ học',
-    enum: KyHoc,
     required: false,
   })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiProperty({
     description: 'Mô tả học phần',
@@ -101,11 +99,10 @@ export class QueryCourseDto extends PaginationDto {
   subjectId?: string;
 
   @ApiProperty({
-    description: 'Kỳ học để lọc',
-    enum: KyHoc,
+    description: 'Kỳ học',
     required: false,
   })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 }

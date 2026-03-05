@@ -3,15 +3,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { DocxtemplateService } from 'src/shared/services/docxtemplate.service';
 import { ExcelService } from 'src/shared/services/excel.service';
 import { MinioService } from 'src/shared/services/minio.service';
-import { TaxService } from 'src/shared/services/tax.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, Repository } from 'typeorm';
+import { SemesterEntity } from '../../../../database/entities/semester.entity';
+import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
 import { ExportContractsDto, PreviewContractDto } from '../../contract.dto';
 
 @Injectable()
@@ -24,11 +25,12 @@ export class ExportContractService {
     private readonly configService: ConfigService,
     private readonly minioService: MinioService,
     private readonly dataSource: DataSource,
-    private readonly taxService: TaxService,
     private readonly excelService: ExcelService,
     private readonly docxtemplateService: DocxtemplateService,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepository: Repository<SemesterEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
@@ -43,7 +45,9 @@ export class ExportContractService {
     }
 
     try {
-      const { contractFiles, contractsData } = await this.generateContractFiles(filters, isAdmin, permission, false);
+      const contractFilesResult = await this.generateContractFiles(filters, isAdmin, permission, false);
+      let contractsData = contractFilesResult.contractsData;
+      const contractFiles = contractFilesResult.contractFiles;
 
       // Tạo stream zip để trả về
       const archive = archiver('zip', {
@@ -73,17 +77,23 @@ export class ExportContractService {
           yearCode = academicYear.yearCode;
         }
       }
-      if (filters.semester) {
-        semester = filters.semester;
+      if (filters.semesterId) {
+        const s = await this.semesterRepository.findOne({
+          where: { id: filters.semesterId },
+        });
+        if (s) {
+          semester = s.name;
+          contractsData = contractsData.map((c) => ({ ...c, semester: s }));
+        }
       }
       if (filters.facultyDepartmentId) {
         facultyDepartment = contractsData[0].facultyDepartment?.name || '';
       }
       if (filters.educationalSystemId) {
-        educationalSystem = `${contractsData[0].educationalSystems?.[0]?.educationLevels}_${contractsData[0].educationalSystems?.[0]?.tuitions}`;
+        educationalSystem = `${contractsData[0].educationalSystem?.educationLevels}_${contractsData[0].educationalSystem?.tuitions}`;
       }
 
-      await this.excelService.createAllSummaryExcel(archive, contractsData as any, filters, yearCode);
+      await this.excelService.createAllSummaryExcel(archive, contractsData, filters, yearCode, semester);
 
       return {
         archive,
@@ -156,10 +166,14 @@ export class ExportContractService {
     permission: CurrentPermissionType,
     isPreview: boolean = false,
   ) {
+    const { semesterIds, semesters } = filters.semesterId
+      ? await extractSemesterIds(filters.semesterId, this.dataSource)
+      : { semesterIds: [], semesters: [] };
     const service = new VisitingLecturerQueryService(this.dataSource);
     const { data: contractsData } = await service.queryWithStandards(
       {
         ...filters,
+        semesterId: semesterIds,
         facultyDepartmentId: filters.facultyDepartmentId
           ? filters.facultyDepartmentId
           : !isAdmin
@@ -184,43 +198,35 @@ export class ExportContractService {
       );
     }
 
-    const taxSetting = await this.taxService.getTaxSetting();
-
     const contractForms = new Map<string, Buffer>();
     const contractFiles = new Map<string, Buffer>();
 
-    for (const contractData of contractsData as any[]) {
-      for (const eduSystem of contractData.educationalSystems || []) {
-        try {
-          // --- Lấy contract form từ cache hoặc MinIO ---
-          let templateBuffer = contractForms.get(eduSystem.contractForm.fileName) || null;
+    for (const contractData of contractsData) {
+      const eduSystem = contractData.educationalSystem;
+      if (!eduSystem) continue;
+      try {
+        let templateBuffer = contractForms.get(eduSystem.contractForm.fileName) || null;
 
+        if (!templateBuffer) {
+          templateBuffer = await this.minioService.getFile(eduSystem.contractForm.fileName, this.bucketName);
           if (!templateBuffer) {
-            templateBuffer = await this.minioService.getFile(eduSystem.contractForm.fileName, this.bucketName);
-            if (!templateBuffer) {
-              this.logger.warn(`Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`);
-              continue;
-            }
-            contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
+            this.logger.warn(`Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`);
+            continue;
           }
-
-          const buffer = await this.docxtemplateService.assignData(
-            templateBuffer,
-            contractData,
-            filters,
-            eduSystem,
-            taxSetting,
-          );
-
-          // Tạo tên file
-          const fileName = `HopDong_${contractData.fullName}_${contractData.citizenId}.docx`;
-          contractFiles.set(fileName, buffer);
-        } catch (err) {
-          this.logger.error(
-            `Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`,
-            err,
-          );
+          contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
         }
+
+        const buffer = await this.docxtemplateService.assignData(
+          templateBuffer,
+          { ...contractData, semester: semesters[0] },
+          filters,
+          eduSystem,
+        );
+
+        const fileName = `HopDong_${contractData.fullName}_${contractData.citizenId}.docx`;
+        contractFiles.set(fileName, buffer);
+      } catch (err) {
+        this.logger.error(`Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`, err);
       }
     }
 
@@ -228,6 +234,7 @@ export class ExportContractService {
       contractForms,
       contractFiles,
       contractsData,
+      semester: semesters[0],
     };
   }
 }

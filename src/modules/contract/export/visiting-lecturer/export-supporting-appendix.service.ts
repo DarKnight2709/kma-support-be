@@ -11,6 +11,8 @@ import { MinioService } from 'src/shared/services/minio.service';
 import { Readable } from 'stream';
 import { DataSource, Repository } from 'typeorm';
 import { ExportSupportingAppendixDto } from '../../contract.dto';
+import { SemesterEntity } from '../../../../database/entities/semester.entity';
+import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
 
 export interface SupportingAppendixExportResult {
   archive: archiver.Archiver;
@@ -30,6 +32,8 @@ export class ExportSupportingAppendixService {
   constructor(
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepository: Repository<SemesterEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly minioService: MinioService,
@@ -54,10 +58,12 @@ export class ExportSupportingAppendixService {
       throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này');
     }
 
+    const { semesterIds } = await extractSemesterIds(queryDto.semesterId, this.dataSource);
     const service = new VisitingLecturerQueryService(this.dataSource);
     const { data: lecturers } = await service.queryWithStandards(
       {
         ...queryDto,
+        semesterId: semesterIds,
         facultyDepartmentId: queryDto.facultyDepartmentId
           ? queryDto.facultyDepartmentId
           : !isAdmin
@@ -98,7 +104,7 @@ export class ExportSupportingAppendixService {
 
     this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
 
-    const { academicYearId, semester = 'Tất cả các học kỳ', educationalSystemId } = queryDto || {};
+    const { academicYearId, semesterId, educationalSystemId } = queryDto || {};
 
     // academicYear
     const academicYearEntity = await this.academicYearRepository
@@ -107,7 +113,16 @@ export class ExportSupportingAppendixService {
       .where('academicYear.id = :academicYearId', { academicYearId })
       .getOne();
 
-    const academicYear = academicYearEntity?.yearCode || 'Tất cả năm học';
+    const academicYear = academicYearEntity?.yearCode || '';
+
+    // semester
+    const semesterEntity = await this.semesterRepository
+      .createQueryBuilder('semester')
+      .select(['semester.name'])
+      .andWhere('semester.id = :semesterId', { semesterId })
+      .getOne();
+
+    const semester = semesterEntity?.name || '';
 
     // educationalSystem
     const educationalSystemEntity = await this.educationalSystemRepository
@@ -120,7 +135,7 @@ export class ExportSupportingAppendixService {
 
     const educationalSystem = educationalSystemEntity
       ? `${educationalSystemEntity.educationLevels} ${educationalSystemEntity.tuitions}`
-      : 'Tất cả hệ đào tạo';
+      : '';
 
     const parts = [academicYear, semester, educationalSystem];
 

@@ -35,6 +35,7 @@ import {
   UserStandardsQueryOptions,
   UserStandardsResult,
 } from './types';
+import { fetchTaxSettings } from '../helpers/data-fetchers';
 
 /**
  * Service trung tâm xử lý user queries.
@@ -59,16 +60,25 @@ export class UserQueryService {
 
     const userIds = users.map((u) => u.id);
 
-    const [standards, ratio, moneyEntries, educationalSystems, allStandardsForYear, allProjectsForYear, plhEntries] =
-      await Promise.all([
-        this.fetchStandards(userIds, filters),
-        fetchStandardHoursRatio(this.dataSource),
-        fetchMoneyTable(this.dataSource),
-        fetchEducationalSystems(this.dataSource),
-        options.includeTotalHoursInYear ? this.fetchStandardsForYear(userIds, filters) : Promise.resolve([]),
-        options.includeTotalHoursInYear ? this.fetchProjectsForYear(userIds, filters) : Promise.resolve([]),
-        options.includeTotalHoursInYear ? fetchProjectLecturerHours(this.dataSource) : Promise.resolve([]),
-      ]);
+    const [
+      standards,
+      ratio,
+      taxSettings,
+      moneyEntries,
+      educationalSystems,
+      allStandardsForYear,
+      allProjectsForYear,
+      plhEntries,
+    ] = await Promise.all([
+      this.fetchStandards(userIds, filters),
+      fetchStandardHoursRatio(this.dataSource),
+      fetchTaxSettings(this.dataSource),
+      fetchMoneyTable(this.dataSource),
+      fetchEducationalSystems(this.dataSource),
+      options.includeTotalHoursInYear ? this.fetchStandardsForYear(userIds, filters) : Promise.resolve([]),
+      options.includeTotalHoursInYear ? this.fetchProjectsForYear(userIds, filters) : Promise.resolve([]),
+      options.includeTotalHoursInYear ? fetchProjectLecturerHours(this.dataSource) : Promise.resolve([]),
+    ]);
 
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
@@ -81,7 +91,9 @@ export class UserQueryService {
       ? groupByLecturerId(allProjectsForYear, (p) => [p.firstLecturerId, p.secondLecturerId])
       : new Map();
 
-    const results: UserStandardsResult[] = users.map((user) => {
+    const results: UserStandardsResult[] = [];
+
+    for (const user of users) {
       const userStandards = standardsByUser.get(user.id) || [];
       const baseInfo = this.buildUserBaseInfo(user, filters);
       const totalStandardHours = calcTotalStandardHours(userStandards, user.id, ratio, 'USER');
@@ -109,25 +121,6 @@ export class UserQueryService {
       }
 
       const ctx = this.buildSummaryContext(user);
-
-      if (options.groupBy === 'educationalSystem' || !options.groupBy) {
-        result.educationalSystems = buildStandardsGroupByEducationalSystem(
-          userStandards,
-          ratio,
-          educationalSystems,
-          moneyIndex,
-          ctx,
-        );
-      }
-      if (options.groupBy === 'semester') {
-        result.standardsBySemester = buildStandardsGroupBySemester(
-          userStandards,
-          ratio,
-          educationalSystems,
-          moneyIndex,
-          ctx,
-        );
-      }
       if (options.includeDetail) {
         const classified = classifyStandards(userStandards, user.id, ratio, 'USER');
         result.firstLecturerStandards = classified.firstLecturer.map((s) =>
@@ -138,8 +131,30 @@ export class UserQueryService {
         );
       }
 
-      return result;
-    });
+      if (options.groupBy === 'educationalSystem' || !options.groupBy) {
+        const eds = buildStandardsGroupByEducationalSystem(
+          userStandards,
+          ratio,
+          educationalSystems,
+          moneyIndex,
+          ctx,
+          taxSettings,
+        );
+        eds.map((ed) => results.push({ ...result, educationalSystem: ed }));
+      } else if (options.groupBy === 'semester') {
+        const semesters = buildStandardsGroupBySemester(
+          userStandards,
+          ratio,
+          educationalSystems,
+          moneyIndex,
+          ctx,
+          taxSettings,
+        );
+        semesters.map((semester) => results.push({ ...result, standardsBySemester: semester }));
+      } else {
+        results.push(result);
+      }
+    }
 
     if (options.includeTotalHoursInYear) {
       results.sort((a, b) => (b.totalStandardHoursInYear || 0) - (a.totalStandardHoursInYear || 0));
@@ -163,16 +178,25 @@ export class UserQueryService {
 
     const userIds = users.map((u) => u.id);
 
-    const [projects, ratio, moneyEntries, educationalSystems, plhEntries, allStandardsForYear, allProjectsForYear] =
-      await Promise.all([
-        this.fetchProjects(userIds, filters),
-        fetchStandardHoursRatio(this.dataSource),
-        fetchMoneyTable(this.dataSource),
-        fetchEducationalSystems(this.dataSource),
-        fetchProjectLecturerHours(this.dataSource),
-        options.includeTotalHoursInYear ? this.fetchStandardsForYear(userIds, filters) : Promise.resolve([]),
-        options.includeTotalHoursInYear ? this.fetchProjectsForYear(userIds, filters) : Promise.resolve([]),
-      ]);
+    const [
+      projects,
+      ratio,
+      taxSettings,
+      moneyEntries,
+      educationalSystems,
+      plhEntries,
+      allStandardsForYear,
+      allProjectsForYear,
+    ] = await Promise.all([
+      this.fetchProjects(userIds, filters),
+      fetchStandardHoursRatio(this.dataSource),
+      fetchTaxSettings(this.dataSource),
+      fetchMoneyTable(this.dataSource),
+      fetchEducationalSystems(this.dataSource),
+      fetchProjectLecturerHours(this.dataSource),
+      options.includeTotalHoursInYear ? this.fetchStandardsForYear(userIds, filters) : Promise.resolve([]),
+      options.includeTotalHoursInYear ? this.fetchProjectsForYear(userIds, filters) : Promise.resolve([]),
+    ]);
 
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
@@ -185,7 +209,9 @@ export class UserQueryService {
       ? groupByLecturerId(allProjectsForYear, (p) => [p.firstLecturerId, p.secondLecturerId])
       : new Map();
 
-    const results: UserProjectsResult[] = users.map((user) => {
+    const results: UserProjectsResult[] = [];
+
+    for (const user of users) {
       const userProjects = projectsByUser.get(user.id) || [];
       const baseInfo = this.buildUserBaseInfo(user, filters);
       const totalProjectHours = calcTotalProjectHours(userProjects, user.id, plhMap, 'USER');
@@ -213,25 +239,6 @@ export class UserQueryService {
       }
 
       const ctx = this.buildSummaryContext(user);
-
-      if (options.groupBy === 'educationalSystem' || !options.groupBy) {
-        result.educationalSystems = buildProjectsGroupByEducationalSystem(
-          userProjects,
-          plhMap,
-          educationalSystems,
-          moneyIndex,
-          ctx,
-        );
-      }
-      if (options.groupBy === 'projectBatch') {
-        result.projectsByBatch = buildProjectsGroupByProjectBatch(
-          userProjects,
-          plhMap,
-          educationalSystems,
-          moneyIndex,
-          ctx,
-        );
-      }
       if (options.includeDetail) {
         const classified = classifyProjects(userProjects, user.id, plhMap, 'USER');
         result.firstLecturerProjects = classified.firstLecturer.map((p) =>
@@ -242,8 +249,30 @@ export class UserQueryService {
         );
       }
 
-      return result;
-    });
+      if (options.groupBy === 'educationalSystem' || !options.groupBy) {
+        const eds = buildProjectsGroupByEducationalSystem(
+          userProjects,
+          plhMap,
+          educationalSystems,
+          moneyIndex,
+          ctx,
+          taxSettings,
+        );
+        eds.map((ed) => results.push({ ...result, educationalSystem: ed }));
+      } else if (options.groupBy === 'projectBatch') {
+        const batches = buildProjectsGroupByProjectBatch(
+          userProjects,
+          plhMap,
+          educationalSystems,
+          moneyIndex,
+          ctx,
+          taxSettings,
+        );
+        batches.map((batch) => results.push({ ...result, projectsByBatch: batch }));
+      } else {
+        results.push(result);
+      }
+    }
 
     if (options.includeTotalHoursInYear) {
       results.sort((a, b) => (b.totalStandardHoursInYear || 0) - (a.totalStandardHoursInYear || 0));
@@ -324,7 +353,7 @@ export class UserQueryService {
       });
     }
     if (filters.isApproved !== undefined) {
-      qb.andWhere('s.office_approved = :isApproved', { isApproved: filters.isApproved });
+      qb.andWhere('s.approval >= :approval', { approval: 3 });
     }
 
     return qb.getMany();
@@ -339,11 +368,11 @@ export class UserQueryService {
       .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds })
       .andWhere('p.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
-    if (filters.isPublished !== undefined) {
-      qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isPublished });
+    if (filters.isProjectPublished !== undefined) {
+      qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isProjectPublished });
     }
     if (filters.isApproved !== undefined) {
-      qb.andWhere('p.office_approved = :isApproved', { isApproved: filters.isApproved });
+      qb.andWhere('p.approval >= :approval', { approval: 3 });
     }
 
     return qb.getMany();
@@ -376,11 +405,11 @@ export class UserQueryService {
   private buildStandardExistsSubquery(filters: UserQueryFilters): string {
     let sql = `SELECT 1 FROM tbl_standards std WHERE (std.first_lecturer_id = u.id OR std.second_lecturer_id = u.id)`;
     if (filters.academicYearId) sql += ` AND std.academic_year_id = '${filters.academicYearId}'`;
-    if (filters.semester) sql += ` AND std.semester = '${filters.semester}'`;
+    if (filters.semesterId) sql += ` AND std.semester_id = '${filters.semesterId}'`;
     if (filters.educationalSystemId) sql += ` AND std.educational_system_id = '${filters.educationalSystemId}'`;
     if (filters.isStandardPublished !== undefined)
       sql += ` AND std.is_official_standard = ${filters.isStandardPublished}`;
-    if (filters.isApproved !== undefined) sql += ` AND std.office_approved = ${filters.isApproved}`;
+    if (filters.isApproved !== undefined) sql += ` AND std.approval >= ${filters.isApproved ? 3 : 0}`;
     return sql;
   }
 
@@ -389,8 +418,8 @@ export class UserQueryService {
     if (filters.academicYearId) sql += ` AND prj.academic_year_id = '${filters.academicYearId}'`;
     if (filters.projectBatch) sql += ` AND prj.project_batch = ${filters.projectBatch}`;
     if (filters.educationalSystemId) sql += ` AND prj.educational_system_id = '${filters.educationalSystemId}'`;
-    if (filters.isPublished !== undefined) sql += ` AND prj.is_published = ${filters.isPublished}`;
-    if (filters.isApproved !== undefined) sql += ` AND prj.office_approved = ${filters.isApproved}`;
+    if (filters.isProjectPublished !== undefined) sql += ` AND prj.is_published = ${filters.isProjectPublished}`;
+    if (filters.isApproved !== undefined) sql += ` AND prj.approval >= ${filters.isApproved ? 3 : 0}`;
     return sql;
   }
 
@@ -407,7 +436,11 @@ export class UserQueryService {
   }
 
   private buildUserBaseInfo(user: UserEntity, filters: UserQueryFilters): UserBaseInfo {
-    const base: UserBaseInfo = {
+    // if (filters.academicYearId) base.academicYear = undefined;
+    // if (filters.semesterId) base.semester = { id: '', name: '' }; // name sẽ được điền khi map standards/projects
+    // if (filters.projectBatch) base.projectBatch = filters.projectBatch;
+
+    return {
       id: user.id,
       fullName: user.fullName,
       code: user.code,
@@ -423,12 +456,6 @@ export class UserQueryService {
         ? { id: user.academicCredential.id, name: user.academicCredential.name }
         : { id: '', name: '' },
     };
-
-    if (filters.academicYearId) base.academicYear = undefined;
-    if (filters.semester) base.semester = filters.semester;
-    if (filters.projectBatch) base.projectBatch = filters.projectBatch;
-
-    return base;
   }
 
   private mapStandardToResult(
@@ -467,7 +494,10 @@ export class UserQueryService {
       id: standard.id,
       className: standard.className,
       standardHours: standard.calculatedHours,
-      semester: standard.semester,
+      semester: {
+        id: standard.semester ? standard.semester.id : '',
+        name: standard.semester ? standard.semester.name : '',
+      },
       startDate: standard.startDate ?? null,
       endDate: standard.endDate ?? null,
       academicYear: standard.academicYear

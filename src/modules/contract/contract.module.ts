@@ -21,6 +21,7 @@ import { ExportSupportingAppendixService } from './export/visiting-lecturer/expo
 import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
 import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
 import { ContractProjectService } from './base/contract-project.service';
+import { SemesterEntity } from '../../database/entities/semester.entity';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { ContractProjectService } from './base/contract-project.service';
       EducationalSystemEntity,
       AcademicYearEntity,
       StandardEntity,
+      SemesterEntity,
     ]),
     HttpModule,
   ],

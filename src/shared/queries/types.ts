@@ -1,5 +1,4 @@
 // ===================== COMMON INPUT TYPES ====================
-import { KyHoc } from '../enums/semester.enum';
 
 /**
  * Tỷ lệ chia giờ giữa giảng viên 1 và 2
@@ -22,10 +21,10 @@ export type LecturerMode = 'USER' | 'VISITING';
 export interface BaseQueryFilters {
   facultyDepartmentId?: string | string[];
   academicYearId?: string;
-  semester?: KyHoc;
+  semesterId?: string | string[];
   educationalSystemId?: string;
   projectBatch?: number;
-  isPublished?: boolean;
+  isProjectPublished?: boolean;
   isStandardPublished?: boolean;
   isMilitary?: boolean;
   isRetired?: boolean;
@@ -83,7 +82,7 @@ export interface BasePersonInfo {
   facultyDepartment: { id: string; name: string; code: string };
   academicCredential: { id: string; name: string };
   academicYear?: { id: string; yearCode: string };
-  semester?: string;
+  semester?: { id: string; name: string };
   projectBatch?: number;
   // Detail fields (populated when includeDetailFields = true)
   email?: string;
@@ -106,7 +105,7 @@ export interface StandardItemResult {
   id: string;
   className: string;
   standardHours: number;
-  semester: string;
+  semester: { id: string; name: string };
   startDate: Date | null;
   endDate: Date | null;
   academicYear: { id: string; yearCode: string };
@@ -151,7 +150,9 @@ export interface EducationalSystemSummary {
   studentCategory: string;
   totalStandardHours: number;
   money: number;
-  totalMoney: number;
+  gross: number;
+  net: number;
+  tax: number;
   allOfficeApproved: boolean;
   contractForm?: any;
   contractNumber?: number;
@@ -161,16 +162,21 @@ export interface EducationalSystemSummary {
 }
 
 export interface SemesterSummary {
-  semester: string;
+  semesterId: string;
+  semesterName: string;
   totalStandardHours: number;
-  totalMoney: number;
+  totalGross: number;
+  totalTax: number;
+  totalNet: number;
   educationalSystems: EducationalSystemSummary[];
 }
 
 export interface ProjectBatchSummary {
   projectBatch: number;
   totalProjectHours: number;
-  totalMoney: number;
+  totalGross: number;
+  totalTax: number;
+  totalNet: number;
   educationalSystems: EducationalSystemSummary[];
 }
 
@@ -182,8 +188,8 @@ export interface BaseStandardsResult {
   totalStandardHoursInYear?: number;
   startDate?: Date | null;
   endDate?: Date | null;
-  educationalSystems?: EducationalSystemSummary[];
-  standardsBySemester?: SemesterSummary[];
+  educationalSystem?: EducationalSystemSummary;
+  standardsBySemester?: SemesterSummary;
 }
 
 /**
@@ -194,8 +200,8 @@ export interface BaseProjectsResult {
   totalStandardHoursInYear?: number;
   startDate?: Date | null;
   endDate?: Date | null;
-  educationalSystems?: EducationalSystemSummary[];
-  projectsByBatch?: ProjectBatchSummary[];
+  educationalSystem?: EducationalSystemSummary;
+  projectsByBatch?: ProjectBatchSummary;
 }
 
 /**

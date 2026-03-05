@@ -1,5 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
 import { ContractNumberEntity } from './contract-number.entity';
@@ -9,6 +10,24 @@ import { StandardEntity } from './standard.entity';
 
 @Entity('tbl_visiting_lecturers')
 export class VisitingLecturerEntity extends PersonInfoEntity {
+  @Column({
+    name: 'approval',
+    type: 'int',
+    default: 0,
+    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
+  })
+  approval!: number;
+
+  @Column({
+    name: 'approval_status',
+    type: 'enum',
+    enum: ApprovalStatus,
+    default: ApprovalStatus.PENDING,
+    enumName: 'approval_status_enum',
+    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
+  })
+  approvalStatus!: ApprovalStatus;
+
   @Column({
     name: 'training_approved',
     type: 'boolean',

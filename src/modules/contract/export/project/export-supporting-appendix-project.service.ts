@@ -63,6 +63,7 @@ export class ExportSupportingAppendixProjectService {
           : !isAdmin
             ? permission.scope
             : undefined,
+        isProjectPublished: true,
         isVisitingLecturerApproved: true,
       },
       {

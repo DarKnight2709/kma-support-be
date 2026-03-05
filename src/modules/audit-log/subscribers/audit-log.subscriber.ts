@@ -290,7 +290,6 @@ export const RELATION_SPECIAL_FIELDS = new Set(['roles', 'permissions', 'classro
 export const EXCLUDED_ENTITIES = new Set([
   'AuditLogEntity', // Tránh audit chính audit log gây lặp vô hạn
   'RefreshTokenEntity', // Token thay đổi quá nhiều
-  'TimetableEntity', // Thời khóa biểu thay đổi quá nhiều
   'TimeSlotEntity', // Ca học thay đổi quá nhiều
   'BackupEntity', // Backup thay đổi quá nhiều
 ]);
@@ -359,6 +358,9 @@ export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicat
   // Tối ưu performance với readonly configs
   private readonly excludeFields = DEFAULT_EXCLUDE_FIELDS;
   private readonly sensitiveFields = DEFAULT_SENSITIVE_FIELDS;
+  // Memoized methods
+  private readonly memoizedGetVietnameseEntityName = _.memoize(this.getVietnameseEntityName.bind(this));
+  private readonly memoizedGetVietnameseFieldName = _.memoize(this.getVietnameseFieldName.bind(this));
 
   constructor(
     @InjectRepository(AuditLogEntity)
@@ -369,18 +371,6 @@ export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicat
     private readonly auditConfig: AuditConfig,
   ) {
     this.initializeSubscriber();
-  }
-
-  private initializeSubscriber() {
-    this.dataSource.subscribers.push(this);
-    this.setupBatchFlushTimer();
-  }
-
-  private setupBatchFlushTimer() {
-    const config = this.getAuditConfig();
-    this.flushTimer = setInterval(async () => {
-      await this.processBatch();
-    }, config.flushInterval);
   }
 
   listenTo() {
@@ -431,6 +421,53 @@ export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicat
       newValues: event.entity,
       changedFields: ['deletedAt', 'isDeleted'],
     });
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    this.logger.log('🛑 AuditLogSubscriber đang tắt...');
+
+    // Clear timer
+    if (this.flushTimer) {
+      clearInterval(this.flushTimer);
+      this.flushTimer = undefined;
+    }
+
+    // Xử lý các audit log còn lại với timeout
+    if (!_.isEmpty(this.auditQueue)) {
+      this.logger.log(`📤 Xử lý ${this.auditQueue.length} audit logs cuối cùng...`);
+
+      try {
+        // Set timeout để tránh hang khi shutdown
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Shutdown timeout')), 30000),
+        );
+
+        const processPromise = this.processBatchWithRetry();
+
+        await Promise.race([processPromise, timeoutPromise]);
+
+        this.logger.log('✅ Đã xử lý xong các audit logs cuối cùng');
+      } catch (error) {
+        this.logger.error('❌ Lỗi xử lý audit logs khi shutdown:', error);
+      }
+    }
+
+    // Clear caches
+    this.clearCaches();
+
+    this.logger.log('✅ AuditLogSubscriber đã tắt hoàn tất');
+  }
+
+  private initializeSubscriber() {
+    this.dataSource.subscribers.push(this);
+    this.setupBatchFlushTimer();
+  }
+
+  private setupBatchFlushTimer() {
+    const config = this.getAuditConfig();
+    this.flushTimer = setInterval(async () => {
+      await this.processBatch();
+    }, config.flushInterval);
   }
 
   private async handleAuditEvent(
@@ -948,11 +985,6 @@ export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicat
     return _.get(FIELD_NAME_MAPPING, fieldName, fieldName);
   }
 
-  // Memoized methods
-  private readonly memoizedGetVietnameseEntityName = _.memoize(this.getVietnameseEntityName.bind(this));
-
-  private readonly memoizedGetVietnameseFieldName = _.memoize(this.getVietnameseFieldName.bind(this));
-
   // Cache management methods
   private clearCaches(): void {
     this.repositoryCache.clear();
@@ -982,40 +1014,5 @@ export class AuditLogSubscriber implements EntitySubscriberInterface, OnApplicat
         await new Promise((resolve) => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
       }
     }
-  }
-
-  async onApplicationShutdown(): Promise<void> {
-    this.logger.log('🛑 AuditLogSubscriber đang tắt...');
-
-    // Clear timer
-    if (this.flushTimer) {
-      clearInterval(this.flushTimer);
-      this.flushTimer = undefined;
-    }
-
-    // Xử lý các audit log còn lại với timeout
-    if (!_.isEmpty(this.auditQueue)) {
-      this.logger.log(`📤 Xử lý ${this.auditQueue.length} audit logs cuối cùng...`);
-
-      try {
-        // Set timeout để tránh hang khi shutdown
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Shutdown timeout')), 30000),
-        );
-
-        const processPromise = this.processBatchWithRetry();
-
-        await Promise.race([processPromise, timeoutPromise]);
-
-        this.logger.log('✅ Đã xử lý xong các audit logs cuối cùng');
-      } catch (error) {
-        this.logger.error('❌ Lỗi xử lý audit logs khi shutdown:', error);
-      }
-    }
-
-    // Clear caches
-    this.clearCaches();
-
-    this.logger.log('✅ AuditLogSubscriber đã tắt hoàn tất');
   }
 }

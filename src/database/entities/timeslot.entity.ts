@@ -1,10 +1,10 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DayOfWeek } from '../../shared/enums/day-of-week.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { ClassroomEntity } from './classrooms.entity';
-import { TimetableEntity } from './timetable.entity';
 
 @Entity('tbl_timeslots')
 export class TimeSlotEntity extends AuditableEntity {
@@ -52,14 +52,14 @@ export class TimeSlotEntity extends AuditableEntity {
   @Exclude()
   @ApiHideProperty()
   @Column({
-    name: 'timetable_id',
-    comment: 'ID thời khóa biểu',
+    name: 'standard_id',
+    comment: 'ID quy chuẩn',
   })
-  timetableId!: string;
+  standardId!: string;
 
-  @ManyToOne(() => TimetableEntity, (timetable) => timetable.timeSlots, {
+  @ManyToOne(() => StandardEntity, (standard) => standard.timeSlots, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'timetable_id' })
-  timetable!: TimetableEntity;
+  @JoinColumn({ name: 'standard_id' })
+  standard!: StandardEntity;
 }

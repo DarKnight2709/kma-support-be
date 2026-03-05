@@ -1,101 +1,66 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ContractToApproveDto } from 'src/modules/visiting-lecturer/visiting-lecturer.dto';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { DataSource } from 'typeorm';
 import { BatchApproveDto } from '../contract.dto';
+import { StandardEntity } from '../../../database/entities/standard.entity';
+import { ApprovalStatus } from '../../../shared/enums/approval-status';
+import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
 
 @Injectable()
 export class ApproveContractsService {
-  private readonly logger = new Logger(ApproveContractsService.name);
-
   constructor(private readonly dataSource: DataSource) {}
 
-  async batchApproveContracts(batchApproveDto: BatchApproveDto) {
+  async batchApproveContracts(batchApproveDto: BatchApproveDto, queryDto: ContractToApproveDto) {
     const { items } = batchApproveDto;
+    const { academicYearId, semesterId } = queryDto;
 
-    const results = await Promise.all(
-      items.map(async (item) => {
-        try {
-          const service = new VisitingLecturerQueryService(this.dataSource);
-          const { data: lecturerData } = await service.queryWithStandards(
-            {
-              visitingLecturerId: item.visitingLecturerId,
-              academicYearId: item.academicYearId,
-              educationalSystemId: item.educationalSystemId,
-              semester: item.semester as KyHoc,
-              isPublished: true,
-            },
-            {
-              includeDetail: true,
-              onlyTrainingApproved: true,
-            },
-          );
+    const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
 
-          // Check if no data found
-          if (lecturerData.length === 0) {
-            return {
-              success: false,
-              visitingLecturer: {
-                id: item.visitingLecturerId,
-                name: '',
-              },
-              reason: 'Không tìm thấy quy chuẩn nào',
-            };
-          }
+    if (!items?.length) {
+      throw new BadRequestException('Danh sách duyệt không được để trống');
+    }
 
-          const standards = [
-            ...(lecturerData[0].firstVisitingStandards || []),
-            ...(lecturerData[0].secondVisitingStandards || []),
-          ];
-          const standardIds = standards.map((s) => s.id);
-          if (standardIds.length === 0) {
-            return {
-              success: false,
-              visitingLecturer: {
-                id: item.visitingLecturerId,
-                name: lecturerData[0].fullName,
-              },
-              reason: 'Không tìm thấy quy chuẩn nào',
-            };
-          }
-          await this.dataSource.query(
-            `
-              UPDATE tbl_standards
-              SET office_approved = $2, training_approved = $2, notes = $3, updated_at = NOW()
-              WHERE id = ANY($1::uuid[])
-            `,
-            [standardIds, item.isApproved, item.notes],
-          );
-          return {
-            success: true,
-            visitingLecturer: {
-              id: item.visitingLecturerId,
-              name: lecturerData[0].fullName,
-            },
-            updatedRecords: standardIds.length,
-          };
-        } catch (error) {
-          this.logger.error(`Error processing visitingLecturerId: ${item.visitingLecturerId}`, error);
-          return {
-            success: false,
+    const visitingLecturerService = new VisitingLecturerQueryService(this.dataSource);
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of items) {
+        const { data: lecturerData } = await visitingLecturerService.queryWithStandards(
+          {
             visitingLecturerId: item.visitingLecturerId,
-            reason: 'Lỗi khi duyệt quy chuẩn',
-          };
-        }
-      }),
-    );
+            academicYearId,
+            educationalSystemId: item.educationalSystemId,
+            semesterId: semesterIds,
+            isStandardPublished: true,
+          },
+          { includeDetail: true, onlyTrainingApproved: true },
+        );
 
-    // Aggregate results
-    const successItems = results.filter((r) => r.success);
-    const errorItems = results.filter((r) => !r.success);
-    return {
-      total: items.length,
-      successCount: successItems.length,
-      errorCount: errorItems.length,
-      errors: errorItems.map((r) => ({
-        visitingLecturer: r.visitingLecturer,
-        reason: r.reason,
-      })),
-    };
+        const lecturer = lecturerData[0];
+        if (!lecturer) {
+          throw new NotFoundException(`Không tìm thấy dữ liệu giảng viên`);
+        }
+
+        const standardIds = [
+          ...(lecturer.firstVisitingStandards ?? []),
+          ...(lecturer.secondVisitingStandards ?? []),
+        ].map((s) => s.id);
+
+        if (standardIds.length === 0) {
+          throw new NotFoundException(`Không tìm thấy quy chuẩn nào cho giảng viên: ${lecturer.fullName}`);
+        }
+
+        await manager
+          .createQueryBuilder()
+          .update(StandardEntity)
+          .set({
+            approval: item.isApproved ? 3 : 1,
+            approvalStatus: item.isApproved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
+            updatedAt: new Date(),
+          })
+          .whereInIds(standardIds)
+          .execute();
+      }
+    });
   }
 }

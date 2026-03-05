@@ -1,22 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as archiver from 'archiver';
 import * as ExcelJS from 'exceljs';
+import { LecturerProjectsResult, LecturerStandardsResult } from 'src/shared/queries/visiting-lecturer-query';
 import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
 import { ExportContractDataType } from '../types/ExportContractDataType';
 import { cleanBankNameAndBranch, formatContractNumber, formatDate, numberToVietnameseWords } from '../utils/utils';
-import { TaxService } from './tax.service';
 
 @Injectable()
 export class ExcelService {
   private readonly logger = new Logger(ExcelService.name);
 
-  constructor(private readonly taxService: TaxService) {}
-
   async createTransferSummaryExcel(
-    contractsData: ExportContractDataType[],
+    contractsData: LecturerStandardsResult[] | LecturerProjectsResult[],
     filters: ExportContractsDto | ExportProjectContractsDto,
     isAfterTax: boolean,
     yearCode: string,
+    semesterName?: string,
+    projectBatch?: number,
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Thống kê chuyển khoản' + (isAfterTax ? ' sau thuế' : ' trước thuế'));
@@ -62,8 +62,8 @@ export class ExcelService {
 
     worksheet.getCell('A6').value =
       filters instanceof ExportContractsDto
-        ? `Nội dung: ${filters.semester || ''} năm học ${yearCode}`
-        : `Nội dung: Đợt ${filters.projectBatch || ''} năm học ${yearCode}`;
+        ? `Nội dung: ${semesterName || ''} năm học ${yearCode}`
+        : `Nội dung: Đợt ${projectBatch || ''} năm học ${yearCode}`;
     worksheet.getCell('A6').font = { bold: true };
 
     // Table headers
@@ -94,50 +94,50 @@ export class ExcelService {
     let totalAmount = 0;
     let stt = 1;
 
-    const taxSetting = await this.taxService.getTaxSetting();
-
     for (const contractData of contractsData) {
-      for (const eduSystem of contractData.educationalSystems || []) {
-        const totalMoney = eduSystem.totalMoney || 0;
-        const { netAmount } = await this.taxService.calculateTax(totalMoney, taxSetting);
-        const amount = isAfterTax ? netAmount : totalMoney;
+      const eduSystem = contractData.educationalSystem;
+      if (!eduSystem) continue;
 
-        // Format số hợp đồng với ký tự đầu/cuối
-        const contractNumberFormatted = formatContractNumber(
-          eduSystem.firstCharacter,
-          eduSystem.contractNumber,
-          eduSystem.lastCharacter,
-        );
-        const contractNumberDisplay = eduSystem.contractNumber ? `${contractNumberFormatted}/HĐ-ĐT` : '/HĐ-ĐT';
+      const gross = eduSystem.gross || 0;
+      const amount = isAfterTax ? eduSystem.net || 0 : gross;
 
-        const row = worksheet.getRow(rowIndex);
-        row.values = [
-          stt,
-          contractNumberDisplay,
-          contractData.fullName,
-          contractData.phone || '',
-          contractData.taxCode || '',
-          contractData.bankAccount || '',
-          cleanBankNameAndBranch(contractData.bankName, contractData.bankBranch),
-          amount,
-        ];
+      // Format số hợp đồng với ký tự đầu/cuối
+      const contractNumberFormatted = formatContractNumber(
+        eduSystem.firstCharacter,
+        eduSystem.contractNumber,
+        eduSystem.lastCharacter,
+      );
+      const contractNumberDisplay = eduSystem.contractNumber
+        ? `${contractNumberFormatted}/HĐ-ĐT`
+        : '            /HĐ-ĐT';
 
-        row.eachCell((cell) => {
-          cell.border = {
-            top: { style: 'thin' },
-            left: { style: 'thin' },
-            bottom: { style: 'thin' },
-            right: { style: 'thin' },
-          };
-        });
+      const row = worksheet.getRow(rowIndex);
+      row.values = [
+        stt,
+        contractNumberDisplay,
+        contractData.fullName,
+        contractData.phone || '',
+        contractData.taxCode || '',
+        contractData.bankAccount || '',
+        cleanBankNameAndBranch(contractData.bankName, contractData.bankBranch),
+        amount,
+      ];
 
-        // Format currency
-        row.getCell(8).numFmt = '#,##0';
+      row.eachCell((cell) => {
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' },
+        };
+      });
 
-        totalAmount += amount;
-        rowIndex++;
-        stt++;
-      }
+      // Format currency
+      row.getCell(8).numFmt = '#,##0';
+
+      totalAmount += amount;
+      rowIndex++;
+      stt++;
     }
 
     // Total row
@@ -260,58 +260,60 @@ export class ExcelService {
     let totalNet = 0;
     let stt = 1;
 
-    const taxSetting = await this.taxService.getTaxSetting();
-
     for (const contractData of contractsData) {
-      for (const eduSystem of contractData.educationalSystems || []) {
-        const totalMoney = eduSystem.totalMoney || 0;
-        const { taxAmount, netAmount } = await this.taxService.calculateTax(totalMoney, taxSetting);
+      const eduSystem = contractData.educationalSystem;
+      if (!eduSystem) continue;
 
-        // Format số hợp đồng với ký tự đầu/cuối
-        const contractNumberFormatted = formatContractNumber(
-          eduSystem.firstCharacter,
-          eduSystem.contractNumber,
-          eduSystem.lastCharacter,
-        );
-        const contractNumberDisplay = eduSystem.contractNumber ? `${contractNumberFormatted}/HĐ-ĐT` : '/HĐ-ĐT';
+      const gross = eduSystem.gross || 0;
+      const tax = eduSystem.tax || 0;
+      const net = eduSystem.net || 0;
 
-        const row = worksheet.getRow(rowIndex);
-        row.values = [
-          stt,
-          contractNumberDisplay,
-          contractData.fullName,
-          'Hợp đồng giao khoán công việc',
-          contractData.citizenId || '',
-          formatDate(contractData.citizenIdIssueDate),
-          contractData.citizenIdIssuePlace || '',
-          contractData.citizenIdAddress || '',
-          contractData.phone || '',
-          contractData.taxCode || '',
-          totalMoney,
-          taxAmount,
-          netAmount,
-        ];
+      // Format số hợp đồng với ký tự đầu/cuối
+      const contractNumberFormatted = formatContractNumber(
+        eduSystem.firstCharacter,
+        eduSystem.contractNumber,
+        eduSystem.lastCharacter,
+      );
+      const contractNumberDisplay = eduSystem.contractNumber
+        ? `${contractNumberFormatted}/HĐ-ĐT`
+        : '            /HĐ-ĐT';
 
-        row.eachCell((cell) => {
-          cell.border = {
-            top: { style: 'thin' },
-            left: { style: 'thin' },
-            bottom: { style: 'thin' },
-            right: { style: 'thin' },
-          };
-        });
+      const row = worksheet.getRow(rowIndex);
+      row.values = [
+        stt,
+        contractNumberDisplay,
+        contractData.fullName,
+        'Hợp đồng giao khoán công việc',
+        contractData.citizenId || '',
+        formatDate(contractData.citizenIdIssueDate),
+        contractData.citizenIdIssuePlace || '',
+        contractData.citizenIdAddress || '',
+        contractData.phone || '',
+        contractData.taxCode || '',
+        gross,
+        tax,
+        net,
+      ];
 
-        // Format currency
-        row.getCell(11).numFmt = '#,##0';
-        row.getCell(12).numFmt = '#,##0';
-        row.getCell(13).numFmt = '#,##0';
+      row.eachCell((cell) => {
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' },
+        };
+      });
 
-        totalAmount += totalMoney;
-        totalTax += taxAmount;
-        totalNet += netAmount;
-        rowIndex++;
-        stt++;
-      }
+      // Format currency
+      row.getCell(11).numFmt = '#,##0';
+      row.getCell(12).numFmt = '#,##0';
+      row.getCell(13).numFmt = '#,##0';
+
+      totalAmount += gross;
+      totalTax += tax;
+      totalNet += net;
+      rowIndex++;
+      stt++;
     }
 
     // Total row
@@ -377,20 +379,36 @@ export class ExcelService {
 
   async createAllSummaryExcel(
     archive: archiver.Archiver,
-    contractsData: ExportContractDataType[],
+    contractsData: LecturerStandardsResult[] | LecturerProjectsResult[],
     filters: ExportContractsDto | ExportProjectContractsDto,
     yearCode: string,
+    semesterName?: string,
+    projectBatch?: number,
   ) {
     try {
       // 1. File thống kê chuyển khoản trước thuế
-      const beforeTaxExcelBuffer = await this.createTransferSummaryExcel(contractsData, filters, false, yearCode);
+      const beforeTaxExcelBuffer = await this.createTransferSummaryExcel(
+        contractsData,
+        filters,
+        false,
+        yearCode,
+        semesterName,
+        projectBatch,
+      );
       archive.append(beforeTaxExcelBuffer, {
         name: 'Thongke_chuyenkhoan_truocthue.xlsx',
       });
       this.logger.log('✅ Đã thêm file Excel thống kê chuyển khoản trước thuế');
 
       // 2. File thống kê chuyển khoản sau thuế
-      const afterTaxExcelBuffer = await this.createTransferSummaryExcel(contractsData, filters, true, yearCode);
+      const afterTaxExcelBuffer = await this.createTransferSummaryExcel(
+        contractsData,
+        filters,
+        true,
+        yearCode,
+        semesterName,
+        projectBatch,
+      );
       archive.append(afterTaxExcelBuffer, {
         name: 'Thongke_chuyenkhoan_sauthue.xlsx',
       });

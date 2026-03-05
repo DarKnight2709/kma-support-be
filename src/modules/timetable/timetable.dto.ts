@@ -18,7 +18,6 @@ import {
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
-import { KyHoc } from 'src/shared/enums/semester.enum';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class DetailTimeSlotsDto {
@@ -61,9 +60,9 @@ export class AddToStandardTimetableDto {
   academicYearId?: string;
 
   @ApiProperty({ description: 'Id kỳ học' })
-  @IsEnum(KyHoc)
+  @IsUUID()
   @IsOptional()
-  semester?: KyHoc;
+  semesterId?: string;
 
   @ApiProperty({ description: 'Id khoa/phòng ban' })
   @IsUUID()
@@ -82,9 +81,9 @@ export class CreateTimetableDto {
   @IsString()
   className!: string;
 
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
-  semester!: KyHoc;
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
+  semesterId!: string;
 
   @ApiProperty({ description: 'Hình thức học' })
   @Trim()
@@ -126,7 +125,6 @@ export class CreateTimetableDto {
   endDate!: string;
 
   @ApiPropertyOptional({ description: 'Tên giảng viên' })
-  @IsOptional()
   @Trim()
   @IsString()
   lecturerName?: string;
@@ -150,12 +148,10 @@ export class CreateTimetableDto {
   academicYearId!: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
 
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
 }
@@ -192,9 +188,10 @@ export class UpdateTimetablesBatchDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học để lọc' })
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @ApiPropertyOptional({ description: 'ID kì học để lọc' })
+  @IsOptional()
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({
     description: 'Ngày bắt đầu mới',
@@ -224,10 +221,10 @@ export class DeleteTimetableByFiltersDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'Tìm kiếm theo khoa/phòng ban' })
   @IsOptional()
@@ -251,10 +248,10 @@ export class TimetableQueryDto extends PaginationDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
+  @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsEnum(KyHoc)
-  semester?: KyHoc;
+  @IsUUID()
+  semesterId?: string;
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
   @IsOptional()
@@ -398,10 +395,10 @@ export class TimetableUploadDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiProperty({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
   @IsNotEmpty()
-  semester!: KyHoc;
+  semesterId!: string;
 }
 
 export class TimetableUploadFormDto {
@@ -418,8 +415,8 @@ export class TimetableUploadFormDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiPropertyOptional({ enum: KyHoc, description: 'Kỳ học' })
-  @IsEnum(KyHoc)
+  @ApiPropertyOptional({ description: 'ID kì học' })
+  @IsUUID()
   @IsNotEmpty()
-  semester!: KyHoc;
+  semesterId!: string;
 }

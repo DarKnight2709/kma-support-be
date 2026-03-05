@@ -16,7 +16,8 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { TimetableEntity } from 'src/database/entities/timetable.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { CheckAcademicYearStatus } from 'src/shared/decorators/check-academic-year.decorator';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
 import {
@@ -70,13 +71,13 @@ export class TimetableController {
           format: 'uuid',
           description: 'ID năm học',
         },
-        semester: {
+        semesterId: {
           type: 'string',
-          enum: ['Kỳ 1 đợt 1', 'Kỳ 1 đợt 2', 'Kỳ 2 đợt 1', 'Kỳ 2 đợt 2'],
-          description: 'Kỳ học',
+          format: 'uuid',
+          description: 'ID kì học',
         },
       },
-      required: ['file', 'location'],
+      required: ['file', 'location', 'academicYearId', 'semesterId'],
     },
   })
   @UseInterceptors(
@@ -87,6 +88,7 @@ export class TimetableController {
       },
     }),
   )
+  @CheckAcademicYearStatus('academicYearId', 'query')
   async uploadExcel(
     @UploadedFile(
       new ParseFilePipe({
@@ -97,7 +99,7 @@ export class TimetableController {
       }),
     )
     file: Express.Multer.File,
-    @Body() uploadFormDto: TimetableUploadFormDto,
+    @Query() uploadFormDto: TimetableUploadFormDto,
   ) {
     // Parse Excel file and convert to DTO
     const excelData = await this.parseExcelFile(file);
@@ -106,7 +108,7 @@ export class TimetableController {
       data: excelData,
       location: uploadFormDto.location,
       academicYearId: uploadFormDto.academicYearId,
-      semester: uploadFormDto.semester,
+      semesterId: uploadFormDto.semesterId,
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto);
@@ -137,7 +139,7 @@ export class TimetableController {
   })
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: string): Promise<TimetableEntity> {
+  async findOne(@Param('id') id: string): Promise<StandardEntity> {
     return await this.timetableService.findOne(id);
   }
 
@@ -145,7 +147,8 @@ export class TimetableController {
   @ApiOperation({ summary: 'Cập nhật lớp học phần trong thời khóa biểu' })
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateTimetableDto): Promise<TimetableEntity> {
+  @CheckAcademicYearStatus('academicYearId', 'body')
+  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateTimetableDto): Promise<StandardEntity> {
     return await this.timetableService.update(id, updateTimetableDto);
   }
 
@@ -155,10 +158,7 @@ export class TimetableController {
   })
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async updateNotes(
-    @Param('id') id: string,
-    @Body() updateNotesDto: UpdateTimetableNotesDto,
-  ): Promise<TimetableEntity> {
+  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateTimetableNotesDto): Promise<StandardEntity> {
     return await this.timetableService.updateNotes(id, updateNotesDto);
   }
 

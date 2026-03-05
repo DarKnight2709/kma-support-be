@@ -1,40 +1,43 @@
-export interface ExportContractDataType {
-  id: string;
-  code: string;
-  gender: string;
-  phone: string;
-  email: string;
-  position: string;
-  fullName: string;
-  areTeaching: boolean;
-  salaryCoefficient: string;
-  academyApproved: boolean;
-  facultyDepartmentId: string;
-  academicCredentialId: string;
-  professionalRankId: string;
-  facultyDepartment: FacultyDepartment;
-  academicCredential: AcademicCredential;
-  professionalRank: ProfessionalRank;
-  academicYear: AcademicYear;
-  semester: string;
-  projectBatch: number;
-  workPlace: string;
-  citizenId: string;
-  citizenIdAddress: string;
-  currentAddress: string;
-  bankAccount: string;
-  bankName: string;
-  bankBranch: string;
-  taxCode: string;
-  citizenIdIssueDate: string;
-  citizenIdIssuePlace: string;
-  educationalSystems: EducationalSystem[];
-  totalStandardHoursInYear: string;
-  totalStandardHours: string;
-  totalProjectHours: string;
-  startDate: string;
-  endDate: string;
-}
+import { LecturerProjectsResult, LecturerStandardsResult } from 'src/shared/queries/visiting-lecturer-query';
+
+export type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
+// export interface ExportContractDataType {
+//   id: string;
+//   code: string;
+//   gender: string;
+//   phone: string;
+//   email: string;
+//   position: string;
+//   fullName: string;
+//   areTeaching: boolean;
+//   salaryCoefficient: string;
+//   academyApproved: boolean;
+//   facultyDepartmentId: string;
+//   academicCredentialId: string;
+//   professionalRankId: string;
+//   facultyDepartment: FacultyDepartment;
+//   academicCredential: AcademicCredential;
+//   professionalRank: ProfessionalRank;
+//   academicYear: AcademicYear;
+//   semester: string;
+//   projectBatch: number;
+//   workPlace: string;
+//   citizenId: string;
+//   citizenIdAddress: string;
+//   currentAddress: string;
+//   bankAccount: string;
+//   bankName: string;
+//   bankBranch: string;
+//   taxCode: string;
+//   citizenIdIssueDate: string;
+//   citizenIdIssuePlace: string;
+//   educationalSystem: EducationalSystem;
+//   totalStandardHoursInYear: string;
+//   totalStandardHours: string;
+//   totalProjectHours: string;
+//   startDate: string;
+//   endDate: string;
+// }
 
 export interface FacultyDepartment {
   id: string;
@@ -60,7 +63,9 @@ export interface AcademicYear {
 export interface EducationalSystem {
   money: number;
   tuitions: string;
-  totalMoney: number;
+  gross: number;
+  net: number;
+  tax: number;
   contractForm: ContractForm;
   countLecturer: number;
   lastCharacter: any;

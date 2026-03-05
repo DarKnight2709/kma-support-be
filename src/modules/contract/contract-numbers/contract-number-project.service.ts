@@ -425,7 +425,7 @@ export class ContractNumberProjectService {
         academicYearId,
         projectBatch,
         facultyDepartmentId: facultyDepartmentIds,
-        isPublished: true,
+        isProjectPublished: true,
       },
       {
         groupBy: 'educationalSystem',
@@ -447,31 +447,27 @@ export class ContractNumberProjectService {
     }> = [];
 
     for (const result of results) {
-      const educationalSystems = result.educationalSystems || [];
+      const eduSystem = result.educationalSystem;
+      if (!eduSystem) continue;
 
-      // Filter by educationalSystemIds if provided
-      const filteredEducationalSystems =
-        educationalSystemIds && educationalSystemIds.length > 0
-          ? educationalSystems.filter((es) => educationalSystemIds.includes(es.educationalSystemId))
-          : educationalSystems;
+      if (educationalSystemIds && educationalSystemIds.length > 0) {
+        if (!educationalSystemIds.includes(eduSystem.educationalSystemId)) continue;
+      }
 
       const facultyDepartment = result.facultyDepartment || { code: '', name: '' };
 
-      // Create combination for each educational system
-      for (const eduSystem of filteredEducationalSystems) {
-        if (eduSystem.educationalSystemId) {
-          combinations.push({
-            lecturerId: result.id,
-            lecturerCode: result.code,
-            lecturerName: result.fullName,
-            educationalSystemId: eduSystem.educationalSystemId,
-            facultyDepartmentId: result.facultyDepartmentId,
-            facultyDepartmentCode: facultyDepartment.code || '',
-            facultyDepartmentName: facultyDepartment.name || '',
-            educationLevels: eduSystem.educationLevels,
-            tuitions: eduSystem.tuitions,
-          });
-        }
+      if (eduSystem.educationalSystemId) {
+        combinations.push({
+          lecturerId: result.id,
+          lecturerCode: result.code,
+          lecturerName: result.fullName,
+          educationalSystemId: eduSystem.educationalSystemId,
+          facultyDepartmentId: result.facultyDepartmentId,
+          facultyDepartmentCode: facultyDepartment.code || '',
+          facultyDepartmentName: facultyDepartment.name || '',
+          educationLevels: eduSystem.educationLevels,
+          tuitions: eduSystem.tuitions,
+        });
       }
     }
 

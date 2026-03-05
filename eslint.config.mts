@@ -61,6 +61,7 @@ export default defineConfig([
       '@typescript-eslint/no-misused-promises': 'off',
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/no-unused-expressions': 'off',
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },

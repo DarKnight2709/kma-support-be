@@ -1,7 +1,7 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SubjectEntity } from './subject.entity';
@@ -26,14 +26,17 @@ export class CourseEntity extends AuditableEntity {
   credits!: number;
 
   @Column({
-    name: 'semester',
-    type: 'enum',
-    enum: KyHoc,
-    enumName: 'semester_enum',
-    comment: 'Kỳ học trong chương trình',
+    name: 'semester_id',
+    type: 'varchar',
+    comment: 'ID kì học',
     nullable: true,
   })
-  semester!: KyHoc;
+  semesterId!: string | null;
+
+  @Type(() => SemesterEntity)
+  @ManyToOne(() => SemesterEntity, { nullable: true })
+  @JoinColumn({ name: 'semester_id' })
+  semester!: SemesterEntity | null;
 
   @Column({
     name: 'description',

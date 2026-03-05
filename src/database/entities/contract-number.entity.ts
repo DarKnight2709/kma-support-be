@@ -1,11 +1,11 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { KyHoc } from '../../shared/enums/semester.enum';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
+import { SemesterEntity } from './semester.entity';
 
 export enum ContractNumberType {
   // Mời giảng
@@ -72,14 +72,17 @@ export class ContractNumberEntity extends AuditableEntity {
   visitingLecturer!: VisitingLecturerEntity;
 
   @Column({
-    name: 'semester',
-    type: 'enum',
-    enum: KyHoc,
-    enumName: 'semester_enum',
-    comment: 'Kỳ học trong chương trình',
+    name: 'semester_id',
+    type: 'varchar',
+    comment: 'ID kì học',
     nullable: true,
   })
-  semester!: KyHoc;
+  semesterId!: string | null;
+
+  @Type(() => SemesterEntity)
+  @ManyToOne(() => SemesterEntity, { nullable: true })
+  @JoinColumn({ name: 'semester_id' })
+  semester!: SemesterEntity | null;
 
   @Exclude()
   @ApiHideProperty()

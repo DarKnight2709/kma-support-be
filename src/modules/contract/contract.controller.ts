@@ -109,14 +109,17 @@ export class ContractController {
 
   @Post('office-batch-approve')
   @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
-  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto) {
-    return this.approveContractsService.batchApproveContracts(batchApproveDto);
+  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto, @Query() queryDto: ContractToApproveDto) {
+    return this.approveContractsService.batchApproveContracts(batchApproveDto, queryDto);
   }
 
   @Post('project-office-batch-approve')
   @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng đồ án' })
-  batchApproveProjectContracts(@Body() batchApproveDto: BatchApproveProjectDto) {
-    return this.approveContractsProjectsService.batchApproveContracts(batchApproveDto);
+  batchApproveProjectContracts(
+    @Body() batchApproveDto: BatchApproveProjectDto,
+    @Query() queryDto: ProjectContractToApproveDto,
+  ) {
+    return this.approveContractsProjectsService.batchApproveContracts(batchApproveDto, queryDto);
   }
 
   @Get('preview-contract-numbers')
@@ -275,6 +278,16 @@ export class ContractController {
     return await this.exportContractService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
   }
 
+  @Get('preview-contract-project')
+  @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
+  async previewProjectContracts(
+    @Query() queryDto: PreviewContractProjectDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.exportContractProjectService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
+  }
+
   @Get('export-appendix')
   @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
   async exportAppendix(
@@ -356,20 +369,6 @@ export class ContractController {
     await archive.finalize();
   }
 
-  @Get('preview-contracts-project')
-  @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
-  async previewProjectContracts(
-    @Query() queryDto: PreviewContractProjectDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return await this.exportContractProjectService.generateAndUploadContractForLecturerRefactored(
-      queryDto,
-      permission,
-      isAdmin,
-    );
-  }
-
   @Get('export-appendix-project')
   @ApiOperation({
     summary: 'Xuất phụ lục hợp đồng đồ án',
@@ -414,20 +413,19 @@ export class ContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    try {
-      const { archive, filename, metadata } =
-        await this.exportSupportingAppendixProjectService.exportSupportingAppendix(queryDto, permission, isAdmin);
+    const { archive, filename, metadata } = await this.exportSupportingAppendixProjectService.exportSupportingAppendix(
+      queryDto,
+      permission,
+      isAdmin,
+    );
 
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
-      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
-      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
-      res.setHeader('X-File-Size', metadata.size.toString());
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+    res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+    res.setHeader('X-File-Size', metadata.size.toString());
 
-      archive.pipe(res);
-      archive.finalize();
-    } catch {
-      throw new BadRequestException('Không thể xuất phụ lục minh chứng đồ án');
-    }
+    archive.pipe(res);
+    await archive.finalize();
   }
 }

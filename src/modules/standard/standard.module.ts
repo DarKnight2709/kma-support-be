@@ -14,6 +14,7 @@ import { SettingsModule } from '../settings/settings.module';
 import { StandardController } from './standard.controller';
 import { StandardService } from './standard.service';
 import { StandardWordParserService } from './word-parser.service';
+import { SemesterEntity } from '../../database/entities/semester.entity';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { StandardWordParserService } from './word-parser.service';
       UserEntity,
       VisitingLecturerEntity,
       EducationalSystemEntity,
+      SemesterEntity,
     ]),
     SettingsModule,
   ],

@@ -130,7 +130,7 @@ export class StandardController {
       data: wordData,
       location: uploadFormDto.location,
       academicYearId: uploadFormDto.academicYearId,
-      semester: uploadFormDto.semester,
+      semesterId: uploadFormDto.semesterId,
     };
 
     return await this.standardService.uploadFromWord(uploadDto);
@@ -242,9 +242,10 @@ export class StandardController {
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(
     @Body() dto: BatchApprovalActionDto,
+    @Query() query: StandardInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchTrainingApprove(dto, permission, isAdmin);
+    return await this.standardService.batchTrainingApprove(dto, query, permission, isAdmin);
   }
 }

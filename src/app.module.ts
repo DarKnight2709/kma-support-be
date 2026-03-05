@@ -40,6 +40,8 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
+import { AcademicYearStatusInterceptor } from './shared/interceptors/AcademicYearStatusInterceptor';
+import { SemesterModule } from './modules/semester/semester.module';
 
 @Module({
   imports: [
@@ -85,6 +87,7 @@ import { SharedModule } from './shared/shared.module';
     ScientificResearchTypesModule,
     ScientificResearchModule,
     ProfessionalRankModule,
+    SemesterModule,
   ],
   providers: [
     {
@@ -102,6 +105,10 @@ import { SharedModule } from './shared/shared.module';
     {
       provide: APP_INTERCEPTOR,
       useClass: AuditContextInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AcademicYearStatusInterceptor,
     },
   ],
 })

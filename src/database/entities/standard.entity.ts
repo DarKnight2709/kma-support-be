@@ -1,6 +1,8 @@
 import { Type } from 'class-transformer';
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
-import { KyHoc } from '../../shared/enums/semester.enum';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { CourseEntity } from './course.entity';
@@ -10,7 +12,7 @@ import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 @Entity('tbl_standards')
-@Unique(['className', 'semester', 'academicYearId'])
+@Unique(['className', 'semesterId', 'academicYearId'])
 export class StandardEntity extends AuditableEntity {
   @Column({
     name: 'class_name',
@@ -19,15 +21,6 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Tên lớp học phần cụ thể (VD: Chuyên đề chuyên ngành chuyên sâu-1-25 (A1801))',
   })
   className!: string;
-
-  @Column({
-    name: 'semester',
-    type: 'enum',
-    enum: KyHoc,
-    enumName: 'semester_enum',
-    comment: 'Kỳ học',
-  })
-  semester!: KyHoc;
 
   @Column({
     name: 'class_type',
@@ -122,6 +115,32 @@ export class StandardEntity extends AuditableEntity {
   })
   isOfficialStandard!: boolean;
 
+  @Column({
+    name: 'approval',
+    type: 'int',
+    default: 0,
+    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
+  })
+  approval!: number;
+
+  @Column({
+    name: 'approval_status',
+    type: 'enum',
+    enum: ApprovalStatus,
+    default: ApprovalStatus.PENDING,
+    enumName: 'approval_status_enum',
+    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
+  })
+  approvalStatus!: ApprovalStatus;
+
+  @Column({
+    name: 'is_timetable',
+    type: 'boolean',
+    default: true,
+    comment: 'Là thời khóa biểu',
+  })
+  isTimetable!: boolean;
+
   // khoa duyệt
   @Column({
     name: 'faculty_approved',
@@ -159,6 +178,24 @@ export class StandardEntity extends AuditableEntity {
   notes?: string | null;
 
   // Relations
+  @OneToMany(() => TimeSlotEntity, (timeSlot) => timeSlot.standard, {
+    cascade: true,
+    eager: false,
+  })
+  timeSlots!: TimeSlotEntity[];
+
+  @Column({
+    name: 'semester_id',
+    type: 'varchar',
+    comment: 'ID kì học',
+  })
+  semesterId!: string;
+
+  @Type(() => SemesterEntity)
+  @ManyToOne(() => SemesterEntity)
+  @JoinColumn({ name: 'semester_id' })
+  semester!: SemesterEntity;
+
   @Column({
     name: 'course_id',
     comment: 'ID học phần',

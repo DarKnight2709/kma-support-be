@@ -38,7 +38,6 @@ export class ScientificResearchTypesService {
       // Check existing names in database
       const existingNames = await queryRunner.manager.find(ScientificResearchTypesEntity, {
         where: items.map((item) => ({ name: item.name.trim() })),
-        withDeleted: false,
       });
 
       if (existingNames.length > 0) {

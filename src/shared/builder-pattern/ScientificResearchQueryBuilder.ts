@@ -15,34 +15,6 @@ export interface ScientificResearchFilterResult {
 }
 
 /**
- * Interface cho kết quả tính giờ chuẩn của một thành viên
- */
-export interface MemberStandardHoursResult {
-  participantId: string; // userId
-  fullName: string;
-  code: string;
-  isMainAuthor: boolean;
-  standardHours: number; // Giờ chuẩn được chia cho thành viên này
-  scientificResearchId: string;
-  scientificResearchName: string;
-  academicYearCount: number; // Số năm thực hiện
-  standardHoursPerYear: number; // Giờ chuẩn trên mỗi năm
-}
-
-/**
- * Interface cho kết quả thống kê giờ chuẩn tổng hợp theo người
- */
-export interface ParticipantStandardHoursStats {
-  participantId: string;
-  fullName: string;
-  code: string;
-  totalStandardHours: number;
-  researchCount: number;
-  asMainAuthorCount: number;
-  asMemberCount: number;
-}
-
-/**
  * Quy tắc tính giờ chuẩn cho nghiên cứu khoa học:
  *
  * - T = standardHours từ loại nghiên cứu khoa học (type)
@@ -87,9 +59,6 @@ export interface ParticipantStandardHoursStats {
  * LƯU Ý: externalMainAuthors và externalMembers là JSONB array, không phải relation
  */
 export class ScientificResearchQueryBuilder {
-  private queryBuilder: SelectQueryBuilder<ScientificResearchEntity>;
-  private filters: ScientificResearchQueryFilters;
-
   // SQL fragments để tính toán
   private static readonly SQL_FRAGMENTS = {
     /**
@@ -159,6 +128,8 @@ export class ScientificResearchQueryBuilder {
      */
     IS_WITH_FACULTY_DEPARTMENT: `COALESCE(srtp.with_faculty_department, false)`,
   };
+  private queryBuilder: SelectQueryBuilder<ScientificResearchEntity>;
+  private filters: ScientificResearchQueryFilters;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -167,66 +138,6 @@ export class ScientificResearchQueryBuilder {
     this.filters = filters || {};
     this.queryBuilder = this.dataSource.createQueryBuilder(ScientificResearchEntity, 'sr');
     this.initialize();
-  }
-
-  private initialize(): this {
-    this.withBasicFilters().selectBasicFields().withType().withExternalMainAuthors().withExternalMembers();
-
-    return this;
-  }
-
-  /**
-   * Thêm điều kiện filter cơ bản
-   */
-  private withBasicFilters(): this {
-    const { filterConditions, whereParams } = this.getFilterWhereClause({
-      scientificResearchId: this.filters.scientificResearchId,
-      facultyDepartmentId: this.filters.facultyDepartmentId,
-    });
-
-    if (filterConditions.length > 0) {
-      this.queryBuilder.where(this.prefixFilterConditions(filterConditions.join(' AND '), 'sr'), whereParams);
-    }
-
-    return this;
-  }
-
-  /**
-   * Select các fields cơ bản của ScientificResearch
-   */
-  private selectBasicFields(): this {
-    this.queryBuilder
-      .select('sr.id', 'id')
-      .addSelect('sr.name', 'name')
-      .addSelect('sr.type_id', 'typeId')
-      .addSelect('sr.faculty_department_id', 'facultyDepartmentId')
-      .addSelect('sr.dynamic_fields', 'dynamicFields');
-
-    return this;
-  }
-
-  /**
-   * Join với Type
-   */
-  private withType(): this {
-    this.queryBuilder.leftJoin('sr.type', 'srt').leftJoin('srt.parent', 'srtp');
-
-    this.queryBuilder.addSelect(
-      `JSON_BUILD_OBJECT(
-        'id', srt.id,
-        'name', srt.name,
-        'standardHours', srt.standard_hours,
-        'parent', JSON_BUILD_OBJECT(
-          'id', srtp.id,
-          'name', srtp.name,
-          'withFacultyDepartment', srtp.with_faculty_department,
-          'divideEqually', srtp.divide_equally
-        )
-      )`,
-      'type',
-    );
-
-    return this;
   }
 
   /**
@@ -595,7 +506,7 @@ export class ScientificResearchQueryBuilder {
         FROM tbl_scientific_research sr
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
         ${typeFilter}
         ${facultyFilter}
@@ -745,7 +656,7 @@ export class ScientificResearchQueryBuilder {
         FROM tbl_scientific_research sr
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
         ${typeFilter}
         ${facultyFilter}
@@ -958,7 +869,7 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
         LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
         ${typeFilter}
         ${facultyFilter}
@@ -1141,7 +1052,7 @@ export class ScientificResearchQueryBuilder {
         FROM tbl_scientific_research sr
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
         ${facultyFilter}
       )
@@ -1247,7 +1158,7 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
         LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
       ),
       -- Filter theo faculty dựa trên withFacultyDepartment
@@ -1542,7 +1453,7 @@ export class ScientificResearchQueryBuilder {
         LEFT JOIN tbl_scientific_research_types srt ON srt.id = sr.type_id
         LEFT JOIN tbl_scientific_research_types srtp ON srtp.id = srt.parent_id
         LEFT JOIN tbl_faculty_departments fd ON fd.id = sr.faculty_department_id
-        WHERE sr.deleted_at IS NULL
+        WHERE 1 = 1
         ${yearFilter}
         ${typeFilter}
       ),
@@ -1873,6 +1784,87 @@ export class ScientificResearchQueryBuilder {
   }
 
   /**
+   * Build và trả về query builder
+   */
+  build(): SelectQueryBuilder<ScientificResearchEntity> {
+    return this.queryBuilder;
+  }
+
+  /**
+   * Thực thi query và trả về kết quả
+   */
+  async getMany(): Promise<any[]> {
+    return this.queryBuilder.getRawMany();
+  }
+
+  /**
+   * Thực thi query và trả về một kết quả
+   */
+  async getOne(): Promise<any> {
+    return this.queryBuilder.getRawOne();
+  }
+
+  private initialize(): this {
+    this.withBasicFilters().selectBasicFields().withType().withExternalMainAuthors().withExternalMembers();
+
+    return this;
+  }
+
+  /**
+   * Thêm điều kiện filter cơ bản
+   */
+  private withBasicFilters(): this {
+    const { filterConditions, whereParams } = this.getFilterWhereClause({
+      scientificResearchId: this.filters.scientificResearchId,
+      facultyDepartmentId: this.filters.facultyDepartmentId,
+    });
+
+    if (filterConditions.length > 0) {
+      this.queryBuilder.where(this.prefixFilterConditions(filterConditions.join(' AND '), 'sr'), whereParams);
+    }
+
+    return this;
+  }
+
+  /**
+   * Select các fields cơ bản của ScientificResearch
+   */
+  private selectBasicFields(): this {
+    this.queryBuilder
+      .select('sr.id', 'id')
+      .addSelect('sr.name', 'name')
+      .addSelect('sr.type_id', 'typeId')
+      .addSelect('sr.faculty_department_id', 'facultyDepartmentId')
+      .addSelect('sr.dynamic_fields', 'dynamicFields');
+
+    return this;
+  }
+
+  /**
+   * Join với Type
+   */
+  private withType(): this {
+    this.queryBuilder.leftJoin('sr.type', 'srt').leftJoin('srt.parent', 'srtp');
+
+    this.queryBuilder.addSelect(
+      `JSON_BUILD_OBJECT(
+        'id', srt.id,
+        'name', srt.name,
+        'standardHours', srt.standard_hours,
+        'parent', JSON_BUILD_OBJECT(
+          'id', srtp.id,
+          'name', srtp.name,
+          'withFacultyDepartment', srtp.with_faculty_department,
+          'divideEqually', srtp.divide_equally
+        )
+      )`,
+      'type',
+    );
+
+    return this;
+  }
+
+  /**
    * Tạo filter where clause
    */
   private getFilterWhereClause(filters?: {
@@ -1902,26 +1894,5 @@ export class ScientificResearchQueryBuilder {
   private prefixFilterConditions(conditions: string, alias: string): string {
     if (!conditions) return conditions;
     return conditions.replace(/(\w+)\s*(=|IN)/g, (_m, col, op) => `${alias}.${col} ${op}`);
-  }
-
-  /**
-   * Build và trả về query builder
-   */
-  build(): SelectQueryBuilder<ScientificResearchEntity> {
-    return this.queryBuilder;
-  }
-
-  /**
-   * Thực thi query và trả về kết quả
-   */
-  async getMany(): Promise<any[]> {
-    return this.queryBuilder.getRawMany();
-  }
-
-  /**
-   * Thực thi query và trả về một kết quả
-   */
-  async getOne(): Promise<any> {
-    return this.queryBuilder.getRawOne();
   }
 }
