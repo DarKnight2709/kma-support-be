@@ -65,14 +65,12 @@ export class DocxtemplateService {
       Số_thanh_lý:
         formatContractNumber(eduSystem.firstCharacter, eduSystem.liquidationNumber, eduSystem.lastCharacter) ||
         '                 ',
+      Kỳ: data?.semester?.name || '',
     };
 
     const templateData =
       filters instanceof ExportContractsDto
-        ? {
-            ...baseTemplateData,
-            Kỳ: data.semester?.name || '',
-          }
+        ? baseTemplateData
         : {
             ...baseTemplateData,
             Đợt: filters.projectBatch?.toString() || '',
@@ -89,7 +87,6 @@ export class DocxtemplateService {
     });
 
     doc.render(templateData);
-    console.log('🚀 ~ DocxtemplateService ~ assignData ~ templateData:', JSON.stringify(templateData, null, 2));
 
     return doc.getZip().generate({
       type: 'nodebuffer',
