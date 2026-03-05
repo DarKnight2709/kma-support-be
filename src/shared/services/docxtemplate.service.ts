@@ -89,6 +89,7 @@ export class DocxtemplateService {
     });
 
     doc.render(templateData);
+    console.log('🚀 ~ DocxtemplateService ~ assignData ~ templateData:', JSON.stringify(templateData, null, 2));
 
     return doc.getZip().generate({
       type: 'nodebuffer',
