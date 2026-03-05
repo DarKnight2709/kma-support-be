@@ -166,9 +166,7 @@ export class ExportContractService {
     permission: CurrentPermissionType,
     isPreview: boolean = false,
   ) {
-    const { semesterIds, semesters } = filters.semesterId
-      ? await extractSemesterIds(filters.semesterId, this.dataSource)
-      : { semesterIds: [], semesters: [] };
+    const { semesterIds, semesters } = await extractSemesterIds(filters.semesterId, this.dataSource);
     const service = new VisitingLecturerQueryService(this.dataSource);
     const { data: contractsData } = await service.queryWithStandards(
       {
@@ -201,7 +199,9 @@ export class ExportContractService {
     const contractForms = new Map<string, Buffer>();
     const contractFiles = new Map<string, Buffer>();
 
-    for (const contractData of contractsData) {
+    const data = contractsData.map((c) => ({ ...c, semester: semesters[0] }));
+
+    for (const contractData of data) {
       const eduSystem = contractData.educationalSystem;
       if (!eduSystem) continue;
       try {
@@ -216,12 +216,7 @@ export class ExportContractService {
           contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
         }
 
-        const buffer = await this.docxtemplateService.assignData(
-          templateBuffer,
-          { ...contractData, semester: semesters[0] },
-          filters,
-          eduSystem,
-        );
+        const buffer = await this.docxtemplateService.assignData(templateBuffer, contractData, filters, eduSystem);
 
         const fileName = `HopDong_${contractData.fullName}_${contractData.citizenId}.docx`;
         contractFiles.set(fileName, buffer);
@@ -233,7 +228,7 @@ export class ExportContractService {
     return {
       contractForms,
       contractFiles,
-      contractsData,
+      contractsData: data,
       semester: semesters[0],
     };
   }
