@@ -6,7 +6,7 @@ import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { generateFileName, sanitizeFilename } from 'src/shared/utils/utils';
 import { UserService } from '../user/user.service';
-import { FileUploadResponseDto, MultipleFileUploadResponseDto } from './files.dto';
+import { FileUploadResponseDto, INSERT_TO, MultipleFileUploadResponseDto } from './files.dto';
 
 @Injectable()
 export class FilesService {
@@ -40,7 +40,7 @@ export class FilesService {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
   }
 
-  async uploadFile(file: Express.Multer.File, userId: string): Promise<FileUploadResponseDto> {
+  async uploadFile(file: Express.Multer.File, userId: string, insertTo?: INSERT_TO): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
     const originalName = file.originalname;
@@ -59,7 +59,7 @@ export class FilesService {
     }
 
     // Upload lên MinIO
-    const url = await this.uploadToMinio(fileBuffer, fileName, mimeType, sanitizeFilename(originalName));
+    const url = await this.uploadToMinio(fileBuffer, fileName, mimeType, sanitizeFilename(originalName), insertTo);
 
     return {
       originalName,
@@ -72,12 +72,16 @@ export class FilesService {
     };
   }
 
-  async uploadMultipleFiles(files: Express.Multer.File[], userId: string): Promise<MultipleFileUploadResponseDto> {
+  async uploadMultipleFiles(
+    files: Express.Multer.File[],
+    userId: string,
+    insertTo?: INSERT_TO,
+  ): Promise<MultipleFileUploadResponseDto> {
     if (!files || files.length === 0) {
       throw new BadRequestException('Không có file nào được upload');
     }
 
-    const uploadPromises = files.map((file) => this.uploadFile(file, userId));
+    const uploadPromises = files.map((file) => this.uploadFile(file, userId, insertTo));
     const uploadedFiles = await Promise.all(uploadPromises);
 
     const totalSize = uploadedFiles.reduce((sum, file) => sum + file.size, 0);
@@ -237,9 +241,16 @@ export class FilesService {
     fileName: string,
     mimeType: string,
     originalName: string,
+    insertTo?: INSERT_TO,
   ): Promise<string> {
+    let bucketName = this.bucketName;
+
+    if (insertTo === INSERT_TO.SCIENTIFIC_RESEARCH) {
+      bucketName = this.configService.get('MINIO_SCIENTIFIC_RESEARCH_BUCKET_NAME');
+    }
+
     try {
-      await this.minioClient.putObject(this.bucketName, fileName, buffer, buffer.length, {
+      await this.minioClient.putObject(bucketName, fileName, buffer, buffer.length, {
         'Content-Type': mimeType,
         'original-name': originalName,
       });

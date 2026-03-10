@@ -5,8 +5,13 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-research-types.entity';
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
-import { ScientificResearchController } from './scientific-research.controller';
-import { ScientificResearchService } from './scientific-research.service';
+import { ScientificResearchHoursService } from 'src/shared/queries/scientific-research-query/scientific-hesearch-hours.service';
+import { ScientificResearchTypeController } from './controllers/scientific-research-type.controller';
+import { ScientificResearchController } from './controllers/scientific-research.controller';
+import { ScientificResearchStatsService } from './scientific-research-stats.service';
+import { DynamicFieldValidatorService } from './services/dynamic-field-validator.service';
+import { ScientificResearchTypeService } from './services/scientific-research-type.service';
+import { ScientificResearchService } from './services/scientific-research.service';
 
 @Module({
   imports: [
@@ -18,8 +23,14 @@ import { ScientificResearchService } from './scientific-research.service';
       FacultyDepartmentEntity,
     ]),
   ],
-  controllers: [ScientificResearchController],
-  providers: [ScientificResearchService],
-  exports: [ScientificResearchService],
+  controllers: [ScientificResearchController, ScientificResearchTypeController],
+  providers: [
+    ScientificResearchService,
+    ScientificResearchTypeService,
+    DynamicFieldValidatorService,
+    ScientificResearchHoursService,
+    ScientificResearchStatsService,
+  ],
+  exports: [ScientificResearchService, ScientificResearchTypeService, ScientificResearchStatsService],
 })
 export class ScientificResearchModule {}

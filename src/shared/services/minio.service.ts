@@ -135,6 +135,7 @@ export class MinioService {
         this.createBucket(this.configService.get('MINIO_BUCKET_NAME'), true),
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME'), true),
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp', true),
+        this.createBucket(this.configService.get('MINIO_SCIENTIFIC_RESEARCH_BUCKET_NAME'), true),
       ]);
     } catch (error) {
       this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);

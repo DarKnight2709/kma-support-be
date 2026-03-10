@@ -1,4 +1,4 @@
-import { Transform, plainToClass } from 'class-transformer';
+import { plainToClass, Transform } from 'class-transformer';
 import { IsBooleanString, IsEnum, IsNumber, IsString, validateSync } from 'class-validator';
 
 export const NodeEnv = {
@@ -78,6 +78,9 @@ export class EnvironmentValidation {
 
   @IsString()
   MINIO_CONTRACT_FORM_BUCKET_NAME: string;
+
+  @IsString()
+  MINIO_SCIENTIFIC_RESEARCH_BUCKET_NAME: string;
 
   // Swagger
   @IsString()

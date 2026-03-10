@@ -24,8 +24,8 @@ import { ProjectModule } from './modules/project/project.module';
 import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
 import { RequestToChangeLecturerInfoInStandardModule } from './modules/request-to-change-lecturer-info-in-standard/request-to-change-lecturer-info-in-standard.module';
 import { RoleModule } from './modules/role/role.module';
-import { ScientificResearchTypesModule } from './modules/scientific-research-types/scientific-research-types.module';
 import { ScientificResearchModule } from './modules/scientific-research/scientific-research.module';
+import { SemesterModule } from './modules/semester/semester.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StandardModule } from './modules/standard/standard.module';
 import { SubjectModule } from './modules/subject/subject.module';
@@ -36,12 +36,11 @@ import { VisitingLecturerModule } from './modules/visiting-lecturer/visiting-lec
 import { WebsocketModule } from './modules/websocket/websocket.module';
 import { JwtGuard } from './shared/guards/jwt.guard';
 import { PermissionGuard } from './shared/guards/permission.guard';
+import { AcademicYearStatusInterceptor } from './shared/interceptors/AcademicYearStatusInterceptor';
 import { CompressionMiddleware } from './shared/middlewares/compression.middleware';
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { AcademicYearStatusInterceptor } from './shared/interceptors/AcademicYearStatusInterceptor';
-import { SemesterModule } from './modules/semester/semester.module';
 
 @Module({
   imports: [
@@ -84,7 +83,6 @@ import { SemesterModule } from './modules/semester/semester.module';
     ProjectModule,
     ProjectLecturerHoursModule,
     SettingsModule,
-    ScientificResearchTypesModule,
     ScientificResearchModule,
     ProfessionalRankModule,
     SemesterModule,

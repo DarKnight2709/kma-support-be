@@ -25,7 +25,7 @@ export class ContractProjectService {
           total: totalLecturers,
           page,
           limit,
-          totalPages: Math.ceil(totalLecturers / limit),
+          totalPages: 1,
         },
       };
     } catch (error) {

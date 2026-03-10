@@ -1,3 +1,4 @@
+import { DynamicFieldDefinition } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
 import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { DynamicFieldsSchema } from '../interface/scientific-research-types.types';
@@ -31,6 +32,7 @@ export class ScientificResearchTypesEntity extends AuditableEntity {
   @Column({
     name: 'standard_hours',
     type: 'decimal',
+    default: 0,
     comment: 'Số giờ tiêu chuẩn cho loại nghiên cứu khoa học',
   })
   standardHours: number;
@@ -65,4 +67,7 @@ export class ScientificResearchTypesEntity extends AuditableEntity {
     comment: 'Định nghĩa các trường động cho loại nghiên cứu khoa học (chỉ áp dụng cho level 0)',
   })
   dynamicFieldsSchema?: DynamicFieldsSchema;
+
+  @Column({ name: 'field_definitions', type: 'jsonb', default: [] })
+  fieldDefinitions: DynamicFieldDefinition[];
 }

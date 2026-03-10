@@ -5,6 +5,7 @@ import {
   MaxFileSizeValidator,
   ParseFilePipe,
   Post,
+  Query,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -14,7 +15,7 @@ import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
-import { MultipleFileUploadResponseDto } from './files.dto';
+import { FilesUploadQueryDto, MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
 
 @ApiTags('Files')
@@ -64,11 +65,12 @@ export class FilesController {
     files: Express.Multer.File[],
     @CurrentUser()
     currentUser: CurrentUserType,
+    @Query() query: FilesUploadQueryDto,
   ): Promise<MultipleFileUploadResponseDto> {
     if (!files || files.length === 0) {
       throw new BadRequestException('Không có file nào được upload');
     }
 
-    return this.filesService.uploadMultipleFiles(files, currentUser.id);
+    return this.filesService.uploadMultipleFiles(files, currentUser.id, query.insertTo);
   }
 }
