@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { IdDto } from '../../shared/dto/IdDto';
 import {
   BuildingClassroomAvailabilityResponseDto,
   ClassroomAvailabilityQueryDto,
@@ -8,7 +9,6 @@ import {
   QueryClassroomDto,
 } from './classroom.dto';
 import { ClassroomService } from './classroom.service';
-import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Phòng học')
 @Controller('classrooms')
@@ -52,7 +52,7 @@ export class ClassroomController {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phòng học' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

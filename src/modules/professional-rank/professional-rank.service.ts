@@ -34,13 +34,29 @@ export class ProfessionalRankService {
 
   async findAll(query: QueryProfessionalRankDto) {
     try {
-      const { search } = query;
+      const { search, page, limit } = query;
+      const skip = (page - 1) * limit;
 
-      return await this.professionalRankRepository.find({
+      const [data, total] = await this.professionalRankRepository.findAndCount({
         where: {
           name: search ? ILike(`%${search}%`) : undefined,
         },
+        skip,
+        take: limit,
+        order: {
+          name: 'ASC',
+        },
       });
+
+      return {
+        data,
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
     } catch (error) {
       Logger.error('Lỗi lấy danh sách hạng chức danh nghề nghiệp', error);
       throw new BadRequestException('Lỗi lấy danh sách hạng chức danh nghề nghiệp');

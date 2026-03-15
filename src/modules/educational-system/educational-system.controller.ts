@@ -34,7 +34,7 @@ export class EducationalSystemController {
     return this.educationalSystemService.update(params.id, updateEducationalSystemDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn hệ đào tạo' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

@@ -30,7 +30,7 @@ export class AcademicCredentialController {
     return this.academicCredentialService.update(params.id, body);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học hàm/học vị' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

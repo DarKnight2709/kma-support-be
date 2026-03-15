@@ -34,7 +34,7 @@ export class LectureInvitationMoneyController {
     return this.lectureInvitationMoneyService.update(params.id, updateLectureInvitationMoneyDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn tiền mời giảng' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

@@ -82,7 +82,7 @@ export class AcademicYearsService {
     }
   }
 
-  async hardRemove(id: string) {
+  async remove(id: string) {
     const academicYear = await this.academicYearRepository.findOne({
       where: {
         id,

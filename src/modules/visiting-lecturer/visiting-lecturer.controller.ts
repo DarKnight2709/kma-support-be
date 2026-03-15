@@ -102,7 +102,7 @@ export class VisitingLecturerController {
     return this.visitingLecturerService.update(params.id, updateVisitingLecturerDto, permission, isAdmin);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn giảng viên mời' })
   @HttpCode(HttpStatus.OK)
   hardRemove(

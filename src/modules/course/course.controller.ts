@@ -43,7 +43,7 @@ export class CourseController {
     return this.courseService.update(params.id, updateCourseDto, permission, isAdmin);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn học phần' })
   @HttpCode(HttpStatus.OK)
   hardRemove(

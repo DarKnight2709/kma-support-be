@@ -3,8 +3,9 @@ import * as archiver from 'archiver';
 import * as ExcelJS from 'exceljs';
 import { LecturerProjectsResult, LecturerStandardsResult } from 'src/shared/queries/visiting-lecturer-query';
 import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
-import { ExportContractDataType } from '../types/ExportContractDataType';
 import { cleanBankNameAndBranch, formatContractNumber, formatDate, numberToVietnameseWords } from '../utils/utils';
+
+type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
 
 @Injectable()
 export class ExcelService {

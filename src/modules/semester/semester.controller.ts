@@ -30,7 +30,7 @@ export class SemesterController {
     return this.semesterService.update(params.id, updateSemesterDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn kì học' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

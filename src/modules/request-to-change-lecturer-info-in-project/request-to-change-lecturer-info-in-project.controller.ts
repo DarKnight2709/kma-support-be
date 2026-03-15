@@ -3,12 +3,12 @@ import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { IdDto } from '../../shared/dto/IdDto';
 import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
 import { RequestToChangeLecturerInfoInProjectService } from './request-to-change-lecturer-info-in-project.service';
-import { IdDto } from '../../shared/dto/IdDto';
 
 @ApiTags('Yêu cầu thay đổi thông tin giảng viên đồ án')
 @Controller('request-to-change-lecturer-info-in-project')
@@ -31,7 +31,7 @@ export class RequestToChangeLecturerInfoInProjectController {
     return await this.requestService.findAll(queryDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({
     summary: 'Xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên',
   })

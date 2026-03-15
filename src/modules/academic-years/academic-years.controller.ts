@@ -30,10 +30,10 @@ export class AcademicYearsController {
     return this.academicYearsService.update(params.id, updateAcademicYearDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn năm học' })
   @HttpCode(HttpStatus.OK)
-  hardRemove(@Param() params: IdDto) {
-    return this.academicYearsService.hardRemove(params.id);
+  remove(@Param() params: IdDto) {
+    return this.academicYearsService.remove(params.id);
   }
 }

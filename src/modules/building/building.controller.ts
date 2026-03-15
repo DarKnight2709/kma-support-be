@@ -29,7 +29,7 @@ export class BuildingController {
   update(@Param() params: IdDto, @Body() updateBuildingDto: BuildingDto) {
     return this.buildingService.update(params.id, updateBuildingDto);
   }
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn tòa nhà' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

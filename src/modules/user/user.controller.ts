@@ -42,7 +42,7 @@ export class UserController {
     return this.userService.update(params.id, updateUserDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn nhân viên' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {

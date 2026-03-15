@@ -3,7 +3,6 @@ import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { EducationalSystemSummary } from 'src/shared/queries/types';
 import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
-import { ExportContractDataType } from '../types/ExportContractDataType';
 import {
   cleanBankNameAndBranch,
   formatContractNumber,
@@ -12,6 +11,9 @@ import {
   getGenderTitle,
   numberToVietnameseWords,
 } from '../utils/utils';
+import { LecturerProjectsResult, LecturerStandardsResult } from '../queries/visiting-lecturer-query';
+
+type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
 
 @Injectable()
 export class DocxtemplateService {

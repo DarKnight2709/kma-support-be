@@ -34,7 +34,7 @@ export class ExemptionPercentageController {
     return this.exemptionPercentageService.update(params.id, updateExemptionPercentageDto);
   }
 
-  @Delete(':id/hard')
+  @Delete(':id')
   @ApiOperation({ summary: 'Xóa vĩnh viễn phần trăm miễn giảm' })
   @HttpCode(HttpStatus.OK)
   hardRemove(@Param() params: IdDto) {
