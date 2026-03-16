@@ -148,6 +148,7 @@ export class RequestToChangeLecturerInfoInProjectService {
         },
         relations: {
           project: {
+            projectBatch: true,
             academicYear: true,
             facultyDepartment: true,
             educationalSystem: true,
@@ -169,7 +170,10 @@ export class RequestToChangeLecturerInfoInProjectService {
             studentCode: true,
             topicName: true,
             instructorName: true,
-            projectBatch: true,
+            projectBatch: {
+              id: true,
+              name: true,
+            },
             academicYear: {
               id: true,
               yearCode: true,

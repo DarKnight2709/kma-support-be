@@ -2,16 +2,16 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Req } from '@ne
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
-import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import {
-  ChangePasswordDto,
-  LoginDto,
-  LoginResponseDto,
-  LogoutResponseDto,
-  RefreshTokenDto,
-  RefreshTokenResponseDto,
-  UpdatePersonalInfoDto,
+    ChangePasswordDto,
+    LoginDto,
+    LoginResponseDto,
+    LogoutResponseDto,
+    RefreshTokenDto,
+    RefreshTokenResponseDto,
+    UpdatePersonalInfoDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 
@@ -52,7 +52,7 @@ export class AuthController {
   }
 
   @Post('logout')
-  @IsProtected()
+  @SkipPermission()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đăng xuất',
@@ -63,7 +63,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @IsProtected()
+  @SkipPermission()
   @ApiOperation({
     summary: 'Lấy thông tin user hiện tại',
     description: 'Lấy thông tin user từ access token',
@@ -73,7 +73,7 @@ export class AuthController {
   }
 
   @Put('profile')
-  @IsProtected()
+  @SkipPermission()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Cập nhật thông tin cá nhân',
@@ -85,7 +85,7 @@ export class AuthController {
   }
 
   @Post('change-password')
-  @IsProtected()
+  @SkipPermission()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đổi mật khẩu',

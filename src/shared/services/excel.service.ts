@@ -17,7 +17,7 @@ export class ExcelService {
     isAfterTax: boolean,
     yearCode: string,
     semesterName?: string,
-    projectBatch?: number,
+    projectBatch?: string,
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Thống kê chuyển khoản' + (isAfterTax ? ' sau thuế' : ' trước thuế'));
@@ -64,7 +64,7 @@ export class ExcelService {
     worksheet.getCell('A6').value =
       filters instanceof ExportContractsDto
         ? `Nội dung: ${semesterName || ''} năm học ${yearCode}`
-        : `Nội dung: Đợt ${projectBatch || ''} năm học ${yearCode}`;
+        : `Nội dung: ${projectBatch || ''} năm học ${yearCode}`;
     worksheet.getCell('A6').font = { bold: true };
 
     // Table headers
@@ -384,7 +384,7 @@ export class ExcelService {
     filters: ExportContractsDto | ExportProjectContractsDto,
     yearCode: string,
     semesterName?: string,
-    projectBatch?: number,
+    projectBatch?: string,
   ) {
     try {
       // 1. File thống kê chuyển khoản trước thuế

@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class SemesterDto {
@@ -13,31 +14,51 @@ export class SemesterDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'ID kì học cha (null nếu là kì học gốc)',
-    required: false,
   })
   @IsOptional()
   @Trim()
   @IsString()
   parentId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'ID năm học (bắt buộc cho level 0, null cho level 1)',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Trạng thái kì học',
+    example: EntityStatus.OPEN,
+    enum: EntityStatus,
+  })
+  @IsOptional()
+  @IsEnum(EntityStatus)
+  status?: EntityStatus;
 }
 
 export class SemesterQueryDto extends PaginationDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Từ khóa tìm kiếm (tìm trong tên kì học)',
-    required: false,
   })
   @IsOptional()
   @Trim()
   @IsString()
   search?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Cấp độ của kì học',
-    required: false,
   })
   @IsOptional()
   @IsNumber()
   level?: number;
+
+  @ApiPropertyOptional({
+    description: 'ID năm học',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
 }

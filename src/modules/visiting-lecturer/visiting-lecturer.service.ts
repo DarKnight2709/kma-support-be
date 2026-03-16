@@ -311,10 +311,8 @@ export class VisitingLecturerService {
       throw new NotFoundException('Không tìm thấy giảng viên mời');
     }
 
-    if (!isAdmin && permission) {
-      if (!permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-        throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
-      }
+    if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+      throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
     }
 
     return visitingLecturer;
@@ -664,7 +662,7 @@ export class VisitingLecturerService {
         academicYearId: filters.academicYearId,
         semesterId: semesterIds,
         educationalSystemId: filters.educationalSystemId,
-        projectBatch: filters.projectBatch,
+        projectBatchId: filters.projectBatchId,
         facultyDepartmentId: filters.facultyDepartmentId,
         visitingLecturerId: filters.visitingLecturerId,
         isMilitary: filters.isMilitary,
@@ -1251,12 +1249,12 @@ export class VisitingLecturerService {
     for (const lecturer of lecturers) {
       const s = lecturer.projectsByBatch;
       if (!s) continue;
-      const projectBatchName = String(s.projectBatch);
-      if (!projectBatchName) continue;
+      const batchId = s.projectBatchId;
+      if (!batchId) continue;
 
-      if (!projectBatchMap.has(projectBatchName)) {
-        projectBatchMap.set(projectBatchName, {
-          projectBatch: projectBatchName,
+      if (!projectBatchMap.has(batchId)) {
+        projectBatchMap.set(batchId, {
+          projectBatch: s.projectBatchName || batchId,
           totalLecturers: 0,
           totalProjectHours: 0,
           totalGross: 0,
@@ -1266,13 +1264,13 @@ export class VisitingLecturerService {
         });
       }
 
-      const projectBatch = projectBatchMap.get(projectBatchName)!;
-      projectBatch.totalLecturers++;
-      projectBatch.totalProjectHours = round2(projectBatch.totalProjectHours + (s.totalProjectHours || 0));
-      projectBatch.totalGross = round2(projectBatch.totalGross + (s.totalGross || 0));
-      projectBatch.totalTax = round2(projectBatch.totalTax + (s.totalTax || 0));
-      projectBatch.totalNet = round2(projectBatch.totalNet + (s.totalNet || 0));
-      projectBatch.lecturers.push(lecturer);
+      const batch = projectBatchMap.get(batchId)!;
+      batch.totalLecturers++;
+      batch.totalProjectHours = round2(batch.totalProjectHours + (s.totalProjectHours || 0));
+      batch.totalGross = round2(batch.totalGross + (s.totalGross || 0));
+      batch.totalTax = round2(batch.totalTax + (s.totalTax || 0));
+      batch.totalNet = round2(batch.totalNet + (s.totalNet || 0));
+      batch.lecturers.push(lecturer);
     }
 
     // Tính tổng

@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { IdDto } from '../../shared/dto/IdDto';
 import {
@@ -16,34 +18,31 @@ export class RequestToChangeLecturerInfoInStandardController {
   constructor(private readonly requestService: RequestToChangeLecturerInfoInStandardService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo yêu cầu thay đổi thông tin giảng viên mới' })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.CREATE.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.CREATE.value)
   @ApiBody({ type: CreateRequestToChangeLecturerInfoInStandardDto })
   async create(@Body() createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
     return await this.requestService.create(createDto);
   }
 
   @Get()
-  @ApiOperation({
-    summary: 'Lấy danh sách yêu cầu thay đổi thông tin giảng viên',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.LIST.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.LIST.value)
   @ApiQuery({ type: QueryRequestToChangeLecturerInfoInStandardDto })
   async findAll(@Query() queryDto: QueryRequestToChangeLecturerInfoInStandardDto) {
     return await this.requestService.findAll(queryDto);
   }
 
   @Delete(':id')
-  @ApiOperation({
-    summary: 'Xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.DELETE.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.DELETE.value)
   async hardRemove(@Param() params: IdDto) {
     return await this.requestService.hardRemove(params.id);
   }
 
-  // === APPROVAL ENDPOINTS ===
   @Post('batch-faculty-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của khoa',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_FACULTY_APPROVE.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_FACULTY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchFacultyApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -54,9 +53,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   }
 
   @Post('batch-training-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của đào tạo',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_TRAINING_APPROVE.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_TRAINING_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchTrainingApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -67,9 +65,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   }
 
   @Post('batch-office-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch yêu cầu thay đổi thông tin giảng viên của văn phòng',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_OFFICE_APPROVE.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.BATCH_OFFICE_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchOfficeApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -79,13 +76,9 @@ export class RequestToChangeLecturerInfoInStandardController {
     return await this.requestService.batchOfficeApprove(dto, permission, isAdmin);
   }
 
-  // === PUBLISH ENDPOINT ===
   @Post('publish')
-  @ApiOperation({
-    summary: 'Ban hành tất cả yêu cầu thay đổi thông tin giảng viên đã được bộ giáo dục duyệt',
-    description:
-      'Endpoint này sẽ ban hành toàn bộ những yêu cầu mà đã được bộ giáo dục duyệt và cập nhật lecturerName trong standard và timetable tương ứng. Sử dụng batch operations để tối ưu hiệu suất.',
-  })
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.PUBLISH.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.PUBLISH.value)
   async publish() {
     return await this.requestService.publish();
   }

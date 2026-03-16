@@ -396,6 +396,7 @@ export class VisitingLecturerQueryService {
       .leftJoinAndSelect('p.educationalSystem', 'es')
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
+      .leftJoinAndSelect('p.projectBatch', 'pb')
       .where(
         '(p.first_visiting_lecturer_id IN (:...lecturerIds) OR p.second_visiting_lecturer_id IN (:...lecturerIds))',
         { lecturerIds },
@@ -472,8 +473,8 @@ export class VisitingLecturerQueryService {
         qb.andWhere('cn.semester_id = :semesterId', { semesterId: filters.semesterId });
       }
     }
-    if (filters.projectBatch) {
-      qb.andWhere('cn.project_batch = :projectBatch', { projectBatch: filters.projectBatch });
+    if (filters.projectBatchId) {
+      qb.andWhere('cn.project_batch_id = :projectBatchId', { projectBatchId: filters.projectBatchId });
     }
 
     return qb.getMany();
@@ -566,8 +567,8 @@ export class VisitingLecturerQueryService {
 
     this.applyCommonSubqueryFilters(sub, 'prj', filters);
 
-    if (filters.projectBatch) {
-      sub.andWhere('prj.project_batch = :projectBatch', { projectBatch: filters.projectBatch });
+    if (filters.projectBatchId) {
+      sub.andWhere('prj.project_batch_id = :projectBatchId', { projectBatchId: filters.projectBatchId });
     }
     if (filters.isProjectPublished !== undefined) {
       sub.andWhere('prj.is_published = :isPublished', { isPublished: filters.isProjectPublished });
@@ -638,9 +639,9 @@ export class VisitingLecturerQueryService {
         });
       }
     }
-    if (filters.projectBatch && type === 'project') {
-      sub.andWhere(`${alias}.project_batch = :pb${paramSuffix}`, {
-        [`pb${paramSuffix}`]: filters.projectBatch,
+    if (filters.projectBatchId && type === 'project') {
+      sub.andWhere(`${alias}.project_batch_id = :pb${paramSuffix}`, {
+        [`pb${paramSuffix}`]: filters.projectBatchId,
       });
     }
     if (filters.educationalSystemId) {
@@ -684,11 +685,6 @@ export class VisitingLecturerQueryService {
   }
 
   private buildLecturerBaseInfo(lecturer: VisitingLecturerEntity, filters: QueryFilters): LecturerBaseInfo {
-    // if (filters.academicYearId) base.academicYear = undefined;
-    // if (filters.semesterId)
-    //   base.semester = Array.isArray(filters.semesterId) ? filters.semesterId[0] : filters.semesterId;
-    // if (filters.projectBatch) base.projectBatch = filters.projectBatch;
-
     return {
       id: lecturer.id,
       fullName: lecturer.fullName,
@@ -841,7 +837,9 @@ export class VisitingLecturerQueryService {
       startDate: project.startDate,
       endDate: project.endDate,
       standardHours: project.calculatedHours,
-      projectBatch: project.projectBatch,
+      projectBatch: project.projectBatch
+        ? { id: project.projectBatch.id, name: project.projectBatch.name }
+        : { id: '', name: '' },
       academicYear: project.academicYear
         ? { id: project.academicYear.id, yearCode: project.academicYear.yearCode }
         : { id: '', yearCode: '' },

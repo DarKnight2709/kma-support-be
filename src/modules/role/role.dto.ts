@@ -1,7 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { Transform } from 'class-transformer';
+import { ArrayUnique, IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { PermissionValue } from 'src/shared/constants/permissions';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
+import { IsValidPermission } from 'src/shared/decorators/is-valid-permission.validator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class CreateRoleDto {
@@ -23,10 +26,13 @@ export class CreateRoleDto {
   @IsUUID()
   scopeFacultyDepartmentId?: string;
 
-  @IsOptional()
   @IsArray()
-  @IsUUID('4', { each: true })
-  permissionIds?: string[];
+  @ArrayUnique()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @Transform(({ value }) => [...new Set(value)])
+  @IsValidPermission()
+  permissions: PermissionValue[];
 
   @IsOptional()
   @IsArray()
@@ -53,10 +59,15 @@ export class UpdateRoleDto {
   @IsUUID()
   scopeFacultyDepartmentId?: string;
 
-  @IsOptional()
   @IsArray()
-  @IsUUID('4', { each: true })
-  permissionIds?: string[];
+  @ArrayUnique()
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  @Transform(({ value }) => {
+    return [...new Set(value)];
+  })
+  @IsValidPermission()
+  permissions: PermissionValue[];
 
   @IsOptional()
   @IsArray()

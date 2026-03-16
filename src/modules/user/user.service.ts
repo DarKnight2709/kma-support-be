@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -14,6 +15,7 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { SystemRole } from 'src/shared/enums/system-role';
 import { HashingService } from 'src/shared/services/hashing.service';
@@ -164,22 +166,26 @@ export class UserService {
     }
   }
 
-  async findAll(queryDto: QueryUserDto) {
-    try {
-      const {
-        page,
-        limit,
-        search,
-        facultyDepartmentId,
-        subjectId,
-        academicCredentialId,
-        gender,
-        areTeaching,
-        standardClassName,
-        userIds,
-      } = queryDto;
-      const skip = (page - 1) * limit;
+  async findAll(queryDto: QueryUserDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const {
+      page,
+      limit,
+      search,
+      facultyDepartmentId,
+      subjectId,
+      academicCredentialId,
+      gender,
+      areTeaching,
+      standardClassName,
+      userIds,
+    } = queryDto;
+    const skip = (page - 1) * limit;
 
+    if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+
+    try {
       // Khởi tạo query builder
       const queryBuilder = this.userRepository
         .createQueryBuilder('user')
@@ -208,6 +214,12 @@ export class UserService {
         ]);
 
       // Áp dụng các điều kiện where cơ bản
+      if (!isAdmin) {
+        queryBuilder.andWhere('user.facultyDepartmentId IN (:...scope)', {
+          scope: permission.scope,
+        });
+      }
+
       if (facultyDepartmentId) {
         queryBuilder.andWhere('user.facultyDepartmentId = :facultyDepartmentId', {
           facultyDepartmentId,
@@ -295,36 +307,32 @@ export class UserService {
     }
   }
 
-  async findOne(id: string) {
-    try {
-      const user = await this.userRepository.findOne({
-        where: {
-          id,
-        },
-        relations: {
-          facultyDepartment: true,
-          subject: true,
-          academicCredential: true,
-          exemptionPercentage: true,
-          roles: true,
-        },
-      });
+  async findOne(id: string, permission?: CurrentPermissionType, isAdmin?: boolean) {
+    const user = await this.userRepository.findOne({
+      where: {
+        id,
+      },
+      relations: {
+        facultyDepartment: true,
+        subject: true,
+        academicCredential: true,
+        exemptionPercentage: true,
+        roles: true,
+      },
+    });
 
-      if (!user) {
-        throw new NotFoundException('Không tìm thấy nhân viên');
-      }
-
-      return user;
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi lấy thông tin nhân viên', error);
-      throw new BadRequestException('Không thể lấy thông tin nhân viên');
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy nhân viên');
     }
+
+    if (!isAdmin && !(permission?.scope || []).includes(user.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+
+    return user;
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto) {
+  async update(id: string, updateUserDto: UpdateUserDto, permission: CurrentPermissionType, isAdmin: boolean) {
     try {
       const user = await this.userRepository.findOne({
         where: { id },
@@ -332,6 +340,10 @@ export class UserService {
 
       if (!user) {
         throw new NotFoundException('Không tìm thấy nhân viên');
+      }
+
+      if (!isAdmin && !permission.scope.includes(user.facultyDepartmentId)) {
+        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
       }
 
       const oldCode = user.code;
@@ -487,8 +499,8 @@ export class UserService {
     }
   }
 
-  async hardRemove(id: string) {
-    const user = await this.findOne(id);
+  async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
+    const user = await this.findOne(id, permission, isAdmin);
     try {
       await this.userRepository.remove(user);
 

@@ -3,17 +3,17 @@ import * as ExcelJS from 'exceljs';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { LecturerProjectsResult, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import {
-  formatContractNumber,
-  formatDate,
-  numberToVietnameseWords,
-  round2,
-  sanitizeFilename,
+    formatContractNumber,
+    formatDate,
+    numberToVietnameseWords,
+    round2,
+    sanitizeFilename,
 } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
-import { ExportAppendixProjectDto } from '../../contract.dto';
 import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
-import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { TaxService } from '../../../../shared/services/tax.service';
+import { TaxSettingDto } from '../../../settings/dto/tax-setting';
+import { ExportAppendixProjectDto } from '../../contract.dto';
 
 interface LecturerData {
   stt: number;
@@ -101,7 +101,7 @@ export class ExportAppendixProjectService {
       const firstProject = projectsData[0].firstVisitingProjects?.[0] || projectsData[0].secondVisitingProjects?.[0];
       const filename = this.generateFilename(dto, {
         academicYearCode: firstProject?.academicYear?.yearCode || '',
-        projectBatch: dto.projectBatch,
+        projectBatchName: firstProject?.projectBatch?.name || '',
         educationalSystem: {
           educationLevels: firstProject?.educationalSystem?.educationLevels || '',
           tuitions: firstProject?.educationalSystem?.tuitions || '',
@@ -273,7 +273,7 @@ export class ExportAppendixProjectService {
     dto: ExportAppendixProjectDto,
     projects: {
       academicYearCode?: string;
-      projectBatch?: number;
+      projectBatchName?: string;
       educationalSystem?: {
         educationLevels: string;
         tuitions: string;
@@ -288,8 +288,8 @@ export class ExportAppendixProjectService {
 
     if (projects.academicYearCode) parts.push(projects.academicYearCode);
 
-    if (dto.projectBatch) {
-      parts.push(`Dot-${dto.projectBatch}`);
+    if (projects.projectBatchName) {
+      parts.push(sanitizeFilename(projects.projectBatchName));
     }
 
     if (projects.educationalSystem && dto.educationalSystemId) {

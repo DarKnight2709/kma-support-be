@@ -23,7 +23,7 @@ export interface BaseQueryFilters {
   academicYearId?: string;
   semesterId?: string | string[];
   educationalSystemId?: string;
-  projectBatch?: number;
+  projectBatchId?: string;
   isProjectPublished?: boolean;
   isStandardPublished?: boolean;
   isMilitary?: boolean;
@@ -83,7 +83,7 @@ export interface BasePersonInfo {
   academicCredential: { id: string; name: string };
   academicYear?: { id: string; yearCode: string };
   semester?: { id: string; name: string };
-  projectBatch?: number;
+  projectBatch?: { id: string; name: string };
   // Detail fields (populated when includeDetailFields = true)
   email?: string;
   phone?: string;
@@ -122,7 +122,7 @@ export interface ProjectItemResult {
   startDate: Date;
   endDate: Date;
   standardHours: number;
-  projectBatch: number;
+  projectBatch: { id: string; name: string };
   academicYear: { id: string; yearCode: string };
   facultyDepartment: { id: string; name: string; code: string };
   educationalSystem: EducationalSystemInfo;
@@ -172,7 +172,8 @@ export interface SemesterSummary {
 }
 
 export interface ProjectBatchSummary {
-  projectBatch: number;
+  projectBatchId: string;
+  projectBatchName: string;
   totalProjectHours: number;
   totalGross: number;
   totalTax: number;

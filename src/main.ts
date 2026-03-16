@@ -4,30 +4,10 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { corsConfig } from './configs/cors.config';
 import { configSwagger } from './configs/swagger.config';
-import { PermissionService } from './modules/permission/permission.service';
 import { RoleService } from './modules/role/role.service';
 import { UserService } from './modules/user/user.service';
 import { WebsocketAdapter } from './modules/websocket/websocket.adapter';
 import { ConfigService } from './shared/services/config.service';
-import { getRoutesInfo } from './shared/utils/utils';
-
-async function initPermissions(app: INestApplication) {
-  Logger.log('Init permissions...', 'Bootstrap');
-
-  const permissionService = app.get(PermissionService);
-
-  // Lấy thông tin routes
-  const routes = getRoutesInfo(app);
-
-  if (routes.length === 0) {
-    Logger.log('No routes found', 'Bootstrap');
-  } else {
-    Logger.log(`Syncing ${routes.length} permissions...`, 'Bootstrap');
-    await permissionService.syncPermissions(routes);
-  }
-
-  Logger.log('Permissions synced successfully', 'Bootstrap');
-}
 
 async function initSystemRole(app: INestApplication) {
   Logger.log('Init system role...', 'Bootstrap');

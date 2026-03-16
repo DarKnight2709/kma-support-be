@@ -58,13 +58,7 @@ export class AuthService {
             id: true,
             name: true,
           },
-          permissions: {
-            id: true,
-            name: true,
-            path: true,
-            method: true,
-            module: true,
-          },
+          permissions: true,
         },
         salaryCoefficient: true,
         salary: true,
@@ -91,7 +85,6 @@ export class AuthService {
       relations: {
         roles: {
           scopeFacultyDepartment: true,
-          permissions: true,
         },
         facultyDepartment: true,
         academicCredential: true,

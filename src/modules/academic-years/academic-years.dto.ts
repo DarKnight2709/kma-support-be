@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { YearStatus } from 'src/shared/enums/year-status';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { PaginationDto } from '../../shared/dto/PaginationDto';
 
 export class AcademicYearDto {
@@ -16,11 +16,11 @@ export class AcademicYearDto {
 
   @ApiProperty({
     description: 'Trạng thái năm học',
-    example: YearStatus.OPEN,
+    example: EntityStatus.OPEN,
   })
-  @IsEnum(YearStatus)
+  @IsEnum(EntityStatus)
   @IsNotEmpty()
-  status: YearStatus;
+  status: EntityStatus;
 }
 
 export class AcademicYearQueryDto extends PaginationDto {

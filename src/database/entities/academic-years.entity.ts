@@ -1,5 +1,7 @@
-import { YearStatus } from 'src/shared/enums/year-status';
-import { Column, Entity } from 'typeorm';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { EntityStatus } from 'src/shared/enums/entity-status';
+import { Column, Entity, OneToMany } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 
 @Entity('tbl_academic_years')
@@ -15,10 +17,16 @@ export class AcademicYearEntity extends AuditableEntity {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: YearStatus,
-    enumName: 'year_status_enum',
-    default: YearStatus.OPEN,
+    enum: EntityStatus,
+    enumName: 'entity_status_enum',
+    default: EntityStatus.OPEN,
     comment: 'Trạng thái năm học (locked: đóng, open: mở)',
   })
-  status!: YearStatus;
+  status!: EntityStatus;
+
+  @OneToMany(() => ProjectBatchEntity, (projectBatch) => projectBatch.academicYear)
+  projectBatches!: ProjectBatchEntity[];
+
+  @OneToMany(() => SemesterEntity, (semester) => semester.academicYear)
+  semesters!: SemesterEntity[];
 }

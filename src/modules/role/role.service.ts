@@ -8,9 +8,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
-import { PermissionEntity } from 'src/database/entities/permission.entity';
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
+import { getAllPermissions, PermissionValue } from 'src/shared/constants/permissions';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { SystemRole } from 'src/shared/enums/system-role';
@@ -24,91 +24,81 @@ export class RoleService {
   constructor(
     @InjectRepository(RoleEntity)
     private readonly roleRepository: Repository<RoleEntity>,
-    @InjectRepository(PermissionEntity)
-    private readonly permissionRepository: Repository<PermissionEntity>,
     @InjectRepository(FacultyDepartmentEntity)
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
   ) {}
 
-  async create(
-    createRoleDto: CreateRoleDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-    user: CurrentUserType,
-  ) {
+  // Validate permissions value có tồn tại trong PERMISSIONS constant
+  private validatePermissionValues(values: string[]): void {
+    const validValues = new Set(getAllPermissions().map((p) => p.value));
+    const invalid = values.filter((v) => !validValues.has(v as unknown as PermissionValue));
+    if (invalid.length > 0) {
+      throw new BadRequestException(`Quyền hạn không hợp lệ: ${invalid.join(', ')}`);
+    }
+  }
+
+  async create(dto: CreateRoleDto, permission: CurrentPermissionType, isAdmin: boolean, user: CurrentUserType) {
     if (!isAdmin) {
-      if (!createRoleDto.scopeFacultyDepartmentId) {
+      if (!dto.scopeFacultyDepartmentId) {
         throw new BadRequestException('Khoa/phòng ban không được để trống');
       }
 
-      if (!permission.scope.includes(createRoleDto.scopeFacultyDepartmentId)) {
+      if (!permission.scope.includes(dto.scopeFacultyDepartmentId)) {
         throw new ForbiddenException('Bạn không có quyền tạo vai trò cho khoa/phòng ban này');
       }
     }
 
-    // Kiểm tra danh sách permissionIds có nằm trong danh sách permissions của user
-    const permissionUserIds = new Set(
-      user.roles.flatMap((role) => role.permissions.map((permission) => permission.id)),
-    );
-    const permissionIdsSet = new Set(createRoleDto.permissionIds);
+    // Validate permissions tồn tại trong hệ thống
+    if (dto.permissions.length > 0) {
+      this.validatePermissionValues(dto.permissions);
+    }
 
-    if (permissionIdsSet.size > 0 && !isAdmin) {
-      for (const permissionId of permissionIdsSet) {
-        if (!permissionUserIds.has(permissionId)) {
-          throw new ForbiddenException(
-            'Bạn không có quyền tạo vai trò cho quyền hạn này. Vai trò chứa quyền hạn không được phép sử dụng.',
-          );
-        }
+    // Non-admin chỉ được gán permissions mà họ đang có
+    if (!isAdmin && dto.permissions.length > 0) {
+      const userPermissions = new Set(
+        user.roles.flatMap((r) =>
+          r.scopeFacultyDepartmentId
+            ? permission.scope.includes(r.scopeFacultyDepartmentId)
+              ? r.permissions
+              : []
+            : r.permissions,
+        ),
+      );
+      const unauthorized = dto.permissions.filter((p) => !userPermissions.has(p));
+      if (unauthorized.length > 0) {
+        throw new ForbiddenException('Vai trò chứa quyền hạn không được phép sử dụng.');
       }
     }
 
-    // Kiểm tra tên role đã tồn tại
     const existingRole = await this.roleRepository.findOne({
-      where: { name: createRoleDto.name },
+      where: { name: dto.name },
     });
-
     if (existingRole) {
-      throw new BadRequestException('Vai trò đã tồn tại');
+      throw new BadRequestException('Tên vai trò đã tồn tại');
     }
 
-    // Kiểm tra faculty department nếu có
-    if (createRoleDto.scopeFacultyDepartmentId) {
+    if (dto.scopeFacultyDepartmentId) {
       const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { id: createRoleDto.scopeFacultyDepartmentId },
+        where: { id: dto.scopeFacultyDepartmentId },
       });
-
       if (!facultyDepartment) {
         throw new NotFoundException('Khoa/phòng ban không tồn tại');
       }
     }
 
     const role = this.roleRepository.create({
-      name: createRoleDto.name,
-      description: createRoleDto.description || '',
-      isActive: createRoleDto.isActive !== undefined ? createRoleDto.isActive : true,
-      isSystemRole: false, // Mặc định không phải system role
-      scopeFacultyDepartmentId: createRoleDto.scopeFacultyDepartmentId,
+      name: dto.name,
+      description: dto.description ?? '',
+      isActive: dto.isActive ?? true,
+      isSystemRole: false,
+      scopeFacultyDepartmentId: dto.scopeFacultyDepartmentId,
+      permissions: dto.permissions,
     });
 
-    // Gán permissions nếu có
-
-    if (permissionIdsSet.size > 0) {
-      const permissions = await this.permissionRepository.findBy({
-        id: In(Array.from(permissionIdsSet)),
-      });
-
-      if (permissions.length !== permissionIdsSet.size) {
-        throw new BadRequestException('Một số quyền hạn không tồn tại');
-      }
-
-      role.permissions = permissions;
-    }
-
-    const savedRole = await this.roleRepository.save(role);
-
-    return await this.findOne(savedRole.id, user, permission, isAdmin);
+    const saved = await this.roleRepository.save(role);
+    return this.findOne(saved.id, user, permission, isAdmin);
   }
 
   async findAll(queryDto: GetRolesQueryDto, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -118,27 +108,30 @@ export class RoleService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
+    // Tính scope filter
+    const scopeFilter =
+      scopeFacultyDepartmentId !== undefined ? scopeFacultyDepartmentId : !isAdmin ? In(permission.scope) : undefined;
+
+    // Search trên name OR description
+    const whereBase = {
+      isSystemRole: isSystemRole !== undefined ? isSystemRole : undefined,
+      isActive: isActive !== undefined ? isActive : undefined,
+      scopeFacultyDepartmentId: scopeFilter,
+    };
+
+    const where = search
+      ? [
+          { ...whereBase, name: ILike(`%${search}%`) },
+          { ...whereBase, description: ILike(`%${search}%`) },
+        ]
+      : whereBase;
+
     const [data, total] = await this.roleRepository.findAndCount({
-      where: {
-        name: search ? ILike(`%${search}%`) : undefined,
-        description: search ? ILike(`%${search}%`) : undefined,
-        isSystemRole: isSystemRole !== undefined ? isSystemRole : undefined,
-        isActive: isActive !== undefined ? isActive : undefined,
-        scopeFacultyDepartmentId:
-          scopeFacultyDepartmentId !== undefined
-            ? scopeFacultyDepartmentId
-            : !isAdmin
-              ? In(permission.scope)
-              : undefined,
-      },
+      where,
       skip: (page - 1) * limit,
       take: limit,
-      order: {
-        createdAt: 'DESC',
-      },
-      relations: {
-        scopeFacultyDepartment: true,
-      },
+      order: { createdAt: 'DESC' },
+      relations: { scopeFacultyDepartment: true },
     });
 
     return {
@@ -155,11 +148,7 @@ export class RoleService {
   async findOne(id: string, user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
     const role = await this.roleRepository.findOne({
       where: { id },
-      relations: {
-        scopeFacultyDepartment: true,
-        permissions: true,
-        users: true,
-      },
+      relations: { scopeFacultyDepartment: true, users: true },
       select: {
         id: true,
         name: true,
@@ -173,13 +162,7 @@ export class RoleService {
           code: true,
           isFaculty: true,
         },
-        permissions: {
-          id: true,
-          name: true,
-          path: true,
-          method: true,
-          module: true,
-        },
+        permissions: true,
         users: {
           id: true,
           fullName: true,
@@ -193,13 +176,17 @@ export class RoleService {
       throw new NotFoundException('Vai trò không tồn tại');
     }
 
-    if (!isAdmin && role.scopeFacultyDepartmentId && !permission.scope.includes(role.scopeFacultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-
-    if (!isAdmin && !role.scopeFacultyDepartmentId) {
-      if (!user.roles.some((r) => r.id === role.id)) {
-        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    if (!isAdmin) {
+      if (role.scopeFacultyDepartmentId) {
+        // Role có scope khoa → kiểm tra user có quyền trên khoa đó không
+        if (!permission.scope.includes(role.scopeFacultyDepartmentId)) {
+          throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+        }
+      } else {
+        // Role không có scope → chỉ xem được nếu user đang có role đó
+        if (!user.roles.some((r) => r.id === role.id)) {
+          throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+        }
       }
     }
 
@@ -208,123 +195,98 @@ export class RoleService {
 
   async update(
     id: string,
-    updateRoleDto: UpdateRoleDto,
+    dto: UpdateRoleDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
     user: CurrentUserType,
   ) {
-    if (
-      !isAdmin &&
-      updateRoleDto.scopeFacultyDepartmentId &&
-      !permission.scope.includes(updateRoleDto.scopeFacultyDepartmentId)
-    ) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-
-    const permissionIdsSet = new Set(updateRoleDto.permissionIds);
-
     const role = await this.findOne(id, user, permission, isAdmin);
-    role.permissions = [];
-
-    if (!isAdmin) {
-      if (!role.scopeFacultyDepartmentId) {
-        throw new ForbiddenException('Bạn không có quyền sửa đổi vai trò này');
-      }
-
-      const acceptRoles = user.roles.filter(
-        (role) =>
-          role.isActive &&
-          (!role.scopeFacultyDepartmentId || role.scopeFacultyDepartmentId === user.facultyDepartmentId),
-      );
-
-      const permissionUserIds = new Set(
-        acceptRoles.flatMap((role) => role.permissions.map((permission) => permission.id)),
-      );
-
-      if (permissionIdsSet.size > 0) {
-        const permissions = await this.permissionRepository.findBy({
-          id: In(Array.from(permissionIdsSet)),
-        });
-
-        if (permissions.length !== permissionIdsSet.size) {
-          throw new BadRequestException('Một số quyền hạn không tồn tại');
-        }
-
-        for (const permissionId of permissionIdsSet) {
-          if (!permissionUserIds.has(permissionId)) {
-            throw new ForbiddenException(
-              `Bạn không có quyền sửa đổi vai trò cho quyền hạn này. Vai trò chứa quyền hạn không được phép sử dụng. (${permissions.find((p) => p.id === permissionId)?.name})`,
-            );
-          }
-        }
-        role.permissions = permissions;
-      }
-    } else {
-      if (permissionIdsSet.size > 0) {
-        const permissions = await this.permissionRepository.findBy({
-          id: In(Array.from(permissionIdsSet)),
-        });
-
-        if (permissions.length !== permissionIdsSet.size) {
-          throw new BadRequestException('Một số quyền hạn không tồn tại');
-        }
-        role.permissions = permissions;
-      }
-    }
 
     if (role.isSystemRole && !isAdmin) {
       throw new ForbiddenException('Chỉ admin có thể sửa đổi vai trò hệ thống');
     }
 
-    if (updateRoleDto.name && updateRoleDto.name !== role.name) {
-      const existingRole = await this.roleRepository.findOne({
-        where: { name: updateRoleDto.name },
-      });
+    if (!isAdmin && !role.scopeFacultyDepartmentId) {
+      throw new ForbiddenException('Bạn không có quyền sửa đổi vai trò này');
+    }
 
+    if (!isAdmin && dto.scopeFacultyDepartmentId && !permission.scope.includes(dto.scopeFacultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+
+    // Xử lý permissions
+    if (dto.permissions !== undefined) {
+      if (dto.permissions.length > 0) {
+        this.validatePermissionValues(dto.permissions);
+
+        if (!isAdmin) {
+          const userPermissions = new Set(
+            user.roles.flatMap((r) =>
+              r.scopeFacultyDepartmentId
+                ? permission.scope.includes(r.scopeFacultyDepartmentId)
+                  ? r.permissions
+                  : []
+                : r.permissions,
+            ),
+          );
+          const unauthorized = dto.permissions.filter((p) => !userPermissions.has(p));
+          if (unauthorized.length > 0) {
+            throw new ForbiddenException('Vai trò chứa quyền hạn không được phép sử dụng.');
+          }
+        }
+      }
+
+      role.permissions = dto.permissions;
+    }
+
+    // Kiểm tra tên mới có bị trùng không
+    if (dto.name && dto.name !== role.name) {
+      const existingRole = await this.roleRepository.findOne({
+        where: { name: dto.name },
+      });
       if (existingRole) {
         throw new BadRequestException('Tên vai trò đã tồn tại');
       }
     }
 
-    if (updateRoleDto.scopeFacultyDepartmentId) {
+    // Xử lý scopeFacultyDepartment
+    if (dto.scopeFacultyDepartmentId) {
       const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { id: updateRoleDto.scopeFacultyDepartmentId },
+        where: { id: dto.scopeFacultyDepartmentId },
       });
-
       if (!facultyDepartment) {
         throw new NotFoundException('Khoa/phòng ban không tồn tại');
       }
-
       role.scopeFacultyDepartment = facultyDepartment;
+      role.scopeFacultyDepartmentId = dto.scopeFacultyDepartmentId;
     } else {
       role.scopeFacultyDepartmentId = null;
       role.scopeFacultyDepartment = null;
     }
 
-    const userIdsSet = new Set(updateRoleDto.userIds);
-    if (userIdsSet.size > 0) {
-      const users = await this.userRepository.findBy({
-        id: In(Array.from(userIdsSet)),
-      });
-
-      if (users.length !== userIdsSet.size) {
-        throw new BadRequestException('Một số nhân viên không tồn tại');
+    // Xử lý users
+    if (dto.userIds !== undefined) {
+      if (dto.userIds.length > 0) {
+        const users = await this.userRepository.findBy({
+          id: In(dto.userIds),
+        });
+        if (users.length !== dto.userIds.length) {
+          throw new BadRequestException('Một số nhân viên không tồn tại');
+        }
+        role.users = users;
+      } else {
+        role.users = [];
       }
-
-      role.users = users;
-    } else {
-      role.users = [];
     }
 
     Object.assign(role, {
-      name: role.isSystemRole ? role.name : updateRoleDto.name || role.name,
-      description: updateRoleDto.description !== undefined ? updateRoleDto.description : role.description,
-      isActive: updateRoleDto.isActive !== undefined ? updateRoleDto.isActive : role.isActive,
+      name: role.isSystemRole ? role.name : (dto.name ?? role.name),
+      description: dto.description !== undefined ? dto.description : role.description,
+      isActive: dto.isActive !== undefined ? dto.isActive : role.isActive,
     });
 
-    const savedRole = await this.roleRepository.save(role);
-
-    return await this.findOne(savedRole.id, user, permission, isAdmin);
+    const saved = await this.roleRepository.save(role);
+    return this.findOne(saved.id, user, permission, isAdmin);
   }
 
   async remove(id: string, user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -348,42 +310,43 @@ export class RoleService {
 
   async syncSystemRole() {
     try {
-      let systemRole = await this.roleRepository.findOne({
+      const allPermissionValues = getAllPermissions().map((p) => p.value);
+
+      let adminRole = await this.roleRepository.findOne({
         where: { name: SystemRole.ADMIN, isSystemRole: true },
       });
 
-      let subAdminRole = await this.roleRepository.findOne({
-        where: { name: SystemRole.SUB_ADMIN, isSystemRole: true },
-      });
-
-      const permissions = await this.permissionRepository.find();
-
-      if (systemRole) {
-        systemRole.isActive = true;
-        systemRole.description = 'Admin role';
-        systemRole.permissions = permissions;
+      if (adminRole) {
+        adminRole.isActive = true;
+        adminRole.description = 'Admin role';
+        adminRole.permissions = allPermissionValues;
       } else {
-        systemRole = this.roleRepository.create({
+        adminRole = this.roleRepository.create({
           name: SystemRole.ADMIN,
           description: 'Admin role',
           isActive: true,
           isSystemRole: true,
-          permissions,
+          permissions: allPermissionValues,
         });
       }
+
+      await this.roleRepository.save(adminRole);
+
+      const subAdminRole = await this.roleRepository.findOne({
+        where: { name: SystemRole.SUB_ADMIN, isSystemRole: true },
+      });
 
       if (!subAdminRole) {
-        subAdminRole = this.roleRepository.create({
-          name: SystemRole.SUB_ADMIN,
-          description: 'Sub admin role',
-          isActive: true,
-          isSystemRole: true,
-          permissions: [],
-        });
-        await this.roleRepository.save(subAdminRole);
+        await this.roleRepository.save(
+          this.roleRepository.create({
+            name: SystemRole.SUB_ADMIN,
+            description: 'Sub admin role',
+            isActive: true,
+            isSystemRole: true,
+            permissions: [],
+          }),
+        );
       }
-
-      await this.roleRepository.save(systemRole);
 
       return true;
     } catch (error) {

@@ -1,11 +1,12 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
-import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 import { SemesterEntity } from './semester.entity';
+import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 export enum ContractNumberType {
   // Mời giảng
@@ -50,12 +51,15 @@ export class ContractNumberEntity extends AuditableEntity {
   lastCharacter?: string;
 
   @Column({
-    name: 'project_batch',
-    comment: 'Đợt đồ án',
-    type: 'int',
+    name: 'project_batch_id',
+    comment: 'ID đợt đồ án',
     nullable: true,
   })
-  projectBatch!: number;
+  projectBatchId!: string;
+
+  @ManyToOne(() => ProjectBatchEntity)
+  @JoinColumn({ name: 'project_batch_id' })
+  projectBatch!: ProjectBatchEntity;
 
   @Exclude()
   @ApiHideProperty()

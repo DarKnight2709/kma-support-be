@@ -8,8 +8,8 @@ import {
   MaxFileSizeValidator,
   Param,
   ParseFilePipe,
-  Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -17,7 +17,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { CheckAcademicYearStatus } from 'src/shared/decorators/check-academic-year.decorator';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
 import {
@@ -32,7 +33,7 @@ import {
 } from './timetable.dto';
 import { TimetableService } from './timetable.service';
 
-@ApiTags('Timetable - Thời khóa biểu')
+@ApiTags('Thời khóa biểu')
 @Controller('timetables')
 export class TimetableController {
   constructor(
@@ -41,15 +42,15 @@ export class TimetableController {
   ) {}
 
   @Get()
-  @ApiOperation({
-    summary: 'Lấy thời khóa biểu (danh sách các lớp học phần trong thời khoá biểu)',
-  })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.LIST.description })
+  @Permissions(PERMISSIONS.TIMETABLE.LIST.value)
   async findAll(@Query() query: TimetableQueryDto) {
     return await this.timetableService.findAll(query);
   }
 
   @Post('upload-excel')
-  @ApiOperation({ summary: 'Upload thời khóa biểu từ file Excel' })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.description })
+  @Permissions(PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.value)
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -88,7 +89,6 @@ export class TimetableController {
       },
     }),
   )
-  @CheckAcademicYearStatus('academicYearId', 'query')
   async uploadExcel(
     @UploadedFile(
       new ParseFilePipe({
@@ -115,7 +115,8 @@ export class TimetableController {
   }
 
   @Delete()
-  @ApiOperation({ summary: 'Xóa thời khóa biểu theo các filter' })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.description })
+  @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: DeleteTimetableByFiltersDto) {
     await this.timetableService.deleteByFilters(query);
@@ -123,60 +124,51 @@ export class TimetableController {
   }
 
   @Post('add-to-standard')
-  @ApiOperation({
-    summary: 'Thêm các bản ghi thời khóa biểu vào bảng quy chuẩn dự kiến',
-    description:
-      'Lấy tất cả các bản ghi trong timetable có isStandard = false và thêm vào bảng standard, sau đó đánh dấu isStandard = true',
-  })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.ADD_TO_STANDARD.description })
+  @Permissions(PERMISSIONS.TIMETABLE.ADD_TO_STANDARD.value)
   @HttpCode(HttpStatus.CREATED)
   async addToStandard(@Body() addToStandardDto: AddToStandardTimetableDto) {
     return await this.timetableService.addToStandard(addToStandardDto);
   }
 
   @Get(':id')
-  @ApiOperation({
-    summary: 'Lấy thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần',
-  })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DETAIL.description })
+  @Permissions(PERMISSIONS.TIMETABLE.DETAIL.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string): Promise<StandardEntity> {
     return await this.timetableService.findOne(id);
   }
 
-  @Patch(':id')
-  @ApiOperation({ summary: 'Cập nhật lớp học phần trong thời khóa biểu' })
+  @Put(':id')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.UPDATE.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  @CheckAcademicYearStatus('academicYearId', 'body')
   async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateTimetableDto): Promise<StandardEntity> {
     return await this.timetableService.update(id, updateTimetableDto);
   }
 
-  @Patch(':id/notes')
-  @ApiOperation({
-    summary: 'Cập nhật ghi chú cho lớp học phần trong thời khóa biểu',
-  })
+  @Put(':id/notes')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.TIMETABLE.UPDATE_NOTES.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateTimetableNotesDto): Promise<StandardEntity> {
     return await this.timetableService.updateNotes(id, updateNotesDto);
   }
 
-  @Patch('batch-update')
-  @ApiOperation({
-    summary: 'Cập nhật hàng loạt thời khóa biểu',
-    description:
-      'Cập nhật ngày bắt đầu và/hoặc ngày kết thúc cho nhiều lớp học phần trong thời khóa biểu cùng lúc. ' +
-      'Có thể lọc theo khoa/phòng ban, học phần, năm học, kỳ học. ' +
-      'Nếu không truyền filter sẽ cập nhật tất cả thời khóa biểu.',
-  })
+  @Put('batch-update')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_UPDATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.BATCH_UPDATE.value)
   @HttpCode(HttpStatus.OK)
   async batchUpdateTimetables(@Body() dto: UpdateTimetablesBatchDto) {
     return await this.timetableService.batchUpdateTimetables(dto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa lớp học phần trong thời khóa biểu' })
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.DELETE.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string): Promise<{ message: string }> {

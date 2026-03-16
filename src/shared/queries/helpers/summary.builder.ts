@@ -29,7 +29,7 @@ export interface SummaryBuilderContext {
   /** Chỉ dùng cho VisitingLecturer */
   contractNumbers?: ContractNumberEntity[];
   /** Filters cho contract number lookup */
-  filters?: { academicYearId?: string; semester?: string; projectBatch?: number };
+  filters?: { academicYearId?: string; semesterId?: string | string[]; projectBatchId?: string };
 }
 
 // ===================== CONTRACT NUMBER HELPERS =====================
@@ -47,15 +47,15 @@ function findContractNumber(
   lecturerId: string,
   educationalSystemId: string,
   type: ContractNumberType,
-  filters: { academicYearId?: string; semester?: string; projectBatch?: number },
+  filters: { academicYearId?: string; semesterId?: string | string[]; projectBatchId?: string },
 ): ContractNumberInfo {
   const found = contractNumbers.find((cn) => {
     if (cn.visitingLecturerId !== lecturerId) return false;
     if (cn.educationalSystemId !== educationalSystemId) return false;
     if (cn.type !== type) return false;
     if (filters.academicYearId && cn.academicYearId !== filters.academicYearId) return false;
-    if (filters.semester && cn.semester !== (filters.semester as any)) return false;
-    return !(filters.projectBatch && cn.projectBatch !== filters.projectBatch);
+    if (filters.semesterId && cn.semesterId !== filters.semesterId) return false;
+    return !(filters.projectBatchId && cn.projectBatchId !== filters.projectBatchId);
   });
 
   if (!found) return {};
@@ -281,31 +281,18 @@ export function buildProjectsGroupByProjectBatch(
   ctx: SummaryBuilderContext,
   taxSettings: TaxSettingDto,
 ): ProjectBatchSummary[] {
-  const byBatch = new Map<number, ProjectEntity[]>();
+  const byBatch = new Map<string, ProjectEntity[]>();
   for (const p of projects) {
-    if (!p.projectBatch) continue;
-    if (!byBatch.has(p.projectBatch)) {
-      byBatch.set(p.projectBatch, []);
+    if (!p.projectBatchId) continue;
+    if (!byBatch.has(p.projectBatchId)) {
+      byBatch.set(p.projectBatchId, []);
     }
-    byBatch.get(p.projectBatch)!.push(p);
+    byBatch.get(p.projectBatchId)!.push(p);
   }
 
   const results: ProjectBatchSummary[] = [];
 
-  for (const [batch, batchProjects] of byBatch) {
-    for (const p of batchProjects) {
-      const hours = calcProjectHours(p, ctx.lecturerId, hoursMap, ctx.mode);
-      const money = p.educationalSystemId
-        ? findMoney(
-            moneyIndex,
-            p.educationalSystemId,
-            ctx.academicCredentialId,
-            ctx.salaryCoefficient,
-            ctx.professionalRankId ?? null,
-          )
-        : 0;
-    }
-
+  for (const [projectBatchId, batchProjects] of byBatch) {
     const esSummary = buildProjectsGroupByEducationalSystem(
       batchProjects,
       hoursMap,
@@ -315,8 +302,12 @@ export function buildProjectsGroupByProjectBatch(
       taxSettings,
     );
 
+    const firstProject = batchProjects[0];
+    const batchEntity = firstProject?.projectBatch;
+
     results.push({
-      projectBatch: batch,
+      projectBatchId,
+      projectBatchName: batchEntity?.name || '',
       totalProjectHours: round2(esSummary.reduce((sum, es) => sum + es.totalStandardHours, 0)),
       totalGross: round2(esSummary.reduce((sum, es) => sum + es.gross, 0)),
       totalTax: round2(esSummary.reduce((sum, es) => sum + es.tax, 0)),
@@ -325,6 +316,6 @@ export function buildProjectsGroupByProjectBatch(
     });
   }
 
-  results.sort((a, b) => a.projectBatch - b.projectBatch);
+  results.sort((a, b) => a.projectBatchName.localeCompare(b.projectBatchName));
   return results;
 }

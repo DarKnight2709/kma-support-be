@@ -26,6 +26,7 @@ import {
   groupByLecturerId,
   type SummaryBuilderContext,
 } from '../helpers';
+import { fetchTaxSettings } from '../helpers/data-fetchers';
 import { EducationalSystemInfo, ProjectItemResult, Result, StandardItemResult } from '../types';
 import {
   UserBaseInfo,
@@ -35,7 +36,6 @@ import {
   UserStandardsQueryOptions,
   UserStandardsResult,
 } from './types';
-import { fetchTaxSettings } from '../helpers/data-fetchers';
 
 /**
  * Service trung tâm xử lý user queries.
@@ -332,6 +332,7 @@ export class UserQueryService {
       .leftJoinAndSelect('p.educationalSystem', 'es')
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
+      .leftJoinAndSelect('p.projectBatch', 'pb')
       .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds });
 
     applyProjectFilters(qb, filters);
@@ -416,7 +417,7 @@ export class UserQueryService {
   private buildProjectExistsSubquery(filters: UserQueryFilters): string {
     let sql = `SELECT 1 FROM tbl_projects prj WHERE (prj.first_lecturer_id = u.id OR prj.second_lecturer_id = u.id)`;
     if (filters.academicYearId) sql += ` AND prj.academic_year_id = '${filters.academicYearId}'`;
-    if (filters.projectBatch) sql += ` AND prj.project_batch = ${filters.projectBatch}`;
+    if (filters.projectBatchId) sql += ` AND prj.project_batch_id = '${filters.projectBatchId}'`;
     if (filters.educationalSystemId) sql += ` AND prj.educational_system_id = '${filters.educationalSystemId}'`;
     if (filters.isProjectPublished !== undefined) sql += ` AND prj.is_published = ${filters.isProjectPublished}`;
     if (filters.isApproved !== undefined) sql += ` AND prj.approval >= ${filters.isApproved ? 3 : 0}`;
@@ -561,7 +562,9 @@ export class UserQueryService {
       startDate: project.startDate,
       endDate: project.endDate,
       standardHours: project.calculatedHours,
-      projectBatch: project.projectBatch,
+      projectBatch: project.projectBatch
+        ? { id: project.projectBatch.id, name: project.projectBatch.name }
+        : { id: '', name: '' },
       academicYear: project.academicYear
         ? { id: project.academicYear.id, yearCode: project.academicYear.yearCode }
         : { id: '', yearCode: '' },

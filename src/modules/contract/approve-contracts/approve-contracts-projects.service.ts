@@ -12,7 +12,7 @@ export class ApproveContractsProjectsService {
 
   async batchApproveContracts(batchApproveDto: BatchApproveProjectDto, queryDto: ProjectContractToApproveDto) {
     const { items } = batchApproveDto;
-    const { academicYearId, projectBatch } = queryDto;
+    const { academicYearId, projectBatchId } = queryDto;
 
     if (!items?.length) {
       throw new BadRequestException('Danh sách duyệt không được để trống');
@@ -27,7 +27,7 @@ export class ApproveContractsProjectsService {
             visitingLecturerId: item.visitingLecturerId,
             academicYearId,
             educationalSystemId: item.educationalSystemId,
-            projectBatch,
+            projectBatchId,
             isProjectPublished: true,
           },
           { includeDetail: true, onlyTrainingApproved: true },

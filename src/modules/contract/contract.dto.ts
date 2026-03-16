@@ -1,16 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  IsArray,
-  IsBoolean,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Min,
-  ValidateNested,
+    IsArray,
+    IsBoolean,
+    IsInt,
+    IsNotEmpty,
+    IsOptional,
+    IsString,
+    IsUUID,
+    Length,
+    Min,
+    ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
@@ -501,11 +501,10 @@ export class ExportAppendixProjectDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiProperty({ description: 'Đợt đồ án' })
-  @Type(() => Number)
-  @IsInt()
+  @ApiProperty({ description: 'ID đợt đồ án' })
+  @IsUUID()
   @IsNotEmpty()
-  projectBatch!: number;
+  projectBatchId!: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
@@ -529,11 +528,10 @@ export class ExportSupportingAppendixProjectDto {
   @IsNotEmpty()
   academicYearId!: string;
 
-  @ApiPropertyOptional({ description: 'Đợt đồ án' })
+  @ApiPropertyOptional({ description: 'ID đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
@@ -595,15 +593,13 @@ export class PreviewProjectContractNumberDto {
   academicYearId!: string;
 
   @ApiProperty({
-    description: 'Đợt đồ án',
-    example: 1,
+    description: 'ID đợt đồ án',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  projectBatch!: number;
+  @IsUUID()
+  projectBatchId!: string;
 
   @ApiProperty({
     description: 'Danh sách ID hệ đào tạo',
@@ -676,15 +672,13 @@ export class CreateProjectContractNumberDto {
   academicYearId!: string;
 
   @ApiProperty({
-    description: 'Đợt đồ án',
-    example: 1,
+    description: 'ID đợt đồ án',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  projectBatch!: number;
+  @IsUUID()
+  projectBatchId!: string;
 
   @ApiProperty({
     description: 'Danh sách ID hệ đào tạo',
@@ -744,15 +738,13 @@ export class ExportProjectContractsDto {
   educationalSystemId: string;
 
   @ApiProperty({
-    description: 'Đợt đồ án',
-    example: 1,
+    description: 'ID đợt đồ án',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  projectBatch: number;
+  @IsUUID()
+  projectBatchId: string;
 
   @ApiProperty({
     description: 'ID khoa/phòng ban',
@@ -790,15 +782,13 @@ export class PreviewContractProjectDto {
   educationalSystemId: string;
 
   @ApiProperty({
-    description: 'Đợt đồ án',
-    example: 1,
+    description: 'ID đợt đồ án',
+    example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  projectBatch: number;
+  @IsUUID()
+  projectBatchId: string;
 }
 
 export class LecturerProjectContractInfoDto {

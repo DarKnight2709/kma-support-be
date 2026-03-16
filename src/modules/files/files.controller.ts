@@ -11,9 +11,10 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
-import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { FilesUploadQueryDto, MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
@@ -26,7 +27,17 @@ export class FilesController {
   constructor(private readonly filesService: FilesService) {}
 
   @Post('upload')
-  @IsProtected()
+  @ApiOperation({ summary: PERMISSIONS.FILE.UPLOAD.description })
+  @Permissions(PERMISSIONS.FILE.UPLOAD.value, {
+    relations: [
+      PERMISSIONS.USER.CREATE.value,
+      PERMISSIONS.USER.UPDATE.value,
+      PERMISSIONS.VISITING_LECTURER.CREATE.value,
+      PERMISSIONS.VISITING_LECTURER.UPDATE.value,
+      PERMISSIONS.SCIENTIFIC_RESEARCH.CREATE.value,
+      PERMISSIONS.SCIENTIFIC_RESEARCH.UPDATE.value,
+    ],
+  })
   @UseInterceptors(
     FilesInterceptor('files', 10, {
       fileFilter: (req, file, callback) => {

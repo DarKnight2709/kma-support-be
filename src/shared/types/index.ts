@@ -1,4 +1,5 @@
 import { Request } from 'express';
+import { PermissionValue } from 'src/shared/constants/permissions';
 
 export interface IRequest extends Request {
   user: {
@@ -17,23 +18,11 @@ export interface IRequest extends Request {
         id: string;
         name: string;
       } | null;
-      permissions: {
-        id: string;
-        name: string;
-        path: string;
-        method: string;
-        module: string;
-      }[];
+      permissions: PermissionValue[];
     }[];
   };
   permission: {
-    id: string;
-    name: string;
-    path: string;
-    method: string;
-    module: string;
     scope: string[];
-    fullFacultyDepartmentIds: string[];
   };
   isAdmin: boolean;
 }

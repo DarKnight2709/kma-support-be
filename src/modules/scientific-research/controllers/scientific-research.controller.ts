@@ -9,12 +9,15 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   CreateScientificResearchDto,
@@ -25,7 +28,7 @@ import {
 import { ScientificResearchStatsService } from '../scientific-research-stats.service';
 import { ScientificResearchService } from '../services/scientific-research.service';
 
-@ApiTags('Scientific Researches - Nghiên cứu khoa học')
+@ApiTags('Nghiên cứu khoa học')
 @Controller('scientific-researches')
 export class ScientificResearchController {
   constructor(
@@ -34,21 +37,24 @@ export class ScientificResearchController {
   ) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo nghiên cứu khoa học' })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.CREATE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.CREATE.value)
   @ApiBody({ type: CreateScientificResearchDto })
   create(@Body() dto: CreateScientificResearchDto): Promise<ScientificResearchEntity> {
     return this.researchService.create(dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách nghiên cứu khoa học' })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.LIST.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.LIST.value)
   @ApiQuery({ type: QueryScientificResearchDto })
   findAll(@Query() query: QueryScientificResearchDto) {
     return this.researchService.findAll(query);
   }
 
-  @Patch(':id')
-  @ApiOperation({ summary: 'Cập nhật nghiên cứu khoa học' })
+  @Put(':id')
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.UPDATE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.UPDATE.value)
   @ApiParam({ name: 'id', description: 'ID nghiên cứu khoa học' })
   @ApiBody({ type: UpdateScientificResearchDto })
   update(
@@ -59,7 +65,8 @@ export class ScientificResearchController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa nghiên cứu khoa học' })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.DELETE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.DELETE.value)
   @ApiParam({ name: 'id', description: 'ID nghiên cứu khoa học' })
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string) {
@@ -67,22 +74,16 @@ export class ScientificResearchController {
   }
 
   @Get('stats')
-  @ApiOperation({
-    summary: 'Thống kê nghiên cứu khoa học',
-    description:
-      'Thống kê NCKH theo loại (type), khoa/phòng ban (facultyDepartment), hoặc người dùng (user). ' +
-      'Khi statsType = user và có userId, trả về chi tiết giờ chuẩn từng đề tài của user đó. ' +
-      'Khi không có userId, trả về tổng hợp giờ chuẩn của tất cả user.',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.STATS.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.STATS.value)
   @ApiQuery({ type: GetStatsScientificResearchDto })
   getStats(@Query() query: GetStatsScientificResearchDto) {
     return this.statsService.getStats(query);
   }
 
   @Post('batch-faculty-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch nghiên cứu khoa học của khoa',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_FACULTY_APPROVE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_FACULTY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchFacultyApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -93,9 +94,8 @@ export class ScientificResearchController {
   }
 
   @Post('batch-training-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch nghiên cứu khoa học của đào tạo',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_TRAINING_APPROVE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_TRAINING_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchTrainingApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -106,9 +106,8 @@ export class ScientificResearchController {
   }
 
   @Post('batch-academy-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch nghiên cứu khoa học của học viện',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_ACADEMY_APPROVE.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_ACADEMY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchAcademyApprove(
     @Body() dto: BatchApprovalActionDto,

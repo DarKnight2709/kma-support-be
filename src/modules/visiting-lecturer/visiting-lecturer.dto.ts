@@ -1,24 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  IsArray,
-  IsBoolean,
-  IsDate,
-  IsEmail,
-  IsEnum,
-  IsInt,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Min,
+    IsArray,
+    IsBoolean,
+    IsDate,
+    IsEmail,
+    IsEnum,
+    IsNotEmpty,
+    IsNumber,
+    IsOptional,
+    IsString,
+    IsUUID,
 } from 'class-validator';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { Gender } from 'src/shared/enums/gender.enum';
-import { PaginationDto } from 'src/shared/dto/PaginationDto';
-import { FileUploadResponseDto } from '../files/files.dto';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { Gender } from 'src/shared/enums/gender.enum';
+import { FileUploadResponseDto } from '../files/files.dto';
 
 /**
  * Enum định nghĩa các loại thống kê giảng viên mời
@@ -1023,14 +1021,12 @@ export class QueryVisitingLecturerStatisticsDto {
   semesterId?: string;
 
   @ApiPropertyOptional({
-    description: 'Đợt đồ án (cho thống kê projects)',
-    example: 1,
+    description: 'ID đợt đồ án (cho thống kê projects)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({
     description: 'ID hệ đào tạo để lọc',

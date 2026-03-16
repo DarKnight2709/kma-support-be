@@ -1,9 +1,9 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne } from 'typeorm';
+import { PermissionValue } from 'src/shared/constants/permissions';
+import { Column, Entity, JoinColumn, ManyToMany, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
-import { PermissionEntity } from './permission.entity';
 import { UserEntity } from './user.entity';
 
 @Entity('tbl_roles')
@@ -48,11 +48,13 @@ export class RoleEntity extends AuditableEntity {
   @JoinColumn({ name: 'scope_faculty_department_id' })
   scopeFacultyDepartment: FacultyDepartmentEntity | null;
 
-  @ManyToMany(() => PermissionEntity, (permission) => permission.roles, {
-    onDelete: 'CASCADE',
+  @Column({
+    type: 'jsonb',
+    name: 'permissions',
+    default: [],
+    comment: 'Quyền của vai trò',
   })
-  @JoinTable({ name: 'tbl_role_permissions' })
-  permissions: PermissionEntity[];
+  permissions: PermissionValue[];
 
   @ManyToMany(() => UserEntity, (user) => user.roles, {
     onDelete: 'CASCADE',

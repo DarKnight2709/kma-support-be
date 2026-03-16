@@ -12,7 +12,7 @@ import { Observable } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { ACADEMIC_YEAR_KEY_METADATA, AcademicYearCheckOptions } from '../decorators/check-academic-year.decorator';
 import { AcademicYearEntity } from '../../database/entities/academic-years.entity';
-import { YearStatus } from '../enums/year-status';
+import { EntityStatus } from '../enums/entity-status';
 
 @Injectable()
 export class AcademicYearStatusInterceptor implements NestInterceptor {
@@ -58,7 +58,7 @@ export class AcademicYearStatusInterceptor implements NestInterceptor {
     }
 
     // Kiểm tra status — chỉ cho phép thao tác khi năm học đang OPEN
-    if (academicYear.status !== YearStatus.OPEN) {
+    if (academicYear.status !== EntityStatus.OPEN) {
       throw new ForbiddenException(
         `Năm học "${academicYear.yearCode}" đang bị khoá (locked). Không thể thực hiện thao tác chỉnh sửa hoặc xoá.`,
       );

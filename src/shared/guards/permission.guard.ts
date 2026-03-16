@@ -1,19 +1,15 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
-import { VERSION_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
+import { hasPermissions } from 'src/shared/constants/permissions';
+import { PermissionMetadata, PERMISSIONS_KEY } from 'src/shared/decorators/permissions.decorator';
+import { SKIP_PERMISSION_KEY } from 'src/shared/decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { SystemRole } from '../enums/system-role';
-import { ConfigService } from '../services/config.service';
 import { IRequest } from '../types';
-import buildFullPath from '../utils/buildFullPath';
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
-  constructor(
-    private readonly reflector: Reflector,
-    private readonly configService: ConfigService,
-  ) {}
+  constructor(private readonly reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Endpoint public thì không cần kiểm tra permission
@@ -21,15 +17,31 @@ export class PermissionGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-
-    // Endpoint protected thì không cần kiểm tra permission (protected là có jwt nhưng không cần permission guard)
-    const isProtected = this.reflector.getAllAndOverride<boolean>(IS_PROTECTED_KEY, [
+    const skipPermission = this.reflector.getAllAndOverride<boolean>(SKIP_PERMISSION_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
-    if (isPublic || isProtected) {
+    if (isPublic || skipPermission) {
       return true;
+    }
+
+    // Lấy permission từ reflector
+    const metadata = this.reflector.getAllAndOverride<PermissionMetadata>(PERMISSIONS_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    // Nếu không có metadata thì không cần kiểm tra permission
+    if (!metadata) {
+      return true;
+    }
+
+    const { primary: requiredPermissions, relations: requiredRelations } = metadata;
+
+    // Nếu có metadata nhưng không có permission và relation thì không cho phép truy cập
+    if (requiredPermissions.length === 0 && requiredRelations.length === 0) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     const request = context.switchToHttp().getRequest<IRequest>();
@@ -37,13 +49,7 @@ export class PermissionGuard implements CanActivate {
 
     // Set giá trị mặc định cho permission và isAdmin
     request.permission = {
-      id: '',
-      name: '',
-      method: '',
-      path: '',
-      module: '',
       scope: [],
-      fullFacultyDepartmentIds: [],
     };
     request.isAdmin = false;
 
@@ -60,72 +66,28 @@ export class PermissionGuard implements CanActivate {
       request.isAdmin = true;
     }
 
-    const apiPrefix = this.configService.get('API_PREFIX');
-    const defaultApiVersion = this.configService.get('API_DEFAULT_VERSION');
-    const apiVersion = this.reflector.getAllAndOverride<string>(VERSION_METADATA, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-
-    // Danh sách permission (bao gồm scope)
-    const permissionsSetWithScope = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        path: string;
-        method: string;
-        module: string;
-        scope: Set<string>;
-      }
-    >();
-
-    const fullFacultyDepartmentIds = new Set<string>(user.facultyDepartmentId ? [user.facultyDepartmentId] : []);
-
+    // Lấy ra id của tất cả các khoa có quyền truy cập endpoint này
+    const scope = new Set<string>([user.facultyDepartmentId]);
     for (const role of user.roles) {
-      for (const permission of role.permissions) {
-        const permissionKey = `${permission.path}-${permission.method}`;
-        const permissionExists = permissionsSetWithScope.get(permissionKey);
-        if (!permissionExists) {
-          permissionsSetWithScope.set(permissionKey, {
-            id: permission.id,
-            name: permission.name,
-            path: permission.path,
-            method: permission.method,
-            module: permission.module,
-            scope: new Set<string>(
-              role.scopeFacultyDepartmentId ? [role.scopeFacultyDepartmentId] : [user.facultyDepartmentId],
-            ),
-          });
-          if (role.scopeFacultyDepartmentId) {
-            fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
-          }
-        } else {
-          if (role.scopeFacultyDepartmentId) {
-            permissionExists.scope.add(role.scopeFacultyDepartmentId);
-            fullFacultyDepartmentIds.add(role.scopeFacultyDepartmentId);
-          } else {
-            permissionExists.scope.add(user.facultyDepartmentId);
-          }
+      if (hasPermissions({ userPermissions: role.permissions, requiredPermissions: requiredPermissions })) {
+        if (role.scopeFacultyDepartmentId) {
+          scope.add(role.scopeFacultyDepartmentId);
         }
       }
     }
 
-    const version = apiVersion || defaultApiVersion;
-    const defaultPath = buildFullPath(apiPrefix, `v${String(version)}`);
-    const pathSerialized = request.route.path.replace(defaultPath, '');
-
-    const hasPermission = permissionsSetWithScope.get(`${pathSerialized}-${request.method}`);
-
-    if (!hasPermission) {
+    if (
+      !hasPermissions({
+        userPermissions: user.roles.flatMap((role) => role.permissions),
+        requiredPermissions: [...requiredPermissions, ...requiredRelations],
+      })
+    ) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
     // Gán permission vào request để sử dụng trong controller nếu cần
     request.permission = {
-      ...hasPermission,
-      scope: Array.from(hasPermission.scope) || [],
-      fullFacultyDepartmentIds: Array.from(fullFacultyDepartmentIds) || [],
+      scope: Array.from(scope) || [],
     };
 
     return true;

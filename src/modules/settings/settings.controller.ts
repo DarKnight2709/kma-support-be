@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { SettingsKey } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
@@ -13,7 +15,7 @@ import { OnlyOfficeConfigService } from './onlyoffice-config.service';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsService } from './settings.service';
 
-@ApiTags('Settings')
+@ApiTags('Cấu hình hệ thống')
 @Controller('settings')
 export class SettingsController {
   constructor(
@@ -23,16 +25,16 @@ export class SettingsController {
   ) {}
 
   @Get('standard-lecture-hours')
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy thông tin cấu hình số tiết định mức' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.STANDARD_LECTURE_HOURS.description })
+  @Permissions(PERMISSIONS.SETTINGS.STANDARD_LECTURE_HOURS.value)
   findOne() {
     return this.settingsHelperService.getStandardNumberOfPeriods();
   }
 
   @Put('standard-lecture-hours')
-  @ApiOperation({
-    summary: 'Cập nhật cấu hình số tiết định mức (tạo mới nếu chưa có)',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_STANDARD_LECTURE_HOURS.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_STANDARD_LECTURE_HOURS.value)
   @HttpCode(HttpStatus.OK)
   async update(@Body() standardLectureHoursDto: StandardLectureHoursDto) {
     await this.settingsHelperService.setStandardNumberOfPeriods(standardLectureHoursDto);
@@ -40,16 +42,16 @@ export class SettingsController {
   }
 
   @Get('crowded-class-coefficient')
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số lớp đông' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.CROWDED_CLASS_COEFFICIENT.description })
+  @Permissions(PERMISSIONS.SETTINGS.CROWDED_CLASS_COEFFICIENT.value)
   findCrowdedClassCoefficient() {
     return this.settingsHelperService.getCrowdedClassCoefficient();
   }
 
   @Put('crowded-class-coefficient')
-  @ApiOperation({
-    summary: 'Cập nhật cấu hình hệ số lớp đông (tạo mới nếu chưa có)',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_CROWDED_CLASS_COEFFICIENT.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_CROWDED_CLASS_COEFFICIENT.value)
   @HttpCode(HttpStatus.OK)
   async updateCrowdedClassCoefficient(@Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto) {
     await this.settingsHelperService.setCrowdedClassCoefficient(crowdedClassCoefficientDto.coefficients);
@@ -57,16 +59,16 @@ export class SettingsController {
   }
 
   @Get('overtime-coefficient')
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy thông tin cấu hình hệ số ngoài giờ giảng dạy' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.OVERTIME_COEFFICIENT.description })
+  @Permissions(PERMISSIONS.SETTINGS.OVERTIME_COEFFICIENT.value)
   findOvertimeCoefficient() {
     return this.settingsHelperService.getOvertimeCoefficient();
   }
 
   @Put('overtime-coefficient')
-  @ApiOperation({
-    summary: 'Cập nhật cấu hình hệ số ngoài giờ giảng dạy (tạo mới nếu chưa có)',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_OVERTIME_COEFFICIENT.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_OVERTIME_COEFFICIENT.value)
   @HttpCode(HttpStatus.OK)
   async updateOvertimeCoefficient(@Body() overtimeCoefficientDto: OvertimeCoefficientDto) {
     await this.settingsHelperService.setOvertimeCoefficient(overtimeCoefficientDto);
@@ -76,9 +78,10 @@ export class SettingsController {
   /**
    * Lấy cấu hình mặc định cho năm học và kỳ học
    */
-  @IsProtected()
+  @SkipPermission()
   @Get('default-setting')
-  @ApiOperation({ summary: 'Lấy cấu hình mặc định cho năm học và kỳ học' })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.DEFAULT_SETTING.description })
+  @Permissions(PERMISSIONS.SETTINGS.DEFAULT_SETTING.value)
   getDefaultSetting() {
     return this.settingsHelperService.getDefaultSetting();
   }
@@ -87,9 +90,8 @@ export class SettingsController {
    * Cập nhật cấu hình mặc định cho năm học và kỳ học
    */
   @Put('default-setting')
-  @ApiOperation({
-    summary: 'Cập nhật cấu hình mặc định cho năm học và kỳ học',
-  })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_DEFAULT_SETTING.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_DEFAULT_SETTING.value)
   @HttpCode(HttpStatus.OK)
   async updateDefaultSetting(@Body() defaultSettingDto: DefaultSettingDto) {
     await this.settingsHelperService.setDefaultSetting(defaultSettingDto);
@@ -97,7 +99,8 @@ export class SettingsController {
   }
 
   @Get('standard-hours-ratio')
-  @ApiOperation({ summary: 'Lấy tỷ lệ số tiết định mức' })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.STANDARD_HOURS_RATIO.description })
+  @Permissions(PERMISSIONS.SETTINGS.STANDARD_HOURS_RATIO.value)
   getStandardHoursRatio() {
     return this.settingsHelperService.getStandardHoursRatio();
   }
@@ -106,7 +109,8 @@ export class SettingsController {
    * Cập nhật tỷ lệ số tiết định mức
    */
   @Put('standard-hours-ratio')
-  @ApiOperation({ summary: 'Cập nhật tỷ lệ số tiết định mức' })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_STANDARD_HOURS_RATIO.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_STANDARD_HOURS_RATIO.value)
   @HttpCode(HttpStatus.OK)
   async updateStandardHoursRatio(@Body() standardHoursRatioDto: StandardHoursRatioDto) {
     await this.settingsHelperService.setStandardHoursRatio(standardHoursRatioDto);
@@ -117,8 +121,9 @@ export class SettingsController {
    * Lấy cấu hình thuế
    */
   @Get('tax-setting')
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy cấu hình thuế' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.TAX_SETTING.description })
+  @Permissions(PERMISSIONS.SETTINGS.TAX_SETTING.value)
   getTaxSetting() {
     return this.settingsHelperService.getTaxSetting();
   }
@@ -127,7 +132,8 @@ export class SettingsController {
    * Cập nhật cấu hình thuế
    */
   @Put('tax-setting')
-  @ApiOperation({ summary: 'Cập nhật cấu hình thuế' })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_TAX_SETTING.description })
+  @Permissions(PERMISSIONS.SETTINGS.UPDATE_TAX_SETTING.value)
   @HttpCode(HttpStatus.OK)
   async updateTaxSetting(@Body() taxSettingDto: TaxSettingDto) {
     await this.settingsHelperService.setTaxSetting(taxSettingDto);
@@ -138,12 +144,8 @@ export class SettingsController {
    * Lấy tất cả cấu hình
    */
   @Get()
-  @ApiOperation({ summary: 'Lấy tất cả cấu hình hệ thống' })
-  @ApiResponse({
-    status: 200,
-    description: 'Danh sách tất cả cấu hình',
-    type: [SettingsResponseDto],
-  })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.GET_ALL_SETTINGS.description })
+  @Permissions(PERMISSIONS.SETTINGS.GET_ALL_SETTINGS.value)
   async getAllSettings(): Promise<SettingsResponseDto[]> {
     return this.settingsService.getAllSettings();
   }
@@ -152,8 +154,9 @@ export class SettingsController {
    * Lấy cấu hình document cho OnlyOffice
    */
   @Get('onlyoffice-config')
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy cấu hình document cho OnlyOffice' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.GET_ONLY_OFFICE_CONFIG.description })
+  @Permissions(PERMISSIONS.SETTINGS.GET_ONLY_OFFICE_CONFIG.value)
   async getOnlyOfficeConfig(@Query() params: GetOnlyOfficeConfigDto): Promise<OnlyOfficeDocumentConfig> {
     return this.onlyOfficeConfigService.generateDocumentConfig(params);
   }
@@ -162,13 +165,8 @@ export class SettingsController {
    * Lấy cấu hình theo key (thằng này phải để cuối cùng vì nó dùng :key)
    */
   @Get(':key')
-  @ApiOperation({ summary: 'Lấy cấu hình theo key' })
-  @ApiResponse({
-    status: 200,
-    description: 'Thông tin cấu hình',
-    type: SettingsResponseDto,
-  })
-  @ApiResponse({ status: 404, description: 'Cấu hình không tồn tại' })
+  @ApiOperation({ summary: PERMISSIONS.SETTINGS.GET_SETTING_BY_KEY.description })
+  @Permissions(PERMISSIONS.SETTINGS.GET_SETTING_BY_KEY.value)
   async getSettingByKey(@Param('key') key: SettingsKey): Promise<SettingsResponseDto> {
     return this.settingsService.getSettingByKey(key);
   }

@@ -3,6 +3,7 @@ import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { EducationalSystemSummary } from 'src/shared/queries/types';
 import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
+import { LecturerProjectsResult, LecturerStandardsResult } from '../queries/visiting-lecturer-query';
 import {
   cleanBankNameAndBranch,
   formatContractNumber,
@@ -11,7 +12,6 @@ import {
   getGenderTitle,
   numberToVietnameseWords,
 } from '../utils/utils';
-import { LecturerProjectsResult, LecturerStandardsResult } from '../queries/visiting-lecturer-query';
 
 type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
 
@@ -22,6 +22,7 @@ export class DocxtemplateService {
     data: ExportContractDataType,
     filters: ExportContractsDto | ExportProjectContractsDto,
     eduSystem: EducationalSystemSummary,
+    extra?: { projectBatchName?: string },
   ) {
     const startDateString = formatDate(data.startDate, 'text');
     const endDateString = formatDate(data.endDate, 'text');
@@ -75,7 +76,7 @@ export class DocxtemplateService {
         ? baseTemplateData
         : {
             ...baseTemplateData,
-            Đợt: filters.projectBatch?.toString() || '',
+            Đợt: extra?.projectBatchName || '',
             Ngành: data.facultyDepartment?.name || 'Không xác định',
             Khóa: data.facultyDepartment?.code || 'Không xác định',
             Khoá: data.facultyDepartment?.code || 'Không xác định',

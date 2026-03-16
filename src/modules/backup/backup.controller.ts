@@ -30,6 +30,8 @@ import {
   QueryBackupDto,
 } from './backup.dto';
 import { BackupService } from './backup.service';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 
 @ApiTags('Backup')
 @Controller('backup')
@@ -37,33 +39,37 @@ export class BackupController {
   constructor(private readonly backupService: BackupService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo backup' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.CREATE.description })
+  @Permissions(PERMISSIONS.BACKUP.CREATE.value)
   async createBackup(@Body() createBackupDto: CreateBackupDto) {
     return this.backupService.createBackup(createBackupDto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách backup' })
+    @ApiOperation({ summary: PERMISSIONS.BACKUP.LIST.description })
+  @Permissions(PERMISSIONS.BACKUP.LIST.value)
   async getBackups(@Query() query: QueryBackupDto) {
     return this.backupService.getBackups(query);
   }
 
   @Get('statistics')
-  @ApiOperation({ summary: 'Lấy thống kê backup' })
-  @ApiResponse({ status: 200, type: BackupStatisticsDto })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.STATS.description })
+  @Permissions(PERMISSIONS.BACKUP.STATS.value)
   async getBackupStatistics() {
     return this.backupService.getBackupStatistics();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Lấy backup theo ID' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.DETAIL.description })
+  @Permissions(PERMISSIONS.BACKUP.DETAIL.value)
   @ApiParam({ name: 'id', type: String })
   async getBackup(@Param('id') id: string) {
     return this.backupService.getBackupById(id);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa backup' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.DELETE.description })
+  @Permissions(PERMISSIONS.BACKUP.DELETE.value)
   @ApiParam({ name: 'id', type: String })
   async deleteBackup(@Param('id') id: string) {
     await this.backupService.deleteBackup(id);
@@ -71,7 +77,8 @@ export class BackupController {
   }
 
   @Get(':id/download')
-  @ApiOperation({ summary: 'Tải backup' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.DOWNLOAD.description })
+  @Permissions(PERMISSIONS.BACKUP.DOWNLOAD.value)
   @ApiParam({ name: 'id', type: String })
   async downloadBackup(@Param('id') id: string, @Res() res: Response) {
     try {
@@ -90,7 +97,8 @@ export class BackupController {
   }
 
   @Post(':id/restore')
-  @ApiOperation({ summary: 'Khôi phục backup' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.RESTORE.description })
+  @Permissions(PERMISSIONS.BACKUP.RESTORE.value)
   @ApiParam({ name: 'id', type: String })
   async restoreBackup(@Param('id') id: string) {
     await this.backupService.restoreBackup(id);
@@ -98,7 +106,8 @@ export class BackupController {
   }
 
   @Post('cleanup')
-  @ApiOperation({ summary: 'Dọn dẹp tất cả backup' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.CLEANUP.description })
+  @Permissions(PERMISSIONS.BACKUP.CLEANUP.value)
   @ApiResponse({ status: 200, type: ForceCleanupResponseDto })
   async forceCleanup() {
     const result = await this.backupService.forceBackupCleanup();
@@ -110,7 +119,8 @@ export class BackupController {
   }
 
   @Post('rebuild-metadata')
-  @ApiOperation({ summary: 'Rebuild backup metadata từ files có sẵn' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.REBUILD_METADATA.description })
+  @Permissions(PERMISSIONS.BACKUP.REBUILD_METADATA.value)
   async rebuildMetadata() {
     const result = await this.backupService.rebuildBackupMetadata();
     return {
@@ -132,7 +142,8 @@ export class BackupController {
     }),
   )
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload file backup và khôi phục' })
+  @ApiOperation({ summary: PERMISSIONS.BACKUP.RESTORE_FROM_UPLOAD.description })
+  @Permissions(PERMISSIONS.BACKUP.RESTORE_FROM_UPLOAD.value)
   @ApiBody({
     schema: {
       type: 'object',

@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { InjectRepository } from '@nestjs/typeorm';
 import * as archiver from 'archiver';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
@@ -27,6 +28,8 @@ export class ExportContractProjectService {
     private readonly minioService: MinioService,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(ProjectBatchEntity)
+    private readonly projectBatchRepository: Repository<ProjectBatchEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
@@ -60,7 +63,7 @@ export class ExportContractProjectService {
 
       // Trả về thêm thông tin về năm học kì học, khoa, hệ đào tạo
       let yearCode = '';
-      let projectBatch = 1;
+      let projectBatchName = '';
       let facultyDepartment = '';
       let educationalSystem = '';
 
@@ -72,8 +75,13 @@ export class ExportContractProjectService {
           yearCode = academicYear.yearCode;
         }
       }
-      if (filters.projectBatch) {
-        projectBatch = filters.projectBatch;
+      if (filters.projectBatchId) {
+        const batch = await this.projectBatchRepository.findOne({
+          where: { id: filters.projectBatchId },
+        });
+        if (batch) {
+          projectBatchName = batch.name;
+        }
       }
       if (filters.facultyDepartmentId) {
         facultyDepartment = contractsData[0].facultyDepartment?.name || '';
@@ -82,12 +90,12 @@ export class ExportContractProjectService {
         educationalSystem = `${contractsData[0].educationalSystem?.educationLevels}_${contractsData[0].educationalSystem?.tuitions}`;
       }
 
-      await this.excelService.createAllSummaryExcel(archive, contractsData, filters, yearCode, undefined, projectBatch);
+      await this.excelService.createAllSummaryExcel(archive, contractsData, filters, yearCode, undefined, projectBatchName);
 
       return {
         archive,
         yearCode,
-        projectBatch,
+        projectBatchName,
         facultyDepartment,
         educationalSystem,
       };
@@ -186,6 +194,14 @@ export class ExportContractProjectService {
     const contractForms = new Map<string, Buffer>();
     const contractFiles = new Map<string, Buffer>();
 
+    let projectBatchName = '';
+    if ('projectBatchId' in filters && filters.projectBatchId) {
+      const batch = await this.projectBatchRepository.findOne({ where: { id: filters.projectBatchId } });
+      if (batch) {
+        projectBatchName = batch.name;
+      }
+    }
+
     for (const contractData of contractsData) {
       const eduSystem = contractData.educationalSystem;
       if (!eduSystem) continue;
@@ -201,7 +217,9 @@ export class ExportContractProjectService {
           contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
         }
 
-        const buffer = await this.docxtemplateService.assignData(templateBuffer, contractData, filters, eduSystem);
+        const buffer = await this.docxtemplateService.assignData(templateBuffer, contractData, filters, eduSystem, {
+          projectBatchName,
+        });
 
         const fileName = `HopDong_DoAn_${contractData.fullName}_${contractData.citizenId}.docx`;
         contractFiles.set(fileName, buffer);

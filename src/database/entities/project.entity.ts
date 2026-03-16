@@ -1,5 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
@@ -77,12 +78,16 @@ export class ProjectEntity extends AuditableEntity {
 
   // Đợt đồ án
   @Column({
-    name: 'project_batch',
-    type: 'int',
+    name: 'project_batch_id',
     nullable: false,
-    comment: 'Đợt đồ án',
+    comment: 'ID đợt đồ án',
   })
-  projectBatch!: number;
+  projectBatchId!: string;
+
+  @Type(() => ProjectBatchEntity)
+  @ManyToOne(() => ProjectBatchEntity)
+  @JoinColumn({ name: 'project_batch_id' })
+  projectBatch!: ProjectBatchEntity;
 
   // Năm học
   @Column({

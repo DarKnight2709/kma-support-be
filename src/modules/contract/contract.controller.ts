@@ -17,8 +17,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { Readable } from 'stream';
@@ -77,6 +79,7 @@ export class ContractController {
 
   @Get('expected-contracts')
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPECTED_LIST.value)
   getExpectedContract(
     @Query() queryDto: ExpectedContractDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -86,7 +89,8 @@ export class ContractController {
   }
 
   @Get('to-approve-contracts')
-  @ApiOperation({ summary: 'Lấy danh sách hợp đồng cần phê duyệt' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.value)
   getContractToApprove(
     @Query() queryDto: ContractToApproveDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -96,25 +100,29 @@ export class ContractController {
   }
 
   @Get('expected-contracts-project')
-  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án dự kiến' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.EXPECTED_LIST.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.EXPECTED_LIST.value)
   getExpectedProjectContract(@Query() queryDto: ExpectedProjectContractDto) {
     return this.contractProjectService.getExpectedProjectContract(queryDto);
   }
 
   @Get('to-approve-contracts-project')
-  @ApiOperation({ summary: 'Lấy danh sách hợp đồng đồ án cần phê duyệt' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.value)
   getProjectContractToApprove(@Query() queryDto: ProjectContractToApproveDto) {
     return this.contractProjectService.getProjectContractToApprove(queryDto);
   }
 
   @Post('office-batch-approve')
-  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.BATCH_APPROVE.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.BATCH_APPROVE.value)
   batchApproveContracts(@Body() batchApproveDto: BatchApproveDto, @Query() queryDto: ContractToApproveDto) {
     return this.approveContractsService.batchApproveContracts(batchApproveDto, queryDto);
   }
 
   @Post('project-office-batch-approve')
-  @ApiOperation({ summary: 'Duyệt hàng loạt hợp đồng đồ án' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.BATCH_APPROVE.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.BATCH_APPROVE.value)
   batchApproveProjectContracts(
     @Body() batchApproveDto: BatchApproveProjectDto,
     @Query() queryDto: ProjectContractToApproveDto,
@@ -123,7 +131,8 @@ export class ContractController {
   }
 
   @Get('preview-contract-numbers')
-  @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.PREVIEW_CONTRACT_NUMBERS.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.PREVIEW_CONTRACT_NUMBERS.value)
   previewContractNumbers(
     @Query() queryDto: PreviewContractNumberDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -133,7 +142,8 @@ export class ContractController {
   }
 
   @Post('create-contract-numbers')
-  @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.CREATE_CONTRACT_NUMBERS.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.CREATE_CONTRACT_NUMBERS.value)
   createContractNumbers(
     @Body() createDto: CreateContractNumberDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -143,25 +153,29 @@ export class ContractController {
   }
 
   @Get('preview-contract-numbers-project')
-  @ApiOperation({ summary: 'Xem trước số hợp đồng và số thanh lý cho đồ án' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.PREVIEW_CONTRACT_NUMBERS.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.PREVIEW_CONTRACT_NUMBERS.value)
   previewProjectContractNumbers(@Query() queryDto: PreviewProjectContractNumberDto) {
     return this.contractNumberProjectService.previewProjectContractNumbers(queryDto);
   }
 
   @Post('create-contract-numbers-project')
-  @ApiOperation({ summary: 'Tạo số hợp đồng và số thanh lý cho đồ án' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.CREATE_CONTRACT_NUMBERS.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.CREATE_CONTRACT_NUMBERS.value)
   createProjectContractNumbers(@Body() createDto: CreateProjectContractNumberDto) {
     return this.contractNumberProjectService.createProjectContractNumbers(createDto);
   }
 
   @Get('contract-form')
-  @ApiOperation({ summary: 'Lấy danh sách hợp đồng mẫu' })
+  @ApiOperation({ summary: PERMISSIONS.CONTRACT_FORM.LIST.description })
+  @Permissions(PERMISSIONS.CONTRACT_FORM.LIST.value)
   getContractForm() {
     return this.contractFormService.getAllContractForm();
   }
 
   @Post('upload-contract-form')
-  @ApiOperation({ summary: 'Upload quy chuẩn từ file Word' })
+  @ApiOperation({ summary: PERMISSIONS.CONTRACT_FORM.UPLOAD.description })
+  @Permissions(PERMISSIONS.CONTRACT_FORM.UPLOAD.value)
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -240,7 +254,8 @@ export class ContractController {
   }
 
   @Get('export-contracts')
-  @ApiOperation({ summary: 'Xuất hợp đồng mời giảng' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_CONTRACTS.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_CONTRACTS.value)
   async exportContracts(
     @Query() queryDto: ExportContractsDto,
     @Res() res: Response,
@@ -269,7 +284,8 @@ export class ContractController {
   }
 
   @Get('preview-contract')
-  @ApiOperation({ summary: 'Xem trước hợp đồng mời giảng' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.PREVIEW_CONTRACT.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.PREVIEW_CONTRACT.value)
   async previewContracts(
     @Query() queryDto: PreviewContractDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -279,7 +295,8 @@ export class ContractController {
   }
 
   @Get('preview-contract-project')
-  @ApiOperation({ summary: 'Xem trước hợp đồng đồ án' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.PREVIEW_CONTRACT.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.PREVIEW_CONTRACT.value)
   async previewProjectContracts(
     @Query() queryDto: PreviewContractProjectDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -289,7 +306,8 @@ export class ContractController {
   }
 
   @Get('export-appendix')
-  @ApiOperation({ summary: 'Export phụ lục hợp đồng giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.value)
   async exportAppendix(
     @Query() dto: ExportAppendixDto,
     @Res() res: Response,
@@ -310,9 +328,8 @@ export class ContractController {
   }
 
   @Get('export-supporting-appendix')
-  @ApiOperation({
-    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng giảng viên mời',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_SUPPORTING_APPENDIX.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_SUPPORTING_APPENDIX.value)
   async exportSupportingAppendix(
     @Query() queryDto: ExportSupportingAppendixDto,
     @Res() res: Response,
@@ -340,24 +357,24 @@ export class ContractController {
   }
 
   @Get('export-contracts-project')
-  @ApiOperation({ summary: 'Xuất hợp đồng đồ án' })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.EXPORT_CONTRACTS.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.EXPORT_CONTRACTS.value)
   async exportProjectContracts(
     @Query() queryDto: ExportProjectContractsDto,
     @Res() res: Response,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const { archive, yearCode, projectBatch, facultyDepartment, educationalSystem } =
+    const { archive, yearCode, projectBatchName, facultyDepartment, educationalSystem } =
       await this.exportContractProjectService.generateContractsZipRefactored(queryDto, permission, isAdmin);
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
     }
 
-    // Tạo tên file zip
     const fileName =
       sanitizeFilename(
-        `HopDong_DoAn_Dot${projectBatch}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
+        `HopDong_DoAn_${projectBatchName || 'TatCaDot'}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
       ) + '.zip';
 
     res.set({
@@ -370,13 +387,8 @@ export class ContractController {
   }
 
   @Get('export-appendix-project')
-  @ApiOperation({
-    summary: 'Xuất phụ lục hợp đồng đồ án',
-    description:
-      'Xuất phụ lục hợp đồng đồ án cho giảng viên mời. ' +
-      'Số tiết: Đại học = 25 tiết, Cao học = 35 tiết. ' +
-      'Nếu có 2 GVHD: GVHD 1 nhận 60%, GVHD 2 nhận 40%.',
-  })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.EXPORT_APPENDIX.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.EXPORT_APPENDIX.value)
   async exportAppendixProject(
     @Query() dto: ExportAppendixProjectDto,
     @Res() res: Response,
@@ -391,22 +403,18 @@ export class ContractController {
 
     const stream = Readable.from(buffer);
 
-    // Set response headers
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
       'Content-Length': buffer.length,
     });
 
-    // Send response
     stream.pipe(res);
   }
 
   @Get('export-supporting-appendix-project')
-  @ApiOperation({
-    summary: 'Xuất Supporting Appendix - Phụ lục minh chứng đồ án',
-    description: 'Xuất phụ lục minh chứng (file hồ sơ) của giảng viên mời hướng dẫn đồ án.',
-  })
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.EXPORT_SUPPORTING_APPENDIX.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.EXPORT_SUPPORTING_APPENDIX.value)
   async exportSupportingAppendixProject(
     @Query() queryDto: ExportSupportingAppendixProjectDto,
     @Res() res: Response,

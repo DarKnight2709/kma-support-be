@@ -77,19 +77,12 @@ export class JwtGuard implements CanActivate {
               id: true,
               name: true,
             },
-            permissions: {
-              id: true,
-              name: true,
-              path: true,
-              method: true,
-              module: true,
-            },
+            permissions: true,
           },
         },
         relations: {
           roles: {
             scopeFacultyDepartment: true,
-            permissions: true,
           },
         },
       });

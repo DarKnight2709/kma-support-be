@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import {
   CreateManualAuditLogDto,
   GetAuditLogsQueryDto,
@@ -16,12 +18,8 @@ export class AuditLogController {
   constructor(private readonly auditLogService: AuditLogService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách audit logs' })
-  @ApiResponse({
-    status: 200,
-    description: 'Danh sách audit logs',
-    type: GetAuditLogsResponseDto,
-  })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.LIST.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.LIST.value)
   async getAuditLogs(@Query() query: GetAuditLogsQueryDto): Promise<GetAuditLogsResponseDto> {
     const { fromDate, toDate, ...rest } = query;
 
@@ -35,12 +33,8 @@ export class AuditLogController {
   }
 
   @Get('stats')
-  @ApiOperation({ summary: 'Lấy thống kê audit logs' })
-  @ApiResponse({
-    status: 200,
-    description: 'Thống kê audit logs',
-    type: GetAuditStatsResponseDto,
-  })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.STATS.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.STATS.value)
   async getAuditStats(@Query() query: GetAuditStatsQueryDto): Promise<GetAuditStatsResponseDto> {
     const { fromDate, toDate } = query;
 
@@ -52,9 +46,9 @@ export class AuditLogController {
 
   @Get('excluded-entities')
   @ApiOperation({
-    summary: 'Lấy danh sách entities bị loại trừ khỏi audit log',
+    summary: PERMISSIONS.AUDIT_LOG.EXCLUDED_ENTITIES.description,
   })
-  @ApiResponse({ status: 200, description: 'Danh sách entities bị loại trừ' })
+  @Permissions(PERMISSIONS.AUDIT_LOG.EXCLUDED_ENTITIES.value)
   async getExcludedEntities() {
     return {
       excludedEntities: this.auditLogService.getExcludedEntities(),
@@ -63,11 +57,8 @@ export class AuditLogController {
   }
 
   @Post('excluded-entities')
-  @ApiOperation({ summary: 'Thêm entity vào danh sách loại trừ' })
-  @ApiResponse({
-    status: 201,
-    description: 'Entity đã được thêm vào danh sách loại trừ',
-  })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.ADD_EXCLUDED_ENTITY.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.ADD_EXCLUDED_ENTITY.value)
   async addExcludedEntity(@Body() dto: ManageExcludedEntityDto) {
     this.auditLogService.addExcludedEntity(dto.entityName);
     return {
@@ -77,11 +68,8 @@ export class AuditLogController {
   }
 
   @Delete('excluded-entities/:entityName')
-  @ApiOperation({ summary: 'Xóa entity khỏi danh sách loại trừ' })
-  @ApiResponse({
-    status: 200,
-    description: 'Entity đã được xóa khỏi danh sách loại trừ',
-  })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.REMOVE_EXCLUDED_ENTITY.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.REMOVE_EXCLUDED_ENTITY.value)
   async removeExcludedEntity(@Param('entityName') entityName: string) {
     this.auditLogService.removeExcludedEntity(entityName);
     return {
@@ -91,8 +79,8 @@ export class AuditLogController {
   }
 
   @Get('check-excluded/:entityName')
-  @ApiOperation({ summary: 'Kiểm tra entity có bị loại trừ hay không' })
-  @ApiResponse({ status: 200, description: 'Kết quả kiểm tra' })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.CHECK_EXCLUDED_ENTITY.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.CHECK_EXCLUDED_ENTITY.value)
   async checkExcludedEntity(@Param('entityName') entityName: string) {
     const isExcluded = this.auditLogService.isEntityExcluded(entityName);
     return {
@@ -105,15 +93,15 @@ export class AuditLogController {
   }
 
   @Post('manual')
-  @ApiOperation({ summary: 'Tạo audit log thủ công' })
-  @ApiResponse({ status: 201, description: 'Audit log đã được tạo' })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.CREATE_MANUAL_AUDIT_LOG.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.CREATE_MANUAL_AUDIT_LOG.value)
   async createManualAuditLog(@Body() dto: CreateManualAuditLogDto) {
     return this.auditLogService.createManualAuditLog(dto);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Lấy chi tiết audit log' })
-  @ApiResponse({ status: 200, description: 'Chi tiết audit log' })
+  @ApiOperation({ summary: PERMISSIONS.AUDIT_LOG.DETAIL.description })
+  @Permissions(PERMISSIONS.AUDIT_LOG.DETAIL.value)
   async getAuditLogById(@Param('id') id: string) {
     return this.auditLogService.getAuditLogById(id);
   }

@@ -8,8 +8,8 @@ import {
   MaxFileSizeValidator,
   Param,
   ParseFilePipe,
-  Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -17,8 +17,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   DeleteStandardByFiltersDto,
@@ -45,17 +47,15 @@ export class StandardController {
   ) {}
 
   @Get()
-  @ApiOperation({
-    summary: 'Lấy danh sách quy chuẩn (các lớp học phần đã quy chuẩn)',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.LIST.description })
+  @Permissions(PERMISSIONS.STANDARD.LIST.value)
   async findAll(@Query() query: StandardQueryDto) {
     return await this.standardService.findAll(query);
   }
 
   @Get('info-lecturers')
-  @ApiOperation({
-    summary: 'Thông tin giảng viên theo lớp',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.INFO_LECTURERS.description })
+  @Permissions(PERMISSIONS.STANDARD.INFO_LECTURERS.value)
   async findAllWithPermission(
     @Query() query: StandardInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -65,7 +65,8 @@ export class StandardController {
   }
 
   @Delete()
-  @ApiOperation({ summary: 'Xóa quy chuẩn theo các filter' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.DELETE_BY_FILTERS.description })
+  @Permissions(PERMISSIONS.STANDARD.DELETE_BY_FILTERS.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
     await this.standardService.deleteByFilters(query);
@@ -73,7 +74,8 @@ export class StandardController {
   }
 
   @Post('upload-word')
-  @ApiOperation({ summary: 'Upload quy chuẩn từ file Word' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPLOAD_WORD.description })
+  @Permissions(PERMISSIONS.STANDARD.UPLOAD_WORD.value)
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -137,66 +139,51 @@ export class StandardController {
   }
 
   @Post('publish-official')
-  @ApiOperation({
-    summary: 'Ban hành quy chuẩn chính thức',
-    description:
-      'Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức. ' +
-      'Tự động map giảng viên, khoa, hệ đào tạo và cập nhật isOfficialStandard = true. ' +
-      'Có thể lọc theo năm học và kỳ học, nếu không truyền gì sẽ chuyển toàn bộ quy chuẩn dự kiến.',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.PUBLISH.description })
+  @Permissions(PERMISSIONS.STANDARD.PUBLISH.value)
   @HttpCode(HttpStatus.OK)
   async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
     return await this.standardService.publishOfficialStandards(dto);
   }
 
   @Get(':id')
-  @ApiOperation({
-    summary: 'Lấy thông tin quy chuẩn theo ID',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.DETAIL.description })
+  @Permissions(PERMISSIONS.STANDARD.DETAIL.value)
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string): Promise<StandardEntity> {
     return await this.standardService.findOne(id);
   }
 
-  @Patch(':id')
-  @ApiOperation({ summary: 'Cập nhật thông tin quy chuẩn' })
+  @Put(':id')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE.value)
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async update(@Param('id') id: string, @Body() updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
     return await this.standardService.update(id, updateStandardDto);
   }
 
-  @Patch(':id/notes')
-  @ApiOperation({ summary: 'Cập nhật ghi chú cho quy chuẩn' })
+  @Put(':id/notes')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
     return await this.standardService.updateNotes(id, updateNotesDto);
   }
 
-  @Patch('expected/batch-update')
-  @ApiOperation({
-    summary: 'Cập nhật hàng loạt quy chuẩn dự kiến',
-    description:
-      'Cập nhật ngày bắt đầu và/hoặc ngày kết thúc cho nhiều quy chuẩn dự kiến cùng lúc. ' +
-      'Có thể lọc theo khoa/phòng ban, học phần, năm học, kỳ học. ' +
-      'Nếu không truyền filter sẽ cập nhật tất cả quy chuẩn dự kiến.',
-  })
+  @Put('expected/batch-update')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.description })
+  @Permissions(PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.value)
   @HttpCode(HttpStatus.OK)
   async batchUpdateExpectedStandards(@Body() dto: UpdateExpectedStandardsBatchDto) {
     return await this.standardService.batchUpdateExpectedStandards(dto);
   }
 
-  @Patch('official/:id')
-  @ApiOperation({
-    summary: 'Cập nhật quy chuẩn chính thức',
-    description:
-      'Chỉ cho phép cập nhật: ' +
-      '• Giảng viên giảng dạy: truyền firstLecturerId/secondLecturerId kèm với isFirstVisitingLecturer/isSecondVisitingLecturer để xác định loại giảng viên (true = GVM, false = cơ hữu). ' +
-      '• Khoa (facultyDepartmentId), Hệ đào tạo (educationalSystemId), Ngày bắt đầu (startDate), Ngày kết thúc (endDate). ' +
-      '• Không cho phép cập nhật lecturerName và các field khác.',
-  })
+  @Put('official/:id')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
   @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
   @HttpCode(HttpStatus.OK)
   async updateOfficialStandard(
@@ -207,7 +194,8 @@ export class StandardController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa quy chuẩn' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.DELETE.description })
+  @Permissions(PERMISSIONS.STANDARD.DELETE.value)
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string): Promise<{ message: string }> {
@@ -219,10 +207,8 @@ export class StandardController {
 
   // Khoa duyệt các quy chuẩn chính thức được chọn
   @Post('official/batch-faculty-approve')
-  @ApiOperation({
-    summary: 'Khoa duyệt các quy chuẩn chính thức được chọn',
-    description: 'Khoa có thể duyệt bất cứ lúc nào',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_FACULTY_APPROVE.description })
+  @Permissions(PERMISSIONS.STANDARD.BATCH_FACULTY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
@@ -234,10 +220,8 @@ export class StandardController {
   }
 
   @Post('official/batch-training-approve')
-  @ApiOperation({
-    summary: 'Đào tạo duyệt các quy chuẩn chính thức được chọn',
-    description: 'Chỉ được duyệt khi khoa đã duyệt trước đó',
-  })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_TRAINING_APPROVE.description })
+  @Permissions(PERMISSIONS.STANDARD.BATCH_TRAINING_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(

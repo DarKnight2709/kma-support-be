@@ -1,8 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
   CreateVisitingLecturerDto,
@@ -21,7 +23,8 @@ export class VisitingLecturerController {
   constructor(private readonly visitingLecturerService: VisitingLecturerService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo giảng viên mời mới' })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.CREATE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.CREATE.value)
   @HttpCode(HttpStatus.CREATED)
   create(
     @Body() createVisitingLecturerDto: CreateVisitingLecturerDto,
@@ -32,7 +35,8 @@ export class VisitingLecturerController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.LIST.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.LIST.value)
   findAll(
     @Query() queryDto: QueryVisitingLecturerDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -42,10 +46,8 @@ export class VisitingLecturerController {
   }
 
   @Get('class-stats')
-  @ApiOperation({
-    summary: 'Thống kê lớp mời theo giảng viên mời (có phân trang)',
-    description: 'Trả về danh sách giảng viên mời và các lớp họ đang giảng dạy với thông tin hệ đào tạo',
-  })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.CLASS_STATS.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.CLASS_STATS.value)
   getClassStatsByVisitingLecturer(
     @Query() queryDto: QueryVisitingLecturerStatsWithPaginationDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -55,24 +57,16 @@ export class VisitingLecturerController {
   }
 
   @Get('preview-visiting-lecturer-code')
-  @IsProtected()
-  @ApiOperation({ summary: 'Xem trước mã giảng viên mời' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.PREVIEW_VISITING_LECTURER_CODE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.PREVIEW_VISITING_LECTURER_CODE.value)
   async previewVisitingLecturerCode(@Query() queryDto: PreviewVisitingLecturerCodeDto) {
     return await this.visitingLecturerService.generateVisitingLecturerCode(queryDto.facultyDepartmentId);
   }
 
   @Get('statistics')
-  @ApiOperation({
-    summary: 'Thống kê giảng viên mời',
-    description: `API thống kê giảng viên mời với nhiều loại thống kê khác nhau (không phân trang):
-    - BY_FACULTY_DEPARTMENT: Thống kê theo khoa/phòng ban (nhóm giảng viên theo khoa)
-    - BY_EDUCATIONAL_SYSTEM: Thống kê theo hệ đào tạo (sử dụng VisitingLecturerQueryBuilder)
-    - BY_VISITING_LECTURER: Thống kê chi tiết theo từng giảng viên mời
-    - BY_ACADEMIC_CREDENTIAL: Thống kê theo học hàm/học vị
-    - BY_SEMESTER: Thống kê theo kỳ học (cho standards - lặp qua các kỳ HK1, HK2, HK3)
-    - BY_PROJECT_BATCH: Thống kê theo đợt đồ án (cho projects)
-    - SUMMARY: Thống kê tổng quan (tổng giảng viên, giờ chuẩn, đồ án)`,
-  })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.STATISTICS.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.STATISTICS.value)
   getStatistics(
     @Query() queryDto: QueryVisitingLecturerStatisticsDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -82,7 +76,8 @@ export class VisitingLecturerController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.DETAIL.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.DETAIL.value)
   findOne(
     @Param() params: VisitingLecturerParamDto,
     @CurrentPermission() permission: CurrentPermissionType,
@@ -92,7 +87,8 @@ export class VisitingLecturerController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Cập nhật giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.UPDATE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.UPDATE.value)
   update(
     @Param() params: VisitingLecturerParamDto,
     @Body() updateVisitingLecturerDto: UpdateVisitingLecturerDto,
@@ -103,7 +99,8 @@ export class VisitingLecturerController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa vĩnh viễn giảng viên mời' })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.DELETE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.DELETE.value)
   @HttpCode(HttpStatus.OK)
   hardRemove(
     @Param() params: VisitingLecturerParamDto,
@@ -114,9 +111,8 @@ export class VisitingLecturerController {
   }
 
   @Post('batch-faculty-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch giảng viên mời của khoa',
-  })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.BATCH_FACULTY_APPROVE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.BATCH_FACULTY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchFacultyApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -127,9 +123,8 @@ export class VisitingLecturerController {
   }
 
   @Post('batch-training-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch giảng viên mời của đào tạo',
-  })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.BATCH_TRAINING_APPROVE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.BATCH_TRAINING_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchTrainingApprove(
     @Body() dto: BatchApprovalActionDto,
@@ -140,9 +135,8 @@ export class VisitingLecturerController {
   }
 
   @Post('batch-academy-approve')
-  @ApiOperation({
-    summary: 'Duyệt batch giảng viên mời của học viện',
-  })
+  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.BATCH_ACADEMY_APPROVE.description })
+  @Permissions(PERMISSIONS.VISITING_LECTURER.BATCH_ACADEMY_APPROVE.value)
   @ApiBody({ type: BatchApprovalActionDto })
   async batchAcademyApprove(
     @Body() dto: BatchApprovalActionDto,

@@ -37,10 +37,36 @@ export class AcademicYearsService {
         where: {
           yearCode: search ? ILike(`%${search}%`) : undefined,
         },
+        relations: {
+          projectBatches: true,
+          semesters: {
+            children: true,
+          },
+        },
+        select: {
+          id: true,
+          yearCode: true,
+          status: true,
+          projectBatches: {
+            id: true,
+            name: true,
+            status: true,
+          },
+          semesters: {
+            id: true,
+            name: true,
+            status: true,
+            children: {
+              id: true,
+              name: true,
+              status: true,
+            },
+          },
+        },
         skip,
         take: limit,
         order: {
-          createdAt: 'DESC',
+          yearCode: 'DESC',
         },
       });
 

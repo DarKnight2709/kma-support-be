@@ -5,6 +5,7 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { ContractService } from './base/contract.service';
@@ -31,6 +32,7 @@ import { SemesterEntity } from '../../database/entities/semester.entity';
       ContractNumberEntity,
       EducationalSystemEntity,
       AcademicYearEntity,
+      ProjectBatchEntity,
       StandardEntity,
       SemesterEntity,
     ]),

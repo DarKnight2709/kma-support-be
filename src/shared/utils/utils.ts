@@ -5,7 +5,7 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
-import { IS_PROTECTED_KEY } from '../decorators/protected.decorator';
+import { SKIP_PERMISSION_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { IRouteInfo } from '../types';
 
@@ -89,8 +89,8 @@ export function getRoutesInfo(app: INestApplication): IRouteInfo[] {
             // Kiểm tra xem controller hoặc method có được đánh dấu IsPublic hoặc IsProtected không
             const isPublicOnController = Reflect.getMetadata(IS_PUBLIC_KEY, controllerRef);
             const isPublicOnMethod = Reflect.getMetadata(IS_PUBLIC_KEY, method);
-            const isProtectedOnController = Reflect.getMetadata(IS_PROTECTED_KEY, controllerRef);
-            const isProtectedOnMethod = Reflect.getMetadata(IS_PROTECTED_KEY, method);
+            const isProtectedOnController = Reflect.getMetadata(SKIP_PERMISSION_KEY, controllerRef);
+            const isProtectedOnMethod = Reflect.getMetadata(SKIP_PERMISSION_KEY, method);
 
             // Bỏ qua nếu có decorator IsPublic hoặc IsProtected
             if (isPublicOnController || isPublicOnMethod || isProtectedOnController || isProtectedOnMethod) {

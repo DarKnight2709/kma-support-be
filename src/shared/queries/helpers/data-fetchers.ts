@@ -86,8 +86,8 @@ export function applyProjectFilters(qb: SelectQueryBuilder<ProjectEntity>, filte
   if (filters.academicYearId) {
     qb.andWhere('p.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
   }
-  if (filters.projectBatch) {
-    qb.andWhere('p.project_batch = :projectBatch', { projectBatch: filters.projectBatch });
+  if (filters.projectBatchId) {
+    qb.andWhere('p.project_batch_id = :projectBatchId', { projectBatchId: filters.projectBatchId });
   }
   if (filters.educationalSystemId) {
     qb.andWhere('p.educational_system_id = :educationalSystemId', {

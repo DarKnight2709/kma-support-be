@@ -41,6 +41,7 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
+import { ProjectBatchModule } from './modules/project-batch/project-batch.module';
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { SharedModule } from './shared/shared.module';
     ScientificResearchModule,
     ProfessionalRankModule,
     SemesterModule,
+    ProjectBatchModule,
   ],
   providers: [
     {

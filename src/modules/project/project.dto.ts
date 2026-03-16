@@ -1,19 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  IsBoolean,
-  IsDate,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { IsBoolean, IsDate, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
-import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
@@ -52,10 +42,9 @@ export class CreateProjectDto {
   workUnit!: string;
 
   @ApiProperty({ description: 'Đợt đồ án' })
-  @IsInt()
-  @Min(1)
+  @IsUUID()
   @IsNotEmpty()
-  projectBatch!: number;
+  projectBatchId!: string;
 
   @ApiProperty({ description: 'ID năm học' })
   @IsUUID()
@@ -166,9 +155,8 @@ export class ProjectInfoLecturersQueryDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
@@ -197,9 +185,8 @@ export class ProjectQueryDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
@@ -231,11 +218,10 @@ export class ProjectUploadBodyDto {
   @IsNotEmpty()
   educationalSystemId!: string;
 
-  @ApiProperty({ description: 'Đợt đồ án' })
-  @IsInt()
-  @Min(1)
+  @ApiProperty({ description: 'ID đợt đồ án' })
+  @IsUUID()
   @IsNotEmpty()
-  projectBatch!: number;
+  projectBatchId!: string;
 
   @ApiProperty({ description: 'ID năm học' })
   @IsUUID()
@@ -284,9 +270,8 @@ export class PublishProjectsDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
@@ -331,9 +316,8 @@ export class UpdateProjectsByFilterDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
@@ -376,9 +360,8 @@ export class QueryProjectStatsWithPaginationDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()
@@ -410,9 +393,8 @@ export class ExpectedProjectContractDto extends PaginationDto {
   academicYearId!: string;
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
-  @Type(() => Number)
-  @IsInt()
-  projectBatch!: number;
+  @IsUUID()
+  projectBatchId!: string;
 
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsUUID()
@@ -443,9 +425,8 @@ export class ProjectContractToApproveDto extends PaginationDto {
 
   @ApiPropertyOptional({ description: 'Đợt đồ án' })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  projectBatch?: number;
+  @IsUUID()
+  projectBatchId?: string;
 
   @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
   @IsOptional()

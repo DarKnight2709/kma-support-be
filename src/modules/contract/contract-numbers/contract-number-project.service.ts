@@ -25,7 +25,7 @@ export class ContractNumberProjectService {
         firstCharacter,
         lastCharacter,
         academicYearId,
-        projectBatch,
+        projectBatchId,
         educationalSystemIds,
         facultyDepartmentIds,
       } = queryDto;
@@ -33,7 +33,7 @@ export class ContractNumberProjectService {
       // Get all lecturer-educational system combinations
       const combinations = await this.getVisitingLecturerEducationalSystemCombinationsForProject(
         academicYearId,
-        projectBatch,
+        projectBatchId,
         educationalSystemIds,
         facultyDepartmentIds,
       );
@@ -54,7 +54,7 @@ export class ContractNumberProjectService {
       const existingContractNumbers = await this.getExistingProjectContractNumbers(
         sortedCombinations,
         academicYearId,
-        projectBatch,
+        projectBatchId,
       );
 
       // Group by faculty, education level, and tuition with sequential numbers
@@ -84,7 +84,7 @@ export class ContractNumberProjectService {
       firstCharacter,
       lastCharacter,
       academicYearId,
-      projectBatch,
+      projectBatchId,
       educationalSystemIds,
       facultyDepartmentIds,
     } = createDto;
@@ -92,7 +92,7 @@ export class ContractNumberProjectService {
     // Get all lecturer-educational system combinations
     const combinations = await this.getVisitingLecturerEducationalSystemCombinationsForProject(
       academicYearId,
-      projectBatch,
+      projectBatchId,
       educationalSystemIds,
       facultyDepartmentIds,
     );
@@ -107,7 +107,7 @@ export class ContractNumberProjectService {
       .where('contract.academic_year_id = :academicYearId', {
         academicYearId,
       })
-      .andWhere('contract.project_batch = :projectBatch', { projectBatch })
+      .andWhere('contract.project_batch_id = :projectBatchId', { projectBatchId })
       .andWhere('contract.type = :type', {
         type: ContractNumberType.PROJECT,
       })
@@ -148,7 +148,7 @@ export class ContractNumberProjectService {
           firstCharacter: firstCharacter || '',
           lastCharacter: lastCharacter || '',
           visitingLecturerId: entityData.lecturerId,
-          projectBatch: projectBatch,
+          projectBatchId: projectBatchId,
           academicYearId,
           educationalSystemId: entityData.educationalSystemId,
           type: ContractNumberType.PROJECT,
@@ -402,7 +402,7 @@ export class ContractNumberProjectService {
 
   private async getVisitingLecturerEducationalSystemCombinationsForProject(
     academicYearId: string,
-    projectBatch: number,
+    projectBatchId: string,
     educationalSystemIds?: string[],
     facultyDepartmentIds?: string[],
   ): Promise<
@@ -423,7 +423,7 @@ export class ContractNumberProjectService {
     const { data: results } = await service.queryWithProjects(
       {
         academicYearId,
-        projectBatch,
+        projectBatchId,
         facultyDepartmentId: facultyDepartmentIds,
         isProjectPublished: true,
       },
@@ -487,7 +487,7 @@ export class ContractNumberProjectService {
       educationalSystemId: string;
     }>,
     academicYearId: string,
-    projectBatch: number,
+    projectBatchId: string,
   ): Promise<
     Map<
       string,
@@ -514,7 +514,7 @@ export class ContractNumberProjectService {
       .andWhere('contract.academic_year_id = :academicYearId', {
         academicYearId,
       })
-      .andWhere('contract.project_batch = :projectBatch', { projectBatch })
+      .andWhere('contract.project_batch_id = :projectBatchId', { projectBatchId })
       .andWhere('contract.type = :type', {
         type: ContractNumberType.PROJECT,
       })

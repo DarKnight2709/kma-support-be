@@ -4,8 +4,9 @@ import * as archiver from 'archiver';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import { Readable } from 'stream';
@@ -32,6 +33,8 @@ export class ExportSupportingAppendixProjectService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    @InjectRepository(ProjectBatchEntity)
+    private readonly projectBatchRepository: Repository<ProjectBatchEntity>,
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
     private readonly dataSource: DataSource,
@@ -98,7 +101,7 @@ export class ExportSupportingAppendixProjectService {
 
     this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
 
-    const { academicYearId, projectBatch = 'Tất cả các đợt', educationalSystemId } = queryDto || {};
+    const { academicYearId, projectBatchId, educationalSystemId } = queryDto || {};
 
     // academicYear
     const academicYearEntity = await this.academicYearRepository
@@ -122,7 +125,15 @@ export class ExportSupportingAppendixProjectService {
       ? `${educationalSystemEntity.educationLevels} ${educationalSystemEntity.tuitions}`
       : 'Tất cả hệ đào tạo';
 
-    const parts = [academicYear, `Dot-${projectBatch}`, educationalSystem];
+    let projectBatchName = 'Tất cả các đợt';
+    if (projectBatchId) {
+      const batchEntity = await this.projectBatchRepository.findOne({ where: { id: projectBatchId } });
+      if (batchEntity) {
+        projectBatchName = batchEntity.name;
+      }
+    }
+
+    const parts = [academicYear, projectBatchName, educationalSystem];
 
     const normalize = (str: string) =>
       str

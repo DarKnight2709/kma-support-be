@@ -1,13 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { IsProtected } from 'src/shared/decorators/protected.decorator';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { IdDto } from '../../shared/dto/IdDto';
-import {
-  BuildingClassroomAvailabilityResponseDto,
-  ClassroomAvailabilityQueryDto,
-  ClassroomDto,
-  QueryClassroomDto,
-} from './classroom.dto';
+import { ClassroomAvailabilityQueryDto, ClassroomDto, QueryClassroomDto } from './classroom.dto';
 import { ClassroomService } from './classroom.service';
 
 @ApiTags('Phòng học')
@@ -16,45 +13,39 @@ export class ClassroomController {
   constructor(private readonly classroomService: ClassroomService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo phòng học mới' })
+  @ApiOperation({ summary: PERMISSIONS.CLASSROOM.CREATE.description })
   @HttpCode(HttpStatus.CREATED)
+  @Permissions(PERMISSIONS.CLASSROOM.CREATE.value)
   create(@Body() createClassroomDto: ClassroomDto) {
     return this.classroomService.create(createClassroomDto);
   }
 
   @Get()
-  @IsProtected()
-  @ApiOperation({ summary: 'Lấy danh sách phòng học' })
+  @SkipPermission()
+  @ApiOperation({ summary: PERMISSIONS.CLASSROOM.LIST.description })
+  @Permissions(PERMISSIONS.CLASSROOM.LIST.value)
   findAll(@Query() queryDto: QueryClassroomDto) {
     return this.classroomService.findAll(queryDto);
   }
 
   @Get('availability')
-  @ApiOperation({
-    summary: 'Kiểm tra tình trạng phòng học của tòa nhà theo ngày và ca học',
-    description:
-      'Trả về danh sách tất cả phòng học của một tòa nhà trong ngày cụ thể theo ca học bắt buộc, hiển thị phòng nào trống và phòng nào đang được sử dụng.',
-  })
-  @ApiResponse({
-    status: HttpStatus.OK,
-    description: 'Thành công',
-    type: BuildingClassroomAvailabilityResponseDto,
-  })
-  async getClassroomAvailability(
-    @Query() queryDto: ClassroomAvailabilityQueryDto,
-  ): Promise<BuildingClassroomAvailabilityResponseDto> {
+  @ApiOperation({ summary: PERMISSIONS.CLASSROOM.AVAILABILITY.description })
+  @Permissions(PERMISSIONS.CLASSROOM.AVAILABILITY.value)
+  async getClassroomAvailability(@Query() queryDto: ClassroomAvailabilityQueryDto) {
     return this.classroomService.getClassroomAvailability(queryDto);
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Cập nhật phòng học' })
+  @ApiOperation({ summary: PERMISSIONS.CLASSROOM.UPDATE.description })
+  @Permissions(PERMISSIONS.CLASSROOM.UPDATE.value)
   update(@Param() params: IdDto, @Body() updateClassroomDto: ClassroomDto) {
     return this.classroomService.update(params.id, updateClassroomDto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xóa vĩnh viễn phòng học' })
+  @ApiOperation({ summary: PERMISSIONS.CLASSROOM.DELETE.description })
   @HttpCode(HttpStatus.OK)
+  @Permissions(PERMISSIONS.CLASSROOM.DELETE.value)
   hardRemove(@Param() params: IdDto) {
     return this.classroomService.hardRemove(params.id);
   }

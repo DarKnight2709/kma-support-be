@@ -49,7 +49,7 @@ export class ProjectService {
       ? whereConditionsProps
       : {
           educationalSystemId: filters.educationalSystemId || undefined,
-          projectBatch: filters.projectBatch || undefined,
+          projectBatchId: filters.projectBatchId || undefined,
           academicYearId: filters.academicYearId || undefined,
           facultyDepartmentId: filters.facultyDepartmentId || undefined,
           isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
@@ -101,6 +101,7 @@ export class ProjectService {
         return condition;
       }),
       relations: {
+        projectBatch: true,
         academicYear: true,
         facultyDepartment: true,
         firstLecturer: true,
@@ -121,7 +122,10 @@ export class ProjectService {
         topicName: true,
         instructorName: true,
         workUnit: true,
-        projectBatch: true,
+        projectBatch: {
+          id: true,
+          name: true,
+        },
         decisionNumber: true,
         startDate: true,
         endDate: true,
@@ -194,7 +198,7 @@ export class ProjectService {
 
     const whereConditions: FindOptionsWhere<ProjectEntity> = {
       educationalSystemId: query.educationalSystemId || undefined,
-      projectBatch: query.projectBatch || undefined,
+      projectBatchId: query.projectBatchId || undefined,
       academicYearId: query.academicYearId || undefined,
       facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
       isPublished: true,
@@ -308,7 +312,7 @@ export class ProjectService {
           isPublished: true,
           approval: Equal(1),
           academicYearId: query.academicYearId,
-          projectBatch: query.projectBatch,
+          projectBatchId: query.projectBatchId,
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
         select: {
@@ -320,7 +324,7 @@ export class ProjectService {
           studentName: true,
           notes: true,
           academicYearId: true,
-          projectBatch: true,
+          projectBatchId: true,
         },
       });
 
@@ -554,7 +558,7 @@ export class ProjectService {
         const existingProject = await manager.findOne(ProjectEntity, {
           where: {
             academicYearId: uploadDto.academicYearId,
-            projectBatch: uploadDto.projectBatch,
+            projectBatchId: uploadDto.projectBatchId,
             studentCode: item.studentCode,
             studentName: item.studentName,
             topicName: item.topicName,
@@ -570,7 +574,7 @@ export class ProjectService {
           topicName: item.topicName,
           instructorName: item.instructorName,
           workUnit: item.workUnit,
-          projectBatch: uploadDto.projectBatch,
+          projectBatchId: uploadDto.projectBatchId,
           academicYearId: uploadDto.academicYearId,
           decisionNumber: uploadDto.decisionNumber,
           startDate: uploadDto.startDate,
@@ -638,8 +642,8 @@ export class ProjectService {
         whereConditions.academicYearId = dto.academicYearId;
       }
 
-      if (dto.projectBatch) {
-        whereConditions.projectBatch = dto.projectBatch;
+      if (dto.projectBatchId) {
+        whereConditions.projectBatchId = dto.projectBatchId;
       }
 
       if (dto.facultyDepartmentId) {
@@ -663,23 +667,23 @@ export class ProjectService {
         where: projects.map((p) => ({
           studentCode: p.studentCode,
           academicYearId: p.academicYearId,
-          projectBatch: p.projectBatch,
+          projectBatchId: p.projectBatchId,
           isPublished: true,
         })),
       });
 
       const existingProjectMap = new Map(
-        existingProjects.map((p) => [p.studentCode + p.academicYearId + p.projectBatch, p]),
+        existingProjects.map((p) => [p.studentCode + p.academicYearId + p.projectBatchId, p]),
       );
 
       // Lọc đồ án chưa tồn tại
       const projectsToPublish = projects.filter(
-        (p) => !existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatch),
+        (p) => !existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatchId),
       );
 
       // Lọc đồ án đã tồn tại nhưng chưa ban hành
       const projectsToDelete = projects.filter((p) =>
-        existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatch),
+        existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatchId),
       );
 
       // Xoá các đồ án dự kiến đã tồn tại
@@ -802,7 +806,7 @@ export class ProjectService {
       const whereConditions: FindOptionsWhere<ProjectEntity> = {
         isPublished: false,
         ...(dto.academicYearId && { academicYearId: dto.academicYearId }),
-        ...(dto.projectBatch && { projectBatch: dto.projectBatch }),
+        ...(dto.projectBatchId && { projectBatchId: dto.projectBatchId }),
         ...(dto.facultyDepartmentId && { facultyDepartmentId: dto.facultyDepartmentId }),
         ...(dto.educationalSystemId && { educationalSystemId: dto.educationalSystemId }),
       };
