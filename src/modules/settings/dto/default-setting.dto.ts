@@ -24,14 +24,21 @@ export class DefaultSettingDto {
     required: true,
   })
   @IsUUID()
-  semesterId?: string;
+  semesterId: string;
 
   @ApiProperty({
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsUUID()
-  semesterChildId?: string;
+  projectBatchId: string;
+
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsUUID()
+  semesterChildId: string;
 
   @ApiProperty({ description: 'Giới hạn mặc định' })
   @IsNumber()

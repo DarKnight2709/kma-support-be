@@ -33,6 +33,7 @@ export const SETTINGS_DEFAULT_VALUES = {
   DEFAULT_SETTING: {
     academicYearId: '3a42fc0b-2a72-4ea5-8fbe-b7f425fcb3d1',
     semesterId: '08adfeee-5120-40e4-9126-0a9b53a5845f',
+    projectBatchId: '9c01997d-6296-401e-8573-66c343427405',
     semesterChildId: '8c9e1b0c-5a3e-4f1b-9c7a-2f8e5d6a7b9c',
     educationalSystemId: '8d696b6b-0e5d-44fd-ac4a-3d5c71b7a893',
     limit: 50,
