@@ -1,9 +1,9 @@
 import { Column, Entity, OneToMany } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { ClassroomEntity } from './classrooms.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_buildings')
-export class BuildingEntity extends AuditableEntity {
+export class BuildingEntity extends AbstractEntity {
   @Column({
     name: 'name',
     type: 'varchar',

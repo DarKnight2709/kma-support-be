@@ -1,12 +1,13 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
 import { ExemptionPercentageEntity } from './exemption-percentage.entity';
 import { ProjectEntity } from './project.entity';
 import { RoleEntity } from './role.entity';
 import { ScientificResearchEntity } from './scientific-research.entity';
 import { StandardEntity } from './standard.entity';
+import { SubjectEntity } from 'src/database/entities/subject.entity';
 
 @Entity('tbl_users')
 export class UserEntity extends PersonInfoEntity {
@@ -17,6 +18,18 @@ export class UserEntity extends PersonInfoEntity {
   @ApiHideProperty()
   @Column({ type: 'varchar', comment: 'Mật khẩu' })
   password: string;
+
+  @Column({
+    type: 'varchar',
+    name: 'subject_id',
+    nullable: true,
+    comment: 'Bộ môn (null nếu thuộc khoa)',
+  })
+  subjectId: string | null;
+
+  @ManyToOne(() => SubjectEntity)
+  @JoinColumn({ name: 'subject_id' })
+  subject: Relation<SubjectEntity>;
 
   @Column({
     name: 'exemption_percentage_id',

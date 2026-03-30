@@ -10,22 +10,11 @@ import { MINIO_TOKEN } from './decorators/minio.decorator';
 import { ApiExceptionFilter } from './filters/api-exception.filter';
 import { ApiValidationPipe } from './pipes/validation.pipe';
 import { ConfigService } from './services/config.service';
-import { ExcelService } from './services/excel.service';
 import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
-import { TaxService } from './services/tax.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
-import { DocxtemplateService } from './services/docxtemplate.service';
 
-const services = [
-  ConfigService,
-  HashingService,
-  RsaKeyManager,
-  MinioService,
-  ExcelService,
-  TaxService,
-  DocxtemplateService,
-];
+const services = [ConfigService, HashingService, RsaKeyManager, MinioService];
 
 @Global()
 @Module({

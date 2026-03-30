@@ -2,8 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as archiver from 'archiver';
 import * as ExcelJS from 'exceljs';
 import { LecturerProjectsResult, LecturerStandardsResult } from 'src/shared/queries/visiting-lecturer-query';
-import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
-import { cleanBankNameAndBranch, formatContractNumber, formatDate, numberToVietnameseWords } from '../utils/utils';
+import { ExportContractsDto, ExportProjectContractsDto } from './contract.dto';
+import {
+  cleanBankNameAndBranch,
+  formatContractNumber,
+  formatDate,
+  numberToVietnameseWords,
+} from 'src/shared/utils/utils';
 
 type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
 

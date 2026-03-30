@@ -7,8 +7,8 @@ import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
-import { DocxtemplateService } from 'src/shared/services/docxtemplate.service';
-import { ExcelService } from 'src/shared/services/excel.service';
+import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
+import { ExcelService } from 'src/modules/contract/excel.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, Repository } from 'typeorm';
@@ -90,7 +90,14 @@ export class ExportContractProjectService {
         educationalSystem = `${contractsData[0].educationalSystem?.educationLevels}_${contractsData[0].educationalSystem?.tuitions}`;
       }
 
-      await this.excelService.createAllSummaryExcel(archive, contractsData, filters, yearCode, undefined, projectBatchName);
+      await this.excelService.createAllSummaryExcel(
+        archive,
+        contractsData,
+        filters,
+        yearCode,
+        undefined,
+        projectBatchName,
+      );
 
       return {
         archive,

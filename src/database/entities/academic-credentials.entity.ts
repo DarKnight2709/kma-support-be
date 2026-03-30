@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Column, Entity } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_academic_credentials')
-export class AcademicCredentialsEntity extends AuditableEntity {
+export class AcademicCredentialsEntity extends AbstractEntity {
   @ApiProperty({
     description: 'Tên học hàm/học vị',
     example: 'Học hàm/học vị',

@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { EntityStatus } from 'src/shared/enums/entity-status';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class AcademicYearDto {
   @ApiProperty({

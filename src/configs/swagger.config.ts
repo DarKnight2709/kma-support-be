@@ -52,5 +52,6 @@ export const configSwagger = (app: INestApplication, configService: ConfigServic
   return {
     swaggerEnabled: SWAGGER_UI_ENABLED,
     swaggerUrl: `${API_URL}/${SWAGGER_UI_PATH}`,
+    schemaJson: `${API_URL}/${SWAGGER_UI_PATH}-json`,
   };
 };

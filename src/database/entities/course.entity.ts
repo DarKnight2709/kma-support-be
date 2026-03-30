@@ -2,12 +2,12 @@ import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SubjectEntity } from './subject.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_courses')
-export class CourseEntity extends AuditableEntity {
+export class CourseEntity extends AbstractEntity {
   @Column({
     name: 'course_code',
     unique: true,

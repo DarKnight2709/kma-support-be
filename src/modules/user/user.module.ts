@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
@@ -20,7 +20,7 @@ import { UserService } from './user.service';
       ExemptionPercentageEntity,
       RoleEntity,
     ]),
-    forwardRef(() => FilesModule),
+    FilesModule,
   ],
   controllers: [UserController],
   providers: [UserService],

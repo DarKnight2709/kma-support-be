@@ -15,7 +15,7 @@ FROM node:22-alpine AS production
 WORKDIR /app
 
 # Cài PostgreSQL client và su-exec (để chuyển user trong entrypoint)
-RUN apk add --no-cache postgresql-client su-exec
+RUN apk add --no-cache postgresql-client su-exec tar
 
 # Tạo user non-root
 RUN addgroup -S kma-training-support-be && adduser -S kma-training-support-be -G kma-training-support-be

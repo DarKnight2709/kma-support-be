@@ -1,11 +1,9 @@
-import { config } from 'dotenv';
+import 'tsconfig-paths/register.js';
+import 'dotenv/config';
 import { join } from 'path';
-import { DataSource, DataSourceOptions } from 'typeorm';
+import { DataSource } from 'typeorm';
 
-// Load environment variables
-config();
-
-export const dataSourceOptions: DataSourceOptions = {
+export const AppDataSource = new DataSource({
   type: 'postgres',
   host: process.env.DB_HOST,
   port: parseInt(process.env.DB_PORT || '5432', 10),
@@ -14,10 +12,6 @@ export const dataSourceOptions: DataSourceOptions = {
   database: process.env.DB_NAME,
   entities: [join(__dirname, 'entities/*.entity.{ts,js}')],
   migrations: [join(__dirname, 'migrations/*.{ts,js}')],
-  synchronize: false, // ALWAYS false for migrations
+  synchronize: false,
   logging: false,
-};
-
-const dataSource = new DataSource(dataSourceOptions);
-
-export default dataSource;
+});

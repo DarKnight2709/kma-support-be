@@ -11,10 +11,9 @@ import { Request } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { ClsService } from 'nestjs-cls';
 import { UserEntity } from 'src/database/entities/user.entity';
-import { AuditContext } from 'src/modules/audit-log/subscribers/audit-log.subscriber';
 import { DataSource } from 'typeorm';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
-import { MyClsStore } from '../interfaces/my-cls-store.interface';
+import { AuditContext, MyClsStore } from '../interfaces/my-cls-store.interface';
 import { IRequest } from '../types';
 import { RsaKeyManager } from '../utils/RsaKeyManager';
 

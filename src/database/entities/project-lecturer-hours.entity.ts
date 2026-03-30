@@ -1,9 +1,9 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_project_lecturer_hours')
-export class ProjectLecturerHoursEntity extends AuditableEntity {
+export class ProjectLecturerHoursEntity extends AbstractEntity {
   @Column({
     name: 'first_lecturer_hours',
     type: 'int',

@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { HttpService } from '@nestjs/axios';
 import * as https from 'https';
 import { ConfigService } from './config.service';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class MinioService {
@@ -129,6 +130,30 @@ export class MinioService {
     }
   }
 
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  async cleanPreviewContracts() {
+    const bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
+    const stream = this.minioClient.listObjectsV2(bucketName, '', true);
+
+    const files: any[] = [];
+
+    for await (const obj of stream) {
+      files.push(obj);
+    }
+
+    const now = Date.now();
+
+    for (const file of files) {
+      const createdAt = new Date(file.lastModified).getTime();
+
+      // xoá sau 30 phút
+      if (now - createdAt > 30 * 60 * 1000) {
+        await this.minioClient.removeObject(bucketName, file.name);
+        Logger.log('Đã xoá hợp đồng tạm: ' + file.name);
+      }
+    }
+  }
+
   private async initializeBucket(): Promise<void> {
     try {
       await Promise.all([
@@ -136,6 +161,7 @@ export class MinioService {
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME'), true),
         this.createBucket(this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp', true),
         this.createBucket(this.configService.get('MINIO_SCIENTIFIC_RESEARCH_BUCKET_NAME'), true),
+        this.createBucket(this.configService.get('BACKUP_BUCKET_NAME'), true),
       ]);
     } catch (error) {
       this.logger.error('❌ Lỗi khi khởi tạo bucket:', error);

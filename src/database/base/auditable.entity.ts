@@ -1,42 +1,9 @@
-import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
+import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { Column, CreateDateColumn, PrimaryGeneratedColumn, UpdateDateColumn, VersionColumn } from 'typeorm';
+import { Column } from 'typeorm';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
-export abstract class AuditableEntity {
-  @ApiProperty({
-    description: 'ID của đối tượng',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
-  @Exclude()
-  @ApiHideProperty()
-  @VersionColumn()
-  version: number;
-
-  @ApiProperty({
-    description: 'Ngày tạo',
-    example: '2021-01-01T00:00:00.000Z',
-  })
-  @CreateDateColumn({
-    type: 'timestamptz',
-    name: 'created_at',
-    comment: 'Ngày tạo',
-  })
-  createdAt: Date;
-
-  @ApiProperty({
-    description: 'Ngày cập nhật',
-    example: '2021-01-01T00:00:00.000Z',
-  })
-  @UpdateDateColumn({
-    type: 'timestamptz',
-    name: 'updated_at',
-    comment: 'Ngày cập nhật',
-  })
-  updatedAt: Date;
-
+export abstract class AuditableEntity extends AbstractEntity {
   @Exclude()
   @ApiHideProperty()
   @Column({

@@ -5,13 +5,13 @@ import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import {
-    ChangePasswordDto,
-    LoginDto,
-    LoginResponseDto,
-    LogoutResponseDto,
-    RefreshTokenDto,
-    RefreshTokenResponseDto,
-    UpdatePersonalInfoDto,
+  ChangePasswordDto,
+  LoginDto,
+  LoginResponseDto,
+  LogoutResponseDto,
+  RefreshTokenDto,
+  RefreshTokenResponseDto,
+  UpdatePersonalInfoDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 

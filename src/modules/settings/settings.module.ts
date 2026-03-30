@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { SettingsEntity } from '../../database/entities/settings.entity';
+import { SettingsEntity } from 'src/database/entities/settings.entity';
 import { OnlyOfficeConfigService } from './onlyoffice-config.service';
 import { SettingsHelperService } from './settings-helper.service';
 import { SettingsController } from './settings.controller';

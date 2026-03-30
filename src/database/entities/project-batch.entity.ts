@@ -1,11 +1,11 @@
-import { AuditableEntity } from 'src/database/base/auditable.entity';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_project_batches')
 @Unique(['name', 'academicYearId'])
-export class ProjectBatchEntity extends AuditableEntity {
+export class ProjectBatchEntity extends AbstractEntity {
   @Column({
     name: 'name',
     type: 'varchar',

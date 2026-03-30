@@ -1,12 +1,13 @@
-import { BadRequestException, forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Client } from 'minio';
 import * as sharp from 'sharp';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { InjectMinio } from 'src/shared/decorators/minio.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { generateFileName, sanitizeFilename } from 'src/shared/utils/utils';
-import { UserService } from '../user/user.service';
 import { FileUploadResponseDto, INSERT_TO, MultipleFileUploadResponseDto } from './files.dto';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
 
 @Injectable()
 export class FilesService {
@@ -34,8 +35,8 @@ export class FilesService {
   constructor(
     @InjectMinio() private readonly minioClient: Client,
     private readonly configService: ConfigService,
-    @Inject(forwardRef(() => UserService))
-    private readonly userService: UserService,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
   }
@@ -224,7 +225,22 @@ export class FilesService {
   }
 
   private async createFolderPath(userId: string): Promise<string> {
-    const user = await this.userService.findOne(userId);
+    const user = await this.userRepository.findOne({
+      where: {
+        id: userId,
+      },
+      relations: {
+        facultyDepartment: true,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        facultyDepartment: {
+          id: true,
+          name: true,
+        },
+      },
+    });
     if (!user) {
       throw new BadRequestException('Không tìm thấy thông tin người dùng');
     }

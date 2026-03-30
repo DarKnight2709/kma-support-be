@@ -25,7 +25,7 @@ services:
     environment:
       POSTGRES_USER: postgredb
       POSTGRES_PASSWORD: postgredb
-      POSTGRES_DB: kma-training-support
+      POSTGRES_DB: kma_training_support
     # mở port 5432 ra ngoài để có thể connect từ máy host
     ports:
       - '5432:5432'
@@ -41,7 +41,7 @@ services:
       - '80:80'
     environment:
       - JWT_ENABLED=true
-      - JWT_SECRET=${ONLYOFFICE_SECRET}
+      - JWT_SECRET=vittapcode.id.vn
       - ALLOW_PRIVATE_IP_ADDRESS=true
       - JWT_HEADER=Authorization
     volumes:

@@ -43,11 +43,20 @@ export class SemesterService {
       const skip = (page - 1) * limit;
 
       const [data, total] = await this.semesterRepository.findAndCount({
-        where: {
-          name: search ? ILike(`%${search}%`) : undefined,
-          level: level ?? undefined,
-          academicYearId: academicYearId || undefined,
-        },
+        where: [
+          {
+            name: search ? ILike(`%${search}%`) : undefined,
+            level: level ?? undefined,
+            academicYearId: academicYearId || undefined,
+          },
+          {
+            name: search ? ILike(`%${search}%`) : undefined,
+            level: level ?? undefined,
+            parent: {
+              academicYearId: academicYearId || undefined,
+            },
+          },
+        ],
         relations: {
           parent: {
             academicYear: true,

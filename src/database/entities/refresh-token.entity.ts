@@ -1,9 +1,9 @@
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { UserEntity } from './user.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_refresh_tokens')
-export class RefreshTokenEntity extends AuditableEntity {
+export class RefreshTokenEntity extends AbstractEntity {
   @Column({
     name: 'token',
     type: 'text',

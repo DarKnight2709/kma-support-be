@@ -5,9 +5,9 @@ import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { IdDto } from '../../shared/dto/IdDto';
 import {
-    CreateEducationalSystemDto,
-    QueryEducationalSystemDto,
-    UpdateEducationalSystemDto,
+  CreateEducationalSystemDto,
+  QueryEducationalSystemDto,
+  UpdateEducationalSystemDto,
 } from './educational-system.dto';
 import { EducationalSystemService } from './educational-system.service';
 

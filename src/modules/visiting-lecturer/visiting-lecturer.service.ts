@@ -22,8 +22,8 @@ import {
 } from 'src/shared/queries/visiting-lecturer-query';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
 import { DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, QueryFailedError, Repository } from 'typeorm';
-import { ApprovalStatus } from '../../shared/enums/approval-status';
-import { extractSemesterIds } from '../../shared/utils/extractSemesterIds';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,

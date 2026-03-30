@@ -3,17 +3,17 @@ import * as ExcelJS from 'exceljs';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { LecturerProjectsResult, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import {
-    formatContractNumber,
-    formatDate,
-    numberToVietnameseWords,
-    round2,
-    sanitizeFilename,
+  formatContractNumber,
+  formatDate,
+  numberToVietnameseWords,
+  round2,
+  sanitizeFilename,
 } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
-import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
-import { TaxService } from '../../../../shared/services/tax.service';
+import { calucateTax } from 'src/shared/queries/helpers/money-lookup.helper';
 import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { ExportAppendixProjectDto } from '../../contract.dto';
+import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
 
 interface LecturerData {
   stt: number;
@@ -56,7 +56,7 @@ export class ExportAppendixProjectService {
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly taxService: TaxService,
+    private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
   async exportAppendixProject(
@@ -91,7 +91,7 @@ export class ExportAppendixProjectService {
         },
       );
 
-      const taxSettings = await this.taxService.getTaxSetting();
+      const taxSettings = await this.settingsHelperService.getTaxSetting();
 
       const projects = this.transformLecturerData(projectsData, taxSettings);
 
@@ -250,7 +250,7 @@ export class ExportAppendixProjectService {
 
   private sanitizeSheetName(name: string): string {
     // Remove invalid characters
-    let sanitized = name.replace(/[:\\\\/?*[\]]/g, '_');
+    let sanitized = name.replace(/[:\\/?*[\]]/g, '_');
 
     // If name ends with _1 or _2, preserve the suffix
     const hasSuffix = sanitized.endsWith('_1') || sanitized.endsWith('_2');

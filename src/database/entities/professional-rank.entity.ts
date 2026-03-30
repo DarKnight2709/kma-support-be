@@ -1,9 +1,9 @@
 import { Column, Entity, Unique } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_professional_ranks')
 @Unique(['name'])
-export class ProfessionalRankEntity extends AuditableEntity {
+export class ProfessionalRankEntity extends AbstractEntity {
   @Column({
     type: 'varchar',
     nullable: false,

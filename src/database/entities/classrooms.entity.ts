@@ -1,12 +1,12 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { BuildingEntity } from './building.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_classrooms')
 @Unique(['name', 'buildingId'])
-export class ClassroomEntity extends AuditableEntity {
+export class ClassroomEntity extends AbstractEntity {
   @Column({
     name: 'name',
     type: 'varchar',

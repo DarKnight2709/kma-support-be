@@ -5,9 +5,9 @@ import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { IdDto } from '../../shared/dto/IdDto';
 import {
-    CreateExemptionPercentageDto,
-    QueryExemptionPercentageDto,
-    UpdateExemptionPercentageDto,
+  CreateExemptionPercentageDto,
+  QueryExemptionPercentageDto,
+  UpdateExemptionPercentageDto,
 } from './exemption-percentage.dto';
 import { ExemptionPercentageService } from './exemption-percentage.service';
 

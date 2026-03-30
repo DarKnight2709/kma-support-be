@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, Entity } from 'typeorm';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 export const SETTINGS_KEYS = {
   CROWDED_CLASS_COEFFICIENT: 'crowded_class_coefficient',
@@ -12,10 +13,7 @@ export const SETTINGS_KEYS = {
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];
 
 @Entity('tbl_settings')
-export class SettingsEntity {
-  @PrimaryGeneratedColumn('uuid')
-  id!: string;
-
+export class SettingsEntity extends AbstractEntity {
   @Column({
     type: 'enum',
     enum: SETTINGS_KEYS,
@@ -28,10 +26,4 @@ export class SettingsEntity {
 
   @Column({ type: 'jsonb', nullable: false, comment: 'Giá trị cài đặt' })
   value!: any;
-
-  @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
-  createdAt!: Date;
-
-  @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
-  updatedAt!: Date;
 }

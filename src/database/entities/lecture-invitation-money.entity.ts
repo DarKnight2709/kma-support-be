@@ -1,12 +1,12 @@
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_lecture_invitation_money')
 @Unique(['academicCredentialId', 'educationalSystemId', 'professionalRankId', 'salaryCoefficientAbove', 'money'])
-export class LectureInvitationMoneyEntity extends AuditableEntity {
+export class LectureInvitationMoneyEntity extends AbstractEntity {
   @Column({
     name: 'money',
     type: 'decimal',

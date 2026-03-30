@@ -11,7 +11,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { DataSource } from 'typeorm';
 import { ACADEMIC_YEAR_KEY_METADATA, AcademicYearCheckOptions } from '../decorators/check-academic-year.decorator';
-import { AcademicYearEntity } from '../../database/entities/academic-years.entity';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EntityStatus } from '../enums/entity-status';
 
 @Injectable()

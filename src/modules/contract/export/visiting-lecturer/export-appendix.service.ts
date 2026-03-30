@@ -11,10 +11,10 @@ import {
 } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
 import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
-import { TaxService } from '../../../../shared/services/tax.service';
 import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
 import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { ExportAppendixDto } from '../../contract.dto';
+import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
 
 interface LecturerData {
   stt: number;
@@ -60,7 +60,7 @@ export class ExportAppendixService {
 
   constructor(
     private readonly dataSource: DataSource,
-    private readonly taxService: TaxService,
+    private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
   async exportAppendix(
@@ -95,7 +95,7 @@ export class ExportAppendixService {
       },
     );
 
-    const taxSettings = await this.taxService.getTaxSetting();
+    const taxSettings = await this.settingsHelperService.getTaxSetting();
 
     if (!res || !res.length) {
       throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');

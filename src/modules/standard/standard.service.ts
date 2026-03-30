@@ -53,7 +53,7 @@ import {
   UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
-import { extractSemesterIds } from '../../shared/utils/extractSemesterIds';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 
 @Injectable()
 export class StandardService {

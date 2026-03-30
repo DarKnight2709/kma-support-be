@@ -22,7 +22,10 @@ import { ExportSupportingAppendixService } from './export/visiting-lecturer/expo
 import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
 import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
 import { ContractProjectService } from './base/contract-project.service';
-import { SemesterEntity } from '../../database/entities/semester.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { SettingsModule } from 'src/modules/settings/settings.module';
+import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
+import { ExcelService } from 'src/modules/contract/excel.service';
 
 @Module({
   imports: [
@@ -37,6 +40,7 @@ import { SemesterEntity } from '../../database/entities/semester.entity';
       SemesterEntity,
     ]),
     HttpModule,
+    SettingsModule,
   ],
   controllers: [ContractController],
   providers: [
@@ -53,6 +57,8 @@ import { SemesterEntity } from '../../database/entities/semester.entity';
     ApproveContractsService,
     ApproveContractsProjectsService,
     ContractProjectService,
+    ExcelService,
+    DocxtemplateService,
   ],
 })
 export class ContractModule {}

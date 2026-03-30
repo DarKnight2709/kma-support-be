@@ -3,11 +3,11 @@ import { Exclude } from 'class-transformer';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { DayOfWeek } from '../../shared/enums/day-of-week.enum';
-import { AuditableEntity } from '../base/auditable.entity';
 import { ClassroomEntity } from './classrooms.entity';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_timeslots')
-export class TimeSlotEntity extends AuditableEntity {
+export class TimeSlotEntity extends AbstractEntity {
   @Column({
     name: 'end_date',
     type: 'date',

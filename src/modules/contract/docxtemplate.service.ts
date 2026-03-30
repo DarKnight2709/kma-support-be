@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { EducationalSystemSummary } from 'src/shared/queries/types';
-import { ExportContractsDto, ExportProjectContractsDto } from '../../modules/contract/contract.dto';
-import { LecturerProjectsResult, LecturerStandardsResult } from '../queries/visiting-lecturer-query';
+import { ExportContractsDto, ExportProjectContractsDto } from 'src/modules/contract/contract.dto';
+import { LecturerProjectsResult, LecturerStandardsResult } from 'src/shared/queries/visiting-lecturer-query';
 import {
   cleanBankNameAndBranch,
   formatContractNumber,
@@ -11,7 +11,7 @@ import {
   formatMoney,
   getGenderTitle,
   numberToVietnameseWords,
-} from '../utils/utils';
+} from 'src/shared/utils/utils';
 
 type ExportContractDataType = LecturerStandardsResult | LecturerProjectsResult;
 

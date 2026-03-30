@@ -1,11 +1,11 @@
 import { DynamicFieldDefinition } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
 import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
-import { AuditableEntity } from '../base/auditable.entity';
 import { DynamicFieldsSchema } from '../interface/scientific-research-types.types';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_scientific_research_types')
 @Tree('closure-table')
-export class ScientificResearchTypesEntity extends AuditableEntity {
+export class ScientificResearchTypesEntity extends AbstractEntity {
   @Column({
     name: 'name',
     type: 'text',

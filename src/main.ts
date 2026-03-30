@@ -1,33 +1,11 @@
-import { INestApplication, Logger, VersioningType } from '@nestjs/common';
+import { Logger, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { corsConfig } from './configs/cors.config';
 import { configSwagger } from './configs/swagger.config';
-import { RoleService } from './modules/role/role.service';
-import { UserService } from './modules/user/user.service';
 import { WebsocketAdapter } from './modules/websocket/websocket.adapter';
 import { ConfigService } from './shared/services/config.service';
-
-async function initSystemRole(app: INestApplication) {
-  Logger.log('Init system role...', 'Bootstrap');
-
-  const roleService = app.get(RoleService);
-
-  await roleService.syncSystemRole();
-
-  Logger.log('System role synced successfully', 'Bootstrap');
-}
-
-async function initAdminUser(app: INestApplication) {
-  Logger.log('Init admin user...', 'Bootstrap');
-
-  const userService = app.get(UserService);
-
-  await userService.syncAdminUser();
-
-  Logger.log('Admin user synced successfully', 'Bootstrap');
-}
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -60,16 +38,7 @@ async function bootstrap() {
   app.useWebSocketAdapter(new WebsocketAdapter(app, configService, corsCfg));
 
   // Setup Swagger
-  const { swaggerEnabled, swaggerUrl } = configSwagger(app, configService);
-
-  // if (configService.isProduction) {
-  //   // Init permissions
-  //   await initPermissions(app);
-  //   // Init system role
-  //   await initSystemRole(app);
-  //   // Init admin user
-  //   await initAdminUser(app);
-  // }
+  const { swaggerEnabled, swaggerUrl, schemaJson } = configSwagger(app, configService);
 
   // Start server
   try {
@@ -77,6 +46,7 @@ async function bootstrap() {
     Logger.log(`Server is running on ${API_URL}`, 'Bootstrap');
     if (swaggerEnabled) {
       Logger.log(`Swagger is running on ${swaggerUrl}`, 'Bootstrap');
+      Logger.log(`Swagger schema is running on ${schemaJson}`, 'Bootstrap');
     }
   } catch (error) {
     Logger.error(error, 'Bootstrap');

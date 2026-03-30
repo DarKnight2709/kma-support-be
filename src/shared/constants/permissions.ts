@@ -309,22 +309,6 @@ const PERMISSIONS_DEF = {
     BATCH_TRAINING_APPROVE: p('visiting-lecturer:batch-training-approve', 'Duyệt hàng loạt giảng viên mời của đào tạo'),
     BATCH_ACADEMY_APPROVE: p('visiting-lecturer:batch-academy-approve', 'Duyệt hàng loạt giảng viên mời của học viện'),
   },
-  AUDIT_LOG: {
-    LIST: p('audit-log:list', 'Xem danh sách nhật ký audit'),
-    STATS: p('audit-log:stats', 'Thống kê nhật ký audit'),
-    EXCLUDED_ENTITIES: p('audit-log:excluded-entities', 'Xem danh sách entities bị loại trừ khỏi nhật ký audit'),
-    ADD_EXCLUDED_ENTITY: p('audit-log:add-excluded-entity', 'Thêm entity vào danh sách bị loại trừ khỏi nhật ký audit'),
-    REMOVE_EXCLUDED_ENTITY: p(
-      'audit-log:remove-excluded-entity',
-      'Xóa entity khỏi danh sách bị loại trừ khỏi nhật ký audit',
-    ),
-    CHECK_EXCLUDED_ENTITY: p(
-      'audit-log:check-excluded-entity',
-      'Kiểm tra entity có bị loại trừ khỏi nhật ký audit không',
-    ),
-    CREATE_MANUAL_AUDIT_LOG: p('audit-log:create-manual-audit-log', 'Tạo nhật ký audit thủ công'),
-    DETAIL: p('audit-log:detail', 'Xem thông tin chi tiết nhật ký audit'),
-  },
   BACKUP: {
     CREATE: p('backup:create', 'Tạo backup'),
     LIST: p('backup:list', 'Xem danh sách backup'),

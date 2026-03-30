@@ -1,5 +1,5 @@
 import { plainToClass, Transform } from 'class-transformer';
-import { IsBooleanString, IsEnum, IsNumber, IsString, validateSync } from 'class-validator';
+import { IsBooleanString, IsEnum, IsNumber, IsString, Matches, validateSync } from 'class-validator';
 
 export const NodeEnv = {
   DEVELOPMENT: 'development',
@@ -130,6 +130,23 @@ export class EnvironmentValidation {
 
   @IsString()
   ONLYOFFICE_URL: string;
+
+  // Backups
+  @IsString()
+  BACKUP_HMAC_SECRET: string;
+
+  @IsString()
+  BACKUP_LOCAL_DIR: string;
+
+  @IsString()
+  BACKUP_BUCKET_NAME: string;
+
+  /** Khóa AES-256 (32 byte) dạng hex 64 ký tự — dùng mã hóa file backup .tar.gz (AES-256-CBC) */
+  @IsString()
+  @Matches(/^[0-9a-fA-F]{64}$/, {
+    message: 'BACKUP_AES256_KEY phải là chuỗi hex đúng 64 ký tự (32 byte) cho AES-256',
+  })
+  BACKUP_AES256_KEY: string;
 }
 
 export function validateConfig(config: Record<string, unknown>) {

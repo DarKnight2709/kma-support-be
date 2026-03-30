@@ -1,56 +1,80 @@
-import { IsEnum, IsObject, IsOptional, IsString } from 'class-validator';
-import { BackupStatus, BackupType } from 'src/shared/enums/backup.enum';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { BackupContentType, BackupStatus, BackupStorageType } from 'src/modules/backup/backup.store';
 
 export class CreateBackupDto {
-  // All fields are optional now
+  @IsEnum(BackupStorageType)
   @IsOptional()
-  @Trim()
-  @IsString()
-  name?: string;
+  storageType?: BackupStorageType = BackupStorageType.BOTH;
 
+  /**
+   * DATABASE_ONLY: chỉ pg_dump.
+   * DATABASE_AND_MINIO: pg_dump + toàn bộ object các bucket MinIO (trừ bucket lưu file backup).
+   */
+  @IsEnum(BackupContentType)
   @IsOptional()
-  @Trim()
-  @IsString()
-  description?: string;
-
-  @IsOptional()
-  @IsObject()
-  metadata?: Record<string, any>;
+  contentType?: BackupContentType = BackupContentType.DATABASE_ONLY;
 }
 
-export class QueryBackupDto extends PaginationDto {
-  @IsOptional()
-  @IsEnum(BackupStatus)
-  status?: BackupStatus;
+export class RestoreBackupDto {
+  backupId: string;
 
+  /**
+   * Nếu true: bỏ qua kiểm tra schema version (nguy hiểm).
+   */
+  @IsBoolean()
   @IsOptional()
-  @IsEnum(BackupType)
-  type?: BackupType;
-
-
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
+  forceSchemaOverride?: boolean = false;
 }
 
-export class BackupStatisticsDto {
+export class BackupResponseDto {
+  id: string;
+  schemaHash: string;
+  fileHmac: string;
+  fileSize: string;
+  storageType: BackupStorageType;
+  contentType: BackupContentType;
+  status: BackupStatus;
+  minioPath: string | null;
+  localPath: string | null;
+  minioBuckets: string[];
+  errorMessage?: string;
+  createdAt: string;
+}
+
+export class BackupV2StatisticsDto {
   summary: {
     totalBackups: number;
     completedBackups: number;
     failedBackups: number;
     pendingBackups: number;
-    restoredBackups: number;
-    manualBackups: number;
-    scheduledBackups: number;
+    localBackups: number;
+    minioBackups: number;
+    bothBackups: number;
+    databaseOnlyBackups: number;
+    databaseAndMinioBackups: number;
     totalSize: number;
     averageSize: number;
   };
+  latestBackup: {
+    id: string;
+    createdAt: string;
+    fileSize: string;
+    status: BackupStatus;
+    storageType: BackupStorageType;
+    contentType: BackupContentType;
+  } | null;
 }
 
 export class ForceCleanupResponseDto {
   message: string;
+  deletedCount: number;
+  errors: string[];
+}
+
+export class RebuildMetadataResponseDto {
+  message: string;
+  rebuiltCount: number;
+  discoveredCount: number;
+  removedCount: number;
   errors: string[];
 }
