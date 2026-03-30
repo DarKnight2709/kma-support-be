@@ -17,7 +17,6 @@ export class AcademicYearEntity extends AbstractEntity {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: EntityStatus,
     enumName: 'entity_status_enum',
     default: EntityStatus.OPEN,
     comment: 'Trạng thái năm học (locked: đóng, open: mở)',

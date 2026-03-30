@@ -5,7 +5,7 @@ import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
+import { IdDto } from 'src/shared/dto/IdDto';
 import { CreateUserDto, PreviewUserCodeDto, QueryUserDto, UpdateUserDto } from './user.dto';
 import { UserService } from './user.service';
 
