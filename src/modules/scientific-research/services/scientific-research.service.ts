@@ -185,9 +185,15 @@ export class ScientificResearchService {
       ]);
 
     if (filters.academicYearId) {
-      qb.andWhere('academicYears.id = :academicYearId', {
-        academicYearId: filters.academicYearId,
-      });
+      qb.andWhere(
+        `EXISTS (
+                  SELECT 1 
+                  FROM tbl_scientific_research_academic_years sray
+                  WHERE sray.scientific_research_id = research.id
+                  AND sray.academic_year_id = :academicYearId
+                )`,
+        { academicYearId: filters.academicYearId },
+      );
     }
 
     if (filters.typeId) {
@@ -401,18 +407,6 @@ export class ScientificResearchService {
     await this.researchRepo.remove(research);
   }
 
-  private validateEntityIds<T extends { id: string }>(
-    entities: T[],
-    ids: string[] | undefined,
-    errorMessage: string,
-  ): void {
-    if (ids?.length && entities.length !== ids.length) {
-      throw new BadRequestException(errorMessage);
-    }
-  }
-
-  // === APPROVAL WORKFLOW METHODS ===
-
   async batchFacultyApprove(
     dto: BatchApprovalActionDto,
     permission: CurrentPermissionType,
@@ -480,6 +474,8 @@ export class ScientificResearchService {
       );
     });
   }
+
+  // === APPROVAL WORKFLOW METHODS ===
 
   async batchTrainingApprove(
     dto: BatchApprovalActionDto,
@@ -648,5 +644,15 @@ export class ScientificResearchService {
 
       await manager.save(ScientificResearchEntity, scientificResearchesToUpdate);
     });
+  }
+
+  private validateEntityIds<T extends { id: string }>(
+    entities: T[],
+    ids: string[] | undefined,
+    errorMessage: string,
+  ): void {
+    if (ids?.length && entities.length !== ids.length) {
+      throw new BadRequestException(errorMessage);
+    }
   }
 }
