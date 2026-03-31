@@ -129,6 +129,7 @@ export class ContractProjectService {
       approval: LessThan(2),
     });
 
+    // Lần check này yêu cầu đào tạo duyệt toàn bộ rồi, vì các lớp giảng viên cơ hữu chỉ duyệt đến đào tạo còn tài chính không duyệt
     if (existProjects && existProjects.length > 0) {
       throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
     }
@@ -148,6 +149,11 @@ export class ContractProjectService {
         includeStartEndDate: true,
       },
     );
+
+    // Lần check này để đảm bảo toàn bộ hợp đồng mời giảng đều được tài chính duyệt
+    if (!paginatedResults || paginatedResults.length === 0) {
+      throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
+    }
 
     // 3. Lưu hợp đồng
     const contractsToSave = paginatedResults.map((result) => {
