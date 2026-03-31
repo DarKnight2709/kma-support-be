@@ -186,6 +186,8 @@ export class ContractProjectService {
         net: result.educationalSystem?.net || 0,
         startDate: result.startDate || new Date(),
         endDate: result.endDate || new Date(),
+        phone: result.phone,
+        email: result.email,
       });
     });
 

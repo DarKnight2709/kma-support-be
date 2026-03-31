@@ -177,6 +177,24 @@ export class ContractEntity extends AuditableEntity {
   academicCredential: string;
 
   @Column({
+    name: 'phone',
+    length: 20,
+    nullable: true,
+    default: '',
+    comment: 'Số điện thoại',
+  })
+  phone: string;
+
+  @Column({
+    name: 'email',
+    length: 255,
+    nullable: true,
+    default: '',
+    comment: 'Địa chỉ email',
+  })
+  email: string;
+
+  @Column({
     name: 'faculty_department',
     nullable: false,
     comment: 'Khoa phòng ban',
