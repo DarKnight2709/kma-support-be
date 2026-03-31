@@ -58,6 +58,7 @@ const PERMISSIONS_DEF = {
       'standard-contract:export-supporting-appendix',
       'Xuất phụ lục minh chứng hợp đồng quy chuẩn',
     ),
+    SAVE_CONTRACTS: p('standard-contract:save-contract', 'Lưu hợp đồng mời giảng'),
   },
   PROJECT_CONTRACT: {
     EXPECTED_LIST: p('project-contract:expected-list', 'Xem danh sách hợp đồng đồ án dự kiến'),
@@ -72,6 +73,7 @@ const PERMISSIONS_DEF = {
       'project-contract:export-supporting-appendix',
       'Xuất phụ lục minh chứng hợp đồng đồ án',
     ),
+    SAVE_CONTRACTS: p('project-contract:save-contract', 'Lưu hợp đồng đồ án'),
   },
   COURSE: {
     LIST: p('course:list', 'Xem danh sách học phần'),

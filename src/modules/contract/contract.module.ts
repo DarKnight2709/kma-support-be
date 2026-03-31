@@ -26,6 +26,7 @@ import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { SettingsModule } from 'src/modules/settings/settings.module';
 import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
 import { ExcelService } from 'src/modules/contract/excel.service';
+import { ContractEntity } from 'src/database/entities/contract.entity';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { ExcelService } from 'src/modules/contract/excel.service';
       ProjectBatchEntity,
       StandardEntity,
       SemesterEntity,
+      ContractEntity,
     ]),
     HttpModule,
     SettingsModule,

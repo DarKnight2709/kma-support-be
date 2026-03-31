@@ -16,14 +16,6 @@ import {
 } from '../dto/scientific-research.dto';
 import { DynamicFieldValidatorService } from './dynamic-field-validator.service';
 
-export interface PaginatedResult<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
-
 @Injectable()
 export class ScientificResearchService {
   private readonly typeRepo: TreeRepository<ScientificResearchTypesEntity>;

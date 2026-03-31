@@ -934,3 +934,19 @@ export class BatchApproveProjectDto {
   @Type(() => BatchApproveProjectItemDto)
   items!: BatchApproveProjectItemDto[];
 }
+
+export class SaveStandardContractsDto {
+  @ApiProperty({
+    description: 'Học kỳ',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  semesterId: string;
+
+  @ApiProperty({
+    description: 'Năm học',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId: string;
+}

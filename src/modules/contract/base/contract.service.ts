@@ -1,16 +1,31 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
-import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
+import { InjectRepository } from '@nestjs/typeorm';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { ContractEntity } from 'src/database/entities/contract.entity';
+import { EntityStatus } from 'src/shared/enums/entity-status';
+import { Gender } from 'src/shared/enums/gender.enum';
 
 @Injectable()
 export class ContractService {
   private readonly logger = new Logger(ContractService.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(AcademicYearEntity)
+    private readonly academicYearRepo: Repository<AcademicYearEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepo: Repository<SemesterEntity>,
+    @InjectRepository(ContractEntity)
+    private readonly contractRepo: Repository<ContractEntity>,
+  ) {}
 
+  // Lấy danh sách hợp đồng cho tài chính duyệt
   async getContractToApproveRefactored(
     queryDto: ContractToApproveDto,
     permission: CurrentPermissionType,
@@ -56,6 +71,7 @@ export class ContractService {
     }
   }
 
+  // Lấy danh sách hợp đồng dự kiến
   async getExpectedContractRefactored(
     queryDto: ExpectedContractDto,
     permission: CurrentPermissionType,
@@ -100,5 +116,114 @@ export class ContractService {
       this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án dự kiến', error);
       throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án dự kiến');
     }
+  }
+
+  async saveContract(academicYearId: string, semesterId: string): Promise<void> {
+    // 1. Kiểm tra xem kì học đó bị khoá chưa
+    const semester = await this.semesterRepo.findOne({
+      where: { id: semesterId },
+      relations: {
+        academicYear: true,
+        parent: {
+          academicYear: true,
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        academicYearId: true,
+        parent: {
+          id: true,
+          name: true,
+          status: true,
+          academicYearId: true,
+          academicYear: {
+            id: true,
+            yearCode: true,
+            status: true,
+          },
+        },
+        academicYear: {
+          id: true,
+          yearCode: true,
+          status: true,
+        },
+      },
+    });
+
+    if (
+      !semester ||
+      (semester.academicYearId !== academicYearId && semester.parent?.academicYearId !== academicYearId)
+    ) {
+      throw new BadRequestException('Kỳ học không tồn tại');
+    }
+
+    if (
+      semester.status === EntityStatus.LOCKED ||
+      semester.academicYear?.status === EntityStatus.LOCKED ||
+      semester.parent?.status === EntityStatus.LOCKED ||
+      semester.parent?.academicYear?.status === EntityStatus.LOCKED
+    ) {
+      throw new BadRequestException('Hợp đồng của học kỳ này đã được lưu. Không thể chỉnh sửa!');
+    }
+
+    // 2. Lấy đủ thông tin cần thiết để lưu hợp đồng
+    const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
+      {
+        academicYearId: academicYearId,
+        semesterId: semesterIds,
+      },
+      {
+        groupBy: 'educationalSystem',
+        includeTotalHoursInYear: true,
+        onlyTrainingApproved: true,
+        includeDetailFields: true,
+      },
+    );
+
+    // 3. Lưu hợp đồng
+    const contractsToSave = paginatedResults.map((result) => {
+      return this.contractRepo.create({
+        fullName: result.fullName,
+        code: result.code,
+        academyCode: result.academyCode,
+        gender: result.gender as Gender,
+        citizenId: result.citizenId,
+        citizenIdIssueDate: result.citizenIdIssueDate,
+        citizenIdIssuePlace: result.citizenIdIssuePlace,
+        citizenIdFront: result.citizenIdFront,
+        citizenIdBack: result.citizenIdBack,
+        citizenIdAddress: result.citizenIdAddress,
+        currentAddress: result.currentAddress,
+        salaryCoefficient: result.salaryCoefficient,
+        position: result.position,
+        bankAccount: result.bankAccount,
+        bankName: result.bankName,
+        bankBranch: result.bankBranch,
+        taxCode: result.taxCode || '',
+        facultyDepartment: result.facultyDepartment.code,
+        semester: semester.name,
+        yearCode: semester.academicYear?.yearCode || semester.parent?.academicYear?.yearCode || '',
+        educationSystem: [
+          result.educationalSystem?.educationLevels || '',
+          result.educationalSystem?.tuitions || '',
+          result.educationalSystem?.studentCategory || '',
+        ].join('|'),
+        academicCredential: result.academicCredential.name,
+        lecturerInvitationMoney: result.educationalSystem?.money,
+        standardHours: result.educationalSystem?.totalStandardHours || 0,
+        gross: result.educationalSystem?.gross || 0,
+        tax: result.educationalSystem?.tax || 0,
+        net: result.educationalSystem?.net || 0,
+      });
+    });
+
+    await this.contractRepo.save(contractsToSave);
+
+    // 4. Khoá học kỳ lại để không có sự tác động đến học kỳ đó nữa
+    await this.semesterRepo.update({ id: semesterId }, { status: EntityStatus.LOCKED });
   }
 }

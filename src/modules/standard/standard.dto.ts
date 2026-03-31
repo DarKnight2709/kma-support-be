@@ -227,17 +227,14 @@ export class StandardInfoLecturersQueryDto extends PaginationDto {
 export class StandardQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()
-  @IsUUID()
   courseId?: string;
 
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
-  @IsUUID()
   academicYearId?: string;
 
   @ApiPropertyOptional({ description: 'ID kì học' })
   @IsOptional()
-  @IsUUID()
   semesterId?: string;
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
@@ -272,14 +269,12 @@ export class StandardQueryDto extends PaginationDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @IsUUID()
   facultyDepartmentId?: string;
 
   @ApiPropertyOptional({
     description: 'Tìm kiếm theo hệ đào tạo',
   })
   @IsOptional()
-  @IsUUID()
   educationalSystemId?: string;
 }
 

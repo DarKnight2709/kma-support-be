@@ -49,6 +49,7 @@ import {
   PreviewContractNumberDto,
   PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
+  SaveStandardContractsDto,
   UploadContractFormDto,
 } from './contract.dto';
 import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
@@ -435,5 +436,14 @@ export class ContractController {
 
     archive.pipe(res);
     await archive.finalize();
+  }
+
+  @Public()
+  @Post('save-standard-contracts')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
+  async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
+    await this.contractService.saveContract(queryDto.academicYearId, queryDto.semesterId);
+    return true;
   }
 }

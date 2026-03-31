@@ -1,5 +1,7 @@
 // ===================== COMMON INPUT TYPES ====================
 
+import { FileUploadResponseDto } from 'src/modules/files/files.dto';
+
 /**
  * Tỷ lệ chia giờ giữa giảng viên 1 và 2
  */
@@ -87,6 +89,9 @@ export interface BasePersonInfo {
   // Detail fields (populated when includeDetailFields = true)
   email?: string;
   phone?: string;
+  academyCode?: string;
+  citizenIdBack?: FileUploadResponseDto;
+  citizenIdFront?: FileUploadResponseDto;
   workPlace?: string;
   citizenId?: string;
   citizenIdAddress?: string;

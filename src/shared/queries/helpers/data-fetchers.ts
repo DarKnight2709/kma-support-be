@@ -113,6 +113,7 @@ export function extractDetailInfo(person: PersonInfoEntity) {
   return {
     email: person.email,
     phone: person.phone,
+    academyCode: person.academyCode,
     workPlace: person.workPlace,
     citizenId: person.citizenId,
     citizenIdAddress: person.citizenIdAddress,
@@ -124,5 +125,7 @@ export function extractDetailInfo(person: PersonInfoEntity) {
     taxCode: person.taxCode,
     citizenIdIssueDate: person.citizenIdIssueDate,
     citizenIdIssuePlace: person.citizenIdIssuePlace,
+    citizenIdFront: person.citizenIdFront,
+    citizenIdBack: person.citizenIdBack,
   };
 }
