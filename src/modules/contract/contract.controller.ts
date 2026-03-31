@@ -49,6 +49,7 @@ import {
   PreviewContractNumberDto,
   PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
+  SaveProjectContractsDto,
   SaveStandardContractsDto,
   UploadContractFormDto,
 } from './contract.dto';
@@ -92,12 +93,8 @@ export class ContractController {
   @Get('to-approve-contracts')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.value)
-  getContractToApprove(
-    @Query() queryDto: ContractToApproveDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.contractService.getContractToApproveRefactored(queryDto, permission, isAdmin);
+  getContractToApprove(@Query() queryDto: ContractToApproveDto) {
+    return this.contractService.getContractToApproveRefactored(queryDto);
   }
 
   @Get('expected-contracts-project')
@@ -438,12 +435,19 @@ export class ContractController {
     await archive.finalize();
   }
 
-  @Public()
   @Post('save-standard-contracts')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
   async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
     await this.contractService.saveContract(queryDto.academicYearId, queryDto.semesterId);
+    return true;
+  }
+
+  @Post('save-project-contracts')
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.value)
+  async saveProjectContracts(@Query() queryDto: SaveProjectContractsDto) {
+    await this.contractProjectService.saveContract(queryDto.academicYearId, queryDto.projectBatchId);
     return true;
   }
 }

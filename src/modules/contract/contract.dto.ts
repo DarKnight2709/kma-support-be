@@ -950,3 +950,19 @@ export class SaveStandardContractsDto {
   @IsNotEmpty()
   academicYearId: string;
 }
+
+export class SaveProjectContractsDto {
+  @ApiProperty({
+    description: 'Đợt đồ án',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  projectBatchId: string;
+
+  @ApiProperty({
+    description: 'Năm học',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId: string;
+}

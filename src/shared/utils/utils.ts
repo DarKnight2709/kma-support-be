@@ -422,32 +422,77 @@ export function assignLecturers(
   // Assign first lecturer
   if (lecturers.length > 0) {
     const first = lecturers[0];
-    const found = findLecturerByName(first.name, userMap, visitingLecturerMap, first.isVisiting);
 
-    if (first.isVisiting && found.visitingLecturer) {
-      result.firstVisitingLecturerId = found.visitingLecturer.id;
-      result.isFirstVisitingLecturer = true;
-      result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-    } else if (!first.isVisiting && found.user) {
-      result.firstLecturerId = found.user.id;
-      result.isFirstVisitingLecturer = false;
-      result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
+    if (first.isVisiting) {
+      let found = findLecturerByName(first.name, userMap, visitingLecturerMap, true);
+
+      if (found.visitingLecturer) {
+        result.firstVisitingLecturerId = found.visitingLecturer.id;
+        result.isFirstVisitingLecturer = true;
+        result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
+      } else {
+        found = findLecturerByName(first.name, userMap, visitingLecturerMap, false);
+
+        if (found.user) {
+          result.firstLecturerId = found.user.id;
+          result.isFirstVisitingLecturer = false;
+          result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
+        }
+      }
+    } else {
+      let found = findLecturerByName(first.name, userMap, visitingLecturerMap, false);
+
+      if (found.user) {
+        result.firstLecturerId = found.user.id;
+        result.isFirstVisitingLecturer = false;
+        result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
+      } else {
+        found = findLecturerByName(first.name, userMap, visitingLecturerMap, true);
+
+        if (found.visitingLecturer) {
+          result.firstVisitingLecturerId = found.visitingLecturer.id;
+          result.isFirstVisitingLecturer = true;
+          result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
+        }
+      }
     }
-  }
 
-  // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
-  if (allowTwoLecturers && lecturers.length > 1) {
-    const second = lecturers[1];
-    const found = findLecturerByName(second.name, userMap, visitingLecturerMap, second.isVisiting);
+    // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
+    if (allowTwoLecturers && lecturers.length > 1) {
+      const second = lecturers[1];
+      if (second.isVisiting) {
+        let found = findLecturerByName(second.name, userMap, visitingLecturerMap, true);
 
-    if (second.isVisiting && found.visitingLecturer) {
-      result.secondVisitingLecturerId = found.visitingLecturer.id;
-      result.isSecondVisitingLecturer = true;
-      result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-    } else if (!second.isVisiting && found.user) {
-      result.secondLecturerId = found.user.id;
-      result.isSecondVisitingLecturer = false;
-      result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
+        if (found.visitingLecturer) {
+          result.secondVisitingLecturerId = found.visitingLecturer.id;
+          result.isSecondVisitingLecturer = true;
+          result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
+        } else {
+          found = findLecturerByName(second.name, userMap, visitingLecturerMap, false);
+
+          if (found.user) {
+            result.secondLecturerId = found.user.id;
+            result.isSecondVisitingLecturer = false;
+            result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
+          }
+        }
+      } else {
+        let found = findLecturerByName(second.name, userMap, visitingLecturerMap, false);
+
+        if (found.user) {
+          result.secondLecturerId = found.user.id;
+          result.isSecondVisitingLecturer = false;
+          result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
+        } else {
+          found = findLecturerByName(second.name, userMap, visitingLecturerMap, true);
+
+          if (found.visitingLecturer) {
+            result.secondVisitingLecturerId = found.visitingLecturer.id;
+            result.isSecondVisitingLecturer = true;
+            result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
+          }
+        }
+      }
     }
   }
 

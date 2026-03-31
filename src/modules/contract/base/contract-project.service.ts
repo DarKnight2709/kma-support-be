@@ -1,13 +1,28 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ExpectedProjectContractDto, ProjectContractToApproveDto } from 'src/modules/project/project.dto';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource } from 'typeorm';
+import { DataSource, LessThan, Repository } from 'typeorm';
+import { ProjectEntity } from 'src/database/entities/project.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { EntityStatus } from 'src/shared/enums/entity-status';
+import { Gender } from 'src/shared/enums/gender.enum';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 
 @Injectable()
 export class ContractProjectService {
   private readonly logger = new Logger(ContractProjectService.name);
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @InjectRepository(ProjectEntity)
+    private readonly projectRepo: Repository<ProjectEntity>,
+    @InjectRepository(ProjectBatchEntity)
+    private readonly projectBatchRepo: Repository<ProjectBatchEntity>,
+    @InjectRepository(ContractEntity)
+    private readonly contractRepo: Repository<ContractEntity>,
+  ) {}
 
+  // Hợp đồng dự kiến
   async getExpectedProjectContract(queryDto: ExpectedProjectContractDto) {
     try {
       const { page, limit, search, ...filters } = queryDto;
@@ -34,9 +49,27 @@ export class ContractProjectService {
     }
   }
 
+  // Hợp đồng cần tài chính phê duyệt
   async getProjectContractToApprove(queryDto: ProjectContractToApproveDto) {
     try {
       const { page, limit, search, ...filters } = queryDto;
+
+      const existProjects = await this.projectRepo.findBy({
+        projectBatchId: filters.projectBatchId,
+        approval: LessThan(2),
+      });
+
+      if (existProjects && existProjects.length > 0) {
+        return {
+          data: [],
+          meta: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 1,
+          },
+        };
+      }
 
       const service = new VisitingLecturerQueryService(this.dataSource);
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithProjects(
@@ -61,5 +94,104 @@ export class ContractProjectService {
       this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án cần phê duyệt', error);
       throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án cần phê duyệt');
     }
+  }
+
+  async saveContract(academicYearId: string, projectBatchId: string): Promise<void> {
+    // 1. Kiểm tra xem kì học đó bị khoá chưa
+    const projectBatch = await this.projectBatchRepo.findOne({
+      where: { id: projectBatchId },
+      relations: {
+        academicYear: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        academicYearId: true,
+        academicYear: {
+          id: true,
+          yearCode: true,
+          status: true,
+        },
+      },
+    });
+
+    if (!projectBatch || projectBatch.academicYearId !== academicYearId) {
+      throw new BadRequestException('Kỳ học không tồn tại');
+    }
+
+    if (projectBatch.status === EntityStatus.LOCKED || projectBatch.academicYear?.status === EntityStatus.LOCKED) {
+      throw new BadRequestException('Hợp đồng của đợt đồ án này đã được lưu. Không thể chỉnh sửa!');
+    }
+
+    const existProjects = await this.projectRepo.findBy({
+      projectBatchId,
+      approval: LessThan(2),
+    });
+
+    if (existProjects && existProjects.length > 0) {
+      throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
+    }
+
+    // 2. Lấy đủ thông tin cần thiết để lưu hợp đồng
+    const service = new VisitingLecturerQueryService(this.dataSource);
+    const { data: paginatedResults } = await service.queryWithProjects(
+      {
+        academicYearId: academicYearId,
+        projectBatchId: projectBatchId,
+      },
+      {
+        groupBy: 'educationalSystem',
+        includeTotalHoursInYear: true,
+        onlyOfficeApproved: true,
+        includeDetailFields: true,
+        includeStartEndDate: true,
+      },
+    );
+
+    // 3. Lưu hợp đồng
+    const contractsToSave = paginatedResults.map((result) => {
+      return this.contractRepo.create({
+        fullName: result.fullName,
+        code: result.code,
+        academyCode: result.academyCode,
+        gender: result.gender as Gender,
+        citizenId: result.citizenId,
+        citizenIdIssueDate: result.citizenIdIssueDate,
+        citizenIdIssuePlace: result.citizenIdIssuePlace,
+        citizenIdFront: result.citizenIdFront,
+        citizenIdBack: result.citizenIdBack,
+        citizenIdAddress: result.citizenIdAddress,
+        currentAddress: result.currentAddress,
+        salaryCoefficient: result.salaryCoefficient,
+        position: result.position,
+        bankAccount: result.bankAccount,
+        type: ContractType.PROJECT,
+        bankName: result.bankName,
+        bankBranch: result.bankBranch,
+        taxCode: result.taxCode || '',
+        facultyDepartment: result.facultyDepartment.code,
+        projectBatch: projectBatch.name,
+        yearCode: projectBatch.academicYear?.yearCode || '',
+        educationSystem: [
+          result.educationalSystem?.educationLevels || '',
+          result.educationalSystem?.tuitions || '',
+          result.educationalSystem?.studentCategory || '',
+        ].join('|'),
+        academicCredential: result.academicCredential.name,
+        lecturerInvitationMoney: result.educationalSystem?.money,
+        standardHours: result.educationalSystem?.totalStandardHours || 0,
+        gross: result.educationalSystem?.gross || 0,
+        tax: result.educationalSystem?.tax || 0,
+        net: result.educationalSystem?.net || 0,
+        startDate: result.startDate || new Date(),
+        endDate: result.endDate || new Date(),
+      });
+    });
+
+    await this.contractRepo.save(contractsToSave);
+
+    // 4. Khoá đợt đồ án lại để không có sự tác động đến đợt đồ án đó nữa
+    await this.projectBatchRepo.update({ id: projectBatchId }, { status: EntityStatus.LOCKED });
   }
 }

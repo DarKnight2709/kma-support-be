@@ -1,15 +1,15 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, LessThan, Repository } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
-import { ContractEntity } from 'src/database/entities/contract.entity';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Gender } from 'src/shared/enums/gender.enum';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 
 @Injectable()
 export class ContractService {
@@ -17,8 +17,8 @@ export class ContractService {
 
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepo: Repository<AcademicYearEntity>,
+    @InjectRepository(StandardEntity)
+    private readonly standardRepo: Repository<StandardEntity>,
     @InjectRepository(SemesterEntity)
     private readonly semesterRepo: Repository<SemesterEntity>,
     @InjectRepository(ContractEntity)
@@ -26,28 +26,34 @@ export class ContractService {
   ) {}
 
   // Lấy danh sách hợp đồng cho tài chính duyệt
-  async getContractToApproveRefactored(
-    queryDto: ContractToApproveDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
+  async getContractToApproveRefactored(queryDto: ContractToApproveDto) {
     try {
       const { page, limit, search, semesterId, ...filters } = queryDto;
 
       const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
+
+      const existStandards = await this.standardRepo.findBy({
+        semesterId: In(semesterIds),
+        approval: LessThan(2),
+      });
+
+      if (existStandards && existStandards.length > 0) {
+        return {
+          data: [],
+          meta: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 1,
+          },
+        };
+      }
+
       const service = new VisitingLecturerQueryService(this.dataSource);
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
         {
           ...filters,
           semesterId: semesterIds,
-          facultyDepartmentId: filters.facultyDepartmentId
-            ? filters.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
         },
         {
           groupBy: 'educationalSystem',
@@ -168,10 +174,19 @@ export class ContractService {
       throw new BadRequestException('Hợp đồng của học kỳ này đã được lưu. Không thể chỉnh sửa!');
     }
 
+    const existStandards = await this.standardRepo.findBy({
+      semesterId,
+      approval: LessThan(2),
+    });
+
+    if (existStandards && existStandards.length > 0) {
+      throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
+    }
+
     // 2. Lấy đủ thông tin cần thiết để lưu hợp đồng
     const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
     const service = new VisitingLecturerQueryService(this.dataSource);
-    const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
+    const { data: paginatedResults } = await service.queryWithStandards(
       {
         academicYearId: academicYearId,
         semesterId: semesterIds,
@@ -179,7 +194,8 @@ export class ContractService {
       {
         groupBy: 'educationalSystem',
         includeTotalHoursInYear: true,
-        onlyTrainingApproved: true,
+        includeStartEndDate: true,
+        onlyOfficeApproved: true,
         includeDetailFields: true,
       },
     );
@@ -202,6 +218,7 @@ export class ContractService {
         position: result.position,
         bankAccount: result.bankAccount,
         bankName: result.bankName,
+        type: ContractType.INVITATION,
         bankBranch: result.bankBranch,
         taxCode: result.taxCode || '',
         facultyDepartment: result.facultyDepartment.code,
@@ -218,6 +235,8 @@ export class ContractService {
         gross: result.educationalSystem?.gross || 0,
         tax: result.educationalSystem?.tax || 0,
         net: result.educationalSystem?.net || 0,
+        startDate: result.startDate || new Date(),
+        endDate: result.endDate || new Date(),
       });
     });
 
