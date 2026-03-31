@@ -14,6 +14,12 @@ FROM node:22-alpine AS production
 
 WORKDIR /app
 
+# OCI labels (helpful in Harbor)
+LABEL org.opencontainers.image.title="kma-training-support-backend" \
+      org.opencontainers.image.source="kma-training-support" \
+      org.opencontainers.image.description="KMA Training Support backend (NestJS)" \
+      org.opencontainers.image.licenses="UNLICENSED"
+
 # Cài PostgreSQL client và su-exec (để chuyển user trong entrypoint)
 RUN apk add --no-cache postgresql-client su-exec tar
 
@@ -38,6 +44,10 @@ RUN mkdir -p /app/keys /app/backup && \
 ENV NODE_ENV=production
 
 EXPOSE 4000 4001
+
+# Healthcheck: verify TCP port is accepting connections (no dedicated /health endpoint)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
+  CMD node -e "const net=require('net');const port=Number(process.env.PORT||4000);const s=net.createConnection({host:'127.0.0.1',port});s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"
 
 # Entrypoint sẽ fix quyền và chuyển sang user non-root
 # Chạy với root để có thể fix quyền, sau đó chuyển sang user non-root

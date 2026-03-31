@@ -95,8 +95,9 @@ tmp
 .tmp
 temp-export
 
-# Excel templates (không cần trong production image)
-excel-templates
+# Excel templates
+# NOTE: keep `excel-templates/` in build context so it can be optionally packaged into the image.
+# If you truly don't need these at runtime, you can remove the COPY from Dockerfile instead.
 *.xlsx
 *.xls
 

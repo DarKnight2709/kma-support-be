@@ -15,6 +15,8 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiProduces, ApiQuery } from '@nestjs/swagger';
+import { diskStorage } from 'multer';
+import * as os from 'os';
 import {
   BackupResponseDto,
   BackupV2StatisticsDto,
@@ -25,8 +27,6 @@ import {
 } from 'src/modules/backup/backup.dto';
 import { BackupStorageType } from 'src/modules/backup/backup.store';
 import { BackupService } from './backup.service';
-import { diskStorage } from 'multer';
-import * as os from 'os';
 
 @Controller('backup')
 export class BackupController {
