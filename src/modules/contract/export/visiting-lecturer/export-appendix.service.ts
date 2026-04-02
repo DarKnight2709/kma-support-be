@@ -343,7 +343,6 @@ export class ExportAppendixService {
     });
 
     worksheet.columns = this.COLUMN_WIDTHS.map((width) => ({ width }));
-    worksheet.getRow(rowNum).height = 30;
   }
 
   private styleHeaderCell(cell: ExcelJS.Cell, value: string): void {
@@ -419,6 +418,17 @@ export class ExportAppendixService {
   }
 
   private styleDataRow(row: ExcelJS.Row): void {
+    // Apply borders and font to all cells
+    for (let i = 1; i <= 14; i++) {
+      const cell = row.getCell(i);
+      this.applyBorders(cell);
+      cell.font = { size: 11, name: 'Times New Roman' };
+      cell.alignment = {
+        wrapText: true,
+        vertical: 'middle',
+      };
+    }
+
     // Center alignment for specific columns
     [1, 5, 6, 7, 9, 10].forEach((col) => {
       row.getCell(col).alignment = {
@@ -436,13 +446,6 @@ export class ExportAppendixService {
       cell.numFmt = '#,##0';
       cell.alignment = { horizontal: 'right', vertical: 'middle' };
     });
-
-    // Apply borders and font to all cells
-    for (let i = 1; i <= 14; i++) {
-      const cell = row.getCell(i);
-      this.applyBorders(cell);
-      cell.font = { size: 11, name: 'Times New Roman' };
-    }
   }
 
   private addTotalRow(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {

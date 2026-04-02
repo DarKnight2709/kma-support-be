@@ -199,6 +199,8 @@ export class ContractProjectService {
 
     await this.contractRepo.save(contractsToSave);
 
+    // TODO: Sinh và lưu hợp đồng lên MinIO nếu cần
+
     // 4. Khoá đợt đồ án lại để không có sự tác động đến đợt đồ án đó nữa
     await this.projectBatchRepo.update({ id: projectBatchId }, { status: EntityStatus.LOCKED });
   }

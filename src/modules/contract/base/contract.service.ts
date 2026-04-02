@@ -250,6 +250,8 @@ export class ContractService {
 
     await this.contractRepo.save(contractsToSave);
 
+    // TODO: Sinh và lưu hợp đồng lên MinIO nếu cần
+
     // 4. Khoá học kỳ lại để không có sự tác động đến học kỳ đó nữa
     await this.semesterRepo.update({ id: semesterId }, { status: EntityStatus.LOCKED });
   }
