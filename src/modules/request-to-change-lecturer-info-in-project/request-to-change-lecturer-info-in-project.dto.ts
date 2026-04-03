@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
@@ -43,74 +43,6 @@ export class CreateRequestToChangeLecturerInfoInProjectDto {
   @ValidateNested({ each: true })
   @Type(() => CreateRequestToChangeLecturerInfoInProjectItemDto)
   data: CreateRequestToChangeLecturerInfoInProjectItemDto[];
-}
-
-export class UpdateRequestToChangeLecturerInfoInProjectDto {
-  @ApiProperty({
-    description: 'Tên giảng viên mới',
-    example: 'TS. Nguyễn Văn A',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  newLecturerName?: string;
-
-  @ApiProperty({
-    description: 'ID đồ án cần thay đổi thông tin giảng viên',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  projectId?: string;
-
-  @ApiProperty({
-    description: 'Ghi chú',
-    example: 'Yêu cầu thay đổi do giảng viên cũ không thể tiếp tục hướng dẫn',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-
-  @ApiProperty({
-    description: 'Đào tạo duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  trainingApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Khoa duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  facultyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Văn phòng duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  officeApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Trạng thái ban hành',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isPublished?: boolean;
 }
 
 export class QueryRequestToChangeLecturerInfoInProjectDto extends PaginationDto {

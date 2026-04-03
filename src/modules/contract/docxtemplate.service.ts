@@ -76,10 +76,10 @@ export class DocxtemplateService {
         ? baseTemplateData
         : {
             ...baseTemplateData,
-            Đợt: extra?.projectBatchName || '',
-            Ngành: data.facultyDepartment?.name || 'Không xác định',
-            Khóa: data.facultyDepartment?.code || 'Không xác định',
-            Khoá: data.facultyDepartment?.code || 'Không xác định',
+            Đợt: extra?.projectBatchName || '                 ',
+            Ngành: data.facultyDepartment?.name || '                                  ',
+            Khóa: data.facultyDepartment?.code || '                 ',
+            Khoá: data.facultyDepartment?.code || '                 ',
           };
 
     const zip = new PizZip(template);

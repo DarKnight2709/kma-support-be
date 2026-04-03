@@ -135,13 +135,11 @@ export class ExportAppendixProjectService {
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
-      const allProjects = [...(item.firstVisitingProjects || []), ...(item.secondVisitingProjects || [])];
-
-      allProjects.forEach((project, index) => {
+      [...(item.firstVisitingProjects || []), ...(item.secondVisitingProjects || [])].forEach((project, index) => {
         const gross = round2(project.educationalSystem.money * project.standardHours);
         const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
 
-        const lecturerData: LecturerData = {
+        result.get(sheetName)!.data.push({
           stt: index + 1, // Số thứ tự
           lecturerName: item.fullName, // Họ và tên giảng viên
           topicName: project.topicName, // Tên đồ án
@@ -166,9 +164,7 @@ export class ExportAppendixProjectService {
             project.educationalSystem?.liquidationNumber,
             project.educationalSystem?.lastCharacter,
           ), // Số thanh lý
-        };
-
-        result.get(sheetName)!.data.push(lecturerData);
+        });
       });
     });
 

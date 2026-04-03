@@ -172,8 +172,7 @@ export type EnvironmentVariables = EnvironmentValidation;
 
 export default () => {
   try {
-    const env = validateConfig(process.env);
-    return env;
+    return validateConfig(process.env);
   } catch (error) {
     console.error('❌ Biến môi trường không hợp lệ:', error);
     throw new Error('Biến môi trường không hợp lệ');

@@ -10,8 +10,8 @@ import {
   sanitizeFilename,
 } from 'src/shared/utils/utils';
 import { DataSource } from 'typeorm';
-import { calucateTax } from '../../../../shared/queries/helpers/money-lookup.helper';
-import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
+import { calucateTax } from 'src/shared/queries/helpers/money-lookup.helper';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { ExportAppendixDto } from '../../contract.dto';
 import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
@@ -147,13 +147,11 @@ export class ExportAppendixService {
       }
 
       // Gom cả firstVisitingStandards và secondVisitingStandards
-      const allStandards = [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])];
-
-      allStandards.forEach((standard, index) => {
+      [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])].forEach((standard, index) => {
         const gross = round2(standard.educationalSystem.money * standard.standardHours);
         const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
 
-        const lecturerData: LecturerData = {
+        result.get(sheetName)!.data.push({
           stt: index + 1, // Số thứ tự
           lecturerName: item.fullName, // Họ và tên giảng viên
           courseName: this.extractClassName(standard.className), // Tên học phần
@@ -179,9 +177,7 @@ export class ExportAppendixService {
             standard.educationalSystem?.liquidationNumber,
             standard.educationalSystem?.lastCharacter,
           ), // Số thanh lý
-        };
-
-        result.get(sheetName)!.data.push(lecturerData);
+        });
       });
     });
 

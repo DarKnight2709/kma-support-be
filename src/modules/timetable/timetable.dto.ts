@@ -18,7 +18,7 @@ import {
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class DetailTimeSlotsDto {
   @ApiProperty({
@@ -284,41 +284,6 @@ export class TimetableQueryDto extends PaginationDto {
   @Trim()
   @IsString()
   lecturerName?: string;
-}
-
-export class TimetableConflictCheckDto {
-  @ApiProperty({ description: 'Tên phòng học' })
-  @Trim()
-  @IsString()
-  roomName!: string;
-
-  @ApiPropertyOptional({ description: 'Tên tòa nhà' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  buildingName?: string;
-
-  @ApiProperty({ enum: DayOfWeek, description: 'Thứ trong tuần' })
-  @IsEnum(DayOfWeek)
-  dayOfWeek!: DayOfWeek;
-
-  @ApiProperty({ description: 'Tiết học' })
-  @Trim()
-  @IsString()
-  timeSlot!: string;
-
-  @ApiProperty({ description: 'Ngày bắt đầu' })
-  @IsDateString()
-  startDate!: string;
-
-  @ApiProperty({ description: 'Ngày kết thúc' })
-  @IsDateString()
-  endDate!: string;
-
-  @ApiPropertyOptional({ description: 'ID thời khóa biểu cần loại trừ' })
-  @IsOptional()
-  @IsUUID()
-  excludeId?: string;
 }
 
 // DTO cho upload Excel

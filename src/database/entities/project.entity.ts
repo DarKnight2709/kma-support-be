@@ -10,12 +10,6 @@ import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
-// Loại đồ án cao học và đại học
-export enum ProjectType {
-  CAO_HOC = 'Cao học',
-  DAI_HOC = 'Đại học',
-}
-
 @Entity('tbl_projects')
 export class ProjectEntity extends AuditableEntity {
   @Column({

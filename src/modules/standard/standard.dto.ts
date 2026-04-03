@@ -510,56 +510,6 @@ export class UpdateOfficialStandardDto {
   endDate?: Date | string | null;
 }
 
-// ============ APPROVAL WORKFLOW DTOs ============
-
-export class ApprovalActionDto {
-  @ApiPropertyOptional({
-    description: 'Ghi chú khi duyệt',
-    example: 'Đã kiểm tra và phù hợp',
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-}
-
-export class RejectionActionDto {
-  @ApiProperty({
-    description: 'Lý do bỏ duyệt (bắt buộc)',
-    example: 'Thiếu thông tin giảng viên',
-  })
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  notes!: string;
-}
-
-export class StandardBatchApprovalDto {
-  @ApiPropertyOptional({
-    description: 'ID năm học để lọc quy chuẩn cần duyệt',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Kỳ học để lọc quy chuẩn cần duyệt',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({
-    description: 'ID khoa/phòng ban để lọc quy chuẩn cần duyệt',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-}
-
 export class DeleteStandardByFiltersDto {
   @ApiPropertyOptional({ description: 'ID học phần' })
   @IsOptional()

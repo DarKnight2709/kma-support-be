@@ -21,10 +21,7 @@ lerna-debug.log*
 
 .vscode
 
-*.xlsx
-*.xls
-
-/temp-export	
+/temp-export
 /temp-export/*
 
 # OS
