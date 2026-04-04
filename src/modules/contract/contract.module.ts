@@ -25,7 +25,7 @@ import { ContractProjectService } from './base/contract-project.service';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { SettingsModule } from 'src/modules/settings/settings.module';
 import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
-import { ExcelService } from 'src/modules/contract/excel.service';
+import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { ContractEntity } from 'src/database/entities/contract.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 

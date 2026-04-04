@@ -729,6 +729,17 @@ export function formatContractNumber(
   return `${prefix}${numStr}${suffix}`;
 }
 
+/** Format số hợp đồng kèm hậu tố /HĐ-ĐT */
+export function formatContractDisplay(
+  firstChar: string | undefined,
+  number: number | undefined,
+  lastChar: string | undefined,
+): string {
+  const formatted = formatContractNumber(firstChar, number, lastChar);
+  const display = number && formatted.length > 0 ? formatted : '            ';
+  return `${display}/HĐ-ĐT`;
+}
+
 export function generateFileName(originalName: string, folderPath?: string): string {
   const timestamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   const randomSuffix = Math.random().toString(36).substring(2, 8);

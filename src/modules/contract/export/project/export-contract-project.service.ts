@@ -8,7 +8,7 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
-import { ExcelService } from 'src/modules/contract/excel.service';
+import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, Repository } from 'typeorm';
