@@ -705,6 +705,12 @@ export function formatDate(date: Date | string | null | undefined, style: DateFo
   }
 }
 
+export const addOneDay = (date: string | Date) => {
+  const d = new Date(date);
+  d.setDate(d.getDate() + 1);
+  return d;
+};
+
 /**
  * Format số hợp đồng với cấu trúc: {ký_tự_trước}{số_3_chữ_số}{ký_tự_sau}
  * VD: "ABC" + 5 + "XYZ" => "ABC005XYZ"

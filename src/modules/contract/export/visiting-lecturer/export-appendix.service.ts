@@ -1,5 +1,4 @@
-import { ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import * as ExcelJS from 'exceljs';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { LecturerStandardsResult, VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import {
@@ -15,6 +14,10 @@ import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { TaxSettingDto } from '../../../settings/dto/tax-setting';
 import { ExportAppendixDto } from '../../contract.dto';
 import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
+import * as path from 'path';
+import * as fs from 'fs';
+import * as XlsxTemplate from 'xlsx-template';
+import { generateSheetName } from 'src/shared/utils/generateSheetName';
 
 interface LecturerData {
   stt: number;
@@ -29,34 +32,54 @@ interface LecturerData {
   academicTitle: string;
   salaryCoefficient: number;
   hourlyRate: number;
-  totalMoney: number;
-  taxAmount: number;
-  netAmount: number;
+  gross: number;
+  tax: number;
+  net: number;
+}
+
+type TransformDataType = {
+  data: LecturerData[];
+  startDate: string;
+  endDate: string;
   contractNumber: string;
   liquidationNumber: string;
-}
+};
+
+type TemplateDataItem = {
+  stt: number;
+  hoVaTen: string;
+  tenHocPhan: string;
+  tenLop: string;
+  soTiet: number;
+  thoiGianThucHien: string;
+  hocKy: string;
+  diaChi: string;
+  hocVi: string;
+  heSoLuong: number;
+  mucThanhToan: number;
+  thanhTien: number;
+  tienThue: number;
+  conLai: number;
+};
+
+type TemplateDataType = {
+  tongHop?: TemplateDataItem[];
+  phuLuc?: TemplateDataItem[];
+  tieuDe?: string;
+  tongSoTiet: number;
+  tongTien: number;
+  tongTienThue: number;
+  tongTienConLai: number;
+  tongTienBangChu?: string;
+};
 
 @Injectable()
 export class ExportAppendixService {
-  private readonly SHEET_NAME_MAX_LENGTH = 31;
-
-  private readonly COLUMN_WIDTHS = [5, 20, 25, 20, 10, 25, 12, 35, 8, 8, 10, 15, 15, 15];
-  private readonly HEADERS = [
-    'STT',
-    'Họ tên giảng viên',
-    'Tên học phần',
-    'Tên lớp',
-    'Số tiết',
-    'Thời gian thực hiện',
-    'Học kỳ',
-    'Địa chỉ',
-    'Học vị',
-    'HS lương',
-    'Mức thanh toán',
-    'Thành tiền',
-    'Trừ thuế TNCN',
-    'Còn lại',
-  ];
+  private readonly logger = new Logger(ExportAppendixService.name);
+  private readonly templatesFolderPath = path.join('./templates');
+  private readonly phuLucHopDongTemplatePath = path.join(this.templatesFolderPath, 'phu-luc-hop-dong.xlsx');
+  private readonly SHEET_NAME_TONG_HOP = 'Tổng hợp';
+  private readonly SHEET_NAME_TEMPLATE = 'template';
 
   constructor(
     private readonly dataSource: DataSource,
@@ -101,430 +124,192 @@ export class ExportAppendixService {
       throw new NotFoundException('Không có hồ sơ giảng viên mời hợp lệ để xuất');
     }
 
-    try {
-      const transformedData = this.transformLecturerData(res, taxSettings);
+    const transformedData = this.transformData(res, taxSettings);
 
-      const workbook = this.createWorkbook(transformedData, dto);
+    if (!fs.existsSync(this.phuLucHopDongTemplatePath)) {
+      this.logger.error(`Template phụ lục hợp đồng không tồn tại tại đường dẫn: ${this.phuLucHopDongTemplatePath}`);
+      throw new BadRequestException('Template phụ lục hợp đồng không tồn tại');
+    }
+    const data = fs.readFileSync(this.phuLucHopDongTemplatePath);
+    const template = new XlsxTemplate(data);
 
-      const buffer = await workbook.xlsx.writeBuffer();
-      const firstStandard = res[0].firstVisitingStandards?.[0] || res[0].secondVisitingStandards?.[0];
-      const filename = this.generateFilename(dto, {
-        academicYearCode: firstStandard?.academicYear?.yearCode || '',
-        semester: {
-          id: semesters[0].id || '',
-          name: semesters[0].name || '',
-        },
-        educationalSystem: {
-          educationLevels: firstStandard?.educationalSystem?.educationLevels || '',
-          tuitions: firstStandard?.educationalSystem?.tuitions || '',
-        },
-        facultyDepartment: {
-          name: firstStandard?.facultyDepartment?.name || '',
-        },
-        lecturerName: res[0].fullName,
+    // Chuẩn bị dữ liệu cho sheet tổng hợp
+    const tongHop: TemplateDataItem[] = [];
+
+    // 1. Lặp qua từng giảng viên
+    for (const [lecturerName, lecturerData] of transformedData) {
+      // Sheet name không được chứa ký tự đặc biệt và không quá 31 ký tự
+      const sheetName1 = generateSheetName(`${lecturerName}_1`);
+      const sheetName2 = generateSheetName(`${lecturerName}_2`);
+
+      // Nhân bản 2 sheet từ sheet template
+      template.copySheet(this.SHEET_NAME_TEMPLATE, sheetName1);
+      template.copySheet(this.SHEET_NAME_TEMPLATE, sheetName2);
+
+      // Tiêu đề của sheet
+      const title1 = `Hợp đồng số: ${lecturerData.contractNumber || '                 '} /HĐ-ĐT ${formatDate(lecturerData.startDate, 'text')}`;
+      const title2 = `Kèm theo biên bản nghiệm thu Hợp đồng số: ${lecturerData.liquidationNumber || '                 '}/HĐNT-ĐT ${formatDate(lecturerData.endDate, 'text')}`;
+
+      // Chuẩn bị dữ liệu cho cả 2 sheet
+      const phuLuc: TemplateDataItem[] = [];
+
+      lecturerData.data.forEach((item, index) => {
+        const templateItem: TemplateDataItem = {
+          stt: index + 1,
+          hoVaTen: item.lecturerName,
+          tenHocPhan: item.courseName,
+          tenLop: item.className,
+          soTiet: item.standardHours,
+          thoiGianThucHien: `${item.startDate} - ${item.endDate}`,
+          hocKy: item.semester.name,
+          diaChi: item.currentAddress,
+          hocVi: item.academicTitle,
+          heSoLuong: item.salaryCoefficient,
+          mucThanhToan: item.hourlyRate,
+          thanhTien: item.gross,
+          tienThue: item.tax,
+          conLai: item.net,
+        };
+
+        phuLuc.push(templateItem);
+        tongHop.push(templateItem);
       });
 
-      return { buffer: Buffer.from(buffer), filename };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new InternalServerErrorException('Không thể tạo file export. Vui lòng thử lại sau.');
+      const tongSoTiet = phuLuc.reduce((acc, item) => acc + item.soTiet, 0);
+      const tongTien = phuLuc.reduce((acc, item) => acc + item.thanhTien, 0);
+      const tongTienThue = phuLuc.reduce((acc, item) => acc + item.tienThue, 0);
+      const tongTienConLai = phuLuc.reduce((acc, item) => acc + item.conLai, 0);
+
+      const totalInWords = numberToVietnameseWords(tongTien);
+      const tongTienBangChu = `${totalInWords.charAt(0).toUpperCase() + totalInWords.slice(1)} chẵn.`;
+
+      const templateData: TemplateDataType = {
+        phuLuc,
+        tongSoTiet,
+        tongTien,
+        tongTienThue,
+        tongTienConLai,
+        tongTienBangChu,
+      };
+
+      const templateData1: TemplateDataType = {
+        ...templateData,
+        tieuDe: title1,
+      };
+      const templateData2: TemplateDataType = {
+        ...templateData,
+        tieuDe: title2,
+      };
+
+      template.substitute(sheetName1, templateData1);
+      template.substitute(sheetName2, templateData2);
     }
+
+    const tongSoTiet = tongHop.reduce((acc, item) => acc + item.soTiet, 0);
+    const tongTien = tongHop.reduce((acc, item) => acc + item.thanhTien, 0);
+    const tongTienThue = tongHop.reduce((acc, item) => acc + item.tienThue, 0);
+    const tongTienConLai = tongHop.reduce((acc, item) => acc + item.conLai, 0);
+
+    const templateData: TemplateDataType = {
+      tongHop,
+      tongSoTiet,
+      tongTien,
+      tongTienThue,
+      tongTienConLai,
+    };
+
+    template.substitute(this.SHEET_NAME_TONG_HOP, templateData);
+
+    // Xoá sheet phụ lục template
+    template.deleteSheet(this.SHEET_NAME_TEMPLATE);
+
+    const firstStandard = res[0].firstVisitingStandards?.[0] || res[0].secondVisitingStandards?.[0];
+    const filename = this.generateFilename(dto, {
+      academicYearCode: firstStandard?.academicYear?.yearCode || '',
+      semester: {
+        id: semesters[0].id || '',
+        name: semesters[0].name || '',
+      },
+      educationalSystem: {
+        educationLevels: firstStandard?.educationalSystem?.educationLevels || '',
+        tuitions: firstStandard?.educationalSystem?.tuitions || '',
+      },
+      facultyDepartment: {
+        name: firstStandard?.facultyDepartment?.name || '',
+      },
+      lecturerName: res[0].fullName,
+    });
+
+    const buffer = template.generate({ type: 'nodebuffer' });
+
+    return { buffer: Buffer.from(buffer), filename };
   }
 
-  private transformLecturerData(lecturer: LecturerStandardsResult[], taxSettings: TaxSettingDto) {
-    const result = new Map<string, { data: LecturerData[]; startDate: string; endDate: string }>();
-    lecturer.forEach((item) => {
-      const sheetName = item.fullName;
+  private transformData(lecturer: LecturerStandardsResult[], taxSettings: TaxSettingDto) {
+    const result = new Map<string, TransformDataType>();
+    const nameCount = new Map<string, number>();
 
-      if (!result.has(sheetName)) {
-        result.set(sheetName, {
-          data: [],
-          startDate: item.startDate ? formatDate(item.startDate) : '',
-          endDate: item.endDate ? formatDate(item.endDate) : '',
-        });
+    lecturer.forEach((item) => {
+      const transformData: TransformDataType = {
+        data: [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])].map(
+          (standard, index) => {
+            const gross = round2(standard.educationalSystem.money * standard.standardHours);
+            const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
+
+            return {
+              stt: index + 1,
+              lecturerName: item.fullName,
+              courseName: this.extractClassName(standard.className),
+              className: this.extractClassCode(standard.className),
+              semester: {
+                id: standard.semester.id,
+                name: standard.semester.name,
+              },
+              startDate: formatDate(standard.startDate),
+              endDate: formatDate(standard.endDate),
+              currentAddress: item.currentAddress || '',
+              standardHours: standard.standardHours,
+              academicTitle: item.academicCredential?.name || '',
+              salaryCoefficient: item.salaryCoefficient,
+              hourlyRate: standard.educationalSystem?.money || 0,
+              gross: gross || 0,
+              tax: tax || 0,
+              net: net || 0,
+            };
+          },
+        ),
+
+        startDate: item.startDate ? formatDate(item.startDate) : '',
+        endDate: item.endDate ? formatDate(item.endDate) : '',
+        contractNumber: formatContractNumber(
+          item.educationalSystem?.firstCharacter,
+          item.educationalSystem?.contractNumber,
+          item.educationalSystem?.lastCharacter,
+        ),
+        liquidationNumber: formatContractNumber(
+          item.educationalSystem?.firstCharacter,
+          item.educationalSystem?.liquidationNumber,
+          item.educationalSystem?.lastCharacter,
+        ),
+      };
+
+      const baseName = item.fullName;
+      const count = nameCount.get(baseName) || 0;
+
+      let key = baseName;
+
+      if (count > 0) {
+        // A = 65 trong ASCII
+        const suffix = String.fromCharCode(64 + count); // 1->A, 2->B...
+        key = `${baseName} (${suffix})`;
       }
 
-      // Gom cả firstVisitingStandards và secondVisitingStandards
-      [...(item.firstVisitingStandards || []), ...(item.secondVisitingStandards || [])].forEach((standard, index) => {
-        const gross = round2(standard.educationalSystem.money * standard.standardHours);
-        const { net, tax } = calucateTax(gross, taxSettings, item.educationalSystem?.tax === 0);
+      nameCount.set(baseName, count + 1);
 
-        result.get(sheetName)!.data.push({
-          stt: index + 1, // Số thứ tự
-          lecturerName: item.fullName, // Họ và tên giảng viên
-          courseName: this.extractClassName(standard.className), // Tên học phần
-          className: this.extractClassCode(standard.className), // Tên lớp
-          semester: { id: standard.semester.id, name: standard.semester.name },
-          startDate: formatDate(standard.startDate), // Ngày bắt đầu
-          endDate: formatDate(standard.endDate), // Ngày kết thúc
-          currentAddress: item.currentAddress || '', // Địa chỉ hiện tại
-          standardHours: standard.standardHours, // Số tiết quy chuẩn
-          academicTitle: item.academicCredential?.name || '', // Học vị
-          salaryCoefficient: item.salaryCoefficient, // Hệ số lương
-          hourlyRate: standard.educationalSystem?.money || 0, // Mức thanh toán (Tiền mời giảng)
-          totalMoney: gross || 0, // Thành tiền
-          taxAmount: tax || 0, // Thuế TNCN 10% (Dưới 2tr thì không thuế)
-          netAmount: net || 0, // Còn lại
-          contractNumber: formatContractNumber(
-            standard.educationalSystem?.firstCharacter,
-            standard.educationalSystem?.contractNumber,
-            standard.educationalSystem?.lastCharacter,
-          ), // Số hợp đồng
-          liquidationNumber: formatContractNumber(
-            standard.educationalSystem?.firstCharacter,
-            standard.educationalSystem?.liquidationNumber,
-            standard.educationalSystem?.lastCharacter,
-          ), // Số thanh lý
-        });
-      });
+      result.set(key, transformData);
     });
 
     return result;
-  }
-
-  private createWorkbook(
-    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    dto: ExportAppendixDto,
-  ): ExcelJS.Workbook {
-    const workbook = new ExcelJS.Workbook();
-
-    // Create summary sheet
-    this.createSummarySheet(workbook, lecturerGroups);
-
-    // Create individual lecturer sheets
-    this.createLecturerSheets(workbook, lecturerGroups);
-
-    return workbook;
-  }
-
-  private createSummarySheet(
-    workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-  ): void {
-    const summarySheet = workbook.addWorksheet('Tổng hợp');
-    this.setupSummaryHeader(summarySheet);
-
-    const lastRow = this.addAllLecturerData(summarySheet, lecturerGroups, false);
-    const allContracts = Array.from(lecturerGroups.values()).flatMap((contract) => contract.data);
-    this.addTotalRow(summarySheet, lastRow + 1, allContracts);
-  }
-
-  private createLecturerSheets(
-    workbook: ExcelJS.Workbook,
-    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-  ): void {
-    lecturerGroups.forEach((contracts, lecturerName) => {
-      const sheetConfigs = [
-        {
-          suffix: '_1',
-          title: `Hợp đồng số: ${contracts.data[0].contractNumber || '                 '} /HĐ-ĐT ${formatDate(contracts.startDate, 'text')}`,
-        },
-        {
-          suffix: '_2',
-          title: `Kèm theo biên bản nghiệm thu Hợp đồng số: ${contracts.data[0].liquidationNumber || '                 '}/HĐNT-ĐT ${formatDate(contracts.endDate, 'text')}`,
-        },
-      ];
-      const sanitizedName = this.sanitizeSheetName(lecturerName);
-
-      sheetConfigs.forEach(({ suffix, title }) => {
-        const sheet = workbook.addWorksheet(`${sanitizedName}${suffix}`);
-        this.setupIndividualLecturerSheet(sheet, contracts, lecturerName, title);
-      });
-    });
-  }
-
-  private setupIndividualLecturerSheet(
-    sheet: ExcelJS.Worksheet,
-    contracts: { data: LecturerData[]; startDate: string; endDate: string },
-    lecturerName: string,
-    title: string,
-  ): void {
-    this.setupIndividualHeader(sheet, title);
-
-    const individualGroup = new Map([[lecturerName, contracts]]);
-    const lastRow = this.addAllLecturerData(sheet, individualGroup, true);
-
-    this.addTotalRow(sheet, lastRow + 1, contracts.data);
-    this.addNote(sheet, lastRow + 3, contracts.data);
-  }
-
-  private setupSummaryHeader(worksheet: ExcelJS.Worksheet): void {
-    this.addInstitutionHeader(worksheet, 1, 2);
-    this.addAppendixTitle(worksheet, 4);
-    this.addContractReferences(worksheet, 5, 6);
-    this.addUnitLabel(worksheet, 8);
-    this.addTableHeaders(worksheet, 9);
-  }
-
-  private setupIndividualHeader(worksheet: ExcelJS.Worksheet, title: string): void {
-    this.addInstitutionHeader(worksheet, 1, 2);
-    this.addAppendixTitle(worksheet, 4);
-    this.addCustomTitle(worksheet, 5, title);
-    this.addUnitLabel(worksheet, 7);
-    this.addTableHeaders(worksheet, 8);
-  }
-
-  private addInstitutionHeader(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
-      value: 'Ban Cơ yếu Chính phủ',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    this.mergeCellsAndStyle(worksheet, `A${row2}:N${row2}`, {
-      value: 'Học Viện Kỹ thuật Mật Mã',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    worksheet.addRow([]);
-  }
-
-  private addAppendixTitle(worksheet: ExcelJS.Worksheet, rowNum: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
-      value: 'Phụ lục',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 20, name: 'Times New Roman' },
-    });
-  }
-
-  private addContractReferences(worksheet: ExcelJS.Worksheet, row1: number, row2: number): void {
-    this.mergeCellsAndStyle(worksheet, `A${row1}:N${row1}`, {
-      value: 'Hợp đồng số:             /HĐ-ĐT',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    this.mergeCellsAndStyle(worksheet, `A${row2}:N${row2}`, {
-      value: 'Kèm theo biên bản nghiệm thu Hợp đồng số:             /HĐNT-ĐT',
-      alignment: { horizontal: 'center', vertical: 'middle' },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    worksheet.addRow([]);
-  }
-
-  private addCustomTitle(worksheet: ExcelJS.Worksheet, rowNum: number, title: string): void {
-    this.mergeCellsAndStyle(worksheet, `A${rowNum}:N${rowNum}`, {
-      value: title,
-      alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
-      font: { bold: true, size: 16, name: 'Times New Roman' },
-    });
-
-    worksheet.addRow([]);
-  }
-
-  private addUnitLabel(worksheet: ExcelJS.Worksheet, rowNum: number): void {
-    worksheet.mergeCells(`A${rowNum}:I${rowNum}`);
-    worksheet.mergeCells(`J${rowNum}:N${rowNum}`);
-
-    const cell = worksheet.getCell(`J${rowNum}`);
-    cell.value = 'Đơn vị tính: Đồng';
-    cell.alignment = {
-      horizontal: 'right',
-      vertical: 'middle',
-      wrapText: true,
-    };
-    cell.font = { italic: true, name: 'Times New Roman' };
-  }
-
-  private addTableHeaders(worksheet: ExcelJS.Worksheet, rowNum: number): void {
-    const headerRow = worksheet.getRow(rowNum);
-
-    this.HEADERS.forEach((header, index) => {
-      const cell = headerRow.getCell(index + 1);
-      this.styleHeaderCell(cell, header);
-    });
-
-    worksheet.columns = this.COLUMN_WIDTHS.map((width) => ({ width }));
-  }
-
-  private styleHeaderCell(cell: ExcelJS.Cell, value: string): void {
-    cell.value = value;
-    cell.font = { bold: true, size: 11, name: 'Times New Roman' };
-    cell.alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-      wrapText: true,
-    };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFD9D9D9' },
-    };
-    this.applyBorders(cell);
-  }
-
-  private mergeCellsAndStyle(worksheet: ExcelJS.Worksheet, range: string, style: any): void {
-    worksheet.mergeCells(range);
-    const cell = worksheet.getCell(range.split(':')[0]);
-    Object.assign(cell, style);
-  }
-
-  private addAllLecturerData(
-    worksheet: ExcelJS.Worksheet,
-    lecturerGroups: Map<string, { data: LecturerData[]; startDate: string; endDate: string }>,
-    isIndividualSheet: boolean,
-  ): number {
-    try {
-      let currentRow = isIndividualSheet ? 9 : 10;
-      let rowIndex = 1;
-
-      lecturerGroups.forEach((contracts) => {
-        contracts.data.forEach((contract) => {
-          this.addContractRow(worksheet, currentRow, contract, rowIndex++);
-          currentRow++;
-        });
-      });
-
-      return currentRow - 1;
-    } catch (error) {
-      console.error('Error adding lecturer data:', error);
-      throw new InternalServerErrorException('Không thể thêm dữ liệu giảng viên vào worksheet');
-    }
-  }
-
-  private addContractRow(worksheet: ExcelJS.Worksheet, rowNum: number, contract: LecturerData, rowIndex: number): void {
-    const row = worksheet.getRow(rowNum);
-
-    const values = [
-      rowIndex,
-      contract.lecturerName,
-      contract.courseName,
-      contract.className,
-      contract.standardHours,
-      `${contract.startDate} - ${contract.endDate}`,
-      contract.semester.name,
-      contract.currentAddress,
-      contract.academicTitle,
-      contract.salaryCoefficient,
-      contract.hourlyRate,
-      contract.totalMoney,
-      contract.taxAmount,
-      contract.netAmount,
-    ];
-
-    values.forEach((value, index) => {
-      row.getCell(index + 1).value = value;
-    });
-
-    this.styleDataRow(row);
-  }
-
-  private styleDataRow(row: ExcelJS.Row): void {
-    // Apply borders and font to all cells
-    for (let i = 1; i <= 14; i++) {
-      const cell = row.getCell(i);
-      this.applyBorders(cell);
-      cell.font = { size: 11, name: 'Times New Roman' };
-      cell.alignment = {
-        wrapText: true,
-        vertical: 'middle',
-      };
-    }
-
-    // Center alignment for specific columns
-    [1, 5, 6, 7, 9, 10].forEach((col) => {
-      row.getCell(col).alignment = {
-        horizontal: 'center',
-        vertical: 'middle',
-      };
-    });
-
-    // Number formatting for hours column (column 5)
-    row.getCell(5).numFmt = '0.00';
-
-    // Number formatting for currency columns
-    [11, 12, 13, 14].forEach((col) => {
-      const cell = row.getCell(col);
-      cell.numFmt = '#,##0';
-      cell.alignment = { horizontal: 'right', vertical: 'middle' };
-    });
-  }
-
-  private addTotalRow(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {
-    try {
-      const totalRow = worksheet.getRow(rowNumber);
-
-      worksheet.mergeCells(`A${rowNumber}:B${rowNumber}`);
-      const totalCell = totalRow.getCell(1);
-      totalCell.value = 'Tổng cộng';
-      totalCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      totalCell.font = { bold: true, name: 'Times New Roman' };
-
-      const totals = this.calculateTotals(contracts);
-
-      totalRow.getCell(5).value = totals.hours;
-      totalRow.getCell(12).value = totals.totalMoney;
-      totalRow.getCell(13).value = totals.taxAmount;
-      totalRow.getCell(14).value = totals.netAmount;
-
-      this.styleTotalRow(totalRow);
-    } catch (error) {
-      console.error('Error adding total row:', error);
-      throw new InternalServerErrorException('Không thể thêm dòng tổng cộng');
-    }
-  }
-
-  private calculateTotals(contracts: LecturerData[]) {
-    return contracts.reduce(
-      (acc, contract) => ({
-        hours: acc.hours + contract.standardHours,
-        totalMoney: acc.totalMoney + contract.totalMoney,
-        taxAmount: acc.taxAmount + contract.taxAmount,
-        netAmount: acc.netAmount + contract.netAmount,
-      }),
-      { hours: 0, totalMoney: 0, taxAmount: 0, netAmount: 0 },
-    );
-  }
-
-  private styleTotalRow(totalRow: ExcelJS.Row): void {
-    totalRow.getCell(5).numFmt = '0.00';
-    totalRow.getCell(5).alignment = {
-      horizontal: 'center',
-      vertical: 'middle',
-    };
-    totalRow.getCell(5).font = { bold: true };
-
-    [12, 13, 14].forEach((col) => {
-      const cell = totalRow.getCell(col);
-      cell.numFmt = '#,##0';
-      cell.alignment = { horizontal: 'right', vertical: 'middle' };
-      cell.font = { bold: true };
-    });
-
-    for (let i = 1; i <= 14; i++) {
-      this.applyBorders(totalRow.getCell(i));
-    }
-  }
-
-  private addNote(worksheet: ExcelJS.Worksheet, rowNumber: number, contracts: LecturerData[]): void {
-    try {
-      worksheet.mergeCells(`A${rowNumber}:N${rowNumber}`);
-      const noteCell = worksheet.getCell(`A${rowNumber}`);
-
-      const totalRemaining = contracts.reduce((sum, c) => sum + c.netAmount, 0);
-      const roundedTotal = Math.round(totalRemaining);
-      const amountInWords = numberToVietnameseWords(roundedTotal);
-
-      noteCell.value = `Bằng chữ: ${amountInWords}`;
-      noteCell.alignment = { horizontal: 'left', vertical: 'middle' };
-      noteCell.font = { italic: true, size: 10, name: 'Times New Roman' };
-    } catch (error) {
-      console.error('Error adding note:', error);
-      throw new InternalServerErrorException('Không thể thêm ghi chú');
-    }
-  }
-
-  private applyBorders(cell: ExcelJS.Cell): void {
-    cell.border = {
-      top: { style: 'thin' },
-      left: { style: 'thin' },
-      bottom: { style: 'thin' },
-      right: { style: 'thin' },
-    };
   }
 
   private generateFilename(
@@ -572,15 +357,6 @@ export class ExportAppendixService {
     } catch (error) {
       console.error('Error generating filename:', error);
       return 'phu-luc-hop-dong.xlsx';
-    }
-  }
-
-  private sanitizeSheetName(name: string): string {
-    try {
-      return name.replace(/[\\/?*[\]]/g, '').substring(0, this.SHEET_NAME_MAX_LENGTH);
-    } catch (error) {
-      console.error('Error sanitizing sheet name:', error);
-      return 'Sheet';
     }
   }
 

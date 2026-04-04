@@ -121,7 +121,7 @@ export class VisitingLecturerQueryService {
       if (options.includeStartEndDate) {
         const dates = calcStartEndDate(lecturerStandards);
         result.startDate = dates.startDate;
-        result.endDate = dates.endDate;
+        result.endDate = dates.endDate ? new Date(new Date(dates.endDate).getTime() + 86400000) : null;
       }
 
       if (options.includeDetail) {

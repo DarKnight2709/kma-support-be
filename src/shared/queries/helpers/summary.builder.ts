@@ -47,15 +47,31 @@ function findContractNumber(
   lecturerId: string,
   educationalSystemId: string,
   type: ContractNumberType,
-  filters: { academicYearId?: string; semesterId?: string | string[]; projectBatchId?: string },
+  filters: {
+    academicYearId?: string;
+    semesterId?: string | string[];
+    projectBatchId?: string;
+  },
 ): ContractNumberInfo {
   const found = contractNumbers.find((cn) => {
     if (cn.visitingLecturerId !== lecturerId) return false;
     if (cn.educationalSystemId !== educationalSystemId) return false;
     if (cn.type !== type) return false;
+
     if (filters.academicYearId && cn.academicYearId !== filters.academicYearId) return false;
-    if (filters.semesterId && cn.semesterId !== filters.semesterId) return false;
-    return !(filters.projectBatchId && cn.projectBatchId !== filters.projectBatchId);
+
+    if (filters.semesterId) {
+      if (!cn.semesterId) return false;
+      if (Array.isArray(filters.semesterId)) {
+        if (!filters.semesterId.includes(cn.semesterId)) return false;
+      } else {
+        if (cn.semesterId !== filters.semesterId) return false;
+      }
+    }
+
+    if (filters.projectBatchId && cn.projectBatchId !== filters.projectBatchId) return false;
+
+    return true;
   });
 
   if (!found) return {};
