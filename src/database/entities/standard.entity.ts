@@ -126,6 +126,7 @@ export class StandardEntity extends AuditableEntity {
   @Column({
     name: 'approval_status',
     type: 'enum',
+    enum: ApprovalStatus,
     default: ApprovalStatus.PENDING,
     enumName: 'approval_status_enum',
     comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
@@ -139,33 +140,6 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Là thời khóa biểu',
   })
   isTimetable!: boolean;
-
-  // khoa duyệt
-  @Column({
-    name: 'faculty_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Khoa duyệt',
-  })
-  facultyApproved!: boolean;
-
-  // đào tạo duyệt
-  @Column({
-    name: 'training_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Đào tạo duyệt',
-  })
-  trainingApproved!: boolean;
-
-  // văn phòng duyệt
-  @Column({
-    name: 'office_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Văn phòng duyệt',
-  })
-  officeApproved!: boolean;
 
   // ghi chú
   @Column({

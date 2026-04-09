@@ -278,7 +278,7 @@ const PERMISSIONS_DEF = {
   },
   TIMETABLE: {
     LIST: p('timetable:list', 'Xem danh sách thời khóa biểu'),
-    UPLOAD_EXCEL: p('timetable:upload-excel', 'Upload thời khóa biểu từ file Excel'),
+    UPLOAD_EXCEL: p('timetable:upload-excel-ke-khai-vuot-gio', 'Upload thời khóa biểu từ file Excel'),
     DELETE_BY_FILTERS: p('timetable:delete-by-filters', 'Xóa thời khóa biểu theo các filter'),
     ADD_TO_STANDARD: p('timetable:add-to-standard', 'Thêm các bản ghi thời khóa biểu vào bảng quy chuẩn dự kiến'),
     DETAIL: p('timetable:detail', 'Xem thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần'),
@@ -322,6 +322,21 @@ const PERMISSIONS_DEF = {
     CLEANUP: p('backup:cleanup', 'Dọn dẹp tất cả backup'),
     REBUILD_METADATA: p('backup:rebuild-metadata', 'Rebuild backup metadata từ files có sẵn'),
     RESTORE_FROM_UPLOAD: p('backup:restore-from-upload', 'Upload file backup và khôi phục'),
+  },
+  RA_DE_COI_THI_CHAM_THI: {
+    LIST: p('ra-de-coi-thi-cham-thi:list', 'Xem danh sách ra đề/coi thi/chấm thi'),
+    UPLOAD_EXCEL: p('ra-de-coi-thi-cham-thi:upload-excel', 'Upload file Excel ra đề/coi thi/chấm thi'),
+    CREATE: p('ra-de-coi-thi-cham-thi:create', 'Thêm bản ghi ra đề/coi thi/chấm thi'),
+    UPDATE: p('ra-de-coi-thi-cham-thi:update', 'Cập nhật bản ghi ra đề/coi thi/chấm thi'),
+    DELETE: p('ra-de-coi-thi-cham-thi:delete', 'Xóa bản ghi ra đề/coi thi/chấm thi'),
+    BATCH_FACULTY_APPROVE: p(
+      'ra-de-coi-thi-cham-thi:batch-faculty-approve',
+      'Khoa duyệt hàng loạt ra đề/coi thi/chấm thi',
+    ),
+    BATCH_KHAO_THI_APPROVE: p(
+      'ra-de-coi-thi-cham-thi:batch-khao-thi-approve',
+      'Khảo thí duyệt hàng loạt ra đề/coi thi/chấm thi',
+    ),
   },
   FILE: {
     UPLOAD: p('file:upload', 'Upload file'),

@@ -5,7 +5,7 @@ export class ExcelFileValidator extends FileValidator {
     super({});
     this.options.allowedTypes = this.options.allowedTypes || [
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
-      'application/vnd.ms-excel', // .xls
+      'application/vnd.ms-excel-ke-khai-vuot-gio', // .xls
     ];
   }
 

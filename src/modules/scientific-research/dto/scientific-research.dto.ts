@@ -15,6 +15,7 @@ import {
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { StatsScientificResearchType } from 'src/modules/scientific-research/scientific-research.dto';
 
 export class ScientificResearchMember {
   @ApiProperty({ description: 'Họ tên' })
@@ -180,15 +181,6 @@ export class QueryScientificResearchDto extends PaginationDto {
   @IsUUID()
   memberId?: string;
 }
-
-export const StatsScientificResearchType = {
-  TYPE: 'type',
-  FACULTY_DEPARTMENT: 'facultyDepartment',
-  USER: 'user',
-} as const;
-
-export type StatsScientificResearchType =
-  (typeof StatsScientificResearchType)[keyof typeof StatsScientificResearchType];
 
 export class GetStatsScientificResearchDto {
   @ApiProperty({

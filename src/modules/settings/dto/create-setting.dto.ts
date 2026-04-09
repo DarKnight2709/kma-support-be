@@ -1,8 +1,8 @@
 import { IsEnum, IsNotEmpty } from 'class-validator';
-import { SETTINGS_KEYS, SettingsKey } from '../../../database/entities/settings.entity';
+import { SettingsKey } from '../../../database/entities/settings.entity';
 
 export class CreateSettingDto {
-  @IsEnum(SETTINGS_KEYS)
+  @IsEnum(SettingsKey)
   @IsNotEmpty()
   key!: SettingsKey;
 

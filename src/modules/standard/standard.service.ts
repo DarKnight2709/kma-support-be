@@ -308,10 +308,6 @@ export class StandardService {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
 
-    if (standard.officeApproved) {
-      throw new BadRequestException('Không thể cập nhật quy chuẩn đã được duyệt');
-    }
-
     const {
       courseId,
       academicYearId,

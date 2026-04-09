@@ -40,6 +40,7 @@ import { SharedModule } from './shared/shared.module';
 import { ProjectBatchModule } from './modules/project-batch/project-batch.module';
 import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
 import { BackupModule } from 'src/modules/backup/backup.module';
+import { RaDeCoiThiChamThiModule } from './modules/ra-de-coi-thi-cham-thi/ra-de-coi-thi-cham-thi.module';
 
 @Module({
   imports: [
@@ -77,6 +78,7 @@ import { BackupModule } from 'src/modules/backup/backup.module';
     SemesterModule,
     ProjectBatchModule,
     BackupModule,
+    RaDeCoiThiChamThiModule,
   ],
   providers: [
     {

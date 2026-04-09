@@ -48,7 +48,7 @@ export class TimetableController {
     return await this.timetableService.findAll(query);
   }
 
-  @Post('upload-excel')
+  @Post('upload-excel-ke-khai-vuot-gio')
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.description })
   @Permissions(PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.value)
   @HttpCode(HttpStatus.CREATED)

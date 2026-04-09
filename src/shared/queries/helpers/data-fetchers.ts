@@ -3,7 +3,7 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { SETTINGS_KEYS, SettingsEntity } from 'src/database/entities/settings.entity';
+import { SettingsEntity, SettingsKey } from 'src/database/entities/settings.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { SETTINGS_DEFAULT_VALUES } from '../../../modules/settings/constants/settings.constants';
@@ -14,7 +14,7 @@ import { BaseQueryFilters, StandardHoursRatio } from '../types';
 
 export async function fetchStandardHoursRatio(dataSource: DataSource): Promise<StandardHoursRatio> {
   const repo = dataSource.getRepository(SettingsEntity);
-  const setting = await repo.findOne({ where: { key: SETTINGS_KEYS.STANDARD_HOURS_RATIO } });
+  const setting = await repo.findOne({ where: { key: SettingsKey.STANDARD_HOURS_RATIO } });
 
   if (!setting?.value) {
     return { numerator: 7, denominator: 3 }; // default ratio
@@ -28,7 +28,7 @@ export async function fetchStandardHoursRatio(dataSource: DataSource): Promise<S
 
 export async function fetchTaxSettings(dataSource: DataSource): Promise<TaxSettingDto> {
   const repo = dataSource.getRepository(SettingsEntity);
-  const setting = await repo.findOne({ where: { key: SETTINGS_KEYS.TAX_SETTING } });
+  const setting = await repo.findOne({ where: { key: SettingsKey.TAX_SETTING } });
 
   if (!setting) {
     return SETTINGS_DEFAULT_VALUES.TAX_SETTING;

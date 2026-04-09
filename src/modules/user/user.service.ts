@@ -7,7 +7,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { ExemptionPercentageEntity } from 'src/database/entities/exemption-percentage.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { RoleEntity } from 'src/database/entities/role.entity';
@@ -18,6 +17,7 @@ import { HashingService } from 'src/shared/services/hashing.service';
 import { In, QueryFailedError, Repository } from 'typeorm';
 import { FilesService } from '../files/files.service';
 import { CreateUserDto, QueryUserDto, UpdateUserDto } from './user.dto';
+import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 
 @Injectable()
 export class UserService {
@@ -71,83 +71,82 @@ export class UserService {
   }
 
   async create(createUserDto: CreateUserDto) {
+    // Kiểm tra facultyDepartmentId có tồn tại không
+    const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+      where: { id: createUserDto.facultyDepartmentId },
+    });
+
+    if (!facultyDepartment) {
+      throw new NotFoundException('Không tìm thấy phòng ban/khoa');
+    }
+
+    // Kiểm tra academicCredentialId có tồn tại không
+    const academicCredential = await this.academicCredentialRepository.findOne({
+      where: { id: createUserDto.academicCredentialId },
+    });
+
+    if (!academicCredential) {
+      throw new NotFoundException('Không tìm thấy học hàm/học vị');
+    }
+
+    // Kiểm tra exemptionPercentageId có tồn tại không (nếu có)
+    if (createUserDto.exemptionPercentageId) {
+      const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
+        where: { id: createUserDto.exemptionPercentageId },
+      });
+
+      if (!exemptionPercentage) {
+        throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
+      }
+    }
+
+    // Logic đặc biệt: Nếu thuộc khoa (isFaculty = true) thì bắt buộc phải có subjectId
+    if (facultyDepartment.isFaculty) {
+      if (!createUserDto.subjectId) {
+        throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
+      }
+
+      // Kiểm tra subjectId có tồn tại và thuộc về khoa được chọn không
+      const subject = await this.subjectRepository.findOne({
+        where: {
+          id: createUserDto.subjectId,
+          facultyDepartmentId: createUserDto.facultyDepartmentId,
+        },
+      });
+
+      if (!subject) {
+        throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
+      }
+    } else {
+      // Nếu thuộc phòng ban (không phải khoa) thì không được có subjectId
+      if (createUserDto.subjectId) {
+        throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
+      }
+    }
+
+    // Generate mã nhân viên tự động
+    const generatedCode = await this.generateUserCode(createUserDto.facultyDepartmentId);
+
+    const user = this.userRepository.create({
+      ...createUserDto,
+      code: generatedCode,
+      password: this.hashingService.hash(createUserDto.password),
+    });
+
+    // Xử lý roles nếu có
+    const roleIdsSet = new Set(createUserDto.roleIds);
+    if (roleIdsSet.size > 0) {
+      const roles = await this.roleRepository.find({
+        where: {
+          id: In(Array.from(roleIdsSet)),
+        },
+      });
+      if (roles.length !== roleIdsSet.size) {
+        throw new NotFoundException('Một số vai trò không tồn tại');
+      }
+      user.roles = roles;
+    }
     try {
-      // Kiểm tra facultyDepartmentId có tồn tại không
-      const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { id: createUserDto.facultyDepartmentId },
-      });
-
-      if (!facultyDepartment) {
-        throw new NotFoundException('Không tìm thấy phòng ban/khoa');
-      }
-
-      // Kiểm tra academicCredentialId có tồn tại không
-      const academicCredential = await this.academicCredentialRepository.findOne({
-        where: { id: createUserDto.academicCredentialId },
-      });
-
-      if (!academicCredential) {
-        throw new NotFoundException('Không tìm thấy học hàm/học vị');
-      }
-
-      // Kiểm tra exemptionPercentageId có tồn tại không (nếu có)
-      if (createUserDto.exemptionPercentageId) {
-        const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
-          where: { id: createUserDto.exemptionPercentageId },
-        });
-
-        if (!exemptionPercentage) {
-          throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-        }
-      }
-
-      // Logic đặc biệt: Nếu thuộc khoa (isFaculty = true) thì bắt buộc phải có subjectId
-      if (facultyDepartment.isFaculty) {
-        if (!createUserDto.subjectId) {
-          throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
-        }
-
-        // Kiểm tra subjectId có tồn tại và thuộc về khoa được chọn không
-        const subject = await this.subjectRepository.findOne({
-          where: {
-            id: createUserDto.subjectId,
-            facultyDepartmentId: createUserDto.facultyDepartmentId,
-          },
-        });
-
-        if (!subject) {
-          throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
-        }
-      } else {
-        // Nếu thuộc phòng ban (không phải khoa) thì không được có subjectId
-        if (createUserDto.subjectId) {
-          throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
-        }
-      }
-
-      // Generate mã nhân viên tự động
-      const generatedCode = await this.generateUserCode(createUserDto.facultyDepartmentId);
-
-      const user = this.userRepository.create({
-        ...createUserDto,
-        code: generatedCode,
-        password: this.hashingService.hash(createUserDto.password),
-      });
-
-      // Xử lý roles nếu có
-      const roleIdsSet = new Set(createUserDto.roleIds);
-      if (roleIdsSet.size > 0) {
-        const roles = await this.roleRepository.find({
-          where: {
-            id: In(Array.from(roleIdsSet)),
-          },
-        });
-        if (roles.length !== roleIdsSet.size) {
-          throw new NotFoundException('Một số vai trò không tồn tại');
-        }
-        user.roles = roles;
-      }
-
       return await this.userRepository.save(user);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) {
@@ -328,134 +327,125 @@ export class UserService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const user = await this.userRepository.findOne({
+      where: { id },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy nhân viên');
+    }
+
+    if (!isAdmin && !permission.scope.includes(user.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+    const oldCode = user.code;
+    const oldFullName = user.fullName;
+
+    const { facultyDepartmentId, subjectId, academicCredentialId, exemptionPercentageId, roleIds, password, ...rest } =
+      updateUserDto;
+
+    /** =========================
+     *  BATCH CHECK - Thực hiện tất cả các query cùng lúc
+     * ========================= */
+    const [facultyDepartment, subject, academicCredential, exemptionPercentage, roles] = await Promise.all([
+      // 1. Kiểm tra facultyDepartmentId
+      facultyDepartmentId
+        ? this.facultyDepartmentRepository.findOne({
+            where: { id: facultyDepartmentId },
+            select: { id: true, isFaculty: true, name: true },
+          })
+        : Promise.resolve(null),
+
+      // 2. Kiểm tra subjectId (chỉ khi có facultyDepartmentId và subjectId)
+      facultyDepartmentId && subjectId
+        ? this.subjectRepository.findOne({
+            where: { id: subjectId, facultyDepartmentId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+
+      // 3. Kiểm tra academicCredentialId
+      academicCredentialId
+        ? this.academicCredentialRepository.findOne({
+            where: { id: academicCredentialId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+
+      // 4. Kiểm tra exemptionPercentageId
+      exemptionPercentageId
+        ? this.exemptionPercentageRepository.findOne({
+            where: { id: exemptionPercentageId },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+
+      // 5. Kiểm tra roleIds
+      roleIds?.length
+        ? this.roleRepository.find({
+            where: { id: In([...new Set(roleIds)]) },
+            select: { id: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    /** =========================
+     *  Validate kết quả batch check
+     * ========================= */
+    // Validate facultyDepartment
+    if (facultyDepartmentId) {
+      if (!facultyDepartment) {
+        throw new NotFoundException('Không tìm thấy phòng ban/khoa');
+      }
+
+      user.facultyDepartmentId = facultyDepartment.id;
+      user.facultyDepartment = facultyDepartment;
+
+      if (facultyDepartment.isFaculty) {
+        if (!subjectId) {
+          throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
+        }
+        if (!subject) {
+          throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
+        }
+        user.subjectId = subject.id;
+      } else {
+        if (subjectId) {
+          throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
+        }
+        user.subjectId = null;
+      }
+    }
+
+    // Validate academicCredential
+    if (academicCredentialId) {
+      if (!academicCredential) {
+        throw new NotFoundException('Không tìm thấy học hàm/học vị');
+      }
+      user.academicCredentialId = academicCredential.id;
+    }
+
+    // Validate exemptionPercentage
+    if (exemptionPercentageId) {
+      if (!exemptionPercentage) {
+        throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
+      }
+      user.exemptionPercentageId = exemptionPercentage.id;
+    } else if (exemptionPercentageId === null) {
+      user.exemptionPercentageId = null;
+    }
+
+    // Validate roles
+    if (roleIds?.length) {
+      const roleIdsSet = new Set(roleIds);
+      if (roles.length !== roleIdsSet.size) {
+        throw new NotFoundException('Một số vai trò không tồn tại');
+      }
+      user.roles = roles;
+    } else if (roleIds !== undefined) {
+      user.roles = [];
+    }
     try {
-      const user = await this.userRepository.findOne({
-        where: { id },
-      });
-
-      if (!user) {
-        throw new NotFoundException('Không tìm thấy nhân viên');
-      }
-
-      if (!isAdmin && !permission.scope.includes(user.facultyDepartmentId)) {
-        throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-      }
-
-      const oldCode = user.code;
-      const oldFullName = user.fullName;
-
-      const {
-        facultyDepartmentId,
-        subjectId,
-        academicCredentialId,
-        exemptionPercentageId,
-        roleIds,
-        password,
-        ...rest
-      } = updateUserDto;
-
-      /** =========================
-       *  BATCH CHECK - Thực hiện tất cả các query cùng lúc
-       * ========================= */
-      const [facultyDepartment, subject, academicCredential, exemptionPercentage, roles] = await Promise.all([
-        // 1. Kiểm tra facultyDepartmentId
-        facultyDepartmentId
-          ? this.facultyDepartmentRepository.findOne({
-              where: { id: facultyDepartmentId },
-              select: { id: true, isFaculty: true, name: true },
-            })
-          : Promise.resolve(null),
-
-        // 2. Kiểm tra subjectId (chỉ khi có facultyDepartmentId và subjectId)
-        facultyDepartmentId && subjectId
-          ? this.subjectRepository.findOne({
-              where: { id: subjectId, facultyDepartmentId },
-              select: { id: true },
-            })
-          : Promise.resolve(null),
-
-        // 3. Kiểm tra academicCredentialId
-        academicCredentialId
-          ? this.academicCredentialRepository.findOne({
-              where: { id: academicCredentialId },
-              select: { id: true },
-            })
-          : Promise.resolve(null),
-
-        // 4. Kiểm tra exemptionPercentageId
-        exemptionPercentageId
-          ? this.exemptionPercentageRepository.findOne({
-              where: { id: exemptionPercentageId },
-              select: { id: true },
-            })
-          : Promise.resolve(null),
-
-        // 5. Kiểm tra roleIds
-        roleIds?.length
-          ? this.roleRepository.find({
-              where: { id: In([...new Set(roleIds)]) },
-              select: { id: true },
-            })
-          : Promise.resolve([]),
-      ]);
-
-      /** =========================
-       *  Validate kết quả batch check
-       * ========================= */
-      // Validate facultyDepartment
-      if (facultyDepartmentId) {
-        if (!facultyDepartment) {
-          throw new NotFoundException('Không tìm thấy phòng ban/khoa');
-        }
-
-        user.facultyDepartmentId = facultyDepartment.id;
-        user.facultyDepartment = facultyDepartment;
-
-        if (facultyDepartment.isFaculty) {
-          if (!subjectId) {
-            throw new BadRequestException('Nhân viên thuộc khoa phải chọn bộ môn');
-          }
-          if (!subject) {
-            throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
-          }
-          user.subjectId = subject.id;
-        } else {
-          if (subjectId) {
-            throw new BadRequestException('Nhân viên thuộc phòng ban không được chọn bộ môn');
-          }
-          user.subjectId = null;
-        }
-      }
-
-      // Validate academicCredential
-      if (academicCredentialId) {
-        if (!academicCredential) {
-          throw new NotFoundException('Không tìm thấy học hàm/học vị');
-        }
-        user.academicCredentialId = academicCredential.id;
-      }
-
-      // Validate exemptionPercentage
-      if (exemptionPercentageId) {
-        if (!exemptionPercentage) {
-          throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-        }
-        user.exemptionPercentageId = exemptionPercentage.id;
-      } else if (exemptionPercentageId === null) {
-        user.exemptionPercentageId = null;
-      }
-
-      // Validate roles
-      if (roleIds?.length) {
-        const roleIdsSet = new Set(roleIds);
-        if (roles.length !== roleIdsSet.size) {
-          throw new NotFoundException('Một số vai trò không tồn tại');
-        }
-        user.roles = roles;
-      } else if (roleIds !== undefined) {
-        user.roles = [];
-      }
-
       /** =========================
        *  Gán các field còn lại
        * ========================= */
