@@ -1,8 +1,8 @@
-import { SettingsKey } from '../../../database/entities/settings.entity';
+import { SettingsKeyEnum } from '../../../database/entities/settings.entity';
 
 export class SettingsResponseDto {
   id!: string;
-  key!: SettingsKey;
+  key!: SettingsKeyEnum;
   value!: any;
   createdAt?: Date;
   updatedAt?: Date;

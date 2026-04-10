@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SettingsEntity, SettingsKey } from '../../database/entities/settings.entity';
+import { SettingsEntity, SettingsKeyEnum } from '../../database/entities/settings.entity';
 import { CreateSettingDto } from './dto/create-setting.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 
@@ -23,7 +23,7 @@ export class SettingsService {
   /**
    * Lấy cấu hình theo key
    */
-  async getSettingByKey(key: SettingsKey): Promise<SettingsResponseDto> {
+  async getSettingByKey(key: SettingsKeyEnum): Promise<SettingsResponseDto> {
     const setting = await this.settingsRepository.findOne({
       where: { key },
     });
@@ -38,7 +38,7 @@ export class SettingsService {
   /**
    * Lấy giá trị cấu hình trực tiếp
    */
-  async getSettingValue(key: SettingsKey): Promise<any> {
+  async getSettingValue(key: SettingsKeyEnum): Promise<any> {
     const setting = await this.settingsRepository.findOne({
       where: { key },
     });

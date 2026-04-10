@@ -2,21 +2,19 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
-export const StatsScientificRearchType = {
-  TYPE: 'type',
-  FACULTY_DEPARTMENT: 'facultyDepartment',
-  USER: 'user',
-} as const;
-
-export type StatsScientificRearchType = (typeof StatsScientificRearchType)[keyof typeof StatsScientificRearchType];
+export enum StatsScientificResearchType {
+  TYPE = 'type',
+  FACULTY_DEPARTMENT = 'facultyDepartment',
+  USER = 'user',
+}
 
 export class GetStatsScientificResearchDto {
   @ApiProperty({
     description: 'Loại thống kê',
-    example: StatsScientificRearchType.TYPE,
+    example: StatsScientificResearchType.TYPE,
   })
-  @IsEnum(StatsScientificRearchType)
-  statsType: StatsScientificRearchType;
+  @IsEnum(StatsScientificResearchType)
+  statsType: StatsScientificResearchType;
 
   @ApiPropertyOptional({
     description: 'ID năm học',

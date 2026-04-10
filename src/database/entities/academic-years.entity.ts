@@ -1,8 +1,8 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Column, Entity, OneToMany } from 'typeorm';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_academic_years')
 export class AcademicYearEntity extends AbstractEntity {
@@ -17,6 +17,7 @@ export class AcademicYearEntity extends AbstractEntity {
   @Column({
     name: 'status',
     type: 'enum',
+    enum: EntityStatus,
     enumName: 'entity_status_enum',
     default: EntityStatus.OPEN,
     comment: 'Trạng thái năm học (locked: đóng, open: mở)',

@@ -5,6 +5,7 @@
 
 /keys
 /backup
+/backup-*
 /backups
 /backup/*
 database-schema-report*.docx

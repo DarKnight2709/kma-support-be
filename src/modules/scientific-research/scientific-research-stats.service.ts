@@ -7,7 +7,7 @@ import {
 } from 'src/shared/queries/scientific-research-query/scientific-research-hours.interfaces';
 import { StandardHoursCalculator } from 'src/shared/queries/scientific-research-query/standard-hours.calculator';
 import { round2 } from 'src/shared/utils/utils';
-import { GetStatsScientificResearchDto, StatsScientificRearchType } from './scientific-research.dto';
+import { GetStatsScientificResearchDto, StatsScientificResearchType } from './scientific-research.dto';
 
 @Injectable()
 export class ScientificResearchStatsService {
@@ -22,11 +22,11 @@ export class ScientificResearchStatsService {
     const { statsType } = queryDto;
 
     switch (statsType) {
-      case StatsScientificRearchType.TYPE:
+      case StatsScientificResearchType.TYPE:
         return this.getStatsByType(queryDto);
-      case StatsScientificRearchType.FACULTY_DEPARTMENT:
+      case StatsScientificResearchType.FACULTY_DEPARTMENT:
         return this.getStatsByFacultyDepartment(queryDto);
-      case StatsScientificRearchType.USER:
+      case StatsScientificResearchType.USER:
         return this.getStatsByUser(queryDto);
       default:
         throw new BadRequestException('Loại thống kê không hợp lệ');

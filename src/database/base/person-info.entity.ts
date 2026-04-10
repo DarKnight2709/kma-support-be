@@ -1,3 +1,5 @@
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Gender } from 'src/shared/enums/gender.enum';
 import {
@@ -11,8 +13,6 @@ import {
 } from 'typeorm';
 import { AcademicCredentialsEntity } from '../entities/academic-credentials.entity';
 import { FacultyDepartmentEntity } from '../entities/faculty-department.entity';
-import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
-import { Exclude } from 'class-transformer';
 
 export abstract class PersonInfoEntity {
   @ApiProperty({

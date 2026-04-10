@@ -51,6 +51,7 @@ export class RequestToChangeLecturerInfoInProjectEntity extends AuditableEntity 
   @Column({
     name: 'approval_status',
     type: 'enum',
+    enum: ApprovalStatus,
     default: ApprovalStatus.PENDING,
     enumName: 'approval_status_enum',
     comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
