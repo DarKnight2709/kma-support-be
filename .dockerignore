@@ -31,7 +31,9 @@ README.md
 MIGRATIONS.md
 *.docx
 *.pdf
-
+*.xlsx
+!templates/
+!templates/**
 # Test files
 test
 coverage
@@ -131,4 +133,3 @@ keys
 .cache
 .yarn
 .pnp.*
-

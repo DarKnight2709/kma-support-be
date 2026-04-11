@@ -32,6 +32,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/templates ./templates
+COPY --from=builder /app/templates /opt/templates
 
 # Copy entrypoint script
 COPY docker-entrypoint.sh /usr/local/bin/
