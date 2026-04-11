@@ -4,7 +4,7 @@
 services:
   minio:
     image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
-    container_name: minio
+    container_name: minio-dev
     command: server /data --console-address ":9001"
     restart: unless-stopped
     ports:
@@ -13,13 +13,13 @@ services:
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
-      MINIO_KMS_SECRET_KEY: 'miniokey:szMGCjNCdcFZv31CtMkoxvZ2dPcOhNdjqySqLSgygbg='
     volumes:
       - miniodata:/var/lib/minio/data
 
   db:
     # dùng image sẵn trên Docker Hub
     image: postgres:17
+    container_name: postgres-dev
     restart: always
     # tạo user, password, database mặc định
     environment:
@@ -35,7 +35,7 @@ services:
 
   onlyoffice_document_server:
     image: onlyoffice/documentserver:latest
-    container_name: onlyoffice-document-server
+    container_name: onlyoffice-document-server-dev
     restart: unless-stopped
     ports:
       - '80:80'

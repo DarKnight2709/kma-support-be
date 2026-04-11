@@ -38,9 +38,9 @@ COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # Tạo các thư mục cần thiết và set quyền trước khi chuyển user
-RUN mkdir -p /app/keys /app/backup && \
-    chown -R kma-training-support-be:kma-training-support-be /app/keys /app/backup && \
-    chmod -R 755 /app/keys /app/backup
+RUN mkdir -p /app/keys /app/backup /app/templates && \
+    chown -R kma-training-support-be:kma-training-support-be /app/keys /app/backup /app/templates && \
+    chmod -R 755 /app/keys /app/backup /app/templates
 
 ENV NODE_ENV=production
 
