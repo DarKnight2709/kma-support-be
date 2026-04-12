@@ -10,13 +10,14 @@ import { normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, ILike, In, LessThanOrEqual, Repository } from 'typeorm';
 import * as XLSX from 'xlsx';
 import {
-  BatchApproveRaDeCoiThiChamThiDto,
+  BatchApprovalActionDto,
   CreateRaDeCoiThiChamThiDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RaDeCoiThiChamThiQueryDto,
   UpdateRaDeCoiThiChamThiDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './ra-de-coi-thi-cham-thi.dto';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 
 interface ParsedRow {
   lecturerName: string;
@@ -88,6 +89,7 @@ export class RaDeCoiThiChamThiService {
         facultyDepartmentId: true,
         academicYearId: true,
         semesterId: true,
+        notes: true,
         approval: true,
         approvalStatus: true,
         createdAt: true,
@@ -322,6 +324,7 @@ export class RaDeCoiThiChamThiService {
         facultyDepartmentId: true,
         academicYearId: true,
         semesterId: true,
+        notes: true,
         createdAt: true,
         approval: true,
         approvalStatus: true,
@@ -341,42 +344,140 @@ export class RaDeCoiThiChamThiService {
     };
   }
 
-  async batchFacultyApprove(dto: BatchApproveRaDeCoiThiChamThiDto) {
-    if (!dto.ids?.length) throw new BadRequestException('Danh sách không được để trống');
-
-    const entities = await this.repository.find({
-      where: { id: In(dto.ids), approval: LessThanOrEqual(0) },
-    });
-
-    if (entities.length === 0) throw new NotFoundException('Không tìm thấy bản ghi hợp lệ để duyệt');
-
-    for (const entity of entities) {
-      entity.approval = dto.isApprove ? 1 : 0;
-      entity.approvalStatus = dto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    if (!dto.data?.length) {
+      throw new BadRequestException('Danh sách không được để trống');
     }
 
-    await this.repository.save(entities);
-    return { updated: entities.length, message: dto.isApprove ? 'Khoa đã duyệt thành công' : 'Đã từ chối' };
+    const ids = [...new Set(dto.data.map((s) => s.id))];
+
+    if (ids.length !== dto.data.length) {
+      throw new BadRequestException('Danh sách ID bị trùng lặp');
+    }
+
+    return await this.dataSource.transaction(async (manager) => {
+      // 1. Lấy danh sách entity hợp lệ để duyệt + permission
+      const entities = await manager.find(this.repository.target, {
+        where: {
+          id: In(ids),
+          approval: LessThanOrEqual(0),
+          ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
+        },
+      });
+
+      if (entities.length === 0) {
+        throw new NotFoundException('Không tìm thấy bản ghi hợp lệ để duyệt');
+      }
+
+      // 2. Check ID không tồn tại / sai trạng thái / không có quyền
+      const foundIds = new Set(entities.map((e) => e.id));
+      const notFoundIds = ids.filter((id) => !foundIds.has(id));
+
+      if (notFoundIds.length > 0) {
+        throw new BadRequestException('Một số bản ghi không tồn tại, không hợp lệ hoặc không có quyền thao tác');
+      }
+
+      // 3. Map DTO
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
+
+      // 4. Update
+      const entitiesToUpdate: RaDeCoiThiChamThiEntity[] = [];
+
+      for (const entity of entities) {
+        const item = dtoMap.get(entity.id)!;
+
+        if (item.isApprove === undefined) {
+          throw new BadRequestException('Trạng thái duyệt không được để trống');
+        }
+
+        entity.approval = item.isApprove ? 1 : 0;
+        entity.approvalStatus = item.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+
+        if (!item.isApprove) {
+          entity.notes = item.notes || entity.notes;
+        }
+
+        entitiesToUpdate.push(entity);
+      }
+
+      if (entitiesToUpdate.length > 0) {
+        await manager.save(this.repository.target, entitiesToUpdate);
+      }
+
+      return {
+        updated: entitiesToUpdate.length,
+        message: 'Khoa đã xử lý duyệt thành công',
+      };
+    });
   }
 
-  async batchKhaoThiApprove(dto: BatchApproveRaDeCoiThiChamThiDto) {
-    if (!dto.ids?.length) throw new BadRequestException('Danh sách không được để trống');
+  async batchKhaoThiApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    if (!dto.data?.length) {
+      throw new BadRequestException('Danh sách không được để trống');
+    }
 
-    const entities = await this.repository.find({
-      where: { id: In(dto.ids), approval: 1 },
+    const ids = [...new Set(dto.data.map((s) => s.id))];
+
+    if (ids.length !== dto.data.length) {
+      throw new BadRequestException('Danh sách ID bị trùng lặp');
+    }
+
+    return await this.dataSource.transaction(async (manager) => {
+      // 1. Lấy entity đã được khoa duyệt + permission
+      const entities = await manager.find(this.repository.target, {
+        where: {
+          id: In(ids),
+          approval: 1,
+          ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
+        },
+      });
+
+      if (entities.length === 0) {
+        throw new NotFoundException('Không tìm thấy bản ghi hợp lệ hoặc khoa chưa duyệt trước đó');
+      }
+
+      // 2. Check ID lỗi (bao gồm cả không có quyền)
+      const foundIds = new Set(entities.map((e) => e.id));
+      const notFoundIds = ids.filter((id) => !foundIds.has(id));
+
+      if (notFoundIds.length > 0) {
+        throw new BadRequestException(
+          'Một số bản ghi không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác',
+        );
+      }
+
+      // 3. Map DTO
+      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
+
+      // 4. Update
+      const entitiesToUpdate: RaDeCoiThiChamThiEntity[] = [];
+
+      for (const entity of entities) {
+        const item = dtoMap.get(entity.id)!;
+
+        if (item.isApprove === undefined) {
+          throw new BadRequestException('Trạng thái duyệt không được để trống');
+        }
+
+        entity.approval = item.isApprove ? 2 : 0;
+        entity.approvalStatus = item.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+
+        if (!item.isApprove) {
+          entity.notes = item.notes || entity.notes;
+        }
+
+        entitiesToUpdate.push(entity);
+      }
+
+      if (entitiesToUpdate.length > 0) {
+        await manager.save(this.repository.target, entitiesToUpdate);
+      }
+
+      return {
+        updated: entitiesToUpdate.length,
+        message: 'Khảo thí đã xử lý duyệt thành công',
+      };
     });
-
-    if (entities.length === 0) {
-      throw new NotFoundException('Không tìm thấy bản ghi hợp lệ hoặc khoa chưa duyệt trước đó');
-    }
-
-    for (const entity of entities) {
-      entity.approval = dto.isApprove ? 2 : 1;
-      entity.approvalStatus = dto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
-    }
-
-    await this.repository.save(entities);
-    return { updated: entities.length, message: dto.isApprove ? 'Khảo thí đã duyệt thành công' : 'Đã từ chối' };
   }
 
   private resolveSheetType(

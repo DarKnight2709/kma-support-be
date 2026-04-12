@@ -119,6 +119,15 @@ export class RaDeCoiThiChamThiEntity extends AuditableEntity {
   standardHoursQC!: number;
 
   @Column({
+    name: 'notes',
+    type: 'text',
+    nullable: true,
+    default: '',
+    comment: 'Ghi chú',
+  })
+  notes?: string;
+
+  @Column({
     name: 'approval',
     type: 'int',
     default: 0,

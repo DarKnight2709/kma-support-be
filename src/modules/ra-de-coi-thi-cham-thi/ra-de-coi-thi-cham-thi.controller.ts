@@ -20,7 +20,7 @@ import { ExcelFileValidator } from 'src/modules/timetable/excel-file.validator';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import {
-  BatchApproveRaDeCoiThiChamThiDto,
+  BatchApprovalActionDto,
   CreateRaDeCoiThiChamThiDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RaDeCoiThiChamThiQueryDto,
@@ -28,6 +28,8 @@ import {
   UploadRaDeCoiThiChamThiFormDto,
 } from './ra-de-coi-thi-cham-thi.dto';
 import { RaDeCoiThiChamThiService } from './ra-de-coi-thi-cham-thi.service';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 
 @ApiTags('Ra đề/Coi thi/Chấm thi')
 @Controller('ra-de-coi-thi-cham-thi')
@@ -97,16 +99,24 @@ export class RaDeCoiThiChamThiController {
   @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.value)
   @HttpCode(HttpStatus.OK)
-  async batchFacultyApprove(@Body() dto: BatchApproveRaDeCoiThiChamThiDto) {
-    return await this.service.batchFacultyApprove(dto);
+  async batchFacultyApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.service.batchFacultyApprove(dto, permission, isAdmin);
   }
 
   @Post('batch-khao-thi-approve')
   @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_KHAO_THI_APPROVE.description })
   @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_KHAO_THI_APPROVE.value)
   @HttpCode(HttpStatus.OK)
-  async batchKhaoThiApprove(@Body() dto: BatchApproveRaDeCoiThiChamThiDto) {
-    return await this.service.batchKhaoThiApprove(dto);
+  async batchKhaoThiApprove(
+    @Body() dto: BatchApprovalActionDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.service.batchKhaoThiApprove(dto, permission, isAdmin);
   }
 
   @Put(':id')

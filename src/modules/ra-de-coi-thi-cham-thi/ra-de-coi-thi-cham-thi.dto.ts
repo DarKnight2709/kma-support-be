@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsArray, IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
 import { RaDeCoiThiChamThiType } from 'src/database/entities/ra-de-coi-thi-cham-thi.entity';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
 export class RaDeCoiThiChamThiQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Loại: Ra đề, Coi thi, Chấm thi' })
@@ -134,20 +135,50 @@ export class CreateRaDeCoiThiChamThiDto {
 
 export class UpdateRaDeCoiThiChamThiDto extends PartialType(CreateRaDeCoiThiChamThiDto) {}
 
-export class BatchApproveRaDeCoiThiChamThiDto {
-  @ApiProperty({ description: 'Danh sách ID cần duyệt', type: [String] })
+export class BatchApprovalActionDto {
+  @ApiProperty({
+    description: 'Danh sách ra đề / coi thi / chấm thi cần duyệt',
+    example: [
+      {
+        id: '123e4567-e89b-12d3-a456-426614174000',
+        notes: 'Đã kiểm tra và phù hợp',
+        isApprove: 1,
+      },
+      {
+        id: '123e4567-e89b-12d3-a456-426614174001',
+        notes: 'Đã kiểm tra và phù hợp',
+        isApprove: 1,
+      },
+    ],
+  })
   @IsArray()
-  @IsUUID('all', { each: true })
-  ids: string[];
+  @ValidateNested({ each: true })
+  data: BatchApproveRaDeCoiThiChamThiItemDto[];
+}
 
-  @ApiProperty({ description: 'Duyệt (true) hoặc từ chối (false)' })
-  @IsBoolean()
-  isApprove: boolean;
+export class BatchApproveRaDeCoiThiChamThiItemDto {
+  @ApiProperty({
+    description: 'ID ra đề / coi thi / chấm thi cần duyệt',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsUUID()
+  id: string;
 
-  @ApiPropertyOptional({ description: 'Ghi chú' })
+  @ApiPropertyOptional({
+    description: 'Ghi chú khi duyệt',
+    example: 'Đã kiểm tra và phù hợp',
+  })
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'trạng thái duyệt',
+    example: 1,
+  })
+  @IsOptional()
+  @IsBooleanCustom()
+  isApprove?: boolean;
 }
 
 export class RaDeCoiThiChamThiApprovalQueryDto extends PaginationDto {

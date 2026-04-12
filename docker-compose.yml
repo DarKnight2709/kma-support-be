@@ -4,7 +4,7 @@
 services:
   minio:
     image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
-    container_name: minio
+    container_name: minio-dev
     command: server /data --console-address ":9001"
     restart: unless-stopped
     ports:
@@ -13,13 +13,15 @@ services:
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
-      MINIO_KMS_SECRET_KEY: 'miniokey:szMGCjNCdcFZv31CtMkoxvZ2dPcOhNdjqySqLSgygbg='
     volumes:
-      - miniodata:/var/lib/minio/data
+      - ./docker_data/minio:/data
+    networks:
+      - kma-training-support-dev
 
   db:
     # dùng image sẵn trên Docker Hub
     image: postgres:17
+    container_name: postgres-dev
     restart: always
     # tạo user, password, database mặc định
     environment:
@@ -31,11 +33,13 @@ services:
       - '5432:5432'
     #  gắn một thư mục (volume) để lưu dữ liệu ra ngoài container -> khi container xóa thì dữ liệu vẫn còn
     volumes:
-      - pgdata:/var/lib/postgresql/
+      - ./docker_data/postgresql:/var/lib/postgresql/data
+    networks:
+      - kma-training-support-dev
 
   onlyoffice_document_server:
     image: onlyoffice/documentserver:latest
-    container_name: onlyoffice-document-server
+    container_name: onlyoffice-document-server-dev
     restart: unless-stopped
     ports:
       - '80:80'
@@ -45,16 +49,15 @@ services:
       - ALLOW_PRIVATE_IP_ADDRESS=true
       - JWT_HEADER=Authorization
     volumes:
-      - onlyoffice_logs:/var/log/onlyoffice
-      - onlyoffice_certs:/var/www/onlyoffice/Data
-      - onlyoffice_lib:/var/lib/onlyoffice
+      - ./docker_data/onlyoffice/onlyoffice_logs:/var/log/onlyoffice
+      - ./docker_data/onlyoffice/onlyoffice_certs:/var/www/onlyoffice/Data
+      - ./docker_data/onlyoffice/onlyoffice_lib:/var/lib/onlyoffice
+    networks:
+      - kma-training-support-dev
 
-volumes:
-  pgdata:
-  miniodata:
-  onlyoffice_logs:
-  onlyoffice_certs:
-  onlyoffice_lib:
+networks:
+  kma-training-support-dev:
+    driver: bridge
   # khi có nhiều service trong cùng một docker-compose.yml, chúng nằm chung trong một mạng nội bộ cho Docker quản lý
 
   # tóm lại file này dùng để tạo môi trường các thứ cho postgres, minio

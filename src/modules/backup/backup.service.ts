@@ -304,11 +304,11 @@ export class BackupService implements OnModuleInit {
 
       const metadata = JSON.parse(await fs.readFile(path.join(extractDir, 'metadata.json'), 'utf-8'));
 
-      if (!dto.forceSchemaOverride) {
-        await this.verifySchemaCompatibility(record.schemaHash, metadata.schemaHash);
-      } else {
-        this.logger.warn(`Schema check SKIPPED for backup ${record.id} (forceSchemaOverride=true)`);
-      }
+      // if (!dto.forceSchemaOverride) {
+      //   await this.verifySchemaCompatibility(record.schemaHash, metadata.schemaHash);
+      // } else {
+      //   this.logger.warn(`Schema check SKIPPED for backup ${record.id} (forceSchemaOverride=true)`);
+      // }
 
       await this.restorePostgres(path.join(extractDir, 'database.dump'));
       this.logger.log(`PostgreSQL restored from backup ${record.id}`);
