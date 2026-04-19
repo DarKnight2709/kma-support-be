@@ -3,12 +3,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
-import {
-  CreateExemptionPercentageDto,
-  QueryExemptionPercentageDto,
-  UpdateExemptionPercentageDto,
-} from './exemption-percentage.dto';
+import { IdDto } from 'src/shared/dto/IdDto';
+import { ExemptionPercentageDto, QueryExemptionPercentageDto } from './exemption-percentage.dto';
 import { ExemptionPercentageService } from './exemption-percentage.service';
 
 @ApiTags('Phần trăm miễn giảm')
@@ -20,7 +16,7 @@ export class ExemptionPercentageController {
   @ApiOperation({ summary: PERMISSIONS.EXEMPTION_PERCENTAGE.CREATE.description })
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.EXEMPTION_PERCENTAGE.CREATE.value)
-  create(@Body() createExemptionPercentageDto: CreateExemptionPercentageDto) {
+  create(@Body() createExemptionPercentageDto: ExemptionPercentageDto) {
     return this.exemptionPercentageService.create(createExemptionPercentageDto);
   }
 
@@ -35,7 +31,7 @@ export class ExemptionPercentageController {
   @Put(':id')
   @ApiOperation({ summary: PERMISSIONS.EXEMPTION_PERCENTAGE.UPDATE.description })
   @Permissions(PERMISSIONS.EXEMPTION_PERCENTAGE.UPDATE.value)
-  update(@Param() params: IdDto, @Body() updateExemptionPercentageDto: UpdateExemptionPercentageDto) {
+  update(@Param() params: IdDto, @Body() updateExemptionPercentageDto: ExemptionPercentageDto) {
     return this.exemptionPercentageService.update(params.id, updateExemptionPercentageDto);
   }
 

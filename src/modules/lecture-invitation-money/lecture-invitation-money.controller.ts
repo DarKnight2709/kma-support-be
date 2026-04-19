@@ -3,12 +3,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
-import {
-  CreateLectureInvitationMoneyDto,
-  QueryLectureInvitationMoneyDto,
-  UpdateLectureInvitationMoneyDto,
-} from './lecture-invitation-money.dto';
+import { IdDto } from 'src/shared/dto/IdDto';
+import { LectureInvitationMoneyDto, QueryLectureInvitationMoneyDto } from './lecture-invitation-money.dto';
 import { LectureInvitationMoneyService } from './lecture-invitation-money.service';
 
 @ApiTags('Tiền mời giảng')
@@ -20,7 +16,7 @@ export class LectureInvitationMoneyController {
   @ApiOperation({ summary: PERMISSIONS.LECTURE_INVITATION_MONEY.CREATE.description })
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.LECTURE_INVITATION_MONEY.CREATE.value)
-  create(@Body() createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
+  create(@Body() createLectureInvitationMoneyDto: LectureInvitationMoneyDto) {
     return this.lectureInvitationMoneyService.create(createLectureInvitationMoneyDto);
   }
 
@@ -35,7 +31,7 @@ export class LectureInvitationMoneyController {
   @Put(':id')
   @ApiOperation({ summary: PERMISSIONS.LECTURE_INVITATION_MONEY.UPDATE.description })
   @Permissions(PERMISSIONS.LECTURE_INVITATION_MONEY.UPDATE.value)
-  update(@Param() params: IdDto, @Body() updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
+  update(@Param() params: IdDto, @Body() updateLectureInvitationMoneyDto: LectureInvitationMoneyDto) {
     return this.lectureInvitationMoneyService.update(params.id, updateLectureInvitationMoneyDto);
   }
 

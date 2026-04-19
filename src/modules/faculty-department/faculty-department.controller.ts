@@ -5,12 +5,8 @@ import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
-import {
-  CreateFacultyDepartmentDto,
-  QueryFacultyDepartmentDto,
-  UpdateFacultyDepartmentDto,
-} from './faculty-department.dto';
+import { IdDto } from 'src/shared/dto/IdDto';
+import { FacultyDepartmentDto, QueryFacultyDepartmentDto } from './faculty-department.dto';
 import { FacultyDepartmentService } from './faculty-department.service';
 
 @ApiTags('Khoa/Phòng ban')
@@ -22,7 +18,7 @@ export class FacultyDepartmentController {
   @ApiOperation({ summary: PERMISSIONS.FACULTY_DEPARTMENT.CREATE.description })
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.FACULTY_DEPARTMENT.CREATE.value)
-  create(@Body() createFacultyDepartmentDto: CreateFacultyDepartmentDto, @IsAdmin() isAdmin: boolean) {
+  create(@Body() createFacultyDepartmentDto: FacultyDepartmentDto, @IsAdmin() isAdmin: boolean) {
     return this.facultyDepartmentService.create(createFacultyDepartmentDto, isAdmin);
   }
 
@@ -39,7 +35,7 @@ export class FacultyDepartmentController {
   @Permissions(PERMISSIONS.FACULTY_DEPARTMENT.UPDATE.value)
   update(
     @Param() params: IdDto,
-    @Body() updateFacultyDepartmentDto: UpdateFacultyDepartmentDto,
+    @Body() updateFacultyDepartmentDto: FacultyDepartmentDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

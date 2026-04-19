@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CreateProjectLecturerHoursDto, UpdateProjectLecturerHoursDto } from './project-lecturer-hours.dto';
+import { ProjectLecturerHoursDto } from './project-lecturer-hours.dto';
 import { ProjectLecturerHoursService } from './project-lecturer-hours.service';
-import { IdDto } from '../../shared/dto/IdDto';
+import { IdDto } from 'src/shared/dto/IdDto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 
@@ -23,14 +23,14 @@ export class ProjectLecturerHoursController {
   @ApiOperation({ summary: PERMISSIONS.PROJECT_LECTURER_HOURS.CREATE.description })
   @Permissions(PERMISSIONS.PROJECT_LECTURER_HOURS.CREATE.value)
   @HttpCode(HttpStatus.CREATED)
-  create(@Body() createDto: CreateProjectLecturerHoursDto) {
+  create(@Body() createDto: ProjectLecturerHoursDto) {
     return this.projectLecturerHoursService.create(createDto);
   }
 
   @Put(':id')
   @ApiOperation({ summary: PERMISSIONS.PROJECT_LECTURER_HOURS.UPDATE.description })
   @Permissions(PERMISSIONS.PROJECT_LECTURER_HOURS.UPDATE.value)
-  update(@Param() params: IdDto, @Body() updateDto: UpdateProjectLecturerHoursDto) {
+  update(@Param() params: IdDto, @Body() updateDto: ProjectLecturerHoursDto) {
     return this.projectLecturerHoursService.update(params.id, updateDto);
   }
 

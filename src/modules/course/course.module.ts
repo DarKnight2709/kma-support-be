@@ -5,9 +5,10 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { CourseController } from './course.controller';
 import { CourseService } from './course.service';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([CourseEntity, FacultyDepartmentEntity, SubjectEntity])],
+  imports: [TypeOrmModule.forFeature([CourseEntity, FacultyDepartmentEntity, SubjectEntity, SemesterEntity])],
   controllers: [CourseController],
   providers: [CourseService],
   exports: [CourseService],

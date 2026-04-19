@@ -26,6 +26,7 @@ export class ProjectLecturerHoursEntity extends AbstractEntity {
     name: 'educational_system_id',
     nullable: false,
     comment: 'ID hệ đào tạo',
+    unique: true,
   })
   educationalSystemId!: string;
 

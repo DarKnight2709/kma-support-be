@@ -27,5 +27,15 @@ export class PaginationDto {
   @IsInt()
   @Min(1)
   @Max(500)
-  limit: number = 24;
+  limit: number = 50;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }

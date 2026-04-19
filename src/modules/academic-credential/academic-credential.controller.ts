@@ -2,10 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, 
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { IdDto } from 'src/shared/dto/IdDto';
 import { AcademicCredentialDto, AcademicCredentialQueryDto } from './academic-credential.dto';
 import { AcademicCredentialService } from './academic-credential.service';
+import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 
 @ApiTags('Học hàm/học vị')
 @Controller('academic-credentials')

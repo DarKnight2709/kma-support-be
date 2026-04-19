@@ -4,7 +4,7 @@ import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
-export class CreateFacultyDepartmentDto {
+export class FacultyDepartmentDto {
   @ApiProperty({
     description: 'Mã khoa/phòng ban',
     example: 'CNTT',
@@ -49,8 +49,6 @@ export class CreateFacultyDepartmentDto {
   @IsBoolean()
   isFaculty: boolean;
 }
-
-export class UpdateFacultyDepartmentDto extends CreateFacultyDepartmentDto {}
 
 export class QueryFacultyDepartmentDto extends PaginationDto {
   @ApiProperty({

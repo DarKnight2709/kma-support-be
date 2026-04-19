@@ -18,7 +18,7 @@ export class AcademicCredentialDto {
     required: false,
   })
   @IsString()
-  description: string;
+  description: string = '';
 }
 
 export class AcademicCredentialQueryDto extends PaginationDto {

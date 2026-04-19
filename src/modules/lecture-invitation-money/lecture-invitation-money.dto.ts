@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
-export class CreateLectureInvitationMoneyDto {
+export class LectureInvitationMoneyDto {
   @ApiProperty({
     description: 'Số tiền mời giảng',
     example: 500000,
@@ -45,8 +45,6 @@ export class CreateLectureInvitationMoneyDto {
   @IsOptional()
   professionalRankId: string;
 }
-
-export class UpdateLectureInvitationMoneyDto extends CreateLectureInvitationMoneyDto {}
 
 export class QueryLectureInvitationMoneyDto extends PaginationDto {
   @ApiProperty({

@@ -2,12 +2,8 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, 
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
-import {
-  CreateProfessionalRankDto,
-  QueryProfessionalRankDto,
-  UpdateProfessionalRankDto,
-} from './professional-rank.dto';
+import { IdDto } from 'src/shared/dto/IdDto';
+import { ProfessionalRankDto, QueryProfessionalRankDto } from './professional-rank.dto';
 import { ProfessionalRankService } from './professional-rank.service';
 
 @ApiTags('Hạng chức danh nghề nghiệp')
@@ -19,7 +15,7 @@ export class ProfessionalRankController {
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.CREATE.description })
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.CREATE.value)
-  create(@Body() createProfessionalRankDto: CreateProfessionalRankDto) {
+  create(@Body() createProfessionalRankDto: ProfessionalRankDto) {
     return this.professionalRankService.create(createProfessionalRankDto);
   }
 
@@ -40,7 +36,7 @@ export class ProfessionalRankController {
   @Put(':id')
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.UPDATE.description })
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.UPDATE.value)
-  update(@Param() params: IdDto, @Body() updateProfessionalRankDto: UpdateProfessionalRankDto) {
+  update(@Param() params: IdDto, @Body() updateProfessionalRankDto: ProfessionalRankDto) {
     return this.professionalRankService.update(params.id, updateProfessionalRankDto);
   }
 

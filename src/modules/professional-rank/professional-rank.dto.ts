@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
-export class CreateProfessionalRankDto {
+export class ProfessionalRankDto {
   @ApiProperty({ description: 'Hạng chức danh nghề nghiệp' })
   @Trim()
   @IsString()
@@ -15,8 +15,6 @@ export class CreateProfessionalRankDto {
   @IsOptional()
   description?: string;
 }
-
-export class UpdateProfessionalRankDto extends CreateProfessionalRankDto {}
 
 export class QueryProfessionalRankDto extends PaginationDto {
   @ApiProperty({ description: 'Từ khóa tìm kiếm' })

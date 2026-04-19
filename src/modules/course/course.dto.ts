@@ -1,9 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
-export class CreateCourseDto {
+export class CourseDto {
   @ApiProperty({
     description: 'Mã học phần',
     example: 'CS101',
@@ -69,8 +69,6 @@ export class CreateCourseDto {
   @IsUUID()
   subjectId?: string;
 }
-
-export class UpdateCourseDto extends CreateCourseDto {}
 
 export class QueryCourseDto extends PaginationDto {
   @ApiProperty({

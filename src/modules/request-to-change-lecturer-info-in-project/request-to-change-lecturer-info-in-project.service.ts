@@ -27,7 +27,7 @@ import {
   QueryFailedError,
   Repository,
 } from 'typeorm';
-import { ApprovalStatus } from '../../shared/enums/approval-status';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,

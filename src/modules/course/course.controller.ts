@@ -4,8 +4,8 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
-import { CreateCourseDto, QueryCourseDto, UpdateCourseDto } from './course.dto';
+import { IdDto } from 'src/shared/dto/IdDto';
+import { CourseDto, QueryCourseDto } from './course.dto';
 import { CourseService } from './course.service';
 
 @ApiTags('Học phần')
@@ -18,7 +18,7 @@ export class CourseController {
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.COURSE.CREATE.value)
   create(
-    @Body() createCourseDto: CreateCourseDto,
+    @Body() createCourseDto: CourseDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -43,7 +43,7 @@ export class CourseController {
   @Permissions(PERMISSIONS.COURSE.UPDATE.value)
   update(
     @Param() params: IdDto,
-    @Body() updateCourseDto: UpdateCourseDto,
+    @Body() updateCourseDto: CourseDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

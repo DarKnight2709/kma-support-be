@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,11 +12,9 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import merge from 'src/shared/utils/merge';
 import { FindOptionsWhere, ILike, QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateFacultyDepartmentDto,
-  QueryFacultyDepartmentDto,
-  UpdateFacultyDepartmentDto,
-} from './faculty-department.dto';
+import { FacultyDepartmentDto, QueryFacultyDepartmentDto } from './faculty-department.dto';
+import { paginate } from 'src/shared/utils/paginate';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 
 @Injectable()
 export class FacultyDepartmentService {
@@ -30,92 +27,43 @@ export class FacultyDepartmentService {
     private readonly subjectRepository: Repository<SubjectEntity>,
   ) {}
 
-  async create(createFacultyDepartmentDto: CreateFacultyDepartmentDto, isAdmin: boolean) {
+  async create(createFacultyDepartmentDto: FacultyDepartmentDto, isAdmin: boolean) {
     if (!isAdmin) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    if (createFacultyDepartmentDto.symbol) {
-      // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
-      const existingFacultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { symbol: createFacultyDepartmentDto.symbol },
-      });
+    const facultyDepartment = this.facultyDepartmentRepository.create(createFacultyDepartmentDto);
 
-      if (existingFacultyDepartment) {
-        throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
-      }
-    }
-
-    try {
-      const facultyDepartment = this.facultyDepartmentRepository.create(createFacultyDepartmentDto);
-
-      return await this.facultyDepartmentRepository.save(facultyDepartment);
-    } catch (error) {
-      this.logger.error('Lỗi tạo khoa/phòng ban', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Mã khoa/phòng ban đã tồn tại',
-        });
-      }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể tạo khoa/phòng ban',
-      });
-    }
+    return await this.facultyDepartmentRepository.save(facultyDepartment);
   }
 
   async findAll(queryDto: QueryFacultyDepartmentDto) {
-    try {
-      const { page, limit, search, isFaculty } = queryDto;
-      const skip = (page - 1) * limit;
-      const whereConditions:
-        | FindOptionsWhere<FacultyDepartmentEntity>
-        | FindOptionsWhere<FacultyDepartmentEntity>[]
-        | undefined = {};
+    const { search, isFaculty } = queryDto;
+    const whereConditions: FindOptionsWhere<FacultyDepartmentEntity> = {};
 
-      if (isFaculty !== undefined) {
-        whereConditions.isFaculty = isFaculty;
-      }
-
-      const [data, total] = await this.facultyDepartmentRepository.findAndCount({
-        where: [
-          { ...whereConditions, name: ILike(`%${search || ''}%`) },
-          { ...whereConditions, code: ILike(`%${search || ''}%`) },
-        ].filter((condition) => {
-          if (!search) {
-            const { name, code, ...rest } = condition;
-            return Object.keys(rest).length > 0 ? rest : {};
-          }
-          return condition;
-        }),
-        skip,
-        take: limit,
-        order: {
-          createdAt: 'DESC',
-        },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách khoa/phòng ban', error);
-      throw new BadRequestException({
-        message: 'Không thể lấy danh sách khoa/phòng ban',
-      });
+    if (isFaculty !== undefined) {
+      whereConditions.isFaculty = isFaculty;
     }
+
+    return paginate(this.facultyDepartmentRepository, queryDto, {
+      where: buildSearchWhere(
+        whereConditions,
+        search
+          ? [
+              { field: 'name', condition: ILike(`%${search}%`) },
+              { field: 'code', condition: ILike(`%${search}%`) },
+            ]
+          : [],
+      ),
+      order: {
+        createdAt: 'DESC',
+      },
+    });
   }
 
   async update(
     id: string,
-    updateFacultyDepartmentDto: UpdateFacultyDepartmentDto,
+    updateFacultyDepartmentDto: FacultyDepartmentDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {

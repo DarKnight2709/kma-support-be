@@ -1,23 +1,12 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
-import { IsNull, Not, QueryFailedError, Repository } from 'typeorm';
-import {
-  CreateLectureInvitationMoneyDto,
-  QueryLectureInvitationMoneyDto,
-  UpdateLectureInvitationMoneyDto,
-} from './lecture-invitation-money.dto';
-import merge from '../../shared/utils/merge';
+import { FindOptionsWhere, IsNull, Not, Repository } from 'typeorm';
+import { LectureInvitationMoneyDto, QueryLectureInvitationMoneyDto } from './lecture-invitation-money.dto';
+import { paginate } from 'src/shared/utils/paginate';
 
 @Injectable()
 export class LectureInvitationMoneyService {
@@ -36,298 +25,147 @@ export class LectureInvitationMoneyService {
     // this.init();
   }
 
-  async create(createLectureInvitationMoneyDto: CreateLectureInvitationMoneyDto) {
-    const exist = await this.lectureInvitationMoneyRepository.exists({
-      where: {
-        educationalSystemId: createLectureInvitationMoneyDto.educationalSystemId,
-        academicCredentialId: createLectureInvitationMoneyDto.academicCredentialId,
-        professionalRankId: createLectureInvitationMoneyDto.professionalRankId,
-        salaryCoefficientAbove: createLectureInvitationMoneyDto.salaryCoefficientAbove,
-      },
-    });
+  async create(dto: LectureInvitationMoneyDto) {
+    // Validate tất cả FK song song, bỏ check exists trước
+    // Unique constraint trong DB sẽ throw QueryFailedError → GlobalExceptionFilter xử lý
+    await Promise.all([
+      this.assertExists(this.educationalSystemRepository, dto.educationalSystemId, 'Không tìm thấy hệ đào tạo'),
+      this.assertExists(this.academicCredentialRepository, dto.academicCredentialId, 'Không tìm thấy học hàm/học vị'),
+      this.assertExists(
+        this.professionalRankRepository,
+        dto.professionalRankId,
+        'Không tìm thấy hạng chức danh nghề nghiệp',
+      ),
+    ]);
 
-    if (exist) {
-      throw new ConflictException({
-        message: 'Tiền mời giảng đã tồn tại',
-      });
-    }
-
-    let educationalSystem: EducationalSystemEntity | null = null;
-    if (createLectureInvitationMoneyDto.educationalSystemId) {
-      educationalSystem = await this.educationalSystemRepository.findOne({
-        where: { id: createLectureInvitationMoneyDto.educationalSystemId },
-      });
-
-      if (!educationalSystem) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy hệ đào tạo',
-        });
-      }
-    }
-
-    let academicCredential: AcademicCredentialsEntity | null = null;
-    if (createLectureInvitationMoneyDto.academicCredentialId) {
-      academicCredential = await this.academicCredentialRepository.findOne({
-        where: { id: createLectureInvitationMoneyDto.academicCredentialId },
-      });
-
-      if (!academicCredential) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy học hàm/học vị',
-        });
-      }
-    }
-
-    let professionalRank: ProfessionalRankEntity | null = null;
-    if (createLectureInvitationMoneyDto.professionalRankId) {
-      professionalRank = await this.professionalRankRepository.findOne({
-        where: { id: createLectureInvitationMoneyDto.professionalRankId },
-      });
-      if (!professionalRank) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
-        });
-      }
-    }
-    try {
-      const lectureInvitationMoney = this.lectureInvitationMoneyRepository.create({
-        ...createLectureInvitationMoneyDto,
-        academicCredential: academicCredential || undefined,
-        educationalSystem: educationalSystem || undefined,
-        professionalRank: professionalRank || undefined,
-      });
-
-      return await this.lectureInvitationMoneyRepository.save(lectureInvitationMoney);
-    } catch (error) {
-      this.logger.error('Lỗi tạo tiền mời giảng', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          message: 'Tiền mời giảng đã tồn tại',
-        });
-      }
-      throw new BadRequestException({
-        message: 'Không thể tạo tiền mời giảng',
-      });
-    }
+    // TypeORM nhận FK id trực tiếp, không cần fetch entity rồi gán relation
+    const entity = this.lectureInvitationMoneyRepository.create(dto);
+    return this.lectureInvitationMoneyRepository.save(entity);
   }
 
   async findAll(queryDto: QueryLectureInvitationMoneyDto) {
-    try {
-      const { page, limit, academicCredentialId, educationalSystemId, professionalRankId } = queryDto;
-      const skip = (page - 1) * limit;
+    const { academicCredentialId, educationalSystemId, professionalRankId } = queryDto;
 
-      const whereCondition: any = {
-        academicCredentialId: academicCredentialId || undefined,
-      };
+    const whereCondition: FindOptionsWhere<LectureInvitationMoneyEntity> = {
+      academicCredentialId,
+      educationalSystemId,
+      professionalRankId,
+    };
 
-      if (educationalSystemId) {
-        whereCondition.educationalSystemId = educationalSystemId;
-      }
-
-      if (professionalRankId) {
-        whereCondition.professionalRankId = professionalRankId;
-      }
-
-      Object.keys(whereCondition).forEach((key) => {
-        if (whereCondition[key] === undefined) {
-          delete whereCondition[key];
-        }
-      });
-
-      const [data, total] = await this.lectureInvitationMoneyRepository.findAndCount({
-        where: whereCondition,
-        skip,
-        take: limit,
-        order: {
-          educationalSystem: {
-            educationLevels: 'ASC',
-            tuitions: 'ASC',
-            studentCategory: 'DESC',
-          },
-          academicCredential: {
-            name: 'ASC',
-          },
-          professionalRank: {
-            name: 'ASC',
-          },
-          money: 'DESC',
+    return paginate(this.lectureInvitationMoneyRepository, queryDto, {
+      where: whereCondition,
+      order: {
+        educationalSystem: {
+          educationLevels: 'ASC',
+          tuitions: 'ASC',
+          studentCategory: 'DESC',
         },
-        relations: {
-          academicCredential: true,
-          educationalSystem: true,
-          professionalRank: true,
+        academicCredential: {
+          name: 'ASC',
         },
-        select: {
-          id: true,
-          money: true,
-          salaryCoefficientAbove: true,
-          educationalSystem: {
-            id: true,
-            educationLevels: true,
-            tuitions: true,
-            studentCategory: true,
-          },
-          academicCredential: {
-            id: true,
-            name: true,
-          },
-          educationalSystemId: true,
-          academicCredentialId: true,
-          professionalRankId: true,
-          professionalRank: {
-            id: true,
-            name: true,
-          },
+        professionalRank: {
+          name: 'ASC',
         },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách tiền mời giảng', error);
-      throw new BadRequestException({
-        message: 'Không thể lấy danh sách tiền mời giảng',
-      });
-    }
-  }
-
-  async update(id: string, updateLectureInvitationMoneyDto: UpdateLectureInvitationMoneyDto) {
-    const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
-      where: { id },
-      select: { id: true, academicCredentialId: true },
-    });
-
-    if (!lectureInvitationMoney) {
-      throw new NotFoundException({
-        message: 'Không tìm thấy tiền mời giảng',
-      });
-    }
-
-    const exist = await this.lectureInvitationMoneyRepository.exists({
-      where: {
-        educationalSystemId: updateLectureInvitationMoneyDto.educationalSystemId,
-        academicCredentialId: updateLectureInvitationMoneyDto.academicCredentialId,
-        professionalRankId: updateLectureInvitationMoneyDto.professionalRankId,
-        salaryCoefficientAbove: updateLectureInvitationMoneyDto.salaryCoefficientAbove,
-      },
-    });
-
-    if (exist) {
-      throw new ConflictException({
-        message: 'Tiền mời giảng đã tồn tại',
-      });
-    }
-
-    if (
-      updateLectureInvitationMoneyDto.educationalSystemId &&
-      updateLectureInvitationMoneyDto.educationalSystemId !== lectureInvitationMoney.educationalSystemId
-    ) {
-      const educationalSystem = await this.educationalSystemRepository.findOne({
-        where: { id: updateLectureInvitationMoneyDto.educationalSystemId },
-      });
-
-      if (!educationalSystem) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy hệ đào tạo',
-        });
-      }
-    }
-
-    if (
-      updateLectureInvitationMoneyDto.academicCredentialId &&
-      updateLectureInvitationMoneyDto.academicCredentialId !== lectureInvitationMoney.academicCredentialId
-    ) {
-      const academicCredential = await this.academicCredentialRepository.findOne({
-        where: { id: updateLectureInvitationMoneyDto.academicCredentialId },
-      });
-
-      if (!academicCredential) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy học hàm/học vị',
-        });
-      }
-    }
-
-    if (
-      updateLectureInvitationMoneyDto.professionalRankId &&
-      updateLectureInvitationMoneyDto.professionalRankId !== lectureInvitationMoney.professionalRankId
-    ) {
-      const professionalRank = await this.professionalRankRepository.findOne({
-        where: { id: updateLectureInvitationMoneyDto.professionalRankId },
-      });
-
-      if (!professionalRank) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy hạng chứ danh nghề nghiệp',
-        });
-      }
-    }
-
-    try {
-      const updatedLectureInvitationMoney = merge(
-        lectureInvitationMoney,
-        updateLectureInvitationMoneyDto,
-        ['money', 'salaryCoefficientAbove', 'educationalSystemId', 'academicCredentialId', 'professionalRankId'],
-        {
-          defaults: {
-            professionalRankId: null,
-            salaryCoefficientAbove: 0,
-          },
-        },
-      );
-
-      return await this.lectureInvitationMoneyRepository.save(updatedLectureInvitationMoney);
-    } catch (error) {
-      this.logger.error('Lỗi cập nhật tiền mời giảng', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          message: 'Tiền mời giảng đã tồn tại',
-        });
-      }
-      throw new BadRequestException({
-        message: 'Không thể cập nhật tiền mời giảng',
-      });
-    }
-  }
-
-  async hardRemove(id: string) {
-    const lectureInvitationMoney = await this.lectureInvitationMoneyRepository.findOne({
-      where: {
-        id,
+        money: 'DESC',
       },
       relations: {
         academicCredential: true,
         educationalSystem: true,
         professionalRank: true,
       },
+      select: {
+        id: true,
+        money: true,
+        salaryCoefficientAbove: true,
+        educationalSystem: {
+          id: true,
+          educationLevels: true,
+          tuitions: true,
+          studentCategory: true,
+        },
+        academicCredential: {
+          id: true,
+          name: true,
+        },
+        educationalSystemId: true,
+        academicCredentialId: true,
+        professionalRankId: true,
+        professionalRank: {
+          id: true,
+          name: true,
+        },
+      },
+    });
+  }
+
+  async update(id: string, dto: LectureInvitationMoneyDto) {
+    // ── 1. Fetch entity hiện tại ──────────────────────────────────────────
+    const current = await this.lectureInvitationMoneyRepository.findOne({
+      where: { id },
+      select: {
+        id: true,
+        educationalSystemId: true,
+        academicCredentialId: true,
+        professionalRankId: true,
+      },
     });
 
-    if (!lectureInvitationMoney) {
-      throw new NotFoundException({
-        message: 'Không tìm thấy tiền mời giảng',
-      });
-    }
-    try {
-      await this.lectureInvitationMoneyRepository.remove(lectureInvitationMoney);
+    if (!current) throw new NotFoundException('Không tìm thấy tiền mời giảng');
 
-      return { id };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi xóa vĩnh viễn tiền mời giảng', error);
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể xóa vĩnh viễn tiền mời giảng',
-      });
+    // ── 2. Validate FK song song, chỉ khi thực sự thay đổi ───────────────
+    await Promise.all([
+      this.assertExists(
+        this.educationalSystemRepository,
+        dto.educationalSystemId !== current.educationalSystemId ? dto.educationalSystemId : undefined,
+        'Không tìm thấy hệ đào tạo',
+      ),
+      this.assertExists(
+        this.academicCredentialRepository,
+        dto.academicCredentialId !== current.academicCredentialId ? dto.academicCredentialId : undefined,
+        'Không tìm thấy học hàm/học vị',
+      ),
+      this.assertExists(
+        this.professionalRankRepository,
+        dto.professionalRankId !== current.professionalRankId ? dto.professionalRankId : undefined,
+        'Không tìm thấy hạng chức danh nghề nghiệp',
+      ),
+    ]);
+
+    // ── 3. merge + save ─────────────────────────────────────────────────
+    const updated = this.lectureInvitationMoneyRepository.merge(current, {
+      money: dto.money,
+      salaryCoefficientAbove: dto.salaryCoefficientAbove ?? 0,
+      educationalSystemId: dto.educationalSystemId,
+      academicCredentialId: dto.academicCredentialId,
+      professionalRankId: dto.professionalRankId ?? null,
+    });
+
+    return this.lectureInvitationMoneyRepository.save(updated);
+  }
+
+  async hardRemove(id: string) {
+    const result = await this.lectureInvitationMoneyRepository.delete(id);
+
+    if (result.affected === 0) {
+      throw new NotFoundException('Không tìm thấy tiền mời giảng');
     }
+
+    return { id };
+  }
+
+  /**
+   * Chỉ query khi id có giá trị.
+   * existsBy nhẹ hơn findOne vì không fetch data, chỉ SELECT 1
+   */
+  private async assertExists(
+    repository: Repository<any>,
+    id: string | null | undefined,
+    errorMessage: string,
+  ): Promise<void> {
+    if (!id) return;
+
+    const exists = await repository.existsBy({ id });
+    if (!exists) throw new NotFoundException(errorMessage);
   }
 
   private async init() {

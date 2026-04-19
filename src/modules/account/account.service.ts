@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -7,10 +7,12 @@ import { HashingService } from 'src/shared/services/hashing.service';
 import { And, FindOptionsSelect, FindOptionsWhere, ILike, In, Not, Repository } from 'typeorm';
 import resolveFacultyScope from '../../shared/utils/resolveFacultyScope';
 import { AccountQueryDto, UpdateAccountDto } from './account.dto';
+import { paginate } from 'src/shared/utils/paginate';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 
 @Injectable()
 export class AccountService {
-  private readonly logger = new Logger(AccountService.name);
+  private readonly ADMIN_USERNAME: string = 'admin';
 
   constructor(
     @InjectRepository(UserEntity)
@@ -21,59 +23,82 @@ export class AccountService {
   ) {}
 
   async findAll(queryDto: AccountQueryDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const { page, limit, search, facultyDepartmentId } = queryDto;
-    const skip = (page - 1) * limit;
+    const { search, facultyDepartmentId } = queryDto;
 
-    const whereConditions: FindOptionsWhere<UserEntity> = {
+    const baseWhere: FindOptionsWhere<UserEntity> = {
       facultyDepartmentId: resolveFacultyScope(isAdmin, permission.scope, facultyDepartmentId),
-      username: Not('admin'),
+      username: Not(this.ADMIN_USERNAME),
     };
 
-    try {
-      // Chỉ select các thông tin cơ bản liên quan đến tài khoản
-      const [data, total] = await this.userRepository.findAndCount({
-        select: this.selectFields(),
-        where: [
-          {
-            ...whereConditions,
-            fullName: search ? ILike(`%${search}%`) : undefined,
-          },
-          {
-            ...whereConditions,
-            username: search ? And(ILike(`%${search}%`), Not('admin')) : undefined,
-          },
-          {
-            ...whereConditions,
-            code: search ? ILike(`%${search}%`) : undefined,
-          },
-        ].filter((condition) => Object.values(condition).some((value) => value !== undefined)),
-        skip,
-        take: limit,
-        order: {
-          createdAt: 'DESC',
-        },
-        relations: {
-          facultyDepartment: true,
-          roles: true,
-        },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách tài khoản', error);
-      throw new BadRequestException('Không thể lấy danh sách tài khoản');
-    }
+    return paginate(this.userRepository, queryDto, {
+      select: this.selectFields(),
+      where: buildSearchWhere(
+        baseWhere,
+        search
+          ? [
+              { field: 'fullName', condition: ILike(`%${search}%`) },
+              { field: 'username', condition: And(ILike(`%${search}%`), Not(this.ADMIN_USERNAME)) },
+              { field: 'code', condition: ILike(`%${search}%`) },
+            ]
+          : [],
+      ),
+      order: { createdAt: 'DESC' },
+      relations: {
+        facultyDepartment: true,
+        roles: true,
+      },
+    });
   }
 
-  async findOne(id: string) {
+  async update(id: string, dto: UpdateAccountDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const user = await this.userRepository.findOne({
+      where: {
+        id,
+        username: Not(this.ADMIN_USERNAME),
+        facultyDepartmentId: resolveFacultyScope(isAdmin, permission.scope),
+      },
+      relations: { facultyDepartment: true, roles: true },
+    });
+
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+
+    // ── Roles ──────────────────────────────────────────────────────────────
+    user.roles = await this.resolveRoles(dto.roleIds);
+
+    // ── Scalar fields ──────────────────────────────────────────────────────
+    if (dto.fullName !== undefined) user.fullName = dto.fullName;
+
+    // ── Password ───────────────────────────────────────────────────────────
+    if (dto.password && dto.password.length > 0) {
+      const isSamePassword = this.hashingService.compare(dto.password, user.password);
+      if (!isSamePassword) {
+        user.password = this.hashingService.hash(dto.password);
+      }
+    }
+
+    await this.userRepository.save(user);
+    return this.findOne(id);
+  }
+
+  // ── Helper tách riêng, dễ test ──────────────────────────────────────────────
+  private async resolveRoles(roleIds?: string[]): Promise<RoleEntity[]> {
+    const ids = [...new Set(roleIds ?? [])]; // dedup
+
+    if (ids.length === 0) return [];
+
+    const roles = await this.roleRepository.find({
+      where: { id: In(ids) },
+      select: { id: true },
+    });
+
+    if (roles.length !== ids.length) {
+      throw new NotFoundException('Một số vai trò không tồn tại');
+    }
+
+    return roles;
+  }
+
+  private async findOne(id: string) {
     const user = await this.userRepository.findOne({
       select: this.selectFields(),
       where: {
@@ -90,61 +115,6 @@ export class AccountService {
     }
 
     return user;
-  }
-
-  async update(id: string, updateAccountDto: UpdateAccountDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const user = await this.userRepository.findOne({
-      where: {
-        id,
-        facultyDepartmentId: resolveFacultyScope(isAdmin, permission.scope),
-      },
-      relations: {
-        facultyDepartment: true,
-        roles: true,
-      },
-    });
-
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản');
-    }
-
-    // Kiểm tra roleIds có tồn tại không (nếu có cập nhật)
-    const roleIdsSet = new Set(updateAccountDto.roleIds);
-    if (roleIdsSet.size > 0) {
-      const roles = await this.roleRepository.find({
-        where: {
-          id: In(Array.from(roleIdsSet)),
-        },
-        select: {
-          id: true,
-        },
-      });
-      if (roles.length !== roleIdsSet.size) {
-        throw new NotFoundException('Một số vai trò không tồn tại');
-      }
-      user.roles = roles;
-    } else {
-      user.roles = [];
-    }
-
-    if (updateAccountDto.fullName !== undefined) {
-      user.fullName = updateAccountDto.fullName;
-    }
-
-    // Xử lý password nếu có cập nhật
-    if (updateAccountDto.password && updateAccountDto.password.length > 0) {
-      const isPasswordChanged = this.hashingService.compare(updateAccountDto.password, user.password);
-      if (!isPasswordChanged) {
-        user.password = this.hashingService.hash(updateAccountDto.password);
-      }
-    }
-    try {
-      const updatedUser = await this.userRepository.save(user);
-      return await this.findOne(updatedUser.id);
-    } catch (error) {
-      this.logger.error('Lỗi cập nhật tài khoản', error);
-      throw new BadRequestException('Không thể cập nhật tài khoản');
-    }
   }
 
   private selectFields(): FindOptionsSelect<UserEntity> {

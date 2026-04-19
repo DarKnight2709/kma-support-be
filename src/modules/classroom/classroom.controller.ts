@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { IdDto } from '../../shared/dto/IdDto';
+import { IdDto } from 'src/shared/dto/IdDto';
 import { ClassroomAvailabilityQueryDto, ClassroomDto, QueryClassroomDto } from './classroom.dto';
 import { ClassroomService } from './classroom.service';
 

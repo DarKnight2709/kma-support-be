@@ -2,9 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
-import { PaginationDto } from '../../shared/dto/PaginationDto';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
-export class CreateExemptionPercentageDto {
+export class ExemptionPercentageDto {
   @ApiProperty({
     description: 'Phần trăm miễn giảm',
     example: 50,
@@ -22,8 +22,6 @@ export class CreateExemptionPercentageDto {
   @IsNotEmpty()
   reason: string;
 }
-
-export class UpdateExemptionPercentageDto extends CreateExemptionPercentageDto {}
 
 export class QueryExemptionPercentageDto extends PaginationDto {
   @ApiProperty({
