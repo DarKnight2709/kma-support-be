@@ -10,7 +10,6 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, Equal, FindOptionsWhere, ILike, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import {
   ProjectInfoLecturersQueryDto,
@@ -21,6 +20,9 @@ import {
   UpdateProjectDto,
   UpdateProjectsByFilterDto,
 } from './project.dto';
+import { paginate } from 'src/shared/utils/paginate';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
 
 @Injectable()
 export class ProjectService {
@@ -40,11 +42,12 @@ export class ProjectService {
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
+    private readonly assignLecturerService: AssignLecturerService,
   ) {}
 
   async findAll(query: ProjectQueryDto, whereConditionsProps?: FindOptionsWhere<ProjectEntity>) {
-    const { page, limit, ...filters } = query;
-    const skip = (page - 1) * limit;
+    const { page, limit, search, ...filters } = query;
+
     const whereConditions: FindOptionsWhere<ProjectEntity> = whereConditionsProps
       ? whereConditionsProps
       : {
@@ -55,51 +58,22 @@ export class ProjectService {
           isPublished: filters.isPublished !== undefined ? filters.isPublished : false,
         };
 
-    const [data, total] = await this.projectRepository.findAndCount({
-      where: [
-        {
-          ...whereConditions,
-          studentName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          studentCode: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          topicName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-        },
-        {
-          ...whereConditions,
-          firstLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          secondLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          firstVisitingLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-        {
-          ...whereConditions,
-          secondVisitingLecturer: {
-            fullName: filters.search ? ILike(`%${filters.search}%`) : undefined,
-          },
-        },
-      ].filter((condition) => {
-        if (!filters.search) {
-          const { studentName, studentCode, topicName, ...rest } = condition;
-          return Object.keys(rest).length > 0 ? rest : {};
-        }
-        return condition;
-      }),
+    return paginate(this.projectRepository, query, {
+      where: buildSearchWhere(
+        whereConditions,
+        search
+          ? [
+              { field: 'studentName', condition: ILike(`%${search}%`) },
+              { field: 'studentCode', condition: ILike(`%${search}%`) },
+              { field: 'topicName', condition: ILike(`%${search}%`) },
+              { field: 'instructorName', condition: ILike(`%${search}%`) },
+              { field: 'firstLecturer.fullName', condition: ILike(`%${search}%`) },
+              { field: 'secondLecturer.fullName', condition: ILike(`%${search}%`) },
+              { field: 'firstVisitingLecturer.fullName', condition: ILike(`%${search}%`) },
+              { field: 'secondVisitingLecturer.fullName', condition: ILike(`%${search}%`) },
+            ]
+          : [],
+      ),
       relations: {
         projectBatch: true,
         academicYear: true,
@@ -168,23 +142,11 @@ export class ProjectService {
           code: true,
         },
       },
-      skip,
-      take: limit,
       order: {
         instructorName: 'ASC',
         studentCode: 'ASC',
       },
     });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
   }
 
   async findAllWithPermission(
@@ -478,6 +440,10 @@ export class ProjectService {
   async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<ProjectEntity> {
     const project = await this.projectRepository.findOne({
       where: { id },
+      select: {
+        id: true,
+        notes: true,
+      },
     });
 
     if (!project) {
@@ -489,12 +455,9 @@ export class ProjectService {
     return await this.projectRepository.save(project);
   }
 
-  async uploadFromWord(uploadDto: ProjectUploadDto): Promise<{
-    inserted: number;
-    updated: number;
-  }> {
-    let inserted = 0;
-    let updated = 0;
+  async uploadFromWord(uploadDto: ProjectUploadDto) {
+    const inserted = 0;
+    const updated = 0;
 
     await this.dataSource.transaction(async (manager) => {
       const academicYear = await manager.findOne(AcademicYearEntity, {
@@ -504,100 +467,53 @@ export class ProjectService {
         throw new NotFoundException('Năm học không tồn tại');
       }
 
-      const [users, visitingLecturers] = await Promise.all([
-        manager.find(UserEntity, {
-          select: {
-            id: true,
-            fullName: true,
-            facultyDepartmentId: true,
-          },
-        }),
-        manager.find(VisitingLecturerEntity, {
-          select: {
-            id: true,
-            fullName: true,
-            facultyDepartmentId: true,
-          },
-        }),
-      ]);
-
-      const userMap = new Map(users.map((u) => [normalizeLecturerName(u.fullName), u]));
-      const visitingLecturerMap = new Map(visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]));
-
-      // Resolve facultyDepartmentId từ uploadDto một lần nếu có
-      let globalFacultyDepartmentId: string | null = null;
-      if (uploadDto.facultyDepartmentId) {
-        const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
-          where: { id: uploadDto.facultyDepartmentId },
-        });
-        if (facultyDepartment) {
-          globalFacultyDepartmentId = facultyDepartment.id;
-        }
+      // Check facultyDepartmentId từ uploadDto một lần nếu có
+      const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
+        where: { id: uploadDto.facultyDepartmentId },
+      });
+      if (!facultyDepartment) {
+        throw new NotFoundException('Khoa/phòng ban không tồn tại');
       }
 
-      for (const [index, item] of uploadDto.data.entries()) {
-        const instructorInfo = assignLecturers(item.instructorName, userMap, visitingLecturerMap, undefined, true);
+      const lecturerData = await this.assignLecturerService.assign(
+        uploadDto.data.map((item) => ({ lecturerName: item.instructorName, allowTwoLecturersOverride: true })),
+      );
 
-        // Resolve facultyDepartmentId theo từng row nếu không có global
-        let facultyDepartmentId = globalFacultyDepartmentId;
-        if (!facultyDepartmentId) {
-          if (instructorInfo.firstLecturerId) {
-            facultyDepartmentId =
-              users.find((u) => u.id === instructorInfo.firstLecturerId)?.facultyDepartmentId ?? null;
-          } else if (instructorInfo.firstVisitingLecturerId) {
-            facultyDepartmentId =
-              visitingLecturers.find((v) => v.id === instructorInfo.firstVisitingLecturerId)?.facultyDepartmentId ??
-              null;
-          }
-        }
+      const projectsToUpsert: ProjectEntity[] = [];
 
-        if (!facultyDepartmentId) {
-          throw new BadRequestException(`Row ${index + 1}: Không tìm thấy khoa/phòng ban`);
-        }
+      for (const item of uploadDto.data) {
+        const instructorInfo = lecturerData.get(item.instructorName)!;
 
-        const existingProject = await manager.findOne(ProjectEntity, {
-          where: {
-            academicYearId: uploadDto.academicYearId,
-            projectBatchId: uploadDto.projectBatchId,
-            studentCode: item.studentCode,
+        projectsToUpsert.push(
+          manager.create(ProjectEntity, {
             studentName: item.studentName,
+            studentCode: item.studentCode,
+            educationalSystemId: uploadDto.educationalSystemId,
             topicName: item.topicName,
+            instructorName: item.instructorName,
+            workUnit: item.workUnit,
+            projectBatchId: uploadDto.projectBatchId,
+            academicYearId: uploadDto.academicYearId,
+            decisionNumber: uploadDto.decisionNumber,
             startDate: uploadDto.startDate,
             endDate: uploadDto.endDate,
-          },
-        });
-
-        const projectData = {
-          studentName: item.studentName,
-          studentCode: item.studentCode,
-          educationalSystemId: uploadDto.educationalSystemId,
-          topicName: item.topicName,
-          instructorName: item.instructorName,
-          workUnit: item.workUnit,
-          projectBatchId: uploadDto.projectBatchId,
-          academicYearId: uploadDto.academicYearId,
-          decisionNumber: uploadDto.decisionNumber,
-          startDate: uploadDto.startDate,
-          endDate: uploadDto.endDate,
-          notes: uploadDto.notes,
-          firstLecturerId: instructorInfo.firstLecturerId,
-          firstVisitingLecturerId: instructorInfo.firstVisitingLecturerId,
-          isFirstVisitingLecturer: instructorInfo.isFirstVisitingLecturer,
-          secondLecturerId: instructorInfo.secondLecturerId,
-          secondVisitingLecturerId: instructorInfo.secondVisitingLecturerId,
-          isSecondVisitingLecturer: instructorInfo.isSecondVisitingLecturer,
-          facultyDepartmentId,
-        };
-
-        if (existingProject) {
-          Object.assign(existingProject, projectData);
-          await manager.save(ProjectEntity, existingProject);
-          updated++;
-        } else {
-          await manager.save(ProjectEntity, manager.create(ProjectEntity, projectData));
-          inserted++;
-        }
+            notes: uploadDto.notes,
+            firstLecturerId: instructorInfo.firstLecturer?.id,
+            firstVisitingLecturerId: instructorInfo.firstVisitingLecturer?.id,
+            isFirstVisitingLecturer: instructorInfo.isFirstVisitingLecturer,
+            secondLecturerId: instructorInfo.secondLecturer?.id,
+            secondVisitingLecturerId: instructorInfo.secondVisitingLecturer?.id,
+            isSecondVisitingLecturer: instructorInfo.isSecondVisitingLecturer,
+            facultyDepartmentId: uploadDto.facultyDepartmentId,
+            isPublished: false,
+          }),
+        );
       }
+
+      await manager.upsert(ProjectEntity, projectsToUpsert, {
+        skipUpdateIfNoValuesChanged: true,
+        conflictPaths: ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'],
+      });
     });
 
     return { inserted, updated };
@@ -607,11 +523,7 @@ export class ProjectService {
    * Ban hành đồ án dự kiến thành chính thức
    * Tự động map giảng viên từ instructorName cho những đồ án chưa có giảng viên
    */
-  async publishProjects(dto: PublishProjectsDto): Promise<{
-    success: number;
-    failed: number;
-    errors: Array<{ projectId: string; studentName: string; error: string }>;
-  }> {
+  async publishProjects(dto: PublishProjectsDto) {
     const results = {
       success: 0,
       failed: 0,
@@ -622,9 +534,30 @@ export class ProjectService {
       }>,
     };
 
+    // Lấy tất cả đồ án dự kiến theo filter
+    const whereConditions: FindOptionsWhere<ProjectEntity> = {
+      isPublished: false,
+    };
+
+    if (dto.academicYearId) {
+      whereConditions.academicYearId = dto.academicYearId;
+    }
+
+    if (dto.projectBatchId) {
+      whereConditions.projectBatchId = dto.projectBatchId;
+    }
+
+    if (dto.educationalSystemId) {
+      whereConditions.educationalSystemId = dto.educationalSystemId;
+    }
+
     // Kiểm tra xem đã đầy đủ thông tin về khoa, ngày bắt đầu, ngày kết thúc chưa
     const projectsWithMissingInfo = await this.projectRepository.exists({
-      where: [{ facultyDepartmentId: IsNull() }, { startDate: IsNull() }, { endDate: IsNull() }],
+      where: [
+        { facultyDepartmentId: IsNull(), ...whereConditions },
+        { startDate: IsNull(), ...whereConditions },
+        { endDate: IsNull(), ...whereConditions },
+      ],
     });
     if (projectsWithMissingInfo) {
       throw new BadRequestException(
@@ -632,28 +565,11 @@ export class ProjectService {
       );
     }
 
+    if (dto.facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
+    }
+
     return await this.dataSource.transaction(async (manager) => {
-      // Lấy tất cả đồ án dự kiến theo filter
-      const whereConditions: FindOptionsWhere<ProjectEntity> = {
-        isPublished: false,
-      };
-
-      if (dto.academicYearId) {
-        whereConditions.academicYearId = dto.academicYearId;
-      }
-
-      if (dto.projectBatchId) {
-        whereConditions.projectBatchId = dto.projectBatchId;
-      }
-
-      if (dto.facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = dto.facultyDepartmentId;
-      }
-
-      if (dto.educationalSystemId) {
-        whereConditions.educationalSystemId = dto.educationalSystemId;
-      }
-
       const projects = await manager.find(ProjectEntity, {
         where: whereConditions,
       });
@@ -662,137 +578,13 @@ export class ProjectService {
         return results;
       }
 
-      // Lấy tất cả đồ án chính thức của sinh viên đã tồn tại tránh duplicate
-      const existingProjects = await manager.find(ProjectEntity, {
-        where: projects.map((p) => ({
-          studentCode: p.studentCode,
-          academicYearId: p.academicYearId,
-          projectBatchId: p.projectBatchId,
-          isPublished: true,
-        })),
-      });
-
-      const existingProjectMap = new Map(
-        existingProjects.map((p) => [p.studentCode + p.academicYearId + p.projectBatchId, p]),
-      );
-
-      // Lọc đồ án chưa tồn tại
-      const projectsToPublish = projects.filter(
-        (p) => !existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatchId),
-      );
-
-      // Lọc đồ án đã tồn tại nhưng chưa ban hành
-      const projectsToDelete = projects.filter((p) =>
-        existingProjectMap.has(p.studentCode + p.academicYearId + p.projectBatchId),
-      );
-
-      // Xoá các đồ án dự kiến đã tồn tại
+      // Xoá các đồ án đã được ban hành trước đó
       await manager.delete(ProjectEntity, {
-        id: In(projectsToDelete.map((p) => p.id)),
+        ...whereConditions,
+        isPublished: true,
       });
 
-      // Kiểm tra xem có đồ án nào chưa có giảng viên hoặc chưa có khoa không
-      const projectsNeedParsing = projectsToPublish.filter(
-        (p) => !p.firstLecturerId && !p.firstVisitingLecturerId && !p.secondLecturerId && !p.secondVisitingLecturerId,
-      );
-
-      const projectsNeedFaculty = projectsToPublish.filter(
-        (p) => !p.facultyDepartmentId && (p.firstLecturerId || p.firstVisitingLecturerId),
-      );
-
-      // Load danh sách giảng viên nếu cần
-      let users: UserEntity[] = [];
-      let visitingLecturers: VisitingLecturerEntity[] = [];
-      let userMap: Map<string, UserEntity> | undefined;
-      let visitingLecturerMap: Map<string, VisitingLecturerEntity> | undefined;
-
-      if (projectsNeedParsing.length > 0 || projectsNeedFaculty.length > 0) {
-        [users, visitingLecturers] = await Promise.all([
-          manager.find(UserEntity, {
-            select: {
-              id: true,
-              fullName: true,
-              facultyDepartmentId: true,
-            },
-          }),
-          manager.find(VisitingLecturerEntity, {
-            select: {
-              id: true,
-              fullName: true,
-              facultyDepartmentId: true,
-            },
-          }),
-        ]);
-
-        userMap = new Map(users.map((u) => [normalizeLecturerName(u.fullName), u]));
-        visitingLecturerMap = new Map(visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]));
-      }
-
-      // Xử lý từng đồ án
-      const projectsToUpdate: ProjectEntity[] = [];
-
-      for (const project of projectsToPublish) {
-        try {
-          // Parse giảng viên nếu chưa có
-          if (
-            !project.firstLecturerId &&
-            !project.firstVisitingLecturerId &&
-            !project.secondLecturerId &&
-            !project.secondVisitingLecturerId &&
-            userMap &&
-            visitingLecturerMap
-          ) {
-            const instructorInfo = assignLecturers(
-              project.instructorName,
-              userMap,
-              visitingLecturerMap,
-              undefined,
-              true,
-            );
-
-            project.firstLecturerId = instructorInfo.firstLecturerId;
-            project.firstVisitingLecturerId = instructorInfo.firstVisitingLecturerId;
-            project.isFirstVisitingLecturer = instructorInfo.isFirstVisitingLecturer;
-
-            project.secondLecturerId = instructorInfo.secondLecturerId;
-            project.secondVisitingLecturerId = instructorInfo.secondVisitingLecturerId;
-            project.isSecondVisitingLecturer = instructorInfo.isSecondVisitingLecturer;
-          }
-
-          // Tự động lấy khoa từ GVHD 1 nếu chưa có khoa
-          if (!project.facultyDepartmentId) {
-            if (project.firstLecturerId) {
-              const firstLecturer = users.find((u) => u.id === project.firstLecturerId);
-              if (firstLecturer?.facultyDepartmentId) {
-                project.facultyDepartmentId = firstLecturer.facultyDepartmentId;
-              }
-            } else if (project.firstVisitingLecturerId) {
-              const firstVisitingLecturer = visitingLecturers.find((v) => v.id === project.firstVisitingLecturerId);
-              if (firstVisitingLecturer?.facultyDepartmentId) {
-                project.facultyDepartmentId = firstVisitingLecturer.facultyDepartmentId;
-              }
-            }
-          }
-
-          // Đánh dấu là đã ban hành
-          project.isPublished = true;
-
-          projectsToUpdate.push(project);
-          results.success++;
-        } catch (error: any) {
-          results.failed++;
-          results.errors.push({
-            projectId: project.id,
-            studentName: project.studentName,
-            error: error.message,
-          });
-        }
-      }
-
-      // Batch update tất cả đồ án
-      if (projectsToUpdate.length > 0) {
-        await manager.save(ProjectEntity, projectsToUpdate);
-      }
+      await manager.update(ProjectEntity, whereConditions, { isPublished: true });
 
       return results;
     });

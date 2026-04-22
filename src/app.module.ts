@@ -41,6 +41,7 @@ import { ProjectBatchModule } from './modules/project-batch/project-batch.module
 import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
 import { BackupModule } from 'src/modules/backup/backup.module';
 import { RaDeCoiThiChamThiModule } from './modules/ra-de-coi-thi-cham-thi/ra-de-coi-thi-cham-thi.module';
+import { ApprovalWorkflowModule } from './modules/approval-workflow/approval-workflow.module';
 
 @Module({
   imports: [
@@ -79,6 +80,7 @@ import { RaDeCoiThiChamThiModule } from './modules/ra-de-coi-thi-cham-thi/ra-de-
     ProjectBatchModule,
     BackupModule,
     RaDeCoiThiChamThiModule,
+    ApprovalWorkflowModule,
   ],
   providers: [
     {

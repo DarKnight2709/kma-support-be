@@ -2,9 +2,6 @@ import { BadRequestException, INestApplication, RequestMethod } from '@nestjs/co
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { isValid, parse, parseISO } from 'date-fns';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
 import { SKIP_PERMISSION_KEY } from '../decorators/protected.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { IRouteInfo } from '../types';
@@ -327,179 +324,6 @@ export function removeAcademicTitles(name: string): string {
 }
 
 /**
- * Tìm giảng viên với tên có thể viết tắt
- * VD: "Hoàng Thanh Nam" có thể match với "Hoàng.T. Nam", "H.T. Nam"
- * Map key đã được normalize, nên cần so sánh cả chiều ngược lại
- */
-export function findLecturerByName(
-  name: string,
-  userMap: Map<string, UserEntity>,
-  visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  isVisiting: boolean,
-): { user?: UserEntity; visitingLecturer?: VisitingLecturerEntity } {
-  const targetMap = isVisiting ? visitingLecturerMap : userMap;
-
-  // Normalize tên tìm kiếm
-  const normalizedSearchName = normalizeLecturerName(name);
-
-  // 1. Thử exact match trước
-  const exactMatch = targetMap.get(normalizedSearchName);
-  if (exactMatch) {
-    return isVisiting ? { visitingLecturer: exactMatch as VisitingLecturerEntity } : { user: exactMatch as UserEntity };
-  }
-
-  // 2. Thử tìm với pattern viết tắt
-  // VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
-  // VD: "Hoàng Thanh Nam" match với "Hoàng.T. Nam" (reverse)
-  for (const [normalizedFullName, entity] of targetMap.entries()) {
-    // So sánh 2 chiều vì không biết tên nào viết tắt
-    if (
-      isNameMatch(normalizedSearchName, normalizedFullName) ||
-      isNameMatch(normalizedFullName, normalizedSearchName)
-    ) {
-      return isVisiting ? { visitingLecturer: entity as VisitingLecturerEntity } : { user: entity as UserEntity };
-    }
-  }
-
-  return {};
-}
-
-/**
- * Gán giảng viên vào first và second
- * Logic:
- * - Nếu lecturerName = "Giảng viên mời" → isFirstVisitingLecturer = true
- * - Nếu hệ đào tạo có countLecturer = 2 → Cho phép 2 giảng viên
- * - Nếu hệ đào tạo có countLecturer khác 2 → Chỉ lấy giảng viên đầu tiên
- */
-export function assignLecturers(
-  lecturerName: string | undefined,
-  userMap: Map<string, UserEntity>,
-  visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  educationalSystem?: EducationalSystemEntity,
-  allowTwoLecturersOverride?: boolean,
-): {
-  firstLecturerId: string | null;
-  firstVisitingLecturerId: string | null;
-  isFirstVisitingLecturer: boolean;
-  secondLecturerId: string | null;
-  secondVisitingLecturerId: string | null;
-  isSecondVisitingLecturer: boolean;
-  firstFacultyDepartmentId: string | null;
-  secondFacultyDepartmentId: string | null;
-} {
-  const result = {
-    firstLecturerId: null as string | null,
-    firstVisitingLecturerId: null as string | null,
-    isFirstVisitingLecturer: false,
-    secondLecturerId: null as string | null,
-    secondVisitingLecturerId: null as string | null,
-    isSecondVisitingLecturer: false,
-    firstFacultyDepartmentId: null as string | null,
-    secondFacultyDepartmentId: null as string | null,
-  };
-
-  // Trường hợp đặc biệt: "Giảng viên mời"
-  if (lecturerName && lecturerName.trim().toLowerCase() === 'giảng viên mời') {
-    result.isFirstVisitingLecturer = true;
-    result.isSecondVisitingLecturer = true;
-    return result;
-  }
-
-  if (!lecturerName || lecturerName.trim() === '') {
-    return result;
-  }
-
-  const lecturers = parseLecturerNames(lecturerName);
-
-  // Kiểm tra xem có cho phép 2 giảng viên không
-  let allowTwoLecturers = educationalSystem && educationalSystem.countLecturer === 2;
-
-  // Ghi đè nếu có tham số truyền vào
-  if (allowTwoLecturersOverride !== undefined) {
-    allowTwoLecturers = allowTwoLecturersOverride;
-  }
-
-  // Assign first lecturer
-  if (lecturers.length > 0) {
-    const first = lecturers[0];
-
-    if (first.isVisiting) {
-      let found = findLecturerByName(first.name, userMap, visitingLecturerMap, true);
-
-      if (found.visitingLecturer) {
-        result.firstVisitingLecturerId = found.visitingLecturer.id;
-        result.isFirstVisitingLecturer = true;
-        result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-      } else {
-        found = findLecturerByName(first.name, userMap, visitingLecturerMap, false);
-
-        if (found.user) {
-          result.firstLecturerId = found.user.id;
-          result.isFirstVisitingLecturer = false;
-          result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
-        }
-      }
-    } else {
-      let found = findLecturerByName(first.name, userMap, visitingLecturerMap, false);
-
-      if (found.user) {
-        result.firstLecturerId = found.user.id;
-        result.isFirstVisitingLecturer = false;
-        result.firstFacultyDepartmentId = found.user.facultyDepartmentId || null;
-      } else {
-        found = findLecturerByName(first.name, userMap, visitingLecturerMap, true);
-
-        if (found.visitingLecturer) {
-          result.firstVisitingLecturerId = found.visitingLecturer.id;
-          result.isFirstVisitingLecturer = true;
-          result.firstFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-        }
-      }
-    }
-
-    // Assign second lecturer (chỉ nếu là Cao học hoặc Nghiên cứu sinh)
-    if (allowTwoLecturers && lecturers.length > 1) {
-      const second = lecturers[1];
-      if (second.isVisiting) {
-        let found = findLecturerByName(second.name, userMap, visitingLecturerMap, true);
-
-        if (found.visitingLecturer) {
-          result.secondVisitingLecturerId = found.visitingLecturer.id;
-          result.isSecondVisitingLecturer = true;
-          result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-        } else {
-          found = findLecturerByName(second.name, userMap, visitingLecturerMap, false);
-
-          if (found.user) {
-            result.secondLecturerId = found.user.id;
-            result.isSecondVisitingLecturer = false;
-            result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
-          }
-        }
-      } else {
-        let found = findLecturerByName(second.name, userMap, visitingLecturerMap, false);
-
-        if (found.user) {
-          result.secondLecturerId = found.user.id;
-          result.isSecondVisitingLecturer = false;
-          result.secondFacultyDepartmentId = found.user.facultyDepartmentId || null;
-        } else {
-          found = findLecturerByName(second.name, userMap, visitingLecturerMap, true);
-
-          if (found.visitingLecturer) {
-            result.secondVisitingLecturerId = found.visitingLecturer.id;
-            result.isSecondVisitingLecturer = true;
-            result.secondFacultyDepartmentId = found.visitingLecturer.facultyDepartmentId || null;
-          }
-        }
-      }
-    }
-  }
-
-  return result;
-}
-
-/**
  * Parse danh sách giảng viên được phép từ lecturerName (TKB)
  * Return: Danh sách tên giảng viên đã được normalize
  */
@@ -541,18 +365,6 @@ export function isLecturerAllowed(
   }
 
   return false;
-}
-
-export function calculateCrowdClassCoefficientWithConvention(
-  studentCount: number,
-  crowdClassCoefficientConvention: CrowdedClassCoefficient[],
-): number {
-  for (const coefficient of crowdClassCoefficientConvention) {
-    if (studentCount >= coefficient.min && studentCount <= (coefficient.max ?? Infinity)) {
-      return coefficient.coefficient;
-    }
-  }
-  return 1.0;
 }
 
 export const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;

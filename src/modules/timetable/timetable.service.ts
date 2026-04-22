@@ -12,11 +12,7 @@ import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Location } from 'src/shared/enums/location.enum';
-import {
-  calculateCrowdClassCoefficientWithConvention,
-  extractEducationalSystem,
-  normalizeToPgDate,
-} from 'src/shared/utils/utils';
+import { extractEducationalSystem, normalizeToPgDate } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, ILike, In, LessThanOrEqual, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
@@ -27,6 +23,7 @@ import {
   TimetableUploadDto,
   UpdateTimetableDto,
 } from './timetable.dto';
+import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
 
 @Injectable()
 export class TimetableService {
@@ -206,7 +203,7 @@ export class TimetableService {
       timetable.studentCount = studentCount;
       // Update HSLĐ based on student count
       const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
-      timetable.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+      timetable.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
         studentCount,
         crowdClassCoefficientConvention,
       );
@@ -298,7 +295,7 @@ export class TimetableService {
           timetable.overtimeCoefficient = overtimeCoefficient;
         } else {
           const overtimeCoefficientConvention = await this.settingsHelperService.getOvertimeCoefficient();
-          timetable.overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(
+          timetable.overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
             overtimeCoefficientConvention,
             timetable.educationalSystem.educationLevels,
             isWeekend,
@@ -603,14 +600,14 @@ export class TimetableService {
           const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
           const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
 
-          const overtimeCoefficient = this.calculateOverTimeCoefficientWithConvention(
+          const overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
             overtimeCoefficientConvention,
             educationalSystem?.educationLevels ?? EducationLevels.University,
             isWeekend,
             isOverTime,
           );
 
-          const crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+          const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
             item.studentCount,
             crowdClassCoefficientConvention,
           );
@@ -835,21 +832,5 @@ export class TimetableService {
     const facultyDepartment = facultyDepartments.find((fd) => fd.symbol?.toUpperCase() === firstLetter.toUpperCase());
 
     return facultyDepartment?.id || '';
-  }
-
-  private calculateOverTimeCoefficientWithConvention(
-    overTimeCoefficientConvention: any,
-    educationLevels: EducationLevels,
-    isWeekend: boolean,
-    isOverTime: boolean,
-  ): number {
-    let overtimeCoefficient = 0.0;
-    if (isWeekend || isOverTime) {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
-    } else {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].officeHours;
-    }
-
-    return overtimeCoefficient;
   }
 }

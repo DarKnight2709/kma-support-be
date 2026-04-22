@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -111,15 +111,13 @@ export class CreateStandardDto {
   educationalSystemId?: string;
 }
 
-export class UpdateStandardDto extends PartialType(
-  OmitType(CreateStandardDto, [
-    'crowdClassCoefficient',
-    'standardHours',
-    'detailTimeSlots',
-    'overtimeCoefficient',
-    'lecturerName',
-  ] as const),
-) {}
+export class UpdateStandardDto extends OmitType(CreateStandardDto, [
+  'crowdClassCoefficient',
+  'standardHours',
+  'detailTimeSlots',
+  'overtimeCoefficient',
+  'lecturerName',
+] as const) {}
 
 export class UpdateStandardNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })

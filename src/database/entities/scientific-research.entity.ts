@@ -9,7 +9,7 @@ import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
 
-@Entity('tbl_scientific_research')
+@Entity('tbl_scientific_research', { comment: 'Nghiên cứu khoa học' })
 export class ScientificResearchEntity extends AuditableEntity {
   @Column({ name: 'name', comment: 'Tên nghiên cứu' })
   name: string;

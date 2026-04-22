@@ -38,7 +38,7 @@ export class SettingsService {
   /**
    * Lấy giá trị cấu hình trực tiếp
    */
-  async getSettingValue(key: SettingsKey): Promise<any> {
+  async getSettingValue(key: SettingsKey) {
     const setting = await this.settingsRepository.findOne({
       where: { key },
     });

@@ -13,7 +13,7 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
+import { normalizeLecturerName } from 'src/shared/utils/utils';
 import {
   DataSource,
   Equal,
@@ -27,11 +27,12 @@ import {
   QueryFailedError,
   Repository,
 } from 'typeorm';
-import { ApprovalStatus } from '../../shared/enums/approval-status';
+import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import {
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
+import { AssignLecturerService, AssignLecturersResult } from 'src/shared/services/assign-lecturer.service';
 
 @Injectable()
 export class RequestToChangeLecturerInfoInStandardService {
@@ -47,6 +48,7 @@ export class RequestToChangeLecturerInfoInStandardService {
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     private readonly dataSource: DataSource,
+    private readonly assignLecturerService: AssignLecturerService,
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
@@ -486,9 +488,16 @@ export class RequestToChangeLecturerInfoInStandardService {
       const standardUpdates: {
         id: string;
         newLecturerName: string;
-        lecturerAssignment: any;
+        lecturerAssignment: AssignLecturersResult;
       }[] = [];
       const requestIds: string[] = [];
+
+      const lecturerData = await this.assignLecturerService.assign(
+        approvedRequests.map((item) => ({
+          lecturerName: item.newLecturerName,
+          educationalSystem: item.standard.educationalSystem || undefined,
+        })),
+      );
 
       for (const request of approvedRequests) {
         if (!request.standard) {
@@ -497,12 +506,7 @@ export class RequestToChangeLecturerInfoInStandardService {
         }
 
         // Parse lecturerName mới và gán ID giảng viên
-        const lecturerAssignment = assignLecturers(
-          request.newLecturerName,
-          userMap,
-          visitingLecturerMap,
-          request.standard.educationalSystem || undefined,
-        );
+        const lecturerAssignment = lecturerData.get(request.newLecturerName)!;
 
         // Chuẩn bị update cho standard
         standardUpdates.push({
@@ -518,10 +522,10 @@ export class RequestToChangeLecturerInfoInStandardService {
       if (standardUpdates.length > 0) {
         for (const update of standardUpdates) {
           const {
-            firstLecturerId,
-            secondLecturerId,
-            firstVisitingLecturerId,
-            secondVisitingLecturerId,
+            firstLecturer,
+            secondLecturer,
+            firstVisitingLecturer,
+            secondVisitingLecturer,
             isFirstVisitingLecturer,
             isSecondVisitingLecturer,
           } = update.lecturerAssignment;
@@ -541,10 +545,10 @@ export class RequestToChangeLecturerInfoInStandardService {
           `,
             [
               update.newLecturerName.replace(/'/g, "''"),
-              firstLecturerId || null,
-              secondLecturerId || null,
-              firstVisitingLecturerId || null,
-              secondVisitingLecturerId || null,
+              firstLecturer?.id || null,
+              secondLecturer?.id || null,
+              firstVisitingLecturer?.id || null,
+              secondVisitingLecturer?.id || null,
               isFirstVisitingLecturer,
               isSecondVisitingLecturer,
               update.id,

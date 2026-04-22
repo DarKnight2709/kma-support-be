@@ -278,7 +278,7 @@ const PERMISSIONS_DEF = {
   },
   TIMETABLE: {
     LIST: p('timetable:list', 'Xem danh sách thời khóa biểu'),
-    UPLOAD_EXCEL: p('timetable:upload-excel-ke-khai-vuot-gio', 'Upload thời khóa biểu từ file Excel'),
+    UPLOAD_EXCEL: p('timetable:upload-excel', 'Upload thời khóa biểu từ file Excel'),
     DELETE_BY_FILTERS: p('timetable:delete-by-filters', 'Xóa thời khóa biểu theo các filter'),
     ADD_TO_STANDARD: p('timetable:add-to-standard', 'Thêm các bản ghi thời khóa biểu vào bảng quy chuẩn dự kiến'),
     DETAIL: p('timetable:detail', 'Xem thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần'),

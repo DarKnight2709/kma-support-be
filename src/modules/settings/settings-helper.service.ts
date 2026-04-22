@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SettingsKey } from '../../database/entities/settings.entity';
+import { SettingsKey } from 'src/database/entities/settings.entity';
 import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
@@ -55,7 +55,7 @@ export class SettingsHelperService {
   /**
    * Lấy hệ số ngoài giờ giảng dạy
    */
-  async getOvertimeCoefficient(): Promise<any> {
+  async getOvertimeCoefficient(): Promise<OvertimeCoefficientDto> {
     const value = await this.settingsService.getSettingValue(SettingsKey.OVERTIME_COEFFICIENT);
     return value ?? SETTINGS_DEFAULT_VALUES.OVERTIME_COEFFICIENT;
   }

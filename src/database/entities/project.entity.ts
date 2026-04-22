@@ -2,15 +2,17 @@ import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
+import { ApprovalInstanceEntity } from 'src/database/entities/approval-instance.entity';
 
-@Entity('tbl_projects')
+@Entity('tbl_projects', { comment: 'Đồ án' })
+@Unique('UQ_PROJECT', ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'])
 export class ProjectEntity extends AuditableEntity {
   @Column({
     name: 'student_name',
@@ -282,4 +284,17 @@ export class ProjectEntity extends AuditableEntity {
     comment: 'Trạng thái ban hành (false = dự kiến, true = đã ban hành)',
   })
   isPublished!: boolean;
+
+  @ManyToOne(() => ApprovalInstanceEntity, { nullable: true })
+  @JoinColumn({ name: 'approval_instance_id' })
+  approvalInstance?: ApprovalInstanceEntity | null;
+
+  @Exclude()
+  @ApiHideProperty()
+  @Column({
+    name: 'approval_instance_id',
+    nullable: true,
+    comment: 'ID quy trình phê duyệt',
+  })
+  approvalInstanceId?: string | null;
 }

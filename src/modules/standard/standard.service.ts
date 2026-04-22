@@ -3,7 +3,6 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,14 +18,7 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { Location } from 'src/shared/enums/location.enum';
-import {
-  assignLecturers,
-  calculateCrowdClassCoefficientWithConvention,
-  extractEducationalSystem,
-  isLecturerAllowed,
-  normalizeLecturerName,
-  parseAllowedLecturers,
-} from 'src/shared/utils/utils';
+import { extractEducationalSystem, isLecturerAllowed, parseAllowedLecturers } from 'src/shared/utils/utils';
 import {
   DataSource,
   EntityManager,
@@ -37,7 +29,6 @@ import {
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
-  Not,
   Repository,
   TreeRepository,
 } from 'typeorm';
@@ -54,6 +45,10 @@ import {
   UpdateStandardDto,
 } from './standard.dto';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { paginate } from 'src/shared/utils/paginate';
+import { FindOptionsSelect } from 'typeorm/find-options/FindOptionsSelect';
+import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
 
 @Injectable()
 export class StandardService {
@@ -76,35 +71,33 @@ export class StandardService {
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
+    private readonly assignLecturerService: AssignLecturerService,
   ) {
     this.semesterRepository = this.dataSource.getTreeRepository(SemesterEntity);
   }
 
   async findAll(query: StandardQueryDto, whereConditions?: FindOptionsWhere<StandardEntity>) {
-    const { page, limit, ...filters } = query;
-    const skip = (page - 1) * limit;
-
-    const { semesterIds } = filters.semesterId
-      ? await extractSemesterIds(filters.semesterId, this.dataSource)
+    const { semesterIds } = query.semesterId
+      ? await extractSemesterIds(query.semesterId, this.dataSource)
       : { semesterIds: [] };
 
     const finalWhereConditions: FindOptionsWhere<StandardEntity> = whereConditions
       ? whereConditions
       : {
-          className: filters.className ? ILike(`%${filters.className}%`) : undefined,
-          lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
-          courseId: filters.courseId || undefined,
-          academicYearId: filters.academicYearId || undefined,
-          semesterId: filters.semesterId ? In(semesterIds) : undefined,
-          facultyDepartmentId: filters.facultyDepartmentId || undefined,
-          educationalSystemId: filters.educationalSystemId || undefined,
-          isOfficialStandard: filters.isOfficialStandard !== undefined ? filters.isOfficialStandard : undefined,
-          startDate: filters.startDate ? MoreThanOrEqual(new Date(filters.startDate)) : undefined,
-          endDate: filters.endDate ? LessThanOrEqual(new Date(filters.endDate)) : undefined,
+          className: query.className ? ILike(`%${query.className}%`) : undefined,
+          lecturerName: query.lecturerName ? ILike(`%${query.lecturerName}%`) : undefined,
+          courseId: query.courseId || undefined,
+          academicYearId: query.academicYearId || undefined,
+          semesterId: query.semesterId ? In(semesterIds) : undefined,
+          facultyDepartmentId: query.facultyDepartmentId || undefined,
+          educationalSystemId: query.educationalSystemId || undefined,
+          isOfficialStandard: query.isOfficialStandard !== undefined ? query.isOfficialStandard : undefined,
+          startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
+          endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
           isTimetable: false,
         };
 
-    const [data, total] = await this.standardRepository.findAndCount({
+    return paginate(this.standardRepository, query, {
       where: finalWhereConditions,
       relations: {
         course: {
@@ -119,101 +112,11 @@ export class StandardService {
         secondVisitingLecturer: true,
         educationalSystem: true,
       },
-      select: {
-        id: true,
-        className: true,
-        semesterId: true,
-        studentCount: true,
-        classType: true,
-        crowdClassCoefficient: true,
-        actualHours: true,
-        facultyDepartmentId: true,
-        educationalSystemId: true,
-        standardHours: true,
-        overtimeCoefficient: true,
-        startDate: true,
-        endDate: true,
-        lecturerName: true,
-        isOfficialStandard: true,
-        approval: true,
-        approvalStatus: true,
-        notes: true,
-        firstLecturerId: true,
-        secondLecturerId: true,
-        firstVisitingLecturerId: true,
-        secondVisitingLecturerId: true,
-        isFirstVisitingLecturer: true,
-        isSecondVisitingLecturer: true,
-        academicYearId: true,
-        semester: {
-          id: true,
-          name: true,
-        },
-        educationalSystem: {
-          id: true,
-          educationLevels: true,
-          tuitions: true,
-          countLecturer: true,
-          studentCategory: true,
-        },
-        firstLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        firstVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-          approval: true,
-        },
-        secondVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-          approval: true,
-        },
-        academicYear: {
-          id: true,
-          yearCode: true,
-        },
-        course: {
-          id: true,
-          courseCode: true,
-          courseName: true,
-          facultyDepartment: {
-            id: true,
-            name: true,
-            code: true,
-          },
-        },
-        facultyDepartment: {
-          id: true,
-          name: true,
-          code: true,
-        },
-      },
-      skip,
-      take: limit,
+      select: this.getSelectionFields(),
       order: {
         className: 'ASC',
       },
     });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
   }
 
   async findAllWithPermission(
@@ -251,33 +154,25 @@ export class StandardService {
   }
 
   async deleteByFilters(filters: DeleteStandardByFiltersDto): Promise<void> {
-    try {
-      await this.dataSource.transaction(async (manager) => {
-        const standards = await manager.find(StandardEntity, {
-          where: {
-            courseId: filters.courseId || undefined,
-            academicYearId: filters.academicYearId || undefined,
-            semesterId: filters.semesterId || undefined,
-            facultyDepartmentId: filters.facultyDepartmentId || undefined,
-            educationalSystemId: filters.educationalSystemId || undefined,
-            isOfficialStandard: false,
-            isTimetable: false,
-          },
-        });
-
-        if (standards.length === 0) {
-          throw new NotFoundException('Không tìm thấy quy chuẩn nào');
-        }
-
-        await manager.remove(StandardEntity, standards);
+    await this.dataSource.transaction(async (manager) => {
+      const standards = await manager.find(StandardEntity, {
+        where: {
+          courseId: filters.courseId || undefined,
+          academicYearId: filters.academicYearId || undefined,
+          semesterId: filters.semesterId || undefined,
+          facultyDepartmentId: filters.facultyDepartmentId || undefined,
+          educationalSystemId: filters.educationalSystemId || undefined,
+          isOfficialStandard: false,
+          isTimetable: false,
+        },
       });
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
+
+      if (standards.length === 0) {
+        throw new NotFoundException('Không tìm thấy quy chuẩn nào');
       }
-      Logger.error('Lỗi xóa quy chuẩn', error);
-      throw new BadRequestException('Lỗi xóa quy chuẩn');
-    }
+
+      await manager.remove(StandardEntity, standards);
+    });
   }
 
   async findOne(id: string): Promise<StandardEntity> {
@@ -290,6 +185,7 @@ export class StandardService {
         academicYear: true,
         semester: true,
       },
+      select: this.getSelectionFields(),
     });
 
     if (!standard) {
@@ -302,161 +198,46 @@ export class StandardService {
   async update(id: string, updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
       where: { id, isOfficialStandard: false, isTimetable: false },
+      relations: {
+        educationalSystem: true,
+      },
     });
 
     if (!standard) {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
 
-    const {
-      courseId,
-      academicYearId,
-      facultyDepartmentId,
-      educationalSystemId,
-      actualHours,
-      studentCount,
-      className,
-      semesterId,
-      ...rest
-    } = updateStandardDto;
+    const { actualHours, studentCount, ...rest } = updateStandardDto;
 
-    // Check for duplicate combination if className, semester, or academicYearId changes
-    if (
-      (className && className !== standard.className) ||
-      (semesterId && semesterId !== standard.semesterId) ||
-      (academicYearId && academicYearId !== standard.academicYearId)
-    ) {
-      const duplicateCheckClassName = className || standard.className;
-      const duplicateCheckSemesterId = semesterId || standard.semesterId;
-      const duplicateCheckAcademicYearId = academicYearId || standard.academicYearId;
-
-      const existingStandard = await this.standardRepository.findOne({
-        where: {
-          className: duplicateCheckClassName,
-          semesterId: duplicateCheckSemesterId,
-          academicYearId: duplicateCheckAcademicYearId || undefined,
-          id: Not(id), // Exclude current standard
-        },
-      });
-
-      if (existingStandard) {
-        throw new ConflictException(
-          `Quy chuẩn đã tồn tại cho lớp "${duplicateCheckClassName}" trong kì học của năm học này`,
-        );
-      }
-    }
-
-    // Update student count and crowd class coefficient if student count changes
+    // Cập nhật hệ số lớp đông nếu số lượng sinh viên thay đổi
     if (studentCount !== undefined && studentCount !== standard.studentCount) {
       standard.studentCount = studentCount;
-      // Update HSLĐ based on student count
       const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
-      standard.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+      standard.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
         studentCount,
         crowdClassCoefficientConvention,
       );
     }
 
-    // Batch check for academic year and course if needed
-    const entitiesToCheck: Promise<any>[] = [];
+    standard.standardHours = WorkloadCalculationService.calculateStandardHours({
+      actualHours: actualHours || standard.actualHours,
+      overtimeCoefficient: standard.overtimeCoefficient,
+      crowdClassCoefficient: standard.crowdClassCoefficient,
+      educationalSystemCoefficient: standard.educationalSystem?.coefficient ?? 1.0,
+    });
 
-    if (academicYearId && academicYearId !== standard.academicYearId) {
-      entitiesToCheck.push(
-        this.academicYearRepository.findOne({ where: { id: academicYearId } }).then((year) => {
-          if (!year) throw new NotFoundException('Năm học không tồn tại');
-          standard.academicYearId = year.id;
-          standard.academicYear = year;
-        }),
-      );
-    }
-
-    if (semesterId && semesterId !== standard.semesterId) {
-      entitiesToCheck.push(
-        this.semesterRepository.findOne({ where: { id: semesterId } }).then((semester) => {
-          if (!semester) throw new NotFoundException('Kì học không tồn tại');
-          standard.semesterId = semester.id;
-          standard.semester = semester;
-        }),
-      );
-    }
-
-    if (courseId && courseId !== standard.courseId) {
-      entitiesToCheck.push(
-        this.courseRepository.findOne({ where: { id: courseId } }).then((course) => {
-          if (!course) throw new NotFoundException('Học phần không tồn tại');
-          standard.courseId = course.id;
-          standard.course = course;
-        }),
-      );
-    }
-
-    if (facultyDepartmentId && facultyDepartmentId !== standard.facultyDepartmentId) {
-      entitiesToCheck.push(
-        this.facultyDepartmentRepository.findOne({ where: { id: facultyDepartmentId } }).then((facultyDepartment) => {
-          if (!facultyDepartment) throw new NotFoundException('Khoa/phòng ban không tồn tại');
-          standard.facultyDepartmentId = facultyDepartment.id;
-          standard.facultyDepartment = facultyDepartment;
-        }),
-      );
-    }
-
-    if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
-      entitiesToCheck.push(
-        this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } }).then((educationalSystem) => {
-          if (!educationalSystem) throw new NotFoundException('Hệ đào tạo không tồn tại');
-          standard.educationalSystemId = educationalSystem.id;
-          standard.educationalSystem = educationalSystem;
-        }),
-      );
-    }
-
-    if (entitiesToCheck.length > 0) {
-      await Promise.all(entitiesToCheck);
-    }
-
-    // Update actual hours if provided
-    if (actualHours !== undefined) {
-      standard.actualHours = actualHours;
-    }
-
-    // Load educationalSystem if not already loaded and educationalSystemId exists
-    if (!standard.educationalSystem && standard.educationalSystemId) {
-      standard.educationalSystem = await this.educationalSystemRepository.findOne({
-        where: { id: standard.educationalSystemId },
-      });
-    }
-
-    // Note: Khi cập nhật hệ đào tạo, KHÔNG tự động tính lại overtimeCoefficient
-    // Giữ nguyên hệ số ngoài giờ hiện tại
-
-    // Recalculate standard hours if all required fields are available
-    // Kiểm tra cả giá trị 0 vì 0 có thể là giá trị hợp lệ
-    if (
-      standard.actualHours !== undefined &&
-      standard.actualHours !== null &&
-      standard.crowdClassCoefficient !== undefined &&
-      standard.crowdClassCoefficient !== null &&
-      standard.overtimeCoefficient !== undefined &&
-      standard.overtimeCoefficient !== null
-    ) {
-      const educationalSystemCoefficient = standard.educationalSystem?.coefficient ?? 1.0;
-      standard.standardHours =
-        standard.actualHours *
-        standard.crowdClassCoefficient *
-        standard.overtimeCoefficient *
-        educationalSystemCoefficient;
-    }
-
-    // Update remaining fields
-    if (className) standard.className = className;
-
-    Object.assign(standard, rest);
+    this.standardRepository.merge(standard, rest);
     return await this.standardRepository.save(standard);
   }
 
   async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
       where: { id, isTimetable: false },
+      select: {
+        id: true,
+        isTimetable: true,
+        notes: true,
+      },
     });
 
     if (!standard) {
@@ -1010,7 +791,7 @@ export class StandardService {
           let standardHours: number | undefined;
 
           if (item.studentCount && item.studentCount > 0) {
-            crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+            crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
               item.studentCount,
               crowdClassCoefficientConvention,
             );
@@ -1201,31 +982,15 @@ export class StandardService {
         return results;
       }
 
-      // Load TẤT CẢ giảng viên cơ hữu và giảng viên mời để dùng fuzzy matching
-      // Không query theo tên cụ thể vì tên trong TKB có thể viết tắt
-      const [users, visitingLecturers] = await Promise.all([
-        manager.find(UserEntity, {
-          select: {
-            id: true,
-            fullName: true,
-            facultyDepartmentId: true,
-          },
-        }),
-        manager.find(VisitingLecturerEntity, {
-          select: {
-            id: true,
-            fullName: true,
-            facultyDepartmentId: true,
-          },
-        }),
-      ]);
-
-      // Tạo map với key là fullName đã normalize để tìm kiếm nhanh hơn
-      const userMap = new Map(users.map((u) => [normalizeLecturerName(u.fullName), u]));
-      const visitingLecturerMap = new Map(visitingLecturers.map((v) => [normalizeLecturerName(v.fullName), v]));
-
       // Xử lý từng quy chuẩn
       const standardsToUpdate: StandardEntity[] = [];
+
+      const lecturerData = await this.assignLecturerService.assign(
+        standards.map((s) => ({
+          lecturerName: s.lecturerName,
+          educationalSystem: s.educationalSystem || undefined,
+        })),
+      );
 
       for (const standard of standards) {
         if (
@@ -1239,29 +1004,26 @@ export class StandardService {
 
         try {
           // 2. Xử lý giảng viên với educational system
-          const lecturerInfo = assignLecturers(
-            standard.lecturerName,
-            userMap,
-            visitingLecturerMap,
-            standard.educationalSystem || undefined,
-          );
+          const lecturerInfo = lecturerData.get(standard.lecturerName || '')!;
 
           // 3. Lấy khoa từ học phần hoặc giảng viên đầu tiên giảng viên đầu tiên
           if (!standard.facultyDepartmentId) {
             standard.facultyDepartmentId =
               standard.course?.facultyDepartmentId ||
-              lecturerInfo.firstFacultyDepartmentId ||
-              lecturerInfo.secondFacultyDepartmentId ||
+              lecturerInfo.firstLecturer?.facultyDepartmentId ||
+              lecturerInfo.firstVisitingLecturer?.facultyDepartmentId ||
+              lecturerInfo.secondLecturer?.facultyDepartmentId ||
+              lecturerInfo.secondVisitingLecturer?.facultyDepartmentId ||
               null;
           }
 
           // 4. Assign values
-          standard.firstLecturerId = lecturerInfo.firstLecturerId;
-          standard.firstVisitingLecturerId = lecturerInfo.firstVisitingLecturerId;
+          standard.firstLecturerId = lecturerInfo.firstLecturer?.id;
+          standard.firstVisitingLecturerId = lecturerInfo.firstVisitingLecturer?.id;
           standard.isFirstVisitingLecturer = lecturerInfo.isFirstVisitingLecturer;
 
-          standard.secondLecturerId = lecturerInfo.secondLecturerId;
-          standard.secondVisitingLecturerId = lecturerInfo.secondVisitingLecturerId;
+          standard.secondLecturerId = lecturerInfo.secondLecturer?.id;
+          standard.secondVisitingLecturerId = lecturerInfo.secondVisitingLecturer?.id;
           standard.isSecondVisitingLecturer = lecturerInfo.isSecondVisitingLecturer;
 
           standard.isOfficialStandard = true;
@@ -1491,7 +1253,7 @@ export class StandardService {
     // Calculate crowdClassCoefficient if not provided but studentCount is available
     if (!standardData.crowdClassCoefficient && standardData.studentCount && standardData.studentCount > 0) {
       const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
-      standardData.crowdClassCoefficient = calculateCrowdClassCoefficientWithConvention(
+      standardData.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
         standardData.studentCount,
         crowdClassCoefficientConvention,
       );
@@ -1524,5 +1286,87 @@ export class StandardService {
     // Create and save standard
     const standard = manager.create(StandardEntity, standardData);
     return await manager.save(StandardEntity, standard);
+  }
+
+  private getSelectionFields(): FindOptionsSelect<StandardEntity> {
+    return {
+      id: true,
+      className: true,
+      semesterId: true,
+      studentCount: true,
+      classType: true,
+      crowdClassCoefficient: true,
+      actualHours: true,
+      facultyDepartmentId: true,
+      educationalSystemId: true,
+      standardHours: true,
+      overtimeCoefficient: true,
+      startDate: true,
+      endDate: true,
+      lecturerName: true,
+      isOfficialStandard: true,
+      approval: true,
+      approvalStatus: true,
+      notes: true,
+      firstLecturerId: true,
+      secondLecturerId: true,
+      firstVisitingLecturerId: true,
+      secondVisitingLecturerId: true,
+      isFirstVisitingLecturer: true,
+      isSecondVisitingLecturer: true,
+      academicYearId: true,
+      semester: {
+        id: true,
+        name: true,
+      },
+      educationalSystem: {
+        id: true,
+        educationLevels: true,
+        tuitions: true,
+        countLecturer: true,
+        studentCategory: true,
+      },
+      firstLecturer: {
+        id: true,
+        fullName: true,
+        code: true,
+      },
+      secondLecturer: {
+        id: true,
+        fullName: true,
+        code: true,
+      },
+      firstVisitingLecturer: {
+        id: true,
+        fullName: true,
+        code: true,
+        approval: true,
+      },
+      secondVisitingLecturer: {
+        id: true,
+        fullName: true,
+        code: true,
+        approval: true,
+      },
+      academicYear: {
+        id: true,
+        yearCode: true,
+      },
+      course: {
+        id: true,
+        courseCode: true,
+        courseName: true,
+        facultyDepartment: {
+          id: true,
+          name: true,
+          code: true,
+        },
+      },
+      facultyDepartment: {
+        id: true,
+        name: true,
+        code: true,
+      },
+    };
   }
 }

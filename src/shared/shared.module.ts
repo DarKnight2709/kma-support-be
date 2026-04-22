@@ -13,8 +13,9 @@ import { ConfigService } from './services/config.service';
 import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
 
-const services = [ConfigService, HashingService, RsaKeyManager, MinioService];
+const services = [ConfigService, HashingService, RsaKeyManager, MinioService, AssignLecturerService];
 
 @Global()
 @Module({

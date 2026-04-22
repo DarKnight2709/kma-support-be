@@ -11,7 +11,7 @@ import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
-@Entity('tbl_standards')
+@Entity('tbl_standards', { comment: 'Quy chuẩn' })
 @Unique(['className', 'semesterId', 'academicYearId'])
 export class StandardEntity extends AuditableEntity {
   @Column({
@@ -38,7 +38,7 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Số sinh viên đăng ký',
     nullable: true,
   })
-  studentCount?: number;
+  studentCount: number;
 
   @Column({
     name: 'crowd_class_coefficient',
@@ -49,7 +49,7 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Hệ số lớp đông',
     nullable: true,
   })
-  crowdClassCoefficient?: number;
+  crowdClassCoefficient: number;
 
   @Column({
     name: 'actual_hours',
@@ -58,7 +58,7 @@ export class StandardEntity extends AuditableEntity {
     comment: 'LL thực',
     nullable: true,
   })
-  actualHours?: number;
+  actualHours: number;
 
   @Column({
     name: 'overtime_coefficient',
@@ -69,7 +69,7 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Hệ số ngoài giờ',
     nullable: true,
   })
-  overtimeCoefficient?: number;
+  overtimeCoefficient: number;
 
   @Column({
     name: 'standard_hours',
@@ -80,7 +80,7 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Số tiết quy chuẩn',
     nullable: true,
   })
-  standardHours?: number;
+  standardHours: number;
 
   @Column({
     name: 'start_date',

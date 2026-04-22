@@ -9,11 +9,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { RequestToChangeLecturerInfoInProjectEntity } from 'src/database/entities/request-to-change-lecturer-info-in-project.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { assignLecturers, normalizeLecturerName } from 'src/shared/utils/utils';
 import {
   DataSource,
   Equal,
@@ -32,6 +29,7 @@ import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
+import { AssignLecturerService, AssignLecturersResult } from 'src/shared/services/assign-lecturer.service';
 
 @Injectable()
 export class RequestToChangeLecturerInfoInProjectService {
@@ -42,11 +40,8 @@ export class RequestToChangeLecturerInfoInProjectService {
     private readonly requestRepository: Repository<RequestToChangeLecturerInfoInProjectEntity>,
     @InjectRepository(ProjectEntity)
     private readonly projectRepository: Repository<ProjectEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     private readonly dataSource: DataSource,
+    private readonly assignLecturerService: AssignLecturerService,
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInProjectDto) {
@@ -453,53 +448,20 @@ export class RequestToChangeLecturerInfoInProjectService {
 
       this.logger.log(`Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu đồ án`);
 
-      const [users, visitingLecturers] = await Promise.all([
-        this.userRepository.find({
-          select: { id: true, fullName: true, facultyDepartmentId: true },
-          withDeleted: false,
-        }),
-        this.visitingLecturerRepository.find({
-          select: { id: true, fullName: true, facultyDepartmentId: true },
-          withDeleted: false,
-        }),
-      ]);
-
-      const userMap = new Map<string, UserEntity>();
-      const userByIdMap = new Map<string, UserEntity>();
-      const visitingLecturerMap = new Map<string, VisitingLecturerEntity>();
-      const visitingLecturerByIdMap = new Map<string, VisitingLecturerEntity>();
-
-      for (const user of users) {
-        const normalizedName = normalizeLecturerName(user.fullName);
-        if (normalizedName) {
-          userMap.set(normalizedName, user);
-        }
-        userByIdMap.set(user.id, user);
-      }
-
-      for (const vl of visitingLecturers) {
-        const normalizedName = normalizeLecturerName(vl.fullName);
-        if (normalizedName) {
-          visitingLecturerMap.set(normalizedName, vl);
-        }
-        visitingLecturerByIdMap.set(vl.id, vl);
-      }
-
       const projectUpdates: Array<{
         id: string;
         newLecturerName: string;
-        lecturerAssignment: {
-          firstLecturerId: string | null;
-          secondLecturerId: string | null;
-          firstVisitingLecturerId: string | null;
-          secondVisitingLecturerId: string | null;
-          isFirstVisitingLecturer: boolean;
-          isSecondVisitingLecturer: boolean;
-        };
-        currentFacultyDepartmentId?: string | null;
-        calculatedFacultyDepartmentId?: string | null;
+        lecturerAssignment: AssignLecturersResult;
       }> = [];
       const requestIds: string[] = [];
+
+      const lecturerData = await this.assignLecturerService.assign(
+        approvedRequests.map((item) => ({
+          lecturerName: item.newLecturerName,
+          educationalSystem: item.project.educationalSystem || undefined,
+          allowTwoLecturersOverride: true,
+        })),
+      );
 
       for (const request of approvedRequests) {
         if (!request.project) {
@@ -507,26 +469,12 @@ export class RequestToChangeLecturerInfoInProjectService {
           continue;
         }
 
-        const lecturerAssignment = assignLecturers(
-          request.newLecturerName,
-          userMap,
-          visitingLecturerMap,
-          request.project.educationalSystem || undefined,
-          true,
-        );
-
-        const calculatedFacultyDepartmentId = this.resolveFacultyDepartmentId(
-          lecturerAssignment,
-          userByIdMap,
-          visitingLecturerByIdMap,
-        );
+        const lecturerAssignment = lecturerData.get(request.newLecturerName)!;
 
         projectUpdates.push({
           id: request.projectId,
           newLecturerName: request.newLecturerName,
           lecturerAssignment,
-          currentFacultyDepartmentId: request.project.facultyDepartmentId,
-          calculatedFacultyDepartmentId,
         });
 
         requestIds.push(request.id);
@@ -535,15 +483,13 @@ export class RequestToChangeLecturerInfoInProjectService {
       let projectUpdateCount = 0;
       for (const update of projectUpdates) {
         const {
-          firstLecturerId,
-          secondLecturerId,
-          firstVisitingLecturerId,
-          secondVisitingLecturerId,
+          firstLecturer,
+          secondLecturer,
+          firstVisitingLecturer,
+          secondVisitingLecturer,
           isFirstVisitingLecturer,
           isSecondVisitingLecturer,
         } = update.lecturerAssignment;
-
-        const facultyDepartmentId = update.calculatedFacultyDepartmentId ?? update.currentFacultyDepartmentId ?? null;
 
         await queryRunner.query(
           `
@@ -555,19 +501,17 @@ export class RequestToChangeLecturerInfoInProjectService {
                 second_visiting_lecturer_id = $5,
                 is_first_visiting_lecturer = $6,
                 is_second_visiting_lecturer = $7,
-                faculty_department_id = $8,
                 updated_at = NOW()
-            WHERE id = $9
+            WHERE id = $8
           `,
           [
             update.newLecturerName,
-            firstLecturerId || null,
-            secondLecturerId || null,
-            firstVisitingLecturerId || null,
-            secondVisitingLecturerId || null,
+            firstLecturer?.id || null,
+            secondLecturer?.id || null,
+            firstVisitingLecturer?.id || null,
+            secondVisitingLecturer?.id || null,
             isFirstVisitingLecturer,
             isSecondVisitingLecturer,
-            facultyDepartmentId,
             update.id,
           ],
         );
@@ -612,24 +556,5 @@ export class RequestToChangeLecturerInfoInProjectService {
     } finally {
       await queryRunner.release();
     }
-  }
-
-  private resolveFacultyDepartmentId(
-    assignment: {
-      firstLecturerId: string | null;
-      firstVisitingLecturerId: string | null;
-    },
-    userById: Map<string, UserEntity>,
-    visitingById: Map<string, VisitingLecturerEntity>,
-  ): string | null | undefined {
-    if (assignment.firstLecturerId) {
-      return userById.get(assignment.firstLecturerId)?.facultyDepartmentId;
-    }
-
-    if (assignment.firstVisitingLecturerId) {
-      return visitingById.get(assignment.firstVisitingLecturerId)?.facultyDepartmentId;
-    }
-
-    return undefined;
   }
 }

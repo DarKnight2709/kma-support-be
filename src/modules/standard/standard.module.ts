@@ -15,6 +15,7 @@ import { StandardController } from './standard.controller';
 import { StandardService } from './standard.service';
 import { StandardWordParserService } from './word-parser.service';
 import { SemesterEntity } from '../../database/entities/semester.entity';
+import { WorkloadCalculationService } from './workload-calculation.service';
 
 @Module({
   imports: [
@@ -34,7 +35,7 @@ import { SemesterEntity } from '../../database/entities/semester.entity';
     SettingsModule,
   ],
   controllers: [StandardController],
-  providers: [StandardService, StandardWordParserService],
+  providers: [StandardService, StandardWordParserService, WorkloadCalculationService],
   exports: [StandardService],
 })
 export class StandardModule {}
