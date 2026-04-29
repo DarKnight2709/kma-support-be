@@ -1,5 +1,6 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
+import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
@@ -7,7 +8,6 @@ import { ContractNumberEntity } from './contract-number.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
 import { ProjectEntity } from './project.entity';
 import { StandardEntity } from './standard.entity';
-import { SubjectEntity } from 'src/database/entities/subject.entity';
 
 @Entity('tbl_visiting_lecturers')
 export class VisitingLecturerEntity extends PersonInfoEntity {

@@ -1,6 +1,6 @@
 import { SETTINGS_DEFAULT_VALUES } from 'src/modules/settings/constants/settings.constants';
 import { DataSource } from 'typeorm';
-import { SettingsEntity, SettingsKey } from '../database/entities/settings.entity';
+import { SettingsEntity, SettingsKeyEnum } from '../database/entities/settings.entity';
 
 /**
  * Script để khởi tạo các cấu hình hệ thống mặc định
@@ -26,7 +26,7 @@ async function initializeSettings() {
 
     // Khởi tạo các cấu hình mặc định
     for (const [key, value] of Object.entries(SETTINGS_DEFAULT_VALUES)) {
-      const settingsKey = SettingsKey[key as keyof typeof SettingsKey];
+      const settingsKey = SettingsKeyEnum[key as keyof typeof SettingsKeyEnum];
 
       const existing = await settingsRepository.findOne({
         where: { key: settingsKey },

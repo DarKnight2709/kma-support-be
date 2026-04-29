@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
-import { SettingsKey } from '../../database/entities/settings.entity';
+import { SettingsKeyEnum } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { GetOnlyOfficeConfigDto, OnlyOfficeDocumentConfig } from './dto/onlyoffice-config.dto';
@@ -167,7 +167,7 @@ export class SettingsController {
   @Get(':key')
   @ApiOperation({ summary: PERMISSIONS.SETTINGS.GET_SETTING_BY_KEY.description })
   @Permissions(PERMISSIONS.SETTINGS.GET_SETTING_BY_KEY.value)
-  async getSettingByKey(@Param('key') key: SettingsKey): Promise<SettingsResponseDto> {
+  async getSettingByKey(@Param('key') key: SettingsKeyEnum): Promise<SettingsResponseDto> {
     return this.settingsService.getSettingByKey(key);
   }
 }

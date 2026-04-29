@@ -7,6 +7,7 @@ export const corsConfig = (configService: ConfigService): CorsOptions => {
     configService.get('API_URL'),
     configService.get('CLIENT_URL'),
     'http://localhost:3000',
+    'http://localhost',
     'http://localhost:3001',
     'http://localhost:5173',
     'http://localhost:5174',

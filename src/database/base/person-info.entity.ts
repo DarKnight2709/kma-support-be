@@ -1,11 +1,27 @@
+import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Gender } from 'src/shared/enums/gender.enum';
-import { Column, JoinColumn, ManyToOne } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+  VersionColumn,
+} from 'typeorm';
 import { AcademicCredentialsEntity } from '../entities/academic-credentials.entity';
 import { FacultyDepartmentEntity } from '../entities/faculty-department.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
-export abstract class PersonInfoEntity extends AbstractEntity {
+export abstract class PersonInfoEntity {
+  @ApiProperty({
+    description: 'ID của đối tượng',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
   @Column({ name: 'full_name', comment: 'Họ và tên' })
   fullName!: string;
 
@@ -244,4 +260,31 @@ export abstract class PersonInfoEntity extends AbstractEntity {
   @ManyToOne(() => FacultyDepartmentEntity)
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment: FacultyDepartmentEntity;
+
+  @Exclude()
+  @ApiHideProperty()
+  @VersionColumn()
+  version: number;
+
+  @ApiProperty({
+    description: 'Ngày tạo',
+    example: '2021-01-01T00:00:00.000Z',
+  })
+  @CreateDateColumn({
+    type: 'timestamptz',
+    name: 'created_at',
+    comment: 'Ngày tạo',
+  })
+  createdAt: Date;
+
+  @ApiProperty({
+    description: 'Ngày cập nhật',
+    example: '2021-01-01T00:00:00.000Z',
+  })
+  @UpdateDateColumn({
+    type: 'timestamptz',
+    name: 'updated_at',
+    comment: 'Ngày cập nhật',
+  })
+  updatedAt: Date;
 }

@@ -1,3 +1,4 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import {
@@ -11,7 +12,6 @@ import {
   TreeParent,
   Unique,
 } from 'typeorm';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Tree('closure-table')
 @Entity('tbl_semesters')

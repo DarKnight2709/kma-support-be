@@ -9,7 +9,7 @@ REGISTRY="reg.vittapcode.id.vn"
 PROJECT="kma-training-support"
 IMAGE_NAME="backend"
 
-# Lấy version từ tham số hoặc default
+# Lấy version từ tham số hoặc default
 VERSION=${1:-$(node -p "require('./package.json').version")}
 LATEST_TAG="latest"
 
@@ -20,14 +20,14 @@ FULL_IMAGE="$REGISTRY/$PROJECT/$IMAGE_NAME"
 # ========================
 if ! command -v docker &> /dev/null
 then
-    echo "❌ Docker chưa được cài!"
+    echo "❌ Docker chưa được cài!"
     exit 1
 fi
 
 # ========================
 # LOGIN HARBOR
 # ========================
-echo "🔐 Login vào Harbor..."
+echo "🔐 Login vào Harbor..."
 docker login $REGISTRY
 
 # ========================
@@ -36,17 +36,17 @@ docker login $REGISTRY
 BUILDER_NAME="multibuilder"
 
 if ! docker buildx inspect $BUILDER_NAME > /dev/null 2>&1; then
-    echo "🔧 Tạo builder mới..."
+    echo "🔧 Tạo builder mới..."
     docker buildx create --name $BUILDER_NAME --use
 else
-    echo "🔧 Sử dụng builder có sẵn..."
+    echo "🔧 Sử dụng builder có sẵn..."
     docker buildx use $BUILDER_NAME
 fi
 
 # ========================
 # BUILD & PUSH
 # ========================
-echo "🚀 Build và push image..."
+echo "🚀 Build và push image..."
 
 docker buildx build \
   --platform linux/amd64,linux/arm64 \
