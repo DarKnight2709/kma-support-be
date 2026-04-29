@@ -135,7 +135,7 @@ export class CreateRaDeCoiThiChamThiDto {
 
 export class UpdateRaDeCoiThiChamThiDto extends PartialType(CreateRaDeCoiThiChamThiDto) {}
 
-export class BatchApprovalActionDto {
+export class RDCTCTBatchApprovalActionDto {
   @ApiProperty({
     description: 'Danh sách ra đề / coi thi / chấm thi cần duyệt',
     example: [

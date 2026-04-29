@@ -20,10 +20,10 @@ import { ExcelFileValidator } from 'src/modules/timetable/excel-file.validator';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import {
-  BatchApprovalActionDto,
   CreateRaDeCoiThiChamThiDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RaDeCoiThiChamThiQueryDto,
+  RDCTCTBatchApprovalActionDto,
   UpdateRaDeCoiThiChamThiDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './ra-de-coi-thi-cham-thi.dto';
@@ -100,7 +100,7 @@ export class RaDeCoiThiChamThiController {
   @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.value)
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: RDCTCTBatchApprovalActionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -112,7 +112,7 @@ export class RaDeCoiThiChamThiController {
   @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_KHAO_THI_APPROVE.value)
   @HttpCode(HttpStatus.OK)
   async batchKhaoThiApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: RDCTCTBatchApprovalActionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

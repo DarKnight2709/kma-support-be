@@ -10,10 +10,10 @@ import { normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, ILike, In, LessThanOrEqual, Repository } from 'typeorm';
 import * as XLSX from 'xlsx';
 import {
-  BatchApprovalActionDto,
   CreateRaDeCoiThiChamThiDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RaDeCoiThiChamThiQueryDto,
+  RDCTCTBatchApprovalActionDto,
   UpdateRaDeCoiThiChamThiDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './ra-de-coi-thi-cham-thi.dto';
@@ -344,7 +344,7 @@ export class RaDeCoiThiChamThiService {
     };
   }
 
-  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchFacultyApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (!dto.data?.length) {
       throw new BadRequestException('Danh sách không được để trống');
     }
@@ -411,7 +411,7 @@ export class RaDeCoiThiChamThiService {
     });
   }
 
-  async batchKhaoThiApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchKhaoThiApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (!dto.data?.length) {
       throw new BadRequestException('Danh sách không được để trống');
     }
