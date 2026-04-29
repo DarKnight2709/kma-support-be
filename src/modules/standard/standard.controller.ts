@@ -178,7 +178,7 @@ export class StandardController {
   @Permissions(PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.value)
   @HttpCode(HttpStatus.OK)
   async batchUpdateExpectedStandards(@Body() dto: UpdateExpectedStandardsBatchDto) {
-    return await this.standardService.batchUpdateExpectedStandards(dto);
+    return await this.standardService.batchUpdate(dto);
   }
 
   @Put('official/:id')

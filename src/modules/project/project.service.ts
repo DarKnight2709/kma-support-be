@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -31,16 +30,10 @@ export class ProjectService {
   constructor(
     @InjectRepository(ProjectEntity)
     private readonly projectRepository: Repository<ProjectEntity>,
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepository: Repository<AcademicYearEntity>,
-    @InjectRepository(FacultyDepartmentEntity)
-    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(VisitingLecturerEntity)
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
-    @InjectRepository(EducationalSystemEntity)
-    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
     private readonly assignLecturerService: AssignLecturerService,
   ) {}
@@ -107,9 +100,6 @@ export class ProjectService {
         isPublished: true,
         approval: true,
         approvalStatus: true,
-        facultyApproved: true,
-        trainingApproved: true,
-        officeApproved: true,
         isFirstVisitingLecturer: true,
         isSecondVisitingLecturer: true,
         academicYear: {
@@ -336,33 +326,6 @@ export class ProjectService {
     if (project.approval >= 3) {
       throw new BadRequestException('Không thể cập nhật đồ án đã được duyệt');
     }
-
-    // Validate relationships song song, loại bỏ duplicate facultyDepartmentId check
-    await Promise.all(
-      [
-        updateProjectDto.academicYearId &&
-          updateProjectDto.academicYearId !== project.academicYearId &&
-          this.academicYearRepository.findOne({ where: { id: updateProjectDto.academicYearId } }).then((r) => {
-            if (!r) throw new NotFoundException('Năm học không tồn tại');
-          }),
-
-        updateProjectDto.facultyDepartmentId &&
-          updateProjectDto.facultyDepartmentId !== project.facultyDepartmentId &&
-          this.facultyDepartmentRepository
-            .findOne({ where: { id: updateProjectDto.facultyDepartmentId } })
-            .then((r) => {
-              if (!r) throw new NotFoundException('Khoa/phòng ban không tồn tại');
-            }),
-
-        updateProjectDto.educationalSystemId &&
-          updateProjectDto.educationalSystemId !== project.educationalSystemId &&
-          this.educationalSystemRepository
-            .findOne({ where: { id: updateProjectDto.educationalSystemId } })
-            .then((r) => {
-              if (!r) throw new NotFoundException('Hệ đào tạo không tồn tại');
-            }),
-      ].filter(Boolean),
-    );
 
     Object.assign(project, updateProjectDto);
 

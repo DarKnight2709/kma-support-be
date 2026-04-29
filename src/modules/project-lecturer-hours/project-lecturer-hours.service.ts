@@ -47,22 +47,11 @@ export class ProjectLecturerHoursService {
       id,
       firstLecturerHours: updateDto.firstLecturerHours,
       secondLecturerHours: updateDto.secondLecturerHours,
+      educationalSystemId: updateDto.educationalSystemId,
     });
 
     if (!projectLecturerHours) {
       throw new NotFoundException('Không tìm thấy cấu hình giờ giảng viên');
-    }
-
-    if (updateDto.educationalSystemId && updateDto.educationalSystemId !== projectLecturerHours.educationalSystemId) {
-      const existingEducationalSystem = await this.educationalSystemRepository.existsBy({
-        id: updateDto.educationalSystemId,
-      });
-
-      if (!existingEducationalSystem) {
-        throw new NotFoundException('Không tìm thấy hệ đào tạo');
-      }
-
-      projectLecturerHours.educationalSystemId = updateDto.educationalSystemId;
     }
 
     return await this.projectLecturerHoursRepository.save(projectLecturerHours);

@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import merge from 'src/shared/utils/merge';
-import { DataSource, ILike, QueryFailedError, Repository, TreeRepository } from 'typeorm';
+import { DataSource, ILike, Repository, TreeRepository } from 'typeorm';
 import { SemesterDto, SemesterQueryDto } from './semester.dto';
+import { paginate } from 'src/shared/utils/paginate';
 
 @Injectable()
 export class SemesterService {
@@ -20,92 +21,62 @@ export class SemesterService {
   }
 
   async create(createSemesterDto: SemesterDto) {
-    try {
-      const semester = this.semesterRepository.create(createSemesterDto);
-      await this.validateAndAssignParent(semester, createSemesterDto.parentId ?? null);
-      await this.validateAcademicYearByLevel(semester);
-      return await this.semesterRepository.save(semester);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi tạo kì học', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Kì học đã tồn tại');
-      }
-      throw new BadRequestException('Không thể tạo kì học');
-    }
+    const semester = this.semesterRepository.create(createSemesterDto);
+    await this.validateAndAssignParent(semester, createSemesterDto.parentId ?? null);
+    await this.validateAcademicYearByLevel(semester);
+    return await this.semesterRepository.save(semester);
   }
 
   async findAll(queryDto: SemesterQueryDto) {
-    try {
-      const { page, limit, search, level, academicYearId } = queryDto;
-      const skip = (page - 1) * limit;
-
-      const [data, total] = await this.semesterRepository.findAndCount({
-        where: [
-          {
-            name: search ? ILike(`%${search}%`) : undefined,
-            level: level ?? undefined,
+    const { search, level, academicYearId } = queryDto;
+    return paginate(this.semesterRepository, queryDto, {
+      where: [
+        {
+          name: search ? ILike(`%${search}%`) : undefined,
+          level: level ?? undefined,
+          academicYearId: academicYearId || undefined,
+        },
+        {
+          name: search ? ILike(`%${search}%`) : undefined,
+          level: level ?? undefined,
+          parent: {
             academicYearId: academicYearId || undefined,
           },
-          {
-            name: search ? ILike(`%${search}%`) : undefined,
-            level: level ?? undefined,
-            parent: {
-              academicYearId: academicYearId || undefined,
-            },
-          },
-        ],
-        relations: {
-          parent: {
-            academicYear: true,
-          },
+        },
+      ],
+      relations: {
+        parent: {
           academicYear: true,
         },
-        select: {
+        academicYear: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        level: true,
+        parentId: true,
+        academicYearId: true,
+        status: true,
+        parent: {
           id: true,
           name: true,
-          level: true,
-          parentId: true,
-          academicYearId: true,
           status: true,
-          parent: {
-            id: true,
-            name: true,
-            status: true,
-            academicYear: {
-              id: true,
-              yearCode: true,
-              status: true,
-            },
-          },
           academicYear: {
             id: true,
             yearCode: true,
             status: true,
           },
         },
-        skip,
-        take: limit,
-        order: {
-          name: 'ASC',
+        academicYear: {
+          id: true,
+          yearCode: true,
+          status: true,
         },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách kì học', error);
-      throw new BadRequestException('Không thể lấy danh sách kì học');
-    }
+      },
+      order: {
+        name: 'ASC',
+      },
+    });
   }
 
   async update(id: string, updateSemesterDto: SemesterDto) {
@@ -131,38 +102,17 @@ export class SemesterService {
     await this.validateAndAssignParent(updatedSemester, updateSemesterDto.parentId ?? updatedSemester.parentId ?? null);
     await this.validateAcademicYearByLevel(updatedSemester);
 
-    try {
-      return await this.semesterRepository.save(updatedSemester);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi cập nhật kì học', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Tên kì học đã tồn tại');
-      }
-      throw new BadRequestException('Không thể cập nhật kì học');
-    }
+    return await this.semesterRepository.save(updatedSemester);
   }
 
   async hardRemove(id: string) {
-    const semester = await this.semesterRepository.findOne({
-      where: {
-        id,
-      },
-    });
+    const semester = await this.semesterRepository.delete({ id });
 
-    if (!semester) {
+    if (semester.affected === 0) {
       throw new NotFoundException('Không tìm thấy kì học');
     }
 
-    try {
-      await this.semesterRepository.remove(semester);
-      return { id };
-    } catch (error) {
-      this.logger.error('Lỗi xóa vĩnh viễn kì học', error);
-      throw new BadRequestException('Không thể xóa kì học này, có thể đang được sử dụng');
-    }
+    return { id };
   }
 
   private async validateAndAssignParent(semester: SemesterEntity, parentId?: string | null) {

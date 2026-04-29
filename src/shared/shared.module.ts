@@ -10,12 +10,13 @@ import { MINIO_TOKEN } from './decorators/minio.decorator';
 import { ApiExceptionFilter } from './filters/api-exception.filter';
 import { ApiValidationPipe } from './pipes/validation.pipe';
 import { ConfigService } from './services/config.service';
+import { CookieAuthService } from './services/cookie-auth.service';
 import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
 import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
 
-const services = [ConfigService, HashingService, RsaKeyManager, MinioService, AssignLecturerService];
+const services = [ConfigService, HashingService, RsaKeyManager, MinioService, AssignLecturerService, CookieAuthService];
 
 @Global()
 @Module({

@@ -9,7 +9,6 @@ import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
-import { ApprovalInstanceEntity } from 'src/database/entities/approval-instance.entity';
 
 @Entity('tbl_projects', { comment: 'Đồ án' })
 @Unique('UQ_PROJECT', ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'])
@@ -144,33 +143,6 @@ export class ProjectEntity extends AuditableEntity {
   })
   approvalStatus!: ApprovalStatus;
 
-  // khoa duyệt
-  @Column({
-    name: 'faculty_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Khoa duyệt',
-  })
-  facultyApproved!: boolean;
-
-  // đào tạo duyệt
-  @Column({
-    name: 'training_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Đào tạo duyệt',
-  })
-  trainingApproved!: boolean;
-
-  // văn phòng duyệt
-  @Column({
-    name: 'office_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Văn phòng duyệt',
-  })
-  officeApproved!: boolean;
-
   // Ghi chú
   @Column({
     name: 'notes',
@@ -284,17 +256,4 @@ export class ProjectEntity extends AuditableEntity {
     comment: 'Trạng thái ban hành (false = dự kiến, true = đã ban hành)',
   })
   isPublished!: boolean;
-
-  @ManyToOne(() => ApprovalInstanceEntity, { nullable: true })
-  @JoinColumn({ name: 'approval_instance_id' })
-  approvalInstance?: ApprovalInstanceEntity | null;
-
-  @Exclude()
-  @ApiHideProperty()
-  @Column({
-    name: 'approval_instance_id',
-    nullable: true,
-    comment: 'ID quy trình phê duyệt',
-  })
-  approvalInstanceId?: string | null;
 }

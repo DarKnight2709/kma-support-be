@@ -13,11 +13,15 @@ export type CalculatorStandardHoursParams = {
 @Injectable()
 export class WorkloadCalculationService {
   /**
-   * @param params actualHours: Số giờ lên lớp thực tế
-   * crowdClassCoefficient: Hệ số lớp đông
-   * overtimeCoefficient: Hệ số dạy ngoài giờ
-   * educationalSystemCoefficient: Hệ số hệ đào tạo
-   * @returns Số giờ quy chuẩn được tính toán dựa trên các tham số đầu vào
+   * Tính số giờ quy chuẩn dựa trên các hệ số điều chỉnh.
+   *
+   * @param params - Tham số tính toán
+   * @param params.actualHours - Số giờ giảng dạy thực tế
+   * @param params.crowdClassCoefficient - Hệ số lớp đông
+   * @param params.overtimeCoefficient - Hệ số dạy ngoài giờ
+   * @param params.educationalSystemCoefficient - Hệ số theo hệ đào tạo
+   *
+   * @returns Số giờ quy chuẩn sau khi áp dụng các hệ số
    */
   static calculateStandardHours(params: CalculatorStandardHoursParams): number {
     return (
@@ -30,8 +34,8 @@ export class WorkloadCalculationService {
 
   /**
    * Tính hệ số lớp đông dựa trên số lượng sinh viên và quy ước hệ số lớp đông
-   * @param studentCount
-   * @param crowdClassCoefficientConvention
+   * @param studentCount - Số lượng sinh viên
+   * @param crowdClassCoefficientConvention - Quy tắc tính hệ số lớp đông
    */
   static calculateCrowdClassCoefficientWithConvention(
     studentCount: number,
@@ -45,13 +49,20 @@ export class WorkloadCalculationService {
     return 1.0;
   }
 
+  /**
+   * Tính hệ số ngoài giờ
+   * @param overTimeCoefficientConvention - Quy tắc tính hệ số ngoài giờ
+   * @param educationLevels - Hệ đào tạo
+   * @param isWeekend - T7/CN ngày nghỉ
+   * @param isOverTime - Ngoài giờ (buổi tối, ...)
+   */
   static calculateOverTimeCoefficientWithConvention(
     overTimeCoefficientConvention: OvertimeCoefficientDto,
     educationLevels: EducationLevels,
     isWeekend: boolean,
     isOverTime: boolean,
   ): number {
-    let overtimeCoefficient = 0.0;
+    let overtimeCoefficient: number;
     if (isWeekend || isOverTime) {
       overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
     } else {

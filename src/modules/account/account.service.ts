@@ -80,7 +80,6 @@ export class AccountService {
     return this.findOne(id);
   }
 
-  // ── Helper tách riêng, dễ test ──────────────────────────────────────────────
   private async resolveRoles(roleIds?: string[]): Promise<RoleEntity[]> {
     const ids = [...new Set(roleIds ?? [])]; // dedup
 

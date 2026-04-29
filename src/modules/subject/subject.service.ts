@@ -1,20 +1,11 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import { CreateSubjectDto, QuerySubjectDto, UpdateSubjectDto } from './subject.dto';
-import merge from '../../shared/utils/merge';
+import { paginate } from 'src/shared/utils/paginate';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 
 @Injectable()
 export class SubjectService {
@@ -23,10 +14,6 @@ export class SubjectService {
   constructor(
     @InjectRepository(SubjectEntity)
     private readonly subjectRepository: Repository<SubjectEntity>,
-    @InjectRepository(FacultyDepartmentEntity)
-    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
   ) {}
 
   async create(createSubjectDto: CreateSubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -34,88 +21,45 @@ export class SubjectService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    try {
-      await this.validateFaculty(createSubjectDto.facultyDepartmentId);
+    const subject = this.subjectRepository.create(createSubjectDto);
 
-      if (createSubjectDto.headOfDepartmentId) {
-        await this.validateUser(createSubjectDto.headOfDepartmentId);
-      }
-
-      const subject = this.subjectRepository.create(createSubjectDto);
-
-      return await this.subjectRepository.save(subject);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi tạo bộ môn', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException({
-          statusCode: HttpStatus.CONFLICT,
-          message: 'Mã bộ môn đã tồn tại',
-        });
-      }
-      throw new BadRequestException({
-        statusCode: HttpStatus.BAD_REQUEST,
-        message: 'Không thể tạo bộ môn',
-      });
-    }
+    return await this.subjectRepository.save(subject);
   }
 
   async findAll(queryDto: QuerySubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    const { page, limit, search, facultyDepartmentId } = queryDto;
-    const skip = (page - 1) * limit;
+    const { search, facultyDepartmentId } = queryDto;
 
     if (facultyDepartmentId && !isAdmin && !permission.scope.includes(facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    try {
-      const whereConditions: FindOptionsWhere<SubjectEntity> | FindOptionsWhere<SubjectEntity>[] | undefined = {
-        facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
-      };
+    const whereConditions: FindOptionsWhere<SubjectEntity> | FindOptionsWhere<SubjectEntity>[] | undefined = {
+      facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
+    };
 
-      if (facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = facultyDepartmentId;
-      }
-
-      const [data, total] = await this.subjectRepository.findAndCount({
-        where: [
-          { ...whereConditions, name: ILike(`%${search || ''}%`) },
-          { ...whereConditions, code: ILike(`%${search || ''}%`) },
-        ].filter((condition) => {
-          if (!search) {
-            const { name, code, ...rest } = condition;
-            return Object.keys(rest).length > 0 ? rest : {};
-          }
-          return condition;
-        }),
-        relations: {
-          facultyDepartment: true,
-          headOfDepartment: true,
-        },
-        skip,
-        take: limit,
-        order: {
-          createdAt: 'DESC',
-        },
-      });
-
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách bộ môn', error);
-      throw new BadRequestException({
-        message: 'Không thể lấy danh sách bộ môn',
-      });
+    if (facultyDepartmentId) {
+      whereConditions.facultyDepartmentId = facultyDepartmentId;
     }
+
+    return paginate(this.subjectRepository, queryDto, {
+      where: buildSearchWhere(whereConditions, [
+        {
+          field: 'name',
+          condition: ILike(`%${search || ''}%`),
+        },
+        {
+          field: 'code',
+          condition: ILike(`%${search || ''}%`),
+        },
+      ]),
+      relations: {
+        facultyDepartment: true,
+        headOfDepartment: true,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
   }
 
   async update(id: string, updateSubjectDto: UpdateSubjectDto, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -127,87 +71,24 @@ export class SubjectService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    const subject = await this.findOne(id);
+    const subject = await this.subjectRepository.preload({
+      id,
+      code: updateSubjectDto.code,
+      name: updateSubjectDto.name,
+      description: updateSubjectDto.description || '',
+      headOfDepartmentId: updateSubjectDto.headOfDepartmentId || null,
+    });
+
+    if (!subject) {
+      throw new NotFoundException('Không tìm thấy bộ môn');
+    }
 
     if (!isAdmin && !permission.scope.includes(subject.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
-    try {
-      if (updateSubjectDto.facultyDepartmentId) {
-        subject.facultyDepartment = await this.validateFaculty(updateSubjectDto.facultyDepartmentId);
-      }
 
-      if (updateSubjectDto.headOfDepartmentId) {
-        subject.headOfDepartment = await this.validateUser(updateSubjectDto.headOfDepartmentId);
-      }
+    subject.facultyDepartmentId = updateSubjectDto.facultyDepartmentId;
 
-      const updatedSubject = merge(
-        subject,
-        updateSubjectDto,
-        ['code', 'name', 'description', 'facultyDepartmentId', 'headOfDepartmentId'],
-        {
-          defaults: {
-            headOfDepartmentId: null,
-            description: '',
-          },
-        },
-      );
-
-      return await this.subjectRepository.save(updatedSubject);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi cập nhật bộ môn', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Mã bộ môn đã tồn tại');
-      }
-      if (error instanceof ForbiddenException) {
-        throw error;
-      }
-      throw new BadRequestException('Không thể cập nhật bộ môn');
-    }
-  }
-
-  private async findOne(id: string) {
-    const subject = await this.subjectRepository.findOne({
-      where: { id },
-      relations: {
-        facultyDepartment: true,
-        headOfDepartment: true,
-      },
-    });
-
-    if (!subject) {
-      throw new NotFoundException({
-        message: 'Không tìm thấy bộ môn',
-      });
-    }
-
-    return subject;
-  }
-
-  private async validateFaculty(facultyDepartmentId: string) {
-    const faculty = await this.facultyDepartmentRepository.findOne({
-      where: { id: facultyDepartmentId, isFaculty: true },
-    });
-
-    if (!faculty) {
-      throw new NotFoundException('Không tìm thấy khoa');
-    }
-
-    return faculty;
-  }
-
-  private async validateUser(userId: string) {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy người dùng');
-    }
-
-    return user;
+    return await this.subjectRepository.save(subject);
   }
 }

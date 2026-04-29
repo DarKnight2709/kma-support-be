@@ -35,42 +35,6 @@ export class CourseService {
       throw new ForbiddenException('Không có quyền tạo học phần cho khoa này');
     }
 
-    // Kiểm tra kì học tồn tại nếu có
-    if (createCourseDto.semesterId) {
-      const semester = await this.semesterRepository.existsBy({
-        id: createCourseDto.semesterId,
-      });
-
-      if (!semester) {
-        throw new NotFoundException('Không tìm thấy kì học');
-      }
-    }
-
-    // Kiểm tra khoa tồn tại nếu có
-    if (createCourseDto.facultyDepartmentId) {
-      const facultyDepartment = await this.facultyDepartmentRepository.existsBy({
-        id: createCourseDto.facultyDepartmentId,
-        isFaculty: true,
-      });
-
-      if (!facultyDepartment) {
-        throw new NotFoundException('Không tìm thấy khoa');
-      }
-    }
-
-    // Kiểm tra bộ môn tồn tại nếu có
-    if (createCourseDto.subjectId) {
-      const subject = await this.subjectRepository.findOne({
-        where: { id: createCourseDto.subjectId },
-      });
-
-      if (!subject) {
-        throw new NotFoundException({
-          message: 'Không tìm thấy bộ môn',
-        });
-      }
-    }
-
     // Lưu học phần
     const course = this.courseRepository.create(createCourseDto);
     return await this.courseRepository.save(course);
@@ -142,13 +106,6 @@ export class CourseService {
       dto.facultyDepartmentId, // phải có quyền trên khoa mới nếu đổi
     ]);
 
-    // ── 3. Validate FK — chỉ check khi thực sự thay đổi ──────────────────
-    await Promise.all([
-      this.assertFacultyDepartmentExists(dto.facultyDepartmentId, course.facultyDepartmentId),
-      this.assertSubjectExists(dto.subjectId, course.subjectId),
-      this.assertSemesterExists(dto.semesterId, course.semesterId),
-    ]);
-
     // ── 4. merge + save ─────────────────────────────────────────────────
     const updated = this.courseRepository.merge(course, {
       courseCode: dto.courseCode,
@@ -194,35 +151,5 @@ export class CourseService {
     if (hasViolation) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
-  }
-
-  /** Chỉ query DB khi facultyDepartmentId thực sự thay đổi */
-  private async assertFacultyDepartmentExists(newId?: string | null, currentId?: string | null): Promise<void> {
-    if (!newId || newId === currentId) return;
-
-    const exists = await this.facultyDepartmentRepository.existsBy({
-      id: newId,
-      isFaculty: true,
-    });
-
-    if (!exists) throw new NotFoundException('Không tìm thấy khoa');
-  }
-
-  /** Chỉ query DB khi subjectId thực sự thay đổi */
-  private async assertSubjectExists(newId?: string | null, currentId?: string | null): Promise<void> {
-    if (!newId || newId === currentId) return;
-
-    const exists = await this.subjectRepository.existsBy({ id: newId });
-
-    if (!exists) throw new NotFoundException('Không tìm thấy bộ môn');
-  }
-
-  /** Chỉ query DB khi semesterId thực sự thay đổi */
-  private async assertSemesterExists(newId?: string | null, currentId?: string | null): Promise<void> {
-    if (!newId || newId === currentId) return;
-
-    const exists = await this.semesterRepository.existsBy({ id: newId });
-
-    if (!exists) throw new NotFoundException('Không tìm thấy học kỳ');
   }
 }

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
@@ -11,14 +11,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { Location } from 'src/shared/enums/location.enum';
-import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class DetailTimeSlotsDto {
   @ApiProperty({
@@ -73,217 +71,6 @@ export class AddToStandardTimetableDto {
   @IsUUID()
   @IsOptional()
   educationalSystemId?: string;
-}
-
-export class CreateTimetableDto {
-  @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
-  @Trim()
-  @IsString()
-  className!: string;
-
-  @ApiProperty({ description: 'ID kì học' })
-  @IsUUID()
-  semesterId!: string;
-
-  @ApiProperty({ description: 'Hình thức học' })
-  @Trim()
-  @IsString()
-  classType!: string;
-
-  @ApiProperty({ description: 'Số sinh viên đăng ký' })
-  @IsInt()
-  @Min(0)
-  studentCount!: number;
-
-  @ApiProperty({ description: 'Hệ số lớp đông' })
-  @IsNumber()
-  @Min(1)
-  @Max(2)
-  crowdClassCoefficient!: number;
-
-  @ApiProperty({ description: 'Số tiết thực (tính hệ số)' })
-  @IsNumber()
-  @Min(0)
-  actualHours!: number;
-
-  @ApiProperty({ description: 'Hệ số ngoài giờ' })
-  @IsNumber()
-  @Min(1)
-  overtimeCoefficient!: number;
-
-  @ApiProperty({ description: 'Số tiết quy chuẩn' })
-  @IsNumber()
-  @Min(0)
-  standardHours!: number;
-
-  @ApiProperty({ description: 'Ngày bắt đầu' })
-  @IsDateString()
-  startDate!: string;
-
-  @ApiProperty({ description: 'Ngày kết thúc' })
-  @IsDateString()
-  endDate!: string;
-
-  @ApiPropertyOptional({ description: 'Tên giảng viên' })
-  @Trim()
-  @IsString()
-  lecturerName?: string;
-
-  @ApiProperty({
-    description: 'Chi tiết lịch học',
-    type: [DetailTimeSlotsDto],
-  })
-  @IsArray()
-  @ArrayNotEmpty()
-  @ValidateNested({ each: true })
-  @Type(() => DetailTimeSlotsDto)
-  detailTimeSlots!: DetailTimeSlotsDto[];
-
-  @ApiProperty({ description: 'ID học phần' })
-  @IsUUID()
-  courseId!: string;
-
-  @ApiProperty({ description: 'ID năm học' })
-  @IsUUID()
-  academicYearId!: string;
-
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsUUID()
-  educationalSystemId?: string;
-}
-
-export class UpdateTimetableDto extends PartialType(
-  OmitType(CreateTimetableDto, ['crowdClassCoefficient', 'standardHours', 'detailTimeSlots'] as const),
-) {}
-
-export class UpdateTimetableNotesDto {
-  @ApiProperty({ description: 'Ghi chú', required: false })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-}
-
-export class UpdateTimetablesBatchDto {
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban để lọc' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo để lọc' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-
-  @ApiPropertyOptional({ description: 'ID học phần để lọc' })
-  @IsOptional()
-  @IsUUID()
-  courseId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học để lọc' })
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'ID kì học để lọc' })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Ngày bắt đầu mới',
-    example: '2025-09-15',
-  })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({
-    description: 'Ngày kết thúc mới',
-    example: '2025-12-20',
-  })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
-}
-
-export class DeleteTimetableByFiltersDto {
-  @ApiPropertyOptional({ description: 'ID học phần' })
-  @IsOptional()
-  @IsUUID()
-  courseId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'ID kì học' })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo khoa/phòng ban' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-}
-
-export class TimetableQueryDto extends PaginationDto {
-  @ApiPropertyOptional({ description: 'ID học phần' })
-  @IsOptional()
-  @IsUUID()
-  courseId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'ID kì học' })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({ description: 'Ngày bắt đầu tìm kiếm' })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({ description: 'Ngày kết thúc tìm kiếm' })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên lớp' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  className?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo khoa/phòng ban' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-
-  @ApiPropertyOptional({ description: 'Tìm kiếm theo giảng viên' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  lecturerName?: string;
 }
 
 // DTO cho upload Excel

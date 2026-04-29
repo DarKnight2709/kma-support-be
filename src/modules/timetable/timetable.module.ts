@@ -1,36 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
-import { BuildingEntity } from 'src/database/entities/building.entity';
-import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
-import { CourseEntity } from 'src/database/entities/course.entity';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
-import { StandardEntity } from 'src/database/entities/standard.entity';
-import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
 import { SettingsModule } from '../settings/settings.module';
 import { ExcelParserService } from './excel-parser.service';
 import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
-import { SemesterEntity } from '../../database/entities/semester.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { StandardModule } from 'src/modules/standard/standard.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      TimeSlotEntity,
-      CourseEntity,
-      AcademicYearEntity,
-      BuildingEntity,
-      ClassroomEntity,
-      FacultyDepartmentEntity,
-      UserEntity,
-      StandardEntity,
-      EducationalSystemEntity,
-      SemesterEntity,
-    ]),
-    SettingsModule,
-  ],
+  imports: [TypeOrmModule.forFeature([AcademicYearEntity, SemesterEntity]), SettingsModule, StandardModule],
   controllers: [TimetableController],
   providers: [TimetableService, ExcelParserService],
   exports: [TimetableService],

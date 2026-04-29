@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { FindOptionsWhere, IsNull, Not, Repository } from 'typeorm';
 import { LectureInvitationMoneyDto, QueryLectureInvitationMoneyDto } from './lecture-invitation-money.dto';
 import { paginate } from 'src/shared/utils/paginate';
@@ -19,25 +18,11 @@ export class LectureInvitationMoneyService {
     private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
-    @InjectRepository(ProfessionalRankEntity)
-    private readonly professionalRankRepository: Repository<ProfessionalRankEntity>,
   ) {
     // this.init();
   }
 
   async create(dto: LectureInvitationMoneyDto) {
-    // Validate tất cả FK song song, bỏ check exists trước
-    // Unique constraint trong DB sẽ throw QueryFailedError → GlobalExceptionFilter xử lý
-    await Promise.all([
-      this.assertExists(this.educationalSystemRepository, dto.educationalSystemId, 'Không tìm thấy hệ đào tạo'),
-      this.assertExists(this.academicCredentialRepository, dto.academicCredentialId, 'Không tìm thấy học hàm/học vị'),
-      this.assertExists(
-        this.professionalRankRepository,
-        dto.professionalRankId,
-        'Không tìm thấy hạng chức danh nghề nghiệp',
-      ),
-    ]);
-
     // TypeORM nhận FK id trực tiếp, không cần fetch entity rồi gán relation
     const entity = this.lectureInvitationMoneyRepository.create(dto);
     return this.lectureInvitationMoneyRepository.save(entity);
@@ -112,25 +97,6 @@ export class LectureInvitationMoneyService {
 
     if (!current) throw new NotFoundException('Không tìm thấy tiền mời giảng');
 
-    // ── 2. Validate FK song song, chỉ khi thực sự thay đổi ───────────────
-    await Promise.all([
-      this.assertExists(
-        this.educationalSystemRepository,
-        dto.educationalSystemId !== current.educationalSystemId ? dto.educationalSystemId : undefined,
-        'Không tìm thấy hệ đào tạo',
-      ),
-      this.assertExists(
-        this.academicCredentialRepository,
-        dto.academicCredentialId !== current.academicCredentialId ? dto.academicCredentialId : undefined,
-        'Không tìm thấy học hàm/học vị',
-      ),
-      this.assertExists(
-        this.professionalRankRepository,
-        dto.professionalRankId !== current.professionalRankId ? dto.professionalRankId : undefined,
-        'Không tìm thấy hạng chức danh nghề nghiệp',
-      ),
-    ]);
-
     // ── 3. merge + save ─────────────────────────────────────────────────
     const updated = this.lectureInvitationMoneyRepository.merge(current, {
       money: dto.money,
@@ -151,21 +117,6 @@ export class LectureInvitationMoneyService {
     }
 
     return { id };
-  }
-
-  /**
-   * Chỉ query khi id có giá trị.
-   * existsBy nhẹ hơn findOne vì không fetch data, chỉ SELECT 1
-   */
-  private async assertExists(
-    repository: Repository<any>,
-    id: string | null | undefined,
-    errorMessage: string,
-  ): Promise<void> {
-    if (!id) return;
-
-    const exists = await repository.existsBy({ id });
-    if (!exists) throw new NotFoundException(errorMessage);
   }
 
   private async init() {

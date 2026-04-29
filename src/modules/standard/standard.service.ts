@@ -41,6 +41,7 @@ import {
   StandardQueryDto,
   StandardUploadDataDto,
   StandardUploadDto,
+  UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
 } from './standard.dto';
@@ -49,6 +50,7 @@ import { AssignLecturerService } from 'src/shared/services/assign-lecturer.servi
 import { paginate } from 'src/shared/utils/paginate';
 import { FindOptionsSelect } from 'typeorm/find-options/FindOptionsSelect';
 import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
+import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 
 @Injectable()
 export class StandardService {
@@ -57,8 +59,6 @@ export class StandardService {
   constructor(
     @InjectRepository(StandardEntity)
     private readonly standardRepository: Repository<StandardEntity>,
-    @InjectRepository(CourseEntity)
-    private readonly courseRepository: Repository<CourseEntity>,
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(FacultyDepartmentEntity)
@@ -76,7 +76,11 @@ export class StandardService {
     this.semesterRepository = this.dataSource.getTreeRepository(SemesterEntity);
   }
 
-  async findAll(query: StandardQueryDto, whereConditions?: FindOptionsWhere<StandardEntity>) {
+  async findAll(
+    query: StandardQueryDto,
+    whereConditions: FindOptionsWhere<StandardEntity> | null = null,
+    isTimetable: boolean = false,
+  ) {
     const { semesterIds } = query.semesterId
       ? await extractSemesterIds(query.semesterId, this.dataSource)
       : { semesterIds: [] };
@@ -94,7 +98,7 @@ export class StandardService {
           isOfficialStandard: query.isOfficialStandard !== undefined ? query.isOfficialStandard : undefined,
           startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
           endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
-          isTimetable: false,
+          isTimetable: isTimetable,
         };
 
     return paginate(this.standardRepository, query, {
@@ -175,9 +179,9 @@ export class StandardService {
     });
   }
 
-  async findOne(id: string): Promise<StandardEntity> {
+  async findOne(id: string, isTimetable: boolean = false): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isTimetable: false },
+      where: { id, isTimetable },
       relations: {
         course: {
           facultyDepartment: true,
@@ -195,11 +199,16 @@ export class StandardService {
     return standard;
   }
 
-  async update(id: string, updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
+  async update(
+    id: string,
+    updateStandardDto: UpdateStandardDto,
+    isTimetable: boolean = false,
+  ): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isOfficialStandard: false, isTimetable: false },
+      where: { id, isOfficialStandard: false, isTimetable },
       relations: {
         educationalSystem: true,
+        timeSlots: true,
       },
     });
 
@@ -207,7 +216,7 @@ export class StandardService {
       throw new NotFoundException('Không tìm thấy quy chuẩn');
     }
 
-    const { actualHours, studentCount, ...rest } = updateStandardDto;
+    const { actualHours, studentCount, educationalSystemId, ...rest } = updateStandardDto;
 
     // Cập nhật hệ số lớp đông nếu số lượng sinh viên thay đổi
     if (studentCount !== undefined && studentCount !== standard.studentCount) {
@@ -219,6 +228,34 @@ export class StandardService {
       );
     }
 
+    // Hệ đào tạo thay đổi, tính toán lại hệ số ngoài giờ
+    if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
+      const educationalSystem = await this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } });
+      if (!educationalSystem) {
+        throw new NotFoundException('Không tìm thấy hệ đào tạo');
+      }
+
+      standard.educationalSystemId = educationalSystem.id;
+      standard.educationalSystem = educationalSystem;
+
+      const timeSlots = standard.timeSlots || [];
+      const firstTimeSlot = timeSlots.length > 0 ? timeSlots[0] : null;
+
+      if (firstTimeSlot) {
+        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
+        const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
+
+        const overtimeCoefficientConvention = await this.settingsHelperService.getOvertimeCoefficient();
+        standard.overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
+          overtimeCoefficientConvention,
+          educationalSystem.educationLevels,
+          isWeekend,
+          isOverTime,
+        );
+      }
+    }
+
+    // Cập nhật số tiết quy chuẩn
     standard.standardHours = WorkloadCalculationService.calculateStandardHours({
       actualHours: actualHours || standard.actualHours,
       overtimeCoefficient: standard.overtimeCoefficient,
@@ -230,9 +267,13 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
-  async updateNotes(id: string, updateNotesDto: { notes?: string }): Promise<StandardEntity> {
+  async updateNotes(
+    id: string,
+    updateNotesDto: { notes?: string },
+    isTimetable: boolean = false,
+  ): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isTimetable: false },
+      where: { id, isTimetable },
       select: {
         id: true,
         isTimetable: true,
@@ -241,7 +282,7 @@ export class StandardService {
     });
 
     if (!standard) {
-      throw new NotFoundException('Không tìm thấy quy chuẩn');
+      throw new NotFoundException('Không tìm thấy bản ghi');
     }
 
     // Cập nhật ghi chú
@@ -250,18 +291,7 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
-  async batchUpdateExpectedStandards(dto: {
-    facultyDepartmentId?: string;
-    educationalSystemId?: string;
-    courseId?: string;
-    academicYearId?: string;
-    semesterId?: string;
-    startDate?: string;
-    endDate?: string;
-  }): Promise<{
-    updatedCount: number;
-    message: string;
-  }> {
+  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, isTimetable: boolean = false) {
     const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semesterId, startDate, endDate } = dto;
 
     // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
@@ -272,7 +302,7 @@ export class StandardService {
     // Build filter conditions
     const whereConditions: FindOptionsWhere<StandardEntity> = {
       isOfficialStandard: false,
-      isTimetable: false,
+      isTimetable,
     };
 
     if (facultyDepartmentId) {
@@ -303,7 +333,7 @@ export class StandardService {
     if (standards.length === 0) {
       return {
         updatedCount: 0,
-        message: 'Không tìm thấy quy chuẩn dự kiến nào phù hợp với điều kiện lọc',
+        message: 'Không tìm thấy bản ghi nào phù hợp với điều kiện lọc',
       };
     }
 
@@ -322,17 +352,17 @@ export class StandardService {
 
     return {
       updatedCount: standards.length,
-      message: `Đã cập nhật thành công ${standards.length} quy chuẩn dự kiến`,
+      message: `Đã cập nhật thành công ${standards.length} bản ghi`,
     };
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, isTimetable: boolean = false): Promise<void> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isOfficialStandard: false, isTimetable: false },
+      where: { id, isOfficialStandard: false, isTimetable },
     });
 
     if (!standard) {
-      throw new NotFoundException('Không tìm thấy quy chuẩn');
+      throw new NotFoundException('Không tìm thấy bản ghi');
     }
 
     await this.standardRepository.delete(standard.id);

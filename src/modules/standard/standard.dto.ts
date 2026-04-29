@@ -116,7 +116,6 @@ export class UpdateStandardDto extends OmitType(CreateStandardDto, [
   'standardHours',
   'detailTimeSlots',
   'overtimeCoefficient',
-  'lecturerName',
 ] as const) {}
 
 export class UpdateStandardNotesDto {

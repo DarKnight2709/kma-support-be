@@ -80,26 +80,6 @@ export class UserService {
       throw new NotFoundException('Không tìm thấy phòng ban/khoa');
     }
 
-    // Kiểm tra academicCredentialId có tồn tại không
-    const academicCredential = await this.academicCredentialRepository.findOne({
-      where: { id: createUserDto.academicCredentialId },
-    });
-
-    if (!academicCredential) {
-      throw new NotFoundException('Không tìm thấy học hàm/học vị');
-    }
-
-    // Kiểm tra exemptionPercentageId có tồn tại không (nếu có)
-    if (createUserDto.exemptionPercentageId) {
-      const exemptionPercentage = await this.exemptionPercentageRepository.findOne({
-        where: { id: createUserDto.exemptionPercentageId },
-      });
-
-      if (!exemptionPercentage) {
-        throw new NotFoundException('Không tìm thấy phần trăm miễn giảm');
-      }
-    }
-
     // Logic đặc biệt: Nếu thuộc khoa (isFaculty = true) thì bắt buộc phải có subjectId
     if (facultyDepartment.isFaculty) {
       if (!createUserDto.subjectId) {

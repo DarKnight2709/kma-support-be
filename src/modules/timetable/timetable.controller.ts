@@ -21,31 +21,48 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
-import {
-  AddToStandardTimetableDto,
-  DeleteTimetableByFiltersDto,
-  TimetableQueryDto,
-  TimetableUploadDto,
-  TimetableUploadFormDto,
-  UpdateTimetableDto,
-  UpdateTimetableNotesDto,
-  UpdateTimetablesBatchDto,
-} from './timetable.dto';
+import { AddToStandardTimetableDto, TimetableUploadDto, TimetableUploadFormDto } from './timetable.dto';
 import { TimetableService } from './timetable.service';
+import {
+  DeleteStandardByFiltersDto,
+  StandardQueryDto,
+  UpdateExpectedStandardsBatchDto,
+  UpdateStandardDto,
+  UpdateStandardNotesDto,
+} from 'src/modules/standard/standard.dto';
+import { StandardService } from 'src/modules/standard/standard.service';
 
 @ApiTags('Thời khóa biểu')
 @Controller('timetables')
 export class TimetableController {
   constructor(
     private readonly timetableService: TimetableService,
+    private readonly standardService: StandardService,
     private readonly excelParserService: ExcelParserService,
   ) {}
 
   @Get()
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.LIST.description })
   @Permissions(PERMISSIONS.TIMETABLE.LIST.value)
-  async findAll(@Query() query: TimetableQueryDto) {
-    return await this.timetableService.findAll(query);
+  async findAll(@Query() query: StandardQueryDto) {
+    return await this.standardService.findAll(query, null, true);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.description })
+  @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
+  @HttpCode(HttpStatus.OK)
+  async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
+    return await this.standardService.deleteByFilters(query);
+  }
+
+  @Put(':id/notes')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.TIMETABLE.UPDATE_NOTES.value)
+  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
+  @HttpCode(HttpStatus.OK)
+  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
+    return await this.standardService.updateNotes(id, updateNotesDto, true);
   }
 
   @Post('upload-excel')
@@ -102,7 +119,7 @@ export class TimetableController {
     @Query() uploadFormDto: TimetableUploadFormDto,
   ) {
     // Parse Excel file and convert to DTO
-    const excelData = await this.parseExcelFile(file);
+    const excelData = await this.excelParserService.parseExcelFile(file.buffer);
 
     const uploadDto: TimetableUploadDto = {
       data: excelData,
@@ -112,15 +129,6 @@ export class TimetableController {
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto);
-  }
-
-  @Delete()
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.description })
-  @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
-  @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: DeleteTimetableByFiltersDto) {
-    await this.timetableService.deleteByFilters(query);
-    return { message: 'Xóa thời khóa biểu thành công' };
   }
 
   @Post('add-to-standard')
@@ -137,7 +145,15 @@ export class TimetableController {
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.timetableService.findOne(id);
+    return await this.standardService.findOne(id, true);
+  }
+
+  @Put('batch-update')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_UPDATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.BATCH_UPDATE.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateTimetables(@Body() dto: UpdateExpectedStandardsBatchDto) {
+    return await this.standardService.batchUpdate(dto, true);
   }
 
   @Put(':id')
@@ -145,25 +161,8 @@ export class TimetableController {
   @Permissions(PERMISSIONS.TIMETABLE.UPDATE.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateTimetableDto): Promise<StandardEntity> {
-    return await this.timetableService.update(id, updateTimetableDto);
-  }
-
-  @Put(':id/notes')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE_NOTES.description })
-  @Permissions(PERMISSIONS.TIMETABLE.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
-  @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateTimetableNotesDto): Promise<StandardEntity> {
-    return await this.timetableService.updateNotes(id, updateNotesDto);
-  }
-
-  @Put('batch-update')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_UPDATE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.BATCH_UPDATE.value)
-  @HttpCode(HttpStatus.OK)
-  async batchUpdateTimetables(@Body() dto: UpdateTimetablesBatchDto) {
-    return await this.timetableService.batchUpdateTimetables(dto);
+  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateStandardDto): Promise<StandardEntity> {
+    return await this.standardService.update(id, updateTimetableDto, true);
   }
 
   @Delete(':id')
@@ -171,13 +170,7 @@ export class TimetableController {
   @Permissions(PERMISSIONS.TIMETABLE.DELETE.value)
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string): Promise<{ message: string }> {
-    await this.timetableService.remove(id);
-    return { message: 'Xóa thời khóa biểu thành công' };
-  }
-
-  // Helper method to parse Excel file
-  private async parseExcelFile(file: Express.Multer.File): Promise<any[]> {
-    return await this.excelParserService.parseExcelFile(file.buffer);
+  async remove(@Param('id') id: string) {
+    return await this.standardService.remove(id, true);
   }
 }

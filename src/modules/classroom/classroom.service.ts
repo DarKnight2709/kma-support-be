@@ -28,14 +28,6 @@ export class ClassroomService {
   ) {}
 
   async create(createClassroomDto: ClassroomDto) {
-    const building = await this.buildingRepository.findOne({
-      where: { id: createClassroomDto.buildingId },
-    });
-
-    if (!building) {
-      throw new NotFoundException('Không tìm thấy tòa nhà');
-    }
-
     const classroom = this.classroomRepository.create(createClassroomDto);
 
     return await this.classroomRepository.save(classroom);
@@ -65,23 +57,11 @@ export class ClassroomService {
       name: dto.name,
       type: dto.type,
       description: dto.description,
+      buildingId: dto.buildingId,
     });
 
     if (!classroom) {
       throw new NotFoundException('Không tìm thấy phòng học');
-    }
-
-    // Chỉ validate building khi buildingId thực sự thay đổi
-    if (dto.buildingId && dto.buildingId !== classroom.buildingId) {
-      const buildingExists = await this.buildingRepository.existsBy({
-        id: dto.buildingId,
-      });
-
-      if (!buildingExists) {
-        throw new NotFoundException('Không tìm thấy tòa nhà');
-      }
-
-      classroom.buildingId = dto.buildingId;
     }
 
     return this.classroomRepository.save(classroom);

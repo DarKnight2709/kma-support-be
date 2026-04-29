@@ -1,15 +1,6 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
-import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -21,7 +12,7 @@ import {
   VisitingLecturerQueryService,
 } from 'src/shared/queries/visiting-lecturer-query';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
-import { DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import {
@@ -44,10 +35,6 @@ export class VisitingLecturerService {
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(SubjectEntity)
     private readonly subjectRepository: Repository<SubjectEntity>,
-    @InjectRepository(AcademicCredentialsEntity)
-    private readonly academicCredentialRepository: Repository<AcademicCredentialsEntity>,
-    @InjectRepository(ProfessionalRankEntity)
-    private readonly professionalRankRepository: Repository<ProfessionalRankEntity>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -88,40 +75,27 @@ export class VisitingLecturerService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    const { facultyDepartmentId, academicCredentialId, subjectId, professionalRankId } = createVisitingLecturerDto;
+    const { facultyDepartmentId, subjectId } = createVisitingLecturerDto;
 
     if (!isAdmin && !permission.scope.includes(facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thêm giảng viên mời ở khoa/phòng ban này');
     }
 
-    const [facultyDepartment, academicCredential, subject, professionalRank] = await Promise.all([
-      this.facultyDepartmentRepository.findOne({ where: { id: facultyDepartmentId, isFaculty: true } }),
-      this.academicCredentialRepository.findOne({ where: { id: academicCredentialId } }),
-      this.subjectRepository.findOne({ where: { id: subjectId, facultyDepartmentId } }),
-      this.professionalRankRepository.findOne({ where: { id: professionalRankId } }),
-    ]);
+    const subject = await this.subjectRepository.findOne({
+      where: { id: subjectId, facultyDepartmentId },
+      select: { id: true },
+    });
 
-    if (!facultyDepartment) throw new NotFoundException('Không tìm thấy khoa');
-    if (!academicCredential) throw new NotFoundException('Không tìm thấy học hàm/học vị');
     if (!subject) throw new BadRequestException('Bộ môn không tồn tại hoặc không thuộc khoa được chọn');
-    if (!professionalRank) throw new NotFoundException('Không tìm thấy hạng chức danh nghề nghiệp');
 
     const generatedCode = await this.generateVisitingLecturerCode(facultyDepartmentId);
 
-    try {
-      const visitingLecturer = this.visitingLecturerRepository.create({
-        ...createVisitingLecturerDto,
-        code: generatedCode,
-      });
+    const visitingLecturer = this.visitingLecturerRepository.create({
+      ...createVisitingLecturerDto,
+      code: generatedCode,
+    });
 
-      return await this.visitingLecturerRepository.save(visitingLecturer);
-    } catch (error) {
-      this.logger.error('Lỗi tạo giảng viên mời', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)');
-      }
-      throw new BadRequestException('Không thể tạo giảng viên mời');
-    }
+    return await this.visitingLecturerRepository.save(visitingLecturer);
   }
 
   async findAll(queryDto: QueryVisitingLecturerDto, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -349,7 +323,7 @@ export class VisitingLecturerService {
     }
 
     // Gom tất cả các query độc lập lại
-    const [facultyDepartment, subject, professionalRank, academicCredential] = await Promise.all([
+    const [facultyDepartment, subject] = await Promise.all([
       isChangingDepartment
         ? this.facultyDepartmentRepository.findOne({
             where: { id: facultyDepartmentId },
@@ -362,18 +336,6 @@ export class VisitingLecturerService {
             select: { id: true },
           })
         : Promise.resolve(null),
-      professionalRankId
-        ? this.professionalRankRepository.findOne({
-            where: { id: professionalRankId },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
-      academicCredentialId
-        ? this.academicCredentialRepository.findOne({
-            where: { id: academicCredentialId },
-            select: { id: true },
-          })
-        : Promise.resolve(null),
     ]);
 
     if (isChangingDepartment) {
@@ -383,27 +345,9 @@ export class VisitingLecturerService {
       visitingLecturer.subjectId = subject.id;
     }
 
-    if (professionalRankId) {
-      if (!professionalRank) throw new NotFoundException('Không tìm thấy hạng chứ danh nghề nghiệp');
-      visitingLecturer.professionalRankId = professionalRank.id;
-    }
-
-    if (academicCredentialId) {
-      if (!academicCredential) throw new NotFoundException('Không tìm thấy học hàm/học vị');
-      visitingLecturer.academicCredentialId = academicCredential.id;
-    }
-
     Object.assign(visitingLecturer, rest);
 
-    try {
-      return await this.visitingLecturerRepository.save(visitingLecturer);
-    } catch (error) {
-      this.logger.error('Lỗi cập nhật giảng viên mời', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Giảng viên mời đã tồn tại (mã giảng viên mời đã được sử dụng)');
-      }
-      throw new BadRequestException('Không thể cập nhật giảng viên mời');
-    }
+    return await this.visitingLecturerRepository.save(visitingLecturer);
   }
 
   async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
