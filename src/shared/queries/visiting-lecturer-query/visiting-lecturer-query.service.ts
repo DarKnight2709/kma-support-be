@@ -684,7 +684,7 @@ export class VisitingLecturerQueryService {
     };
   }
 
-  private buildLecturerBaseInfo(lecturer: VisitingLecturerEntity, filters: QueryFilters): LecturerBaseInfo {
+  private buildLecturerBaseInfo(lecturer: VisitingLecturerEntity, _filters: QueryFilters): LecturerBaseInfo {
     return {
       id: lecturer.id,
       fullName: lecturer.fullName,

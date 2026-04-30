@@ -157,7 +157,7 @@ export class StandardService {
     return await this.findAll(query, whereConditions);
   }
 
-  async deleteByFilters(filters: DeleteStandardByFiltersDto): Promise<void> {
+  async deleteByFilters(filters: DeleteStandardByFiltersDto, isTimetable: boolean = false): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const standards = await manager.find(StandardEntity, {
         where: {
@@ -167,7 +167,7 @@ export class StandardService {
           facultyDepartmentId: filters.facultyDepartmentId || undefined,
           educationalSystemId: filters.educationalSystemId || undefined,
           isOfficialStandard: false,
-          isTimetable: false,
+          isTimetable,
         },
       });
 

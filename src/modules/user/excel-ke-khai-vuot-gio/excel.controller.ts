@@ -1,12 +1,30 @@
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, Query, Res } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ExcelService } from './excel.service';
 import { BlockDef, BlockGroupDef, ColumnDef, DocumentFooter, DocumentHeader } from './excel-block.types';
 import { Public } from 'src/shared/decorators/public.decorator';
+import { ExportKeKhaiVuotGioQueryDto } from './excel-ke-khai-vuot-gio.dto';
 
+@ApiTags('Excel')
 @Controller('excel')
 export class ExcelController {
   constructor(private readonly excelService: ExcelService) {}
+
+  @Public()
+  @Get('ke-khai-vuot-gio')
+  @ApiOperation({ summary: 'Xuất file kê khai vượt giờ theo giảng viên và năm học' })
+  async exportKeKhaiVuotGio(@Query() query: ExportKeKhaiVuotGioQueryDto, @Res() res: Response): Promise<void> {
+    const buffer = await this.excelService.createKeKhaiVuotGioDocument(query.userId, query.academicYearId);
+    const excelBuffer = Buffer.from(buffer as ArrayBuffer);
+
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="ke-khai-vuot-gio.xlsx"',
+      'Content-Length': excelBuffer.byteLength.toString(),
+    });
+    res.send(excelBuffer);
+  }
 
   /**
    * GET /excel-ke-khai-vuot-gio/demo

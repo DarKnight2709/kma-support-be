@@ -53,7 +53,7 @@ export class TimetableController {
   @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    return await this.standardService.deleteByFilters(query);
+    return await this.standardService.deleteByFilters(query, true);
   }
 
   @Put(':id/notes')
