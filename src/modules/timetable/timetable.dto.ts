@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
   Min,
+  Max,
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
@@ -171,4 +172,70 @@ export class TimetableUploadFormDto {
   @IsUUID()
   @IsNotEmpty()
   semesterId!: string;
+}
+
+export class CreateTimeTableDto {
+  @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
+  @Trim()
+  @IsString()
+  className!: string;
+
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
+  @IsNotEmpty()
+  semesterId!: string;
+
+  @ApiProperty({ description: 'Hình thức học' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  classType!: string;
+
+  @ApiProperty({ description: 'Tên giảng viên theo TKB' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  lecturerName!: string;
+
+  @ApiProperty({ description: 'Số lượng sinh viên' })
+  @IsInt()
+  @Min(0)
+  @IsNotEmpty()
+  studentCount!: number;
+
+  @ApiProperty({ description: 'Số tiết thực (tính hệ số)' })
+  @IsNumber()
+  @Min(0)
+  @IsNotEmpty()
+  actualHours!: number;
+
+  @ApiProperty({ description: 'Ngày bắt đầu', example: '2025-09-15' })
+  @IsDateString()
+  @IsNotEmpty()
+  startDate!: string;
+
+  @ApiProperty({ description: 'Ngày kết thúc', example: '2025-12-20' })
+  @IsDateString()
+  @IsNotEmpty()
+  endDate!: string;
+
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsUUID()
+  @IsNotEmpty()
+  facultyDepartmentId!: string;
+
+  @ApiProperty({ description: 'ID học phần' })
+  @IsUUID()
+  @IsNotEmpty()
+  courseId!: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
+  @IsNotEmpty()
+  educationalSystemId!: string;
+
+  @ApiProperty({ description: 'ID năm học' })
+  @IsUUID()
+  @IsNotEmpty()
+  academicYearId!: string;
 }

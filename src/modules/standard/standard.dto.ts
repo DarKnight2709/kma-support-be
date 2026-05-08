@@ -259,7 +259,7 @@ export class StandardQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Quy chuẩn chính thức' })
   @IsOptional()
   @IsBooleanCustom()
-  isOfficialStandard?: boolean;
+  isOfficial?: boolean;
 
   @ApiPropertyOptional({
     description: 'Tìm kiếm theo khoa/bộ môn',

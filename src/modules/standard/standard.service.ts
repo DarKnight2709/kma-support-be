@@ -44,6 +44,7 @@ import {
   UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
+  UpdateStandardNotesDto,
 } from './standard.dto';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
@@ -51,6 +52,7 @@ import { paginate } from 'src/shared/utils/paginate';
 import { FindOptionsSelect } from 'typeorm/find-options/FindOptionsSelect';
 import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { StandardType } from 'src/shared/enums/standard-type';
 
 @Injectable()
 export class StandardService {
@@ -79,7 +81,7 @@ export class StandardService {
   async findAll(
     query: StandardQueryDto,
     whereConditions: FindOptionsWhere<StandardEntity> | null = null,
-    isTimetable: boolean = false,
+    type: StandardType,
   ) {
     const { semesterIds } = query.semesterId
       ? await extractSemesterIds(query.semesterId, this.dataSource)
@@ -95,10 +97,10 @@ export class StandardService {
           semesterId: query.semesterId ? In(semesterIds) : undefined,
           facultyDepartmentId: query.facultyDepartmentId || undefined,
           educationalSystemId: query.educationalSystemId || undefined,
-          isOfficialStandard: query.isOfficialStandard !== undefined ? query.isOfficialStandard : undefined,
+          isOfficial: query.isOfficial,
           startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
           endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
-          isTimetable: isTimetable,
+          type,
         };
 
     return paginate(this.standardRepository, query, {
@@ -144,20 +146,20 @@ export class StandardService {
       semesterId: query.semesterId ? In(semesterIds) : undefined,
       facultyDepartmentId: !isAdmin ? In(permission.scope) : undefined,
       educationalSystemId: query.educationalSystemId || undefined,
-      isOfficialStandard: true,
+      isOfficial: true,
       startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
       endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
-      isTimetable: false,
+      type: StandardType.Standard,
     };
 
     if (query.facultyDepartmentId) {
       whereConditions.facultyDepartmentId = query.facultyDepartmentId;
     }
 
-    return await this.findAll(query, whereConditions);
+    return await this.findAll(query, whereConditions, StandardType.Standard);
   }
 
-  async deleteByFilters(filters: DeleteStandardByFiltersDto, isTimetable: boolean = false): Promise<void> {
+  async deleteByFilters(filters: DeleteStandardByFiltersDto, type: StandardType): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const standards = await manager.find(StandardEntity, {
         where: {
@@ -166,8 +168,8 @@ export class StandardService {
           semesterId: filters.semesterId || undefined,
           facultyDepartmentId: filters.facultyDepartmentId || undefined,
           educationalSystemId: filters.educationalSystemId || undefined,
-          isOfficialStandard: false,
-          isTimetable,
+          isOfficial: false,
+          type,
         },
       });
 
@@ -179,9 +181,9 @@ export class StandardService {
     });
   }
 
-  async findOne(id: string, isTimetable: boolean = false): Promise<StandardEntity> {
+  async findOne(id: string, type: StandardType): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isTimetable },
+      where: { id, type },
       relations: {
         course: {
           facultyDepartment: true,
@@ -199,13 +201,9 @@ export class StandardService {
     return standard;
   }
 
-  async update(
-    id: string,
-    updateStandardDto: UpdateStandardDto,
-    isTimetable: boolean = false,
-  ): Promise<StandardEntity> {
+  async update(id: string, updateStandardDto: UpdateStandardDto, type: StandardType): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isOfficialStandard: false, isTimetable },
+      where: { id, type },
       relations: {
         educationalSystem: true,
         timeSlots: true,
@@ -267,16 +265,12 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
-  async updateNotes(
-    id: string,
-    updateNotesDto: { notes?: string },
-    isTimetable: boolean = false,
-  ): Promise<StandardEntity> {
+  async updateNotes(id: string, updateNotesDto: UpdateStandardNotesDto, type: StandardType): Promise<StandardEntity> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isTimetable },
+      where: { id, type },
       select: {
         id: true,
-        isTimetable: true,
+        type: true,
         notes: true,
       },
     });
@@ -291,7 +285,7 @@ export class StandardService {
     return await this.standardRepository.save(standard);
   }
 
-  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, isTimetable: boolean = false) {
+  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, type: StandardType) {
     const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semesterId, startDate, endDate } = dto;
 
     // Kiểm tra ít nhất một trường cần cập nhật được cung cấp
@@ -301,8 +295,8 @@ export class StandardService {
 
     // Build filter conditions
     const whereConditions: FindOptionsWhere<StandardEntity> = {
-      isOfficialStandard: false,
-      isTimetable,
+      isOfficial: false,
+      type,
     };
 
     if (facultyDepartmentId) {
@@ -356,9 +350,9 @@ export class StandardService {
     };
   }
 
-  async remove(id: string, isTimetable: boolean = false): Promise<void> {
+  async remove(id: string, type: StandardType): Promise<void> {
     const standard = await this.standardRepository.findOne({
-      where: { id, isOfficialStandard: false, isTimetable },
+      where: { id, isOfficial: false, type },
     });
 
     if (!standard) {
@@ -374,10 +368,14 @@ export class StandardService {
    * Giảng viên chỉ có thể là người có trong lecturerName (TKB)
    * Số lượng giảng viên: Cao học/NCS = 2, còn lại = 1
    */
-  async updateOfficialStandard(id: string, updateDto: UpdateOfficialStandardDto): Promise<StandardEntity> {
+  async updateOfficialStandard(
+    id: string,
+    updateDto: UpdateOfficialStandardDto,
+    type: StandardType,
+  ): Promise<StandardEntity> {
     // Tìm quy chuẩn
     const standard = await this.standardRepository.findOne({
-      where: { id, isTimetable: false },
+      where: { id, type },
       relations: {
         course: true,
         academicYear: true,
@@ -395,7 +393,7 @@ export class StandardService {
     }
 
     // Kiểm tra xem có phải quy chuẩn chính thức không
-    if (!standard.isOfficialStandard) {
+    if (!standard.isOfficial) {
       throw new ConflictException('Chỉ có thể cập nhật quy chuẩn đã được ban hành chính thức');
     }
 
@@ -897,7 +895,7 @@ export class StandardService {
       // PHASE 9: Create standards (skip if exists)
       for (const { index, data, dto } of standardsToProcess) {
         try {
-          await this.createWithManager(dto, manager);
+          await this.createWithManager(dto, manager, StandardType.Standard);
           results.success++;
         } catch (error: any) {
           // Check if it's a duplicate key error (backup check)
@@ -924,7 +922,10 @@ export class StandardService {
   /**
    * Chuyển quy chuẩn dự kiến sang quy chuẩn chính thức
    */
-  async publishOfficialStandards(dto: PublishOfficialStandardsDto): Promise<{
+  async publishOfficialStandards(
+    dto: PublishOfficialStandardsDto,
+    type: StandardType,
+  ): Promise<{
     success: number;
     failed: number;
     errors: Array<{ standardId: string; className: string; error: string }>;
@@ -943,29 +944,29 @@ export class StandardService {
     const standardsWithMissingInfo = await this.standardRepository.exists({
       where: [
         {
-          isOfficialStandard: false,
-          isTimetable: false,
+          isOfficial: false,
+          type,
           facultyDepartmentId: IsNull(),
           semesterId: dto.semesterId ? dto.semesterId : undefined,
           academicYearId: dto.academicYearId ? dto.academicYearId : undefined,
         },
         {
-          isOfficialStandard: false,
-          isTimetable: false,
+          isOfficial: false,
+          type,
           startDate: IsNull(),
           semesterId: dto.semesterId ? dto.semesterId : undefined,
           academicYearId: dto.academicYearId ? dto.academicYearId : undefined,
         },
         {
-          isOfficialStandard: false,
-          isTimetable: false,
+          isOfficial: false,
+          type,
           endDate: IsNull(),
           semesterId: dto.semesterId ? dto.semesterId : undefined,
           academicYearId: dto.academicYearId ? dto.academicYearId : undefined,
         },
         {
-          isOfficialStandard: false,
-          isTimetable: false,
+          isOfficial: false,
+          type,
           standardHours: LessThanOrEqual(0),
           semesterId: dto.semesterId ? dto.semesterId : undefined,
           academicYearId: dto.academicYearId ? dto.academicYearId : undefined,
@@ -982,8 +983,8 @@ export class StandardService {
     return await this.dataSource.transaction(async (manager) => {
       // Lấy tất cả quy chuẩn dự kiến theo filter
       const whereConditions: FindOptionsWhere<StandardEntity> = {
-        isOfficialStandard: false,
-        isTimetable: false,
+        isOfficial: false,
+        type,
       };
 
       if (dto.academicYearId) {
@@ -1056,7 +1057,7 @@ export class StandardService {
           standard.secondVisitingLecturerId = lecturerInfo.secondVisitingLecturer?.id;
           standard.isSecondVisitingLecturer = lecturerInfo.isSecondVisitingLecturer;
 
-          standard.isOfficialStandard = true;
+          standard.isOfficial = true;
 
           standardsToUpdate.push(standard);
           results.success++;
@@ -1079,7 +1080,12 @@ export class StandardService {
     });
   }
 
-  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchFacultyApprove(
+    dto: BatchApprovalActionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+    type: StandardType,
+  ) {
     if (!dto.data?.length) {
       throw new BadRequestException('Danh sách quy chuẩn không được để trống');
     }
@@ -1095,14 +1101,14 @@ export class StandardService {
       const standards = await manager.find(StandardEntity, {
         where: {
           id: In(ids),
-          isOfficialStandard: true,
-          isTimetable: false,
+          isOfficial: true,
+          type,
           approval: LessThanOrEqual(0),
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
         select: {
           id: true,
-          isOfficialStandard: true,
+          isOfficial: true,
           approval: true,
           approvalStatus: true,
           facultyDepartmentId: true,
@@ -1162,6 +1168,7 @@ export class StandardService {
     query: StandardInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
+    type: StandardType,
   ) {
     if (!dto.data?.length) {
       throw new BadRequestException('Danh sách quy chuẩn không được để trống');
@@ -1178,8 +1185,8 @@ export class StandardService {
       const standards = await manager.find(StandardEntity, {
         where: {
           id: In(ids),
-          isOfficialStandard: true,
-          isTimetable: false,
+          isOfficial: true,
+          type,
           approval: Equal(1),
           academicYearId: query.academicYearId,
           semesterId: query.semesterId,
@@ -1187,7 +1194,7 @@ export class StandardService {
         },
         select: {
           id: true,
-          isOfficialStandard: true,
+          isOfficial: true,
           approval: true,
           approvalStatus: true,
           facultyDepartmentId: true,
@@ -1240,6 +1247,7 @@ export class StandardService {
   private async createWithManager(
     createStandardDto: CreateStandardDto,
     manager: EntityManager,
+    type: StandardType,
   ): Promise<StandardEntity> {
     // Destructure to remove detailTimeSlots from standardData
     const { detailTimeSlots, ...standardData } = createStandardDto;
@@ -1314,7 +1322,7 @@ export class StandardService {
     }
 
     // Create and save standard
-    const standard = manager.create(StandardEntity, standardData);
+    const standard = manager.create(StandardEntity, { ...standardData, type });
     return await manager.save(StandardEntity, standard);
   }
 
@@ -1334,7 +1342,8 @@ export class StandardService {
       startDate: true,
       endDate: true,
       lecturerName: true,
-      isOfficialStandard: true,
+      isOfficial: true,
+      type: true,
       approval: true,
       approvalStatus: true,
       notes: true,

@@ -37,6 +37,7 @@ import {
 import { StandardService } from './standard.service';
 import { WordFileValidator } from './word-file.validator';
 import { StandardWordParserService } from './word-parser.service';
+import { StandardType } from 'src/shared/enums/standard-type';
 
 @ApiTags('Standards - Quy chuẩn')
 @Controller('standards')
@@ -50,7 +51,7 @@ export class StandardController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD.LIST.description })
   @Permissions(PERMISSIONS.STANDARD.LIST.value)
   async findAll(@Query() query: StandardQueryDto) {
-    return await this.standardService.findAll(query);
+    return await this.standardService.findAll(query, null, StandardType.Standard);
   }
 
   @Get('info-lecturers')
@@ -69,7 +70,7 @@ export class StandardController {
   @Permissions(PERMISSIONS.STANDARD.DELETE_BY_FILTERS.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    await this.standardService.deleteByFilters(query);
+    await this.standardService.deleteByFilters(query, StandardType.Standard);
     return { message: 'Xóa quy chuẩn thành công' };
   }
 
@@ -143,7 +144,7 @@ export class StandardController {
   @Permissions(PERMISSIONS.STANDARD.PUBLISH.value)
   @HttpCode(HttpStatus.OK)
   async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
-    return await this.standardService.publishOfficialStandards(dto);
+    return await this.standardService.publishOfficialStandards(dto, StandardType.Standard);
   }
 
   @Get(':id')
@@ -152,7 +153,7 @@ export class StandardController {
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.standardService.findOne(id);
+    return await this.standardService.findOne(id, StandardType.Standard);
   }
 
   @Put(':id')
@@ -161,7 +162,7 @@ export class StandardController {
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async update(@Param('id') id: string, @Body() updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
-    return await this.standardService.update(id, updateStandardDto);
+    return await this.standardService.update(id, updateStandardDto, StandardType.Standard);
   }
 
   @Put(':id/notes')
@@ -170,7 +171,7 @@ export class StandardController {
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto);
+    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Standard);
   }
 
   @Put('expected/batch-update')
@@ -178,7 +179,7 @@ export class StandardController {
   @Permissions(PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.value)
   @HttpCode(HttpStatus.OK)
   async batchUpdateExpectedStandards(@Body() dto: UpdateExpectedStandardsBatchDto) {
-    return await this.standardService.batchUpdate(dto);
+    return await this.standardService.batchUpdate(dto, StandardType.Standard);
   }
 
   @Put('official/:id')
@@ -190,7 +191,7 @@ export class StandardController {
     @Param('id') id: string,
     @Body() updateDto: UpdateOfficialStandardDto,
   ): Promise<StandardEntity> {
-    return await this.standardService.updateOfficialStandard(id, updateDto);
+    return await this.standardService.updateOfficialStandard(id, updateDto, StandardType.Standard);
   }
 
   @Delete(':id')
@@ -199,7 +200,7 @@ export class StandardController {
   @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string): Promise<{ message: string }> {
-    await this.standardService.remove(id);
+    await this.standardService.remove(id, StandardType.Standard);
     return { message: 'Xóa quy chuẩn thành công' };
   }
 
@@ -216,7 +217,7 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchFacultyApprove(dto, permission, isAdmin);
+    return await this.standardService.batchFacultyApprove(dto, permission, isAdmin, StandardType.Standard);
   }
 
   @Post('official/batch-training-approve')
@@ -230,6 +231,6 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchTrainingApprove(dto, query, permission, isAdmin);
+    return await this.standardService.batchTrainingApprove(dto, query, permission, isAdmin, StandardType.Standard);
   }
 }

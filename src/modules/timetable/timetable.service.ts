@@ -15,8 +15,14 @@ import { Location } from 'src/shared/enums/location.enum';
 import { extractEducationalSystem, normalizeToPgDate } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../settings/settings-helper.service';
-import { AddToStandardTimetableDto, TimetableUploadDataDto, TimetableUploadDto } from './timetable.dto';
+import {
+  AddToStandardTimetableDto,
+  CreateTimeTableDto,
+  TimetableUploadDataDto,
+  TimetableUploadDto,
+} from './timetable.dto';
 import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
+import { StandardType } from 'src/shared/enums/standard-type';
 
 @Injectable()
 export class TimetableService {
@@ -25,12 +31,17 @@ export class TimetableService {
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(SemesterEntity)
     private readonly semesterRepository: Repository<SemesterEntity>,
+    @InjectRepository(FacultyDepartmentEntity)
+    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
-  async uploadFromExcel(uploadDto: TimetableUploadDto): Promise<{
+  async uploadFromExcel(
+    uploadDto: TimetableUploadDto,
+    type: StandardType,
+  ): Promise<{
     success: number;
     errors: Array<{ row: number; data: TimetableUploadDataDto; error: string }>;
   }> {
@@ -237,6 +248,7 @@ export class TimetableService {
             academicYearId: academicYear.id,
             facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
+            type,
           });
 
           timetablesToInsert.push(timetable);
@@ -355,12 +367,116 @@ export class TimetableService {
     return results;
   }
 
+  async createOne(createDataDto: CreateTimeTableDto, type: StandardType) {
+    let result = {};
+    await this.dataSource.transaction(async (manager) => {
+      const academicYear = await this.academicYearRepository.findOne({
+        where: { id: createDataDto.academicYearId },
+      });
+
+      if (!academicYear) {
+        throw new NotFoundException('Năm học không tồn tại');
+      }
+
+      const semester = await this.semesterRepository.findOne({
+        where: { id: createDataDto.semesterId },
+      });
+
+      if (!semester) {
+        throw new NotFoundException('Kì học không tồn tại');
+      }
+
+      const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+        where: { id: createDataDto.facultyDepartmentId },
+      });
+
+      if (!facultyDepartment) {
+        throw new NotFoundException('Khoa/phòng ban không tồn tại');
+      }
+
+      const course = await manager.findOne(CourseEntity, {
+        where: { id: createDataDto.courseId },
+      });
+
+      if (!course) {
+        throw new NotFoundException('Học phần không tồn tại');
+      }
+
+      const educationalSystem = await manager.findOne(EducationalSystemEntity, {
+        where: { id: createDataDto.educationalSystemId },
+      });
+
+      if (!educationalSystem) {
+        throw new NotFoundException('Hệ đào tạo không tồn tại');
+      }
+
+      const [overtimeCoefficientConvention, crowdClassCoefficientConvention, existingTimetable] = await Promise.all([
+        this.settingsHelperService.getOvertimeCoefficient(),
+        this.settingsHelperService.getCrowdedClassCoefficient(),
+        manager.findOne(StandardEntity, {
+          where: {
+            className: createDataDto.className,
+            semesterId: semester.id,
+            academicYearId: academicYear.id,
+          },
+        }),
+      ]);
+
+      const classType = createDataDto.classType.toUpperCase();
+      if (existingTimetable) {
+        throw new Error(
+          `Thời khóa biểu đã tồn tại cho lớp "${createDataDto.className}" trong kì học ${semester.name} năm học ${academicYear.yearCode}`,
+        );
+      }
+
+      const overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
+        overtimeCoefficientConvention,
+        educationalSystem?.educationLevels ?? EducationLevels.University,
+        false,
+        false,
+      );
+
+      const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
+        createDataDto.studentCount,
+        crowdClassCoefficientConvention,
+      );
+
+      const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
+
+      const standardHours =
+        createDataDto.actualHours * crowdClassCoefficient * overtimeCoefficient * educationalSystemCoefficient;
+
+      const timetable = manager.create(StandardEntity, {
+        className: createDataDto.className,
+        classType,
+        semesterId: createDataDto.semesterId,
+        studentCount: createDataDto.studentCount,
+        crowdClassCoefficient,
+        actualHours: createDataDto.actualHours,
+        overtimeCoefficient,
+        standardHours,
+        lecturerName: createDataDto.lecturerName,
+        startDate: normalizeToPgDate(createDataDto.startDate),
+        endDate: normalizeToPgDate(createDataDto.endDate),
+        courseId: createDataDto.courseId,
+        academicYearId: createDataDto.academicYearId,
+        facultyDepartmentId: createDataDto.facultyDepartmentId,
+        educationalSystemId: createDataDto.educationalSystemId,
+        type,
+      });
+
+      const savedTimetable = await manager.save(StandardEntity, timetable);
+      result = savedTimetable;
+    });
+    return result;
+  }
+
   async addToStandard(addToStandardDto: AddToStandardTimetableDto) {
     return await this.dataSource.transaction(async (manager) => {
       const { academicYearId, semesterId, facultyDepartmentId, educationalSystemId } = addToStandardDto;
 
       const whereConditions: FindOptionsWhere<StandardEntity> = {
-        isTimetable: true,
+        type: StandardType.Timetable,
       };
 
       if (academicYearId) {
@@ -387,7 +503,7 @@ export class TimetableService {
       await manager.update(
         StandardEntity,
         timetables.map((t) => t.id),
-        { isTimetable: false },
+        { type: StandardType.Standard },
       );
     });
   }

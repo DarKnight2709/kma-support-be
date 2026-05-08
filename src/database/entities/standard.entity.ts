@@ -10,6 +10,7 @@ import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
+import { StandardType } from 'src/shared/enums/standard-type';
 
 @Entity('tbl_standards', { comment: 'Quy chuẩn' })
 @Unique(['className', 'semesterId', 'academicYearId'])
@@ -113,7 +114,17 @@ export class StandardEntity extends AuditableEntity {
     default: false,
     comment: 'Đã được thêm vào bảng quy chuẩn chính thức',
   })
-  isOfficialStandard!: boolean;
+  isOfficial!: boolean;
+
+  @Column({
+    name: 'type',
+    type: 'enum',
+    enum: StandardType,
+    default: StandardType.Timetable,
+    enumName: 'standard_type_enum',
+    comment: 'Là bản ghi thời khóa biểu, quy chuẩn, ngoài quy chuẩn',
+  })
+  type!: StandardType;
 
   @Column({
     name: 'approval',
@@ -132,14 +143,6 @@ export class StandardEntity extends AuditableEntity {
     comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
   })
   approvalStatus!: ApprovalStatus;
-
-  @Column({
-    name: 'is_timetable',
-    type: 'boolean',
-    default: true,
-    comment: 'Là thời khóa biểu',
-  })
-  isTimetable!: boolean;
 
   // ghi chú
   @Column({

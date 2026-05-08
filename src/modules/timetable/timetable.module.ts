@@ -7,9 +7,14 @@ import { TimetableController } from './timetable.controller';
 import { TimetableService } from './timetable.service';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardModule } from 'src/modules/standard/standard.module';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([AcademicYearEntity, SemesterEntity]), SettingsModule, StandardModule],
+  imports: [
+    TypeOrmModule.forFeature([AcademicYearEntity, SemesterEntity, FacultyDepartmentEntity]),
+    SettingsModule,
+    StandardModule,
+  ],
   controllers: [TimetableController],
   providers: [TimetableService, ExcelParserService],
   exports: [TimetableService],

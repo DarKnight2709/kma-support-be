@@ -21,7 +21,12 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
-import { AddToStandardTimetableDto, TimetableUploadDto, TimetableUploadFormDto } from './timetable.dto';
+import {
+  AddToStandardTimetableDto,
+  CreateTimeTableDto,
+  TimetableUploadDto,
+  TimetableUploadFormDto,
+} from './timetable.dto';
 import { TimetableService } from './timetable.service';
 import {
   DeleteStandardByFiltersDto,
@@ -31,6 +36,7 @@ import {
   UpdateStandardNotesDto,
 } from 'src/modules/standard/standard.dto';
 import { StandardService } from 'src/modules/standard/standard.service';
+import { StandardType } from 'src/shared/enums/standard-type';
 
 @ApiTags('Thời khóa biểu')
 @Controller('timetables')
@@ -45,7 +51,7 @@ export class TimetableController {
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.LIST.description })
   @Permissions(PERMISSIONS.TIMETABLE.LIST.value)
   async findAll(@Query() query: StandardQueryDto) {
-    return await this.standardService.findAll(query, null, true);
+    return await this.standardService.findAll(query, null, StandardType.Timetable);
   }
 
   @Delete()
@@ -53,7 +59,7 @@ export class TimetableController {
   @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    return await this.standardService.deleteByFilters(query, true);
+    return await this.standardService.deleteByFilters(query, StandardType.Timetable);
   }
 
   @Put(':id/notes')
@@ -62,7 +68,7 @@ export class TimetableController {
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto, true);
+    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Timetable);
   }
 
   @Post('upload-excel')
@@ -128,7 +134,15 @@ export class TimetableController {
       semesterId: uploadFormDto.semesterId,
     };
 
-    return await this.timetableService.uploadFromExcel(uploadDto);
+    return await this.timetableService.uploadFromExcel(uploadDto, StandardType.Timetable);
+  }
+
+  @Post('create')
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.CREATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.CREATE.value)
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() dto: CreateTimeTableDto) {
+    return await this.timetableService.createOne(dto, StandardType.Timetable);
   }
 
   @Post('add-to-standard')
@@ -145,7 +159,7 @@ export class TimetableController {
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.standardService.findOne(id, true);
+    return await this.standardService.findOne(id, StandardType.Timetable);
   }
 
   @Put('batch-update')
@@ -153,7 +167,7 @@ export class TimetableController {
   @Permissions(PERMISSIONS.TIMETABLE.BATCH_UPDATE.value)
   @HttpCode(HttpStatus.OK)
   async batchUpdateTimetables(@Body() dto: UpdateExpectedStandardsBatchDto) {
-    return await this.standardService.batchUpdate(dto, true);
+    return await this.standardService.batchUpdate(dto, StandardType.Timetable);
   }
 
   @Put(':id')
@@ -162,7 +176,7 @@ export class TimetableController {
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateStandardDto): Promise<StandardEntity> {
-    return await this.standardService.update(id, updateTimetableDto, true);
+    return await this.standardService.update(id, updateTimetableDto, StandardType.Timetable);
   }
 
   @Delete(':id')
@@ -171,6 +185,6 @@ export class TimetableController {
   @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string) {
-    return await this.standardService.remove(id, true);
+    return await this.standardService.remove(id, StandardType.Timetable);
   }
 }
