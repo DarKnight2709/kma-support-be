@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { StandardType } from 'src/shared/enums/standard-type';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
@@ -10,7 +11,6 @@ import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
-import { StandardType } from 'src/shared/enums/standard-type';
 
 @Entity('tbl_standards', { comment: 'Quy chuẩn' })
 @Unique(['className', 'semesterId', 'academicYearId'])
@@ -109,7 +109,7 @@ export class StandardEntity extends AuditableEntity {
   lecturerName?: string;
 
   @Column({
-    name: 'is_official_standard',
+    name: 'is_official',
     type: 'boolean',
     default: false,
     comment: 'Đã được thêm vào bảng quy chuẩn chính thức',

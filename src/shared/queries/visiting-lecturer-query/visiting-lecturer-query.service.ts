@@ -547,7 +547,7 @@ export class VisitingLecturerQueryService {
       }
     }
     if (filters.isStandardPublished !== undefined) {
-      sub.andWhere('std.is_official_standard = :isStandardPublished', {
+      sub.andWhere('std.is_official = :isStandardPublished', {
         isStandardPublished: filters.isStandardPublished,
       });
     }
@@ -650,7 +650,7 @@ export class VisitingLecturerQueryService {
       });
     }
     if (filters.isStandardPublished !== undefined && type === 'standard') {
-      sub.andWhere(`${alias}.is_official_standard = :stdPub${paramSuffix}`, {
+      sub.andWhere(`${alias}.is_official = :stdPub${paramSuffix}`, {
         [`stdPub${paramSuffix}`]: filters.isStandardPublished,
       });
     }

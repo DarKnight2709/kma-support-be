@@ -349,7 +349,7 @@ export class UserQueryService {
       .andWhere('s.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
     if (filters.isStandardPublished !== undefined) {
-      qb.andWhere('s.is_official_standard = :isStandardPublished', {
+      qb.andWhere('s.is_official = :isStandardPublished', {
         isStandardPublished: filters.isStandardPublished,
       });
     }
@@ -408,8 +408,7 @@ export class UserQueryService {
     if (filters.academicYearId) sql += ` AND std.academic_year_id = '${filters.academicYearId}'`;
     if (filters.semesterId) sql += ` AND std.semester_id = '${filters.semesterId}'`;
     if (filters.educationalSystemId) sql += ` AND std.educational_system_id = '${filters.educationalSystemId}'`;
-    if (filters.isStandardPublished !== undefined)
-      sql += ` AND std.is_official_standard = ${filters.isStandardPublished}`;
+    if (filters.isStandardPublished !== undefined) sql += ` AND std.is_official = ${filters.isStandardPublished}`;
     if (filters.isApproved !== undefined) sql += ` AND std.approval >= ${filters.isApproved ? 3 : 0}`;
     return sql;
   }

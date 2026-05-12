@@ -5,9 +5,9 @@ import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lectur
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { SettingsEntity, SettingsKeyEnum } from 'src/database/entities/settings.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { SETTINGS_DEFAULT_VALUES } from 'src/modules/settings/constants/settings.constants';
 import { TaxSettingDto } from 'src/modules/settings/dto/tax-setting';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { BaseQueryFilters, StandardHoursRatio } from '../types';
 
 // ==================== COMMON DATA FETCHERS ====================
@@ -71,7 +71,7 @@ export function applyStandardFilters(qb: SelectQueryBuilder<StandardEntity>, fil
     });
   }
   if (filters.isStandardPublished !== undefined) {
-    qb.andWhere('s.is_official_standard = :isStandardPublished', {
+    qb.andWhere('s.is_official = :isStandardPublished', {
       isStandardPublished: filters.isStandardPublished,
     });
   }
