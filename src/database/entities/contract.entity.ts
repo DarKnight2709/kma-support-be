@@ -1,12 +1,10 @@
 import { AuditableEntity } from 'src/database/base/auditable.entity';
-import { Column, Entity } from 'typeorm';
-import { Gender } from 'src/shared/enums/gender.enum';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
+import { Gender } from 'src/shared/enums/gender.enum';
+import { Column, Entity } from 'typeorm';
 
 export enum ContractType {
-  // Mời giảng
   INVITATION = 'Mời giảng',
-  // Đồ án
   PROJECT = 'Đồ án',
 }
 

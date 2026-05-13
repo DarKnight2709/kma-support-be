@@ -36,12 +36,7 @@ import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ExcelFileValidator } from '../timetable/excel-file.validator';
-import {
-  AddToStandardTimetableDto,
-  CreateTimeTableDto,
-  TimetableUploadDto,
-  TimetableUploadFormDto,
-} from '../timetable/timetable.dto';
+import { CreateTimeTableDto, TimetableUploadDto, TimetableUploadFormDto } from '../timetable/timetable.dto';
 import { StandardType } from 'src/shared/enums/standard-type';
 
 @ApiTags('Extras - Ngoài quy chuẩn')

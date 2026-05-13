@@ -339,18 +339,15 @@ const PERMISSIONS_DEF = {
     REBUILD_METADATA: p('backup:rebuild-metadata', 'Rebuild backup metadata từ files có sẵn'),
     RESTORE_FROM_UPLOAD: p('backup:restore-from-upload', 'Upload file backup và khôi phục'),
   },
-  RA_DE_COI_THI_CHAM_THI: {
-    LIST: p('ra-de-coi-thi-cham-thi:list', 'Xem danh sách ra đề/coi thi/chấm thi'),
-    UPLOAD_EXCEL: p('ra-de-coi-thi-cham-thi:upload-excel', 'Upload file Excel ra đề/coi thi/chấm thi'),
-    CREATE: p('ra-de-coi-thi-cham-thi:create', 'Thêm bản ghi ra đề/coi thi/chấm thi'),
-    UPDATE: p('ra-de-coi-thi-cham-thi:update', 'Cập nhật bản ghi ra đề/coi thi/chấm thi'),
-    DELETE: p('ra-de-coi-thi-cham-thi:delete', 'Xóa bản ghi ra đề/coi thi/chấm thi'),
-    BATCH_FACULTY_APPROVE: p(
-      'ra-de-coi-thi-cham-thi:batch-faculty-approve',
-      'Khoa duyệt hàng loạt ra đề/coi thi/chấm thi',
-    ),
+  EXAM_MANAGEMENT: {
+    LIST: p('exam-management:list', 'Xem danh sách ra đề/coi thi/chấm thi'),
+    UPLOAD_EXCEL: p('exam-management:upload-excel', 'Upload file Excel ra đề/coi thi/chấm thi'),
+    CREATE: p('exam-management:create', 'Thêm bản ghi ra đề/coi thi/chấm thi'),
+    UPDATE: p('exam-management:update', 'Cập nhật bản ghi ra đề/coi thi/chấm thi'),
+    DELETE: p('exam-management:delete', 'Xóa bản ghi ra đề/coi thi/chấm thi'),
+    BATCH_FACULTY_APPROVE: p('exam-management:batch-faculty-approve', 'Khoa duyệt hàng loạt ra đề/coi thi/chấm thi'),
     BATCH_KHAO_THI_APPROVE: p(
-      'ra-de-coi-thi-cham-thi:batch-khao-thi-approve',
+      'exam-management:batch-khao-thi-approve',
       'Khảo thí duyệt hàng loạt ra đề/coi thi/chấm thi',
     ),
   },

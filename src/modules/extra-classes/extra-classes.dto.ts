@@ -1,7 +1,3 @@
-/**
- * Extra-Classes DTOs
- * Reuses DTOs from Timetable module since the structure is identical
- */
 export {
   DetailTimeSlotsDto,
   AddToStandardTimetableDto,

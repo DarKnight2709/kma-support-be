@@ -15,7 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -78,35 +78,6 @@ export class StandardController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD.UPLOAD_WORD.description })
   @Permissions(PERMISSIONS.STANDARD.UPLOAD_WORD.value)
   @HttpCode(HttpStatus.CREATED)
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    description: 'File Word chứa dữ liệu quy chuẩn',
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-        location: {
-          type: 'string',
-          enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
-          description: 'Địa điểm',
-        },
-        academicYearId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID năm học',
-        },
-        semester: {
-          type: 'string',
-          enum: ['Kỳ 1 đợt 1', 'Kỳ 1 đợt 2', 'Kỳ 2 đợt 1', 'Kỳ 2 đợt 2'],
-          description: 'Kỳ học',
-        },
-      },
-      required: ['file', 'location'],
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (_, file, callback) => {
@@ -127,7 +98,6 @@ export class StandardController {
     file: Express.Multer.File,
     @Body() uploadFormDto: StandardUploadFormDto,
   ) {
-    // Parse Word file and convert to DTO
     const wordData = await this.wordParserService.parseWordFile(file.buffer);
     const uploadDto: StandardUploadDto = {
       data: wordData,

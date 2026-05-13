@@ -4,7 +4,7 @@ import { AcademicYearEntity } from 'src/database/entities/academic-years.entity'
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { RaDeCoiThiChamThiEntity } from 'src/database/entities/ra-de-coi-thi-cham-thi.entity';
+import { ExamManagementEntity } from '../../../database/entities/exam-management.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
@@ -176,8 +176,8 @@ export class ExcelService {
       .getMany();
   }
 
-  private findExamWorks(userId: string, academicYearId: string): Promise<RaDeCoiThiChamThiEntity[]> {
-    return this.dataSource.getRepository(RaDeCoiThiChamThiEntity).find({
+  private findExamWorks(userId: string, academicYearId: string): Promise<ExamManagementEntity[]> {
+    return this.dataSource.getRepository(ExamManagementEntity).find({
       where: { lecturerId: userId, academicYearId },
       relations: { semester: true },
       order: { courseName: 'ASC', className: 'ASC', type: 'ASC' },
@@ -271,7 +271,7 @@ export class ExcelService {
   private buildExamWorkBlock(
     semesters: SemesterEntity[],
     educationalSystems: EducationalSystemEntity[],
-    examWorks: RaDeCoiThiChamThiEntity[],
+    examWorks: ExamManagementEntity[],
     studentCategories: string[],
   ): BlockDef {
     return {
@@ -367,7 +367,7 @@ export class ExcelService {
   }
 
   private matchesExamWorkEducationalSystem(
-    item: RaDeCoiThiChamThiEntity,
+    item: ExamManagementEntity,
     educationalSystem: EducationalSystemEntity,
   ): boolean {
     const target = this.normalizeText(item.targetGroup);
