@@ -7,22 +7,22 @@ import { SemesterEntity } from './semester.entity';
 import { UserEntity } from './user.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 
-export enum RaDeCoiThiChamThiType {
+export enum ExamManagementType {
   RA_DE = 'Ra đề',
   COI_THI = 'Coi thi',
   CHAM_THI = 'Chấm thi',
 }
 
-@Entity('tbl_ra_de_coi_thi_cham_thi')
-export class RaDeCoiThiChamThiEntity extends AuditableEntity {
+@Entity('tbl_exam_managements')
+export class ExamManagementEntity extends AuditableEntity {
   @Column({
     name: 'type',
     type: 'enum',
-    enum: RaDeCoiThiChamThiType,
-    enumName: 'ra_de_coi_thi_cham_thi_type_enum',
+    enum: ExamManagementType,
+    enumName: 'exam_management_type_enum',
     comment: 'Ra đề, Coi thi hay Chấm thi',
   })
-  type!: RaDeCoiThiChamThiType;
+  type!: ExamManagementType;
 
   @Column({
     name: 'lecturer_name',

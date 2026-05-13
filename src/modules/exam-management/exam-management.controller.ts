@@ -20,47 +20,46 @@ import { ExcelFileValidator } from 'src/modules/timetable/excel-file.validator';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import {
-  CreateRaDeCoiThiChamThiDto,
+  ExamManagementDto,
+  ExamManagementQueryDto,
   RaDeCoiThiChamThiApprovalQueryDto,
-  RaDeCoiThiChamThiQueryDto,
   RDCTCTBatchApprovalActionDto,
-  UpdateRaDeCoiThiChamThiDto,
   UploadRaDeCoiThiChamThiFormDto,
-} from './ra-de-coi-thi-cham-thi.dto';
-import { RaDeCoiThiChamThiService } from './ra-de-coi-thi-cham-thi.service';
+} from './exam-management.dto';
+import { ExamManagementService } from './exam-management.service';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 
 @ApiTags('Ra đề/Coi thi/Chấm thi')
-@Controller('ra-de-coi-thi-cham-thi')
-export class RaDeCoiThiChamThiController {
-  constructor(private readonly service: RaDeCoiThiChamThiService) {}
+@Controller('exam-management')
+export class ExamManagementController {
+  constructor(private readonly service: ExamManagementService) {}
 
   @Get()
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.LIST.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.LIST.value)
-  async findAll(@Query() query: RaDeCoiThiChamThiQueryDto) {
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.LIST.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.LIST.value)
+  async findAll(@Query() query: ExamManagementQueryDto) {
     return await this.service.findAll(query);
   }
 
   @Get('approval')
   @ApiOperation({ summary: 'Lấy danh sách để duyệt ra đề/coi thi/chấm thi' })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.value)
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.BATCH_FACULTY_APPROVE.value)
   async findAllForApproval(@Query() query: RaDeCoiThiChamThiApprovalQueryDto) {
     return await this.service.findAllForApproval(query);
   }
 
   @Post()
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.CREATE.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.CREATE.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.CREATE.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.CREATE.value)
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() dto: CreateRaDeCoiThiChamThiDto) {
+  async create(@Body() dto: ExamManagementDto) {
     return await this.service.create(dto);
   }
 
   @Post('upload-excel')
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.UPLOAD_EXCEL.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.UPLOAD_EXCEL.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.UPLOAD_EXCEL.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.UPLOAD_EXCEL.value)
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -96,8 +95,8 @@ export class RaDeCoiThiChamThiController {
   }
 
   @Post('batch-faculty-approve')
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_FACULTY_APPROVE.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.BATCH_FACULTY_APPROVE.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.BATCH_FACULTY_APPROVE.value)
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
     @Body() dto: RDCTCTBatchApprovalActionDto,
@@ -108,8 +107,8 @@ export class RaDeCoiThiChamThiController {
   }
 
   @Post('batch-khao-thi-approve')
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_KHAO_THI_APPROVE.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.BATCH_KHAO_THI_APPROVE.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.BATCH_KHAO_THI_APPROVE.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.BATCH_KHAO_THI_APPROVE.value)
   @HttpCode(HttpStatus.OK)
   async batchKhaoThiApprove(
     @Body() dto: RDCTCTBatchApprovalActionDto,
@@ -120,17 +119,17 @@ export class RaDeCoiThiChamThiController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.UPDATE.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.UPDATE.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.UPDATE.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.UPDATE.value)
   @ApiParam({ name: 'id', description: 'ID bản ghi' })
   @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() dto: UpdateRaDeCoiThiChamThiDto) {
+  async update(@Param('id') id: string, @Body() dto: ExamManagementDto) {
     return await this.service.update(id, dto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: PERMISSIONS.RA_DE_COI_THI_CHAM_THI.DELETE.description })
-  @Permissions(PERMISSIONS.RA_DE_COI_THI_CHAM_THI.DELETE.value)
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.DELETE.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.DELETE.value)
   @ApiParam({ name: 'id', description: 'ID bản ghi' })
   @HttpCode(HttpStatus.OK)
   async remove(@Param('id') id: string) {

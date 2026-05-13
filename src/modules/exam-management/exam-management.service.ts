@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
-import { RaDeCoiThiChamThiEntity, RaDeCoiThiChamThiType } from 'src/database/entities/ra-de-coi-thi-cham-thi.entity';
+import { ExamManagementEntity, ExamManagementType } from 'src/database/entities/exam-management.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
@@ -10,13 +10,12 @@ import { normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, ILike, In, LessThanOrEqual, Repository } from 'typeorm';
 import * as XLSX from 'xlsx';
 import {
-  CreateRaDeCoiThiChamThiDto,
+  ExamManagementDto,
+  ExamManagementQueryDto,
   RaDeCoiThiChamThiApprovalQueryDto,
-  RaDeCoiThiChamThiQueryDto,
   RDCTCTBatchApprovalActionDto,
-  UpdateRaDeCoiThiChamThiDto,
   UploadRaDeCoiThiChamThiFormDto,
-} from './ra-de-coi-thi-cham-thi.dto';
+} from './exam-management.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 
 interface ParsedRow {
@@ -34,10 +33,10 @@ interface ParsedRow {
 }
 
 @Injectable()
-export class RaDeCoiThiChamThiService {
+export class ExamManagementService {
   constructor(
-    @InjectRepository(RaDeCoiThiChamThiEntity)
-    private readonly repository: Repository<RaDeCoiThiChamThiEntity>,
+    @InjectRepository(ExamManagementEntity)
+    private readonly repository: Repository<ExamManagementEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepository: Repository<UserEntity>,
     @InjectRepository(FacultyDepartmentEntity)
@@ -49,11 +48,11 @@ export class RaDeCoiThiChamThiService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async findAll(query: RaDeCoiThiChamThiQueryDto) {
+  async findAll(query: ExamManagementQueryDto) {
     const { page, limit, ...filters } = query;
     const skip = (page - 1) * limit;
 
-    const where: FindOptionsWhere<RaDeCoiThiChamThiEntity> = {
+    const where: FindOptionsWhere<ExamManagementEntity> = {
       type: filters.type || undefined,
       lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
       academicYearId: filters.academicYearId || undefined,
@@ -128,7 +127,7 @@ export class RaDeCoiThiChamThiService {
     };
   }
 
-  async create(dto: CreateRaDeCoiThiChamThiDto) {
+  async create(dto: ExamManagementDto) {
     const entity = this.repository.create(dto);
 
     if (dto.lecturerId) {
@@ -149,7 +148,7 @@ export class RaDeCoiThiChamThiService {
     return await this.repository.save(entity);
   }
 
-  async update(id: string, dto: UpdateRaDeCoiThiChamThiDto) {
+  async update(id: string, dto: ExamManagementDto) {
     const entity = await this.repository.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('Không tìm thấy bản ghi');
 
@@ -192,10 +191,10 @@ export class RaDeCoiThiChamThiService {
       errors: [] as Array<{ sheet: string; row: number; error: string }>,
     };
 
-    const sheetTypeMap: Record<string, RaDeCoiThiChamThiType> = {
-      'Ra đề': RaDeCoiThiChamThiType.RA_DE,
-      'Coi thi': RaDeCoiThiChamThiType.COI_THI,
-      'Chấm thi': RaDeCoiThiChamThiType.CHAM_THI,
+    const sheetTypeMap: Record<string, ExamManagementType> = {
+      'Ra đề': ExamManagementType.RA_DE,
+      'Coi thi': ExamManagementType.COI_THI,
+      'Chấm thi': ExamManagementType.CHAM_THI,
     };
 
     const [allUsers, allDepartments] = await Promise.all([
@@ -238,10 +237,10 @@ export class RaDeCoiThiChamThiService {
 
         const parsedRows = this.parseSheet(rows, headerRowIndex, type, sheetName, results);
 
-        const entitiesToSave: RaDeCoiThiChamThiEntity[] = [];
+        const entitiesToSave: ExamManagementEntity[] = [];
 
         for (const parsed of parsedRows) {
-          const entity = manager.create(RaDeCoiThiChamThiEntity, {
+          const entity = manager.create(ExamManagementEntity, {
             type,
             lecturerName: parsed.lecturerName,
             facultyDepartmentName: parsed.facultyDepartmentName,
@@ -278,7 +277,7 @@ export class RaDeCoiThiChamThiService {
         }
 
         if (entitiesToSave.length > 0) {
-          await manager.save(RaDeCoiThiChamThiEntity, entitiesToSave);
+          await manager.save(ExamManagementEntity, entitiesToSave);
           results.success += entitiesToSave.length;
         }
       }
@@ -291,7 +290,7 @@ export class RaDeCoiThiChamThiService {
     const { page, limit, maxApproval, ...filters } = query;
     const skip = (page - 1) * limit;
 
-    const where: FindOptionsWhere<RaDeCoiThiChamThiEntity> = {
+    const where: FindOptionsWhere<ExamManagementEntity> = {
       type: filters.type || undefined,
       lecturerName: filters.lecturerName ? ILike(`%${filters.lecturerName}%`) : undefined,
       academicYearId: filters.academicYearId || undefined,
@@ -381,7 +380,7 @@ export class RaDeCoiThiChamThiService {
       const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
 
       // 4. Update
-      const entitiesToUpdate: RaDeCoiThiChamThiEntity[] = [];
+      const entitiesToUpdate: ExamManagementEntity[] = [];
 
       for (const entity of entities) {
         const item = dtoMap.get(entity.id)!;
@@ -450,7 +449,7 @@ export class RaDeCoiThiChamThiService {
       const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
 
       // 4. Update
-      const entitiesToUpdate: RaDeCoiThiChamThiEntity[] = [];
+      const entitiesToUpdate: ExamManagementEntity[] = [];
 
       for (const entity of entities) {
         const item = dtoMap.get(entity.id)!;
@@ -482,20 +481,20 @@ export class RaDeCoiThiChamThiService {
 
   private resolveSheetType(
     sheetName: string,
-    sheetTypeMap: Record<string, RaDeCoiThiChamThiType>,
-  ): RaDeCoiThiChamThiType | null {
+    sheetTypeMap: Record<string, ExamManagementType>,
+  ): ExamManagementType | null {
     const directMatch = sheetTypeMap[sheetName];
     if (directMatch) return directMatch;
 
     const normalized = sheetName.toLowerCase().trim();
     if (normalized.includes('ra đề') || normalized.includes('ra de')) {
-      return RaDeCoiThiChamThiType.RA_DE;
+      return ExamManagementType.RA_DE;
     }
     if (normalized.includes('coi thi')) {
-      return RaDeCoiThiChamThiType.COI_THI;
+      return ExamManagementType.COI_THI;
     }
     if (normalized.includes('chấm thi') || normalized.includes('cham thi')) {
-      return RaDeCoiThiChamThiType.CHAM_THI;
+      return ExamManagementType.CHAM_THI;
     }
     return null;
   }
@@ -517,7 +516,7 @@ export class RaDeCoiThiChamThiService {
   private parseSheet(
     rows: any[][],
     headerRowIndex: number,
-    type: RaDeCoiThiChamThiType,
+    type: ExamManagementType,
     sheetName: string,
     results: { errors: Array<{ sheet: string; row: number; error: string }> },
   ): ParsedRow[] {
@@ -553,11 +552,11 @@ export class RaDeCoiThiChamThiService {
           standardHoursQC: this.cellToNumber(cellAt(row, 'standardHoursQC')) ?? 0,
         };
 
-        if (type === RaDeCoiThiChamThiType.RA_DE && col('numberOfExams') >= 0) {
+        if (type === ExamManagementType.RA_DE && col('numberOfExams') >= 0) {
           item.numberOfExams = this.cellToNumber(cellAt(row, 'numberOfExams'));
-        } else if (type === RaDeCoiThiChamThiType.COI_THI && col('numberOfSessions') >= 0) {
+        } else if (type === ExamManagementType.COI_THI && col('numberOfSessions') >= 0) {
           item.numberOfSessions = this.cellToNumber(cellAt(row, 'numberOfSessions'));
-        } else if (type === RaDeCoiThiChamThiType.CHAM_THI) {
+        } else if (type === ExamManagementType.CHAM_THI) {
           if (col('gradingCount1') >= 0) item.gradingCount1 = this.cellToNumber(cellAt(row, 'gradingCount1'));
           if (col('gradingCount2') >= 0) item.gradingCount2 = this.cellToNumber(cellAt(row, 'gradingCount2'));
           if (col('totalGradingCount') >= 0)
@@ -575,7 +574,7 @@ export class RaDeCoiThiChamThiService {
 
   // ============== APPROVAL METHODS ==============
 
-  private mapColumnsForSheet(headerRow: any[], type: RaDeCoiThiChamThiType): Record<string, number | undefined> {
+  private mapColumnsForSheet(headerRow: any[], type: ExamManagementType): Record<string, number | undefined> {
     const colMap: Record<string, number | undefined> = {};
 
     for (let i = 0; i < headerRow.length; i++) {
@@ -596,11 +595,11 @@ export class RaDeCoiThiChamThiService {
         colMap.standardHoursQC = i;
       }
 
-      if (type === RaDeCoiThiChamThiType.RA_DE) {
+      if (type === ExamManagementType.RA_DE) {
         if (text.includes('số đề') || text.includes('so de')) colMap.numberOfExams = i;
-      } else if (type === RaDeCoiThiChamThiType.COI_THI) {
+      } else if (type === ExamManagementType.COI_THI) {
         if (text.includes('số ca') || text.includes('so ca')) colMap.numberOfSessions = i;
-      } else if (type === RaDeCoiThiChamThiType.CHAM_THI) {
+      } else if (type === ExamManagementType.CHAM_THI) {
         if (text.includes('chấm 1') || text.includes('cham 1')) colMap.gradingCount1 = i;
         else if (text.includes('chấm 2') || text.includes('cham 2')) colMap.gradingCount2 = i;
         else if (text.includes('tổng số bài') || text.includes('tong so bai')) colMap.totalGradingCount = i;

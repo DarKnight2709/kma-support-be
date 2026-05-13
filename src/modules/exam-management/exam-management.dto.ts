@@ -1,15 +1,15 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsArray, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
-import { RaDeCoiThiChamThiType } from 'src/database/entities/ra-de-coi-thi-cham-thi.entity';
+import { ExamManagementType } from '../../database/entities/exam-management.entity';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 
-export class RaDeCoiThiChamThiQueryDto extends PaginationDto {
+export class ExamManagementQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Loại: Ra đề, Coi thi, Chấm thi' })
   @IsOptional()
-  @IsEnum(RaDeCoiThiChamThiType)
-  type?: RaDeCoiThiChamThiType;
+  @IsEnum(ExamManagementType)
+  type?: ExamManagementType;
 
   @ApiPropertyOptional({ description: 'Tìm theo tên giảng viên' })
   @IsOptional()
@@ -42,10 +42,10 @@ export class RaDeCoiThiChamThiQueryDto extends PaginationDto {
   className?: string;
 }
 
-export class CreateRaDeCoiThiChamThiDto {
-  @ApiProperty({ description: 'Loại', enum: RaDeCoiThiChamThiType })
-  @IsEnum(RaDeCoiThiChamThiType)
-  type: RaDeCoiThiChamThiType;
+export class ExamManagementDto {
+  @ApiProperty({ description: 'Loại', enum: ExamManagementType })
+  @IsEnum(ExamManagementType)
+  type: ExamManagementType;
 
   @ApiProperty({ description: 'Họ và tên giảng viên' })
   @IsString()
@@ -133,8 +133,6 @@ export class CreateRaDeCoiThiChamThiDto {
   semesterId?: string;
 }
 
-export class UpdateRaDeCoiThiChamThiDto extends PartialType(CreateRaDeCoiThiChamThiDto) {}
-
 export class RDCTCTBatchApprovalActionDto {
   @ApiProperty({
     description: 'Danh sách ra đề / coi thi / chấm thi cần duyệt',
@@ -184,8 +182,8 @@ export class BatchApproveRaDeCoiThiChamThiItemDto {
 export class RaDeCoiThiChamThiApprovalQueryDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Loại' })
   @IsOptional()
-  @IsEnum(RaDeCoiThiChamThiType)
-  type?: RaDeCoiThiChamThiType;
+  @IsEnum(ExamManagementType)
+  type?: ExamManagementType;
 
   @ApiPropertyOptional({ description: 'Tìm theo tên giảng viên' })
   @IsOptional()
