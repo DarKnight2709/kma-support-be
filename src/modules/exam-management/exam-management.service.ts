@@ -6,17 +6,21 @@ import { ExamManagementEntity, ExamManagementType } from 'src/database/entities/
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { paginate } from 'src/shared/utils/paginate';
 import { normalizeLecturerName } from 'src/shared/utils/utils';
-import { DataSource, FindOptionsWhere, ILike, In, LessThanOrEqual, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, ILike, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import * as XLSX from 'xlsx';
 import {
   ExamManagementDto,
   ExamManagementQueryDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RDCTCTBatchApprovalActionDto,
+  UpdateExamManagementDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 
 interface ParsedRow {
   lecturerName: string;
@@ -46,11 +50,11 @@ export class ExamManagementService {
     @InjectRepository(SemesterEntity)
     private readonly semesterRepository: Repository<SemesterEntity>,
     private readonly dataSource: DataSource,
+    private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
 
   async findAll(query: ExamManagementQueryDto) {
-    const { page, limit, ...filters } = query;
-    const skip = (page - 1) * limit;
+    const { ...filters } = query;
 
     const where: FindOptionsWhere<ExamManagementEntity> = {
       type: filters.type || undefined,
@@ -62,7 +66,7 @@ export class ExamManagementService {
       className: filters.className ? ILike(`%${filters.className}%`) : undefined,
     };
 
-    const [data, total] = await this.repository.findAndCount({
+    return paginate(this.repository, query, {
       where,
       relations: {
         lecturer: true,
@@ -89,8 +93,6 @@ export class ExamManagementService {
         academicYearId: true,
         semesterId: true,
         notes: true,
-        approval: true,
-        approvalStatus: true,
         createdAt: true,
         lecturer: {
           id: true,
@@ -111,61 +113,99 @@ export class ExamManagementService {
           name: true,
         },
       },
-      skip,
-      take: limit,
       order: { createdAt: 'DESC' },
     });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
   }
 
   async create(dto: ExamManagementDto) {
+    await this.validateRelations([dto]);
+
     const entity = this.repository.create(dto);
 
-    if (dto.lecturerId) {
-      const user = await this.userRepository.findOne({ where: { id: dto.lecturerId } });
-      if (!user) throw new NotFoundException('Giảng viên không tồn tại');
-    }
-
-    if (dto.academicYearId) {
-      const ay = await this.academicYearRepository.findOne({ where: { id: dto.academicYearId } });
-      if (!ay) throw new NotFoundException('Năm học không tồn tại');
-    }
-
-    if (dto.semesterId) {
-      const sem = await this.semesterRepository.findOne({ where: { id: dto.semesterId } });
-      if (!sem) throw new NotFoundException('Kì học không tồn tại');
-    }
-
     return await this.repository.save(entity);
   }
 
-  async update(id: string, dto: ExamManagementDto) {
-    const entity = await this.repository.findOne({ where: { id } });
-    if (!entity) throw new NotFoundException('Không tìm thấy bản ghi');
+  async update(body: UpdateExamManagementDto) {
+    const ids = body.data.map((item) => item.id);
+    this.validateUniqueValues(ids, 'Danh sách bản ghi không được trùng ID');
+    await this.validateRelations(body.data);
 
-    if (dto.lecturerId) {
-      const user = await this.userRepository.findOne({ where: { id: dto.lecturerId } });
-      if (!user) throw new NotFoundException('Giảng viên không tồn tại');
+    const entities = await this.repository.find({
+      where: { id: In(ids) },
+    });
+    if (entities.length !== ids.length) {
+      const foundIds = new Set(entities.map((entity) => entity.id));
+      const missingIds = ids.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều bản ghi không tồn tại: ${missingIds.join(', ')}`);
     }
 
-    Object.assign(entity, dto);
-    return await this.repository.save(entity);
+    const entityMap = new Map(entities.map((entity) => [entity.id, entity]));
+    const updatedEntities = body.data.map((item) => {
+      const entity = entityMap.get(item.id)!;
+      Object.assign(entity, item);
+      return entity;
+    });
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(ExamManagementEntity, updatedEntities);
+    });
+
+    return this.repository.find({
+      where: { id: In(ids) },
+      relations: {
+        lecturer: true,
+        facultyDepartment: true,
+        academicYear: true,
+        semester: true,
+      },
+      select: {
+        id: true,
+        type: true,
+        lecturerName: true,
+        facultyDepartmentName: true,
+        courseName: true,
+        className: true,
+        targetGroup: true,
+        numberOfExams: true,
+        numberOfSessions: true,
+        gradingCount1: true,
+        gradingCount2: true,
+        totalGradingCount: true,
+        standardHoursQC: true,
+        lecturerId: true,
+        facultyDepartmentId: true,
+        academicYearId: true,
+        semesterId: true,
+        notes: true,
+        createdAt: true,
+        lecturer: { id: true, fullName: true, code: true },
+        facultyDepartment: { id: true, name: true, code: true },
+        academicYear: { id: true, yearCode: true },
+        semester: { id: true, name: true },
+      },
+      order: { createdAt: 'DESC' },
+    });
   }
 
-  async remove(id: string) {
-    const entity = await this.repository.findOne({ where: { id } });
-    if (!entity) throw new NotFoundException('Không tìm thấy bản ghi');
-    await this.repository.delete(id);
-    return { message: 'Xóa thành công' };
+  async remove(ids: string[]) {
+    this.validateUniqueValues(ids, 'Danh sách ID không được trùng lặp');
+
+    const entities = await this.repository.find({
+      where: { id: In(ids) },
+      select: { id: true },
+    });
+    if (entities.length !== ids.length) {
+      const foundIds = new Set(entities.map((entity) => entity.id));
+      const missingIds = ids.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều bản ghi không tồn tại: ${missingIds.join(', ')}`);
+    }
+
+    const result = await this.repository.delete({ id: In(ids) });
+    if ((result.affected ?? 0) === 0) {
+      throw new NotFoundException('Không tìm thấy bản ghi');
+    }
+
+    return ids;
   }
 
   async uploadExcel(fileBuffer: Buffer, formDto: UploadRaDeCoiThiChamThiFormDto) {
@@ -287,8 +327,7 @@ export class ExamManagementService {
   }
 
   async findAllForApproval(query: RaDeCoiThiChamThiApprovalQueryDto) {
-    const { page, limit, maxApproval, ...filters } = query;
-    const skip = (page - 1) * limit;
+    const { maxApproval, ...filters } = query;
 
     const where: FindOptionsWhere<ExamManagementEntity> = {
       type: filters.type || undefined,
@@ -298,13 +337,23 @@ export class ExamManagementService {
       facultyDepartmentId: filters.facultyDepartmentId || undefined,
     };
 
-    if (maxApproval !== undefined && maxApproval !== null) {
-      where.approval = LessThanOrEqual(maxApproval);
-    }
+    const approvalWhere =
+      maxApproval !== undefined && maxApproval !== null
+        ? [
+            { ...where, approvalWorkflowInstance: { id: IsNull() } },
+            { ...where, approvalWorkflowInstance: { currentLevel: LessThanOrEqual(maxApproval) } },
+          ]
+        : [where];
 
-    const [data, total] = await this.repository.findAndCount({
-      where,
-      relations: { lecturer: true, facultyDepartment: true, academicYear: true, semester: true },
+    return paginate(this.repository, query, {
+      where: approvalWhere,
+      relations: {
+        approvalWorkflowInstance: true,
+        lecturer: true,
+        facultyDepartment: true,
+        academicYear: true,
+        semester: true,
+      },
       select: {
         id: true,
         type: true,
@@ -325,158 +374,89 @@ export class ExamManagementService {
         semesterId: true,
         notes: true,
         createdAt: true,
-        approval: true,
-        approvalStatus: true,
+        approvalWorkflowInstance: { id: true, currentLevel: true, approvalStatus: true, status: true },
         lecturer: { id: true, fullName: true, code: true },
         facultyDepartment: { id: true, name: true, code: true },
         academicYear: { id: true, yearCode: true },
         semester: { id: true, name: true },
       },
-      skip,
-      take: limit,
       order: { createdAt: 'DESC' },
     });
-
-    return {
-      data,
-      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-    };
   }
 
   async batchFacultyApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    if (!dto.data?.length) {
-      throw new BadRequestException('Danh sách không được để trống');
-    }
-
-    const ids = [...new Set(dto.data.map((s) => s.id))];
-
-    if (ids.length !== dto.data.length) {
-      throw new BadRequestException('Danh sách ID bị trùng lặp');
-    }
-
     return await this.dataSource.transaction(async (manager) => {
-      // 1. Lấy danh sách entity hợp lệ để duyệt + permission
-      const entities = await manager.find(this.repository.target, {
+      const result = await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.ExamManagement,
+        stepCode: ApprovalStepCode.Faculty,
+        items: dto.data,
+        entityTarget: this.repository.target,
         where: {
-          id: In(ids),
-          approval: LessThanOrEqual(0),
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
+        emptyMessage: 'Không tìm thấy bản ghi hợp lệ để duyệt',
+        invalidMessage: 'Một số bản ghi không tồn tại, không hợp lệ hoặc không có quyền thao tác',
       });
 
-      if (entities.length === 0) {
-        throw new NotFoundException('Không tìm thấy bản ghi hợp lệ để duyệt');
-      }
-
-      // 2. Check ID không tồn tại / sai trạng thái / không có quyền
-      const foundIds = new Set(entities.map((e) => e.id));
-      const notFoundIds = ids.filter((id) => !foundIds.has(id));
-
-      if (notFoundIds.length > 0) {
-        throw new BadRequestException('Một số bản ghi không tồn tại, không hợp lệ hoặc không có quyền thao tác');
-      }
-
-      // 3. Map DTO
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      // 4. Update
-      const entitiesToUpdate: ExamManagementEntity[] = [];
-
-      for (const entity of entities) {
-        const item = dtoMap.get(entity.id)!;
-
-        if (item.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        entity.approval = item.isApprove ? 1 : 0;
-        entity.approvalStatus = item.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
-
-        if (!item.isApprove) {
-          entity.notes = item.notes || entity.notes;
-        }
-
-        entitiesToUpdate.push(entity);
-      }
-
-      if (entitiesToUpdate.length > 0) {
-        await manager.save(this.repository.target, entitiesToUpdate);
-      }
-
       return {
-        updated: entitiesToUpdate.length,
+        updated: result.updated,
         message: 'Khoa đã xử lý duyệt thành công',
       };
     });
   }
 
   async batchKhaoThiApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    if (!dto.data?.length) {
-      throw new BadRequestException('Danh sách không được để trống');
-    }
-
-    const ids = [...new Set(dto.data.map((s) => s.id))];
-
-    if (ids.length !== dto.data.length) {
-      throw new BadRequestException('Danh sách ID bị trùng lặp');
-    }
-
     return await this.dataSource.transaction(async (manager) => {
-      // 1. Lấy entity đã được khoa duyệt + permission
-      const entities = await manager.find(this.repository.target, {
+      const result = await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.ExamManagement,
+        stepCode: ApprovalStepCode.KhaoThi,
+        items: dto.data,
+        entityTarget: this.repository.target,
         where: {
-          id: In(ids),
-          approval: 1,
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
+        emptyMessage: 'Không tìm thấy bản ghi hợp lệ hoặc khoa chưa duyệt trước đó',
+        invalidMessage: 'Một số bản ghi không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác',
       });
 
-      if (entities.length === 0) {
-        throw new NotFoundException('Không tìm thấy bản ghi hợp lệ hoặc khoa chưa duyệt trước đó');
-      }
-
-      // 2. Check ID lỗi (bao gồm cả không có quyền)
-      const foundIds = new Set(entities.map((e) => e.id));
-      const notFoundIds = ids.filter((id) => !foundIds.has(id));
-
-      if (notFoundIds.length > 0) {
-        throw new BadRequestException(
-          'Một số bản ghi không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác',
-        );
-      }
-
-      // 3. Map DTO
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      // 4. Update
-      const entitiesToUpdate: ExamManagementEntity[] = [];
-
-      for (const entity of entities) {
-        const item = dtoMap.get(entity.id)!;
-
-        if (item.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        entity.approval = item.isApprove ? 2 : 0;
-        entity.approvalStatus = item.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
-
-        if (!item.isApprove) {
-          entity.notes = item.notes || entity.notes;
-        }
-
-        entitiesToUpdate.push(entity);
-      }
-
-      if (entitiesToUpdate.length > 0) {
-        await manager.save(this.repository.target, entitiesToUpdate);
-      }
-
       return {
-        updated: entitiesToUpdate.length,
+        updated: result.updated,
         message: 'Khảo thí đã xử lý duyệt thành công',
       };
     });
+  }
+
+  private async validateRelations(items: ExamManagementDto[]) {
+    const lecturerIds = [...new Set(items.map((item) => item.lecturerId).filter(Boolean))] as string[];
+    const facultyDepartmentIds = [
+      ...new Set(items.map((item) => item.facultyDepartmentId).filter(Boolean)),
+    ] as string[];
+    const academicYearIds = [...new Set(items.map((item) => item.academicYearId).filter(Boolean))] as string[];
+    const semesterIds = [...new Set(items.map((item) => item.semesterId).filter(Boolean))] as string[];
+
+    await Promise.all([
+      this.assertExistingIds(this.userRepository, lecturerIds, 'Không tìm thấy giảng viên'),
+      this.assertExistingIds(this.facultyDepartmentRepository, facultyDepartmentIds, 'Không tìm thấy khoa/phòng ban'),
+      this.assertExistingIds(this.academicYearRepository, academicYearIds, 'Không tìm thấy năm học'),
+      this.assertExistingIds(this.semesterRepository, semesterIds, 'Không tìm thấy kì học'),
+    ]);
+  }
+
+  private async assertExistingIds<T extends { id: string }>(repository: Repository<T>, ids: string[], message: string) {
+    if (!ids.length) return;
+
+    const rows = await repository.find({ where: { id: In(ids) } as any, select: { id: true } as any });
+    if (rows.length !== ids.length) {
+      const foundIds = new Set(rows.map((row) => row.id));
+      const missingIds = ids.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`${message}: ${missingIds.join(', ')}`);
+    }
+  }
+
+  private validateUniqueValues(values: string[], message: string) {
+    if (new Set(values).size !== values.length) {
+      throw new BadRequestException(message);
+    }
   }
 
   private resolveSheetType(

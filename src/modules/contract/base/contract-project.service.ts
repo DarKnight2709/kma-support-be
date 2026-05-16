@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 import { ExpectedProjectContractDto, ProjectContractToApproveDto } from 'src/modules/project/project.dto';
+import { ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, LessThan, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
@@ -54,12 +56,11 @@ export class ContractProjectService {
     try {
       const { page, limit, search, ...filters } = queryDto;
 
-      const existProjects = await this.projectRepo.findBy({
-        projectBatchId: filters.projectBatchId,
-        approval: LessThan(2),
-      });
+      const existProjects = filters.projectBatchId
+        ? await this.hasProjectsBelowApprovalLevel(filters.projectBatchId, 2)
+        : false;
 
-      if (existProjects && existProjects.length > 0) {
+      if (existProjects) {
         return {
           data: [],
           meta: {
@@ -124,13 +125,10 @@ export class ContractProjectService {
       throw new BadRequestException('Hợp đồng của đợt đồ án này đã được lưu. Không thể chỉnh sửa!');
     }
 
-    const existProjects = await this.projectRepo.findBy({
-      projectBatchId,
-      approval: LessThan(2),
-    });
+    const existProjects = await this.hasProjectsBelowApprovalLevel(projectBatchId, 2);
 
     // Lần check này yêu cầu đào tạo duyệt toàn bộ rồi, vì các lớp giảng viên cơ hữu chỉ duyệt đến đào tạo còn tài chính không duyệt
-    if (existProjects && existProjects.length > 0) {
+    if (existProjects) {
       throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
     }
 
@@ -203,5 +201,21 @@ export class ContractProjectService {
 
     // 4. Khoá đợt đồ án lại để không có sự tác động đến đợt đồ án đó nữa
     await this.projectBatchRepo.update({ id: projectBatchId }, { status: EntityStatus.LOCKED });
+  }
+
+  private async hasProjectsBelowApprovalLevel(projectBatchId: string, minLevel: number): Promise<boolean> {
+    const count = await this.projectRepo
+      .createQueryBuilder('project')
+      .leftJoin(
+        ApprovalWorkflowInstanceEntity,
+        'approvalInstance',
+        'approvalInstance.resource_id = project.id AND approvalInstance.resource_type = :resourceType',
+        { resourceType: ApprovalResourceType.Project },
+      )
+      .where('project.project_batch_id = :projectBatchId', { projectBatchId })
+      .andWhere('(approvalInstance.id IS NULL OR approvalInstance.current_level < :minLevel)', { minLevel })
+      .getCount();
+
+    return count > 0;
   }
 }

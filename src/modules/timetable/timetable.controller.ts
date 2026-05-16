@@ -17,8 +17,17 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { StandardService } from 'src/modules/standard/services/standard.service';
+import {
+  BatchDeleteStandardsDto,
+  StandardQueryDto,
+  UpdateExpectedStandardsBatchDto,
+  UpdateStandardDto,
+  UpdateStandardNotesDto,
+} from 'src/modules/standard/standard.dto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { StandardType } from 'src/shared/enums/standard-type';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
 import {
@@ -28,15 +37,6 @@ import {
   TimetableUploadFormDto,
 } from './timetable.dto';
 import { TimetableService } from './timetable.service';
-import {
-  DeleteStandardByFiltersDto,
-  StandardQueryDto,
-  UpdateExpectedStandardsBatchDto,
-  UpdateStandardDto,
-  UpdateStandardNotesDto,
-} from 'src/modules/standard/standard.dto';
-import { StandardService } from 'src/modules/standard/standard.service';
-import { StandardType } from 'src/shared/enums/standard-type';
 
 @ApiTags('Thời khóa biểu')
 @Controller('timetables')
@@ -55,11 +55,11 @@ export class TimetableController {
   }
 
   @Delete()
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.description })
-  @Permissions(PERMISSIONS.TIMETABLE.DELETE_BY_FILTERS.value)
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_DELETE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.BATCH_DELETE.value)
   @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    return await this.standardService.deleteByFilters(query, StandardType.Timetable);
+  async deleteByFilters(@Query() query: BatchDeleteStandardsDto) {
+    return await this.standardService.batchDelete(query, StandardType.Timetable);
   }
 
   @Put(':id/notes')

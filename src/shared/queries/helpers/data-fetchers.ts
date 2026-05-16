@@ -77,8 +77,22 @@ export function applyStandardFilters(qb: SelectQueryBuilder<StandardEntity>, fil
   }
   if (filters.isApproved !== undefined) {
     filters.isApproved
-      ? qb.andWhere('s.approval >= :minApproval', { minApproval: 3 })
-      : qb.andWhere('s.approval < :minApproval', { minApproval: 3 });
+      ? qb
+          .leftJoin(
+            'tbl_approval_workflow_instances',
+            'sApprovalInstance',
+            "sApprovalInstance.resource_id = s.id AND sApprovalInstance.resource_type = 'standard'",
+          )
+          .andWhere('sApprovalInstance.current_level >= :minApproval', { minApproval: 3 })
+      : qb
+          .leftJoin(
+            'tbl_approval_workflow_instances',
+            'sApprovalInstance',
+            "sApprovalInstance.resource_id = s.id AND sApprovalInstance.resource_type = 'standard'",
+          )
+          .andWhere('(sApprovalInstance.id IS NULL OR sApprovalInstance.current_level < :minApproval)', {
+            minApproval: 3,
+          });
   }
 }
 
@@ -99,8 +113,22 @@ export function applyProjectFilters(qb: SelectQueryBuilder<ProjectEntity>, filte
   }
   if (filters.isApproved !== undefined) {
     filters.isApproved
-      ? qb.andWhere('p.approval >= :minApproval', { minApproval: 3 })
-      : qb.andWhere('p.approval < :minApproval', { minApproval: 3 });
+      ? qb
+          .leftJoin(
+            'tbl_approval_workflow_instances',
+            'pApprovalInstance',
+            "pApprovalInstance.resource_id = p.id AND pApprovalInstance.resource_type = 'project'",
+          )
+          .andWhere('pApprovalInstance.current_level >= :minApproval', { minApproval: 3 })
+      : qb
+          .leftJoin(
+            'tbl_approval_workflow_instances',
+            'pApprovalInstance',
+            "pApprovalInstance.resource_id = p.id AND pApprovalInstance.resource_type = 'project'",
+          )
+          .andWhere('(pApprovalInstance.id IS NULL OR pApprovalInstance.current_level < :minApproval)', {
+            minApproval: 3,
+          });
   }
 }
 

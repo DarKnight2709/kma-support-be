@@ -12,16 +12,8 @@ export const extractSemesterIds = async (
     const semester = await repo.findOne({ where: { id: semesterId } });
 
     if (semester) {
-      if (semester.level === 0) {
-        // Nếu là kì học cha, lấy tất cả con của nó
-        const sem = await repo.findBy({ parentId: semesterId });
-        semesterIds = [semester, ...sem].map((s) => s.id);
-        semesters = [semester, ...sem];
-      } else {
-        // Nếu là kì học con, chỉ lấy chính nó
-        semesterIds = [semester.id];
-        semesters = [semester];
-      }
+      semesterIds = [semester.id];
+      semesters = [semester];
     }
   }
 

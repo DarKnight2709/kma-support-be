@@ -1,12 +1,13 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude, Type } from 'class-transformer';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
+import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
@@ -125,24 +126,6 @@ export class ProjectEntity extends AuditableEntity {
   })
   endDate!: Date;
 
-  @Column({
-    name: 'approval',
-    type: 'int',
-    default: 0,
-    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
-  })
-  approval!: number;
-
-  @Column({
-    name: 'approval_status',
-    type: 'enum',
-    enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
-    enumName: 'approval_status_enum',
-    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
-  })
-  approvalStatus!: ApprovalStatus;
-
   // Ghi chú
   @Column({
     name: 'notes',
@@ -151,6 +134,13 @@ export class ProjectEntity extends AuditableEntity {
     comment: 'Ghi chú',
   })
   notes?: string;
+
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 
   @Column({
     name: 'is_first_visiting_lecturer',
@@ -256,4 +246,10 @@ export class ProjectEntity extends AuditableEntity {
     comment: 'Trạng thái ban hành (false = dự kiến, true = đã ban hành)',
   })
   isPublished!: boolean;
+
+  @OneToMany(() => TeachingAssignmentsEntity, (ta) => ta.project, {
+    cascade: true,
+    orphanedRowAction: 'delete',
+  })
+  teachingAssignments: TeachingAssignmentsEntity[];
 }

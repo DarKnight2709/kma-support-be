@@ -1,10 +1,9 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SubjectEntity } from './subject.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_courses')
 export class CourseEntity extends AbstractEntity {
@@ -46,8 +45,6 @@ export class CourseEntity extends AbstractEntity {
   })
   description?: string;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'faculty_department_id',
     nullable: true,
@@ -60,8 +57,6 @@ export class CourseEntity extends AbstractEntity {
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment!: FacultyDepartmentEntity;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'subject_id',
     nullable: true,

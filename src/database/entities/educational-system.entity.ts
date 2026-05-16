@@ -1,9 +1,9 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { Column, Entity, Index, OneToMany } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { EducationLevels } from '../../shared/enums/education-levels.enum';
 import { Tuitions } from '../../shared/enums/tuitions.enum';
 import { ProjectLecturerHoursEntity } from './project-lecturer-hours.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_educational_systems')
 @Index(['educationLevels', 'tuitions', 'studentCategory'], { unique: true })
@@ -11,7 +11,7 @@ export class EducationalSystemEntity extends AbstractEntity {
   @Column({
     name: 'code',
     type: 'simple-array',
-    nullable: true,
+    default: [],
     comment: 'Mã hệ đào tạo',
   })
   code!: string[];
@@ -19,7 +19,7 @@ export class EducationalSystemEntity extends AbstractEntity {
   @Column({
     name: 'name_class',
     type: 'varchar',
-    nullable: true,
+    default: '',
     comment: 'Tên lớp',
   })
   nameClass!: string;

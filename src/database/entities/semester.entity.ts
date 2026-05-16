@@ -1,19 +1,8 @@
 import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EntityStatus } from 'src/shared/enums/entity-status';
-import {
-  Column,
-  Entity,
-  JoinColumn,
-  ManyToOne,
-  Tree,
-  TreeChildren,
-  TreeLevelColumn,
-  TreeParent,
-  Unique,
-} from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 
-@Tree('closure-table')
 @Entity('tbl_semesters')
 @Unique(['name', 'academicYearId'])
 export class SemesterEntity extends AbstractEntity {
@@ -23,40 +12,16 @@ export class SemesterEntity extends AbstractEntity {
   })
   name!: string;
 
-  @TreeLevelColumn()
-  @Column({
-    name: 'level',
-    default: 0,
-    comment: 'Cấp độ của kì học',
-  })
-  level!: number;
-
-  @Column({
-    type: 'varchar',
-    name: 'parent_id',
-    nullable: true,
-    comment: 'ID của kì học cha',
-  })
-  parentId?: string | null;
-
-  @TreeChildren({ cascade: true })
-  children: SemesterEntity[];
-
-  @TreeParent({ onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'parent_id' })
-  parent!: SemesterEntity | null;
-
   @Column({
     name: 'academic_year_id',
     type: 'uuid',
-    nullable: true,
-    comment: 'ID năm học (bắt buộc cho level 0, null cho level 1)',
+    comment: 'ID năm học',
   })
-  academicYearId!: string | null;
+  academicYearId!: string;
 
-  @ManyToOne(() => AcademicYearEntity, { nullable: true })
+  @ManyToOne(() => AcademicYearEntity, { nullable: false })
   @JoinColumn({ name: 'academic_year_id' })
-  academicYear!: AcademicYearEntity | null;
+  academicYear!: AcademicYearEntity;
 
   @Column({
     name: 'status',

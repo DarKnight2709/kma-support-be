@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -416,47 +418,32 @@ export class StandardUploadDto {
 }
 
 export class PublishOfficialStandardsDto {
-  @ApiPropertyOptional({
-    description: 'ID năm học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả năm học)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
   })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Kỳ học để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả kỳ học)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({
-    description: 'ID khoa/phòng ban để lọc quy chuẩn cần chuyển (không truyền sẽ chuyển tất cả khoa/phòng ban)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
+  @IsArray()
+  @ArrayUnique()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
 }
 
 export class UpdateOfficialStandardDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'ID giảng viên chính (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isFirstVisitingLecturer)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsOptional()
   @IsUUID()
-  firstLecturerId?: string | null;
+  firstLecturerId: string;
 
   @ApiPropertyOptional({
     description: 'Giảng viên chính có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
     example: false,
   })
-  @IsOptional()
   @IsBoolean()
-  isFirstVisitingLecturer?: boolean;
+  isFirstVisitingLecturer: boolean;
 
   @ApiPropertyOptional({
     description: 'ID giảng viên phụ (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isSecondVisitingLecturer)',
@@ -474,62 +461,43 @@ export class UpdateOfficialStandardDto {
   @IsBoolean()
   isSecondVisitingLecturer?: boolean;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'ID khoa/phòng ban',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsOptional()
   @IsUUID()
-  facultyDepartmentId?: string | null;
+  facultyDepartmentId: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'ID hệ đào tạo',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
-  @IsOptional()
   @IsUUID()
-  educationalSystemId?: string | null;
+  educationalSystemId: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Ngày bắt đầu',
     example: '2025-01-15',
   })
-  @IsOptional()
   @IsDateString()
-  startDate?: Date | string | null;
+  startDate: Date | string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Ngày kết thúc',
     example: '2025-05-30',
   })
-  @IsOptional()
   @IsDateString()
-  endDate?: Date | string | null;
+  endDate: Date | string;
 }
 
-export class DeleteStandardByFiltersDto {
-  @ApiPropertyOptional({ description: 'ID học phần' })
-  @IsOptional()
-  @IsUUID()
-  courseId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'ID kì học' })
-  @IsOptional()
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
+export class BatchDeleteStandardsDto {
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
 }

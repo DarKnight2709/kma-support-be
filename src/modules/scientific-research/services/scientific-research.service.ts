@@ -15,6 +15,8 @@ import {
   UpdateScientificResearchDto,
 } from '../dto/scientific-research.dto';
 import { DynamicFieldValidatorService } from './dynamic-field-validator.service';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 
 @Injectable()
 export class ScientificResearchService {
@@ -30,6 +32,7 @@ export class ScientificResearchService {
     private readonly facultyDepartmentRepo: Repository<FacultyDepartmentEntity>,
     private readonly fieldValidator: DynamicFieldValidatorService,
     private readonly dataSource: DataSource,
+    private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {
     this.typeRepo = this.dataSource.getTreeRepository(ScientificResearchTypesEntity);
   }
@@ -141,6 +144,7 @@ export class ScientificResearchService {
       .leftJoinAndSelect('research.members', 'members')
       .leftJoinAndSelect('research.academicYears', 'academicYears')
       .leftJoinAndSelect('research.facultyDepartment', 'facultyDepartment')
+      .leftJoinAndSelect('research.approvalWorkflowInstance', 'approvalWorkflowInstance')
       .select([
         'research.id',
         'research.name',
@@ -149,11 +153,13 @@ export class ScientificResearchService {
         'research.files',
         'research.externalMainAuthors',
         'research.externalMembers',
-        'research.approval',
-        'research.approvalStatus',
         'research.notes',
         'research.createdAt',
         'research.updatedAt',
+        'approvalWorkflowInstance.id',
+        'approvalWorkflowInstance.currentLevel',
+        'approvalWorkflowInstance.approvalStatus',
+        'approvalWorkflowInstance.status',
         'type.id',
         'type.parentId',
         'type.name',
@@ -405,13 +411,12 @@ export class ScientificResearchService {
     isAdmin: boolean,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const scientificResearches = await manager.find(ScientificResearchEntity, {
-        where: {
-          id: In(ids),
-          approval: LessThanOrEqual(0),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.ScientificResearch,
+        stepCode: ApprovalStepCode.Faculty,
+        items: dto.data,
+        entityTarget: ScientificResearchEntity,
+        where: {},
         relations: {
           type: {
             parent: true,
@@ -421,7 +426,6 @@ export class ScientificResearchService {
         },
         select: {
           id: true,
-          approval: true,
           facultyDepartmentId: true,
           type: {
             id: true,
@@ -430,40 +434,24 @@ export class ScientificResearchService {
               withFacultyDepartment: true,
             },
           },
+          mainAuthors: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+          members: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+        },
+        emptyMessage: 'Không tìm thấy nghiên cứu khoa học nào',
+        invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
+        defaultApproveWhenMissing: true,
+        validateEntities: (scientificResearches) =>
+          this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
+        beforeSave: (scientificResearch) => {
+          scientificResearch.notes = '';
         },
       });
-
-      if (scientificResearches.length === 0) {
-        throw new NotFoundException('Không tìm thấy nghiên cứu khoa học nào');
-      }
-
-      if (scientificResearches.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID nghiên cứu khoa học không hợp lệ');
-      }
-
-      for (const scientificResearch of scientificResearches) {
-        if (
-          !isAdmin &&
-          scientificResearch.type?.parent?.withFacultyDepartment &&
-          !permission.scope.includes(scientificResearch?.facultyDepartmentId ?? '')
-        ) {
-          throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-        } else if (!isAdmin && !scientificResearch.type?.parent?.withFacultyDepartment) {
-          const facultyDepartmentIds = new Set([
-            ...scientificResearch.mainAuthors.map((author) => author.facultyDepartmentId),
-            ...scientificResearch.members.map((member) => member.facultyDepartmentId),
-          ]);
-          if (Array.from(facultyDepartmentIds).every((id) => !permission.scope.includes(id))) {
-            throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-          }
-        }
-      }
-
-      await manager.update(
-        ScientificResearchEntity,
-        { id: In(ids) },
-        { approval: 1, approvalStatus: ApprovalStatus.APPROVED, notes: '' },
-      );
     });
   }
 
@@ -475,13 +463,12 @@ export class ScientificResearchService {
     isAdmin: boolean,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const scientificResearches = await manager.find(ScientificResearchEntity, {
-        where: {
-          id: In(ids),
-          approval: Equal(1),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.ScientificResearch,
+        stepCode: ApprovalStepCode.Training,
+        items: dto.data,
+        entityTarget: ScientificResearchEntity,
+        where: {},
         relations: {
           type: {
             parent: true,
@@ -491,7 +478,7 @@ export class ScientificResearchService {
         },
         select: {
           id: true,
-          approval: true,
+          notes: true,
           facultyDepartmentId: true,
           type: {
             id: true,
@@ -500,71 +487,35 @@ export class ScientificResearchService {
               withFacultyDepartment: true,
             },
           },
+          mainAuthors: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+          members: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+        },
+        emptyMessage: 'Không tìm thấy nghiên cứu khoa học nào',
+        invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
+        validateEntities: (scientificResearches) =>
+          this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
+        beforeSave: (scientificResearch, item) => {
+          scientificResearch.notes = item.isApprove ? '' : item.notes || scientificResearch.notes;
         },
       });
-
-      if (scientificResearches.length === 0) {
-        throw new NotFoundException('Không tìm thấy nghiên cứu khoa học nào');
-      }
-
-      if (scientificResearches.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID nghiên cứu khoa học không hợp lệ');
-      }
-
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      for (const scientificResearch of scientificResearches) {
-        if (
-          !isAdmin &&
-          scientificResearch.type?.parent?.withFacultyDepartment &&
-          !permission.scope.includes(scientificResearch?.facultyDepartmentId ?? '')
-        ) {
-          throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-        } else if (!isAdmin && !scientificResearch.type?.parent?.withFacultyDepartment) {
-          const facultyDepartmentIds = new Set([
-            ...scientificResearch.mainAuthors.map((author) => author.facultyDepartmentId),
-            ...scientificResearch.members.map((member) => member.facultyDepartmentId),
-          ]);
-          if (Array.from(facultyDepartmentIds).every((id) => !permission.scope.includes(id))) {
-            throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-          }
-        }
-      }
-
-      const scientificResearchesToUpdate: ScientificResearchEntity[] = [];
-
-      for (const scientificResearch of scientificResearches) {
-        const scientificResearchDto = dtoMap.get(scientificResearch.id)!;
-
-        if (scientificResearchDto.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        scientificResearch.approval = scientificResearchDto.isApprove ? 2 : 0;
-        scientificResearch.approvalStatus = scientificResearchDto.isApprove
-          ? ApprovalStatus.APPROVED
-          : ApprovalStatus.REJECTED;
-        scientificResearch.notes = scientificResearchDto.isApprove
-          ? ''
-          : scientificResearchDto.notes || scientificResearch.notes;
-
-        scientificResearchesToUpdate.push(scientificResearch);
-      }
-
-      await manager.save(ScientificResearchEntity, scientificResearchesToUpdate);
     });
   }
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
   async batchAcademyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const scientificResearches = await manager.find(ScientificResearchEntity, {
-        where: {
-          id: In(ids),
-          approval: MoreThanOrEqual(2),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.ScientificResearch,
+        stepCode: ApprovalStepCode.Academy,
+        items: dto.data,
+        entityTarget: ScientificResearchEntity,
+        where: {},
         relations: {
           type: {
             parent: true,
@@ -574,7 +525,7 @@ export class ScientificResearchService {
         },
         select: {
           id: true,
-          approval: true,
+          notes: true,
           facultyDepartmentId: true,
           type: {
             id: true,
@@ -583,59 +534,48 @@ export class ScientificResearchService {
               withFacultyDepartment: true,
             },
           },
+          mainAuthors: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+          members: {
+            id: true,
+            facultyDepartmentId: true,
+          },
+        },
+        emptyMessage: 'Không tìm thấy nghiên cứu khoa học nào',
+        invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
+        validateEntities: (scientificResearches) =>
+          this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
+        beforeSave: (scientificResearch, item) => {
+          scientificResearch.notes = item.isApprove ? '' : item.notes || scientificResearch.notes;
         },
       });
-
-      if (scientificResearches.length === 0) {
-        throw new NotFoundException('Không tìm thấy nghiên cứu khoa học nào');
-      }
-
-      if (scientificResearches.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID nghiên cứu khoa học không hợp lệ');
-      }
-
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      for (const scientificResearch of scientificResearches) {
-        if (
-          !isAdmin &&
-          scientificResearch.type?.parent?.withFacultyDepartment &&
-          !permission.scope.includes(scientificResearch?.facultyDepartmentId ?? '')
-        ) {
-          throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-        } else if (!isAdmin && !scientificResearch.type?.parent?.withFacultyDepartment) {
-          const facultyDepartmentIds = new Set([
-            ...scientificResearch.mainAuthors.map((author) => author.facultyDepartmentId),
-            ...scientificResearch.members.map((member) => member.facultyDepartmentId),
-          ]);
-          if (Array.from(facultyDepartmentIds).every((id) => !permission.scope.includes(id))) {
-            throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
-          }
-        }
-      }
-
-      const scientificResearchesToUpdate: ScientificResearchEntity[] = [];
-
-      for (const scientificResearch of scientificResearches) {
-        const scientificResearchDto = dtoMap.get(scientificResearch.id)!;
-
-        if (scientificResearchDto.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        scientificResearch.approval = scientificResearchDto.isApprove ? 3 : 1;
-        scientificResearch.approvalStatus = scientificResearchDto.isApprove
-          ? ApprovalStatus.APPROVED
-          : ApprovalStatus.REJECTED;
-        scientificResearch.notes = scientificResearchDto.isApprove
-          ? ''
-          : scientificResearchDto.notes || scientificResearch.notes;
-
-        scientificResearchesToUpdate.push(scientificResearch);
-      }
-
-      await manager.save(ScientificResearchEntity, scientificResearchesToUpdate);
     });
+  }
+
+  private validateScientificResearchApprovalPermission(
+    scientificResearches: ScientificResearchEntity[],
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): void {
+    for (const scientificResearch of scientificResearches) {
+      if (
+        !isAdmin &&
+        scientificResearch.type?.parent?.withFacultyDepartment &&
+        !permission.scope.includes(scientificResearch?.facultyDepartmentId ?? '')
+      ) {
+        throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
+      } else if (!isAdmin && !scientificResearch.type?.parent?.withFacultyDepartment) {
+        const facultyDepartmentIds = new Set([
+          ...scientificResearch.mainAuthors.map((author) => author.facultyDepartmentId),
+          ...scientificResearch.members.map((member) => member.facultyDepartmentId),
+        ]);
+        if (Array.from(facultyDepartmentIds).every((id) => !permission.scope.includes(id))) {
+          throw new ForbiddenException(`Không có quyền truy cập nghiên cứu khoa học`);
+        }
+      }
+    }
   }
 
   private validateEntityIds<T extends { id: string }>(

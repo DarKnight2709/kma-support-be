@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
-  Param,
   ParseFilePipe,
   Post,
   Put,
@@ -15,15 +14,28 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { ExcelFileValidator } from 'src/modules/timetable/excel-file.validator';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import {
+  BatchDeleteExamManagementDto,
   ExamManagementDto,
   ExamManagementQueryDto,
+  ExamManagementResponseDto,
+  PaginatedExamManagementResponseDto,
   RaDeCoiThiChamThiApprovalQueryDto,
   RDCTCTBatchApprovalActionDto,
+  UpdateExamManagementDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
 import { ExamManagementService } from './exam-management.service';
@@ -37,6 +49,11 @@ export class ExamManagementController {
 
   @Get()
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.LIST.description })
+  @ApiOkResponse({
+    description: 'Lấy danh sách ra đề/coi thi/chấm thi thành công',
+    type: PaginatedExamManagementResponseDto,
+  })
+  @ApiBadRequestResponse({ description: 'Tham số truy vấn không hợp lệ' })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.LIST.value)
   async findAll(@Query() query: ExamManagementQueryDto) {
     return await this.service.findAll(query);
@@ -51,6 +68,10 @@ export class ExamManagementController {
 
   @Post()
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.CREATE.description })
+  @ApiBody({ type: ExamManagementDto })
+  @ApiCreatedResponse({ description: 'Tạo bản ghi thành công', type: ExamManagementResponseDto })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy dữ liệu liên kết' })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.CREATE.value)
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() dto: ExamManagementDto) {
@@ -118,21 +139,30 @@ export class ExamManagementController {
     return await this.service.batchKhaoThiApprove(dto, permission, isAdmin);
   }
 
-  @Put(':id')
+  @Put()
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.UPDATE.description })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.UPDATE.value)
-  @ApiParam({ name: 'id', description: 'ID bản ghi' })
+  @ApiBody({ type: UpdateExamManagementDto })
+  @ApiOkResponse({ description: 'Cập nhật danh sách bản ghi thành công', type: [ExamManagementResponseDto] })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy bản ghi hoặc dữ liệu liên kết' })
   @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() dto: ExamManagementDto) {
-    return await this.service.update(id, dto);
+  async update(@Body() body: UpdateExamManagementDto) {
+    return await this.service.update(body);
   }
 
-  @Delete(':id')
+  @Delete()
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.DELETE.description })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.DELETE.value)
-  @ApiParam({ name: 'id', description: 'ID bản ghi' })
+  @ApiBody({ type: BatchDeleteExamManagementDto })
+  @ApiOkResponse({
+    description: 'Xóa danh sách bản ghi thành công',
+    schema: { type: 'array', items: { type: 'string', format: 'uuid' } },
+  })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy một hoặc nhiều bản ghi' })
   @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string) {
-    return await this.service.remove(id);
+  async remove(@Body() body: BatchDeleteExamManagementDto) {
+    return await this.service.remove(body.ids);
   }
 }

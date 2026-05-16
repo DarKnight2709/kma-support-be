@@ -1,5 +1,3 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude } from 'class-transformer';
 import { Column, Entity, JoinColumn, ManyToOne, Relation } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
@@ -14,10 +12,8 @@ export class SubjectEntity extends AuditableEntity {
   name: string;
 
   @Column({ type: 'varchar', default: '', comment: 'Mô tả' })
-  description?: string;
+  description!: string;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({ name: 'faculty_department_id', comment: 'ID khoa/phòng ban' })
   facultyDepartmentId: string;
 
@@ -25,8 +21,6 @@ export class SubjectEntity extends AuditableEntity {
   @JoinColumn({ name: 'faculty_department_id' })
   facultyDepartment: FacultyDepartmentEntity;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'head_of_department_id',
     nullable: true,

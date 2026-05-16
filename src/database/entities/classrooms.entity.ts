@@ -1,8 +1,6 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude } from 'class-transformer';
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { BuildingEntity } from './building.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_classrooms')
 @Unique(['name', 'buildingId'])
@@ -26,13 +24,11 @@ export class ClassroomEntity extends AbstractEntity {
   @Column({
     name: 'description',
     type: 'text',
-    nullable: true,
+    default: '',
     comment: 'Mô tả',
   })
-  description?: string;
+  description!: string;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'building_id',
     nullable: false,

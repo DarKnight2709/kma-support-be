@@ -340,7 +340,8 @@ export class VisitingLecturerQueryService {
       .createQueryBuilder('vl')
       .leftJoinAndSelect('vl.facultyDepartment', 'fd')
       .leftJoinAndSelect('vl.academicCredential', 'ac')
-      .leftJoinAndSelect('vl.professionalRank', 'pr');
+      .leftJoinAndSelect('vl.professionalRank', 'pr')
+      .leftJoinAndSelect('vl.approvalWorkflowInstance', 'vlApprovalInstance');
 
     this.applyLecturerFilters(qb, filters);
 
@@ -377,6 +378,7 @@ export class VisitingLecturerQueryService {
       .leftJoinAndSelect('s.semester', 'sem')
       .leftJoinAndSelect('s.facultyDepartment', 'fd')
       .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
       .where(
         '(s.first_visiting_lecturer_id IN (:...lecturerIds) OR s.second_visiting_lecturer_id IN (:...lecturerIds))',
         { lecturerIds },
@@ -397,6 +399,7 @@ export class VisitingLecturerQueryService {
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
       .leftJoinAndSelect('p.projectBatch', 'pb')
+      .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
       .where(
         '(p.first_visiting_lecturer_id IN (:...lecturerIds) OR p.second_visiting_lecturer_id IN (:...lecturerIds))',
         { lecturerIds },
@@ -502,8 +505,10 @@ export class VisitingLecturerQueryService {
     }
     if (filters.isVisitingLecturerApproved !== undefined) {
       filters.isVisitingLecturerApproved
-        ? qb.andWhere(`vl.approval >= :minApproval`, { minApproval: 3 })
-        : qb.andWhere(`vl.approval < :minApproval`, { minApproval: 3 });
+        ? qb.andWhere(`vlApprovalInstance.currentLevel >= :minApproval`, { minApproval: 3 })
+        : qb.andWhere(`(vlApprovalInstance.id IS NULL OR vlApprovalInstance.currentLevel < :minApproval)`, {
+            minApproval: 3,
+          });
     }
   }
 
@@ -524,9 +529,19 @@ export class VisitingLecturerQueryService {
       });
     }
     if (filters.isApproved !== undefined) {
+      const approvalAlias = `${alias}_approval_instance`;
+      const resourceType = alias === 'std' ? 'standard' : 'project';
+      sub.leftJoin(
+        'tbl_approval_workflow_instances',
+        approvalAlias,
+        `${approvalAlias}.resource_id = ${alias}.id AND ${approvalAlias}.resource_type = :${approvalAlias}ResourceType`,
+        { [`${approvalAlias}ResourceType`]: resourceType },
+      );
       filters.isApproved
-        ? sub.andWhere(`${alias}.approval >= :minApproval`, { minApproval: 3 })
-        : sub.andWhere(`${alias}.approval < :minApproval`, { minApproval: 3 });
+        ? sub.andWhere(`${approvalAlias}.current_level >= :minApproval`, { minApproval: 3 })
+        : sub.andWhere(`(${approvalAlias}.id IS NULL OR ${approvalAlias}.current_level < :minApproval)`, {
+            minApproval: 3,
+          });
     }
   }
 
@@ -596,7 +611,16 @@ export class VisitingLecturerQueryService {
       .select('1')
       .from(table, `chk1_${suffix}`)
       .where(`chk1_${suffix}.first_visiting_lecturer_id = vl.id`)
-      .andWhere(`chk1_${suffix}.approval < :approval_${suffix}`, { [`approval_${suffix}`]: approval });
+      .leftJoin(
+        'tbl_approval_workflow_instances',
+        `chk1_${suffix}_approval_instance`,
+        `chk1_${suffix}_approval_instance.resource_id = chk1_${suffix}.id AND chk1_${suffix}_approval_instance.resource_type = :chk1_${suffix}_resource_type`,
+        { [`chk1_${suffix}_resource_type`]: type },
+      )
+      .andWhere(
+        `(chk1_${suffix}_approval_instance.id IS NULL OR chk1_${suffix}_approval_instance.current_level < :approval_${suffix})`,
+        { [`approval_${suffix}`]: approval },
+      );
     this.applyItemCheckFilters(sub1, `chk1_${suffix}`, type, filters, `_a_${suffix}`);
 
     // NOT EXISTS subquery cho second-lecturer
@@ -605,7 +629,16 @@ export class VisitingLecturerQueryService {
       .select('1')
       .from(table, `chk2_${suffix}`)
       .where(`chk2_${suffix}.second_visiting_lecturer_id = vl.id`)
-      .andWhere(`chk2_${suffix}.approval < :approval2_${suffix}`, { [`approval2_${suffix}`]: approval });
+      .leftJoin(
+        'tbl_approval_workflow_instances',
+        `chk2_${suffix}_approval_instance`,
+        `chk2_${suffix}_approval_instance.resource_id = chk2_${suffix}.id AND chk2_${suffix}_approval_instance.resource_type = :chk2_${suffix}_resource_type`,
+        { [`chk2_${suffix}_resource_type`]: type },
+      )
+      .andWhere(
+        `(chk2_${suffix}_approval_instance.id IS NULL OR chk2_${suffix}_approval_instance.current_level < :approval2_${suffix})`,
+        { [`approval2_${suffix}`]: approval },
+      );
     this.applyItemCheckFilters(sub2, `chk2_${suffix}`, type, filters, `_b_${suffix}`);
 
     qb.andWhere(`NOT EXISTS (${sub1.getQuery()})`, sub1.getParameters());
@@ -660,9 +693,21 @@ export class VisitingLecturerQueryService {
       });
     }
     if (filters.isApproved !== undefined) {
-      sub.andWhere(`${alias}.approval >= :minApp${paramSuffix}`, {
-        [`minApp${paramSuffix}`]: filters.isApproved ? 3 : 0,
-      });
+      const approvalAlias = `${alias}_approval_instance${paramSuffix}`;
+      const resourceType = type === 'standard' ? 'standard' : 'project';
+      sub.leftJoin(
+        'tbl_approval_workflow_instances',
+        approvalAlias,
+        `${approvalAlias}.resource_id = ${alias}.id AND ${approvalAlias}.resource_type = :approvalResourceType${paramSuffix}`,
+        { [`approvalResourceType${paramSuffix}`]: resourceType },
+      );
+      filters.isApproved
+        ? sub.andWhere(`${approvalAlias}.current_level >= :minApp${paramSuffix}`, {
+            [`minApp${paramSuffix}`]: 3,
+          })
+        : sub.andWhere(`(${approvalAlias}.id IS NULL OR ${approvalAlias}.current_level < :minApp${paramSuffix})`, {
+            [`minApp${paramSuffix}`]: 3,
+          });
     }
   }
 
@@ -692,7 +737,7 @@ export class VisitingLecturerQueryService {
       gender: lecturer.gender,
       areTeaching: lecturer.areTeaching,
       salaryCoefficient: Number(lecturer.salaryCoefficient),
-      approval: lecturer.approval,
+      approval: lecturer.approvalWorkflowInstance?.currentLevel ?? 0,
       facultyDepartmentId: lecturer.facultyDepartmentId,
       academicCredentialId: lecturer.academicCredentialId,
       professionalRankId: lecturer.professionalRankId,

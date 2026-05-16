@@ -5,6 +5,7 @@ import { Gender } from 'src/shared/enums/gender.enum';
 import {
   Column,
   CreateDateColumn,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -22,6 +23,7 @@ export abstract class PersonInfoEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Index()
   @Column({ name: 'full_name', comment: 'Họ và tên' })
   fullName!: string;
 

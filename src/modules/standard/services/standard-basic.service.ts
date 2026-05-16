@@ -1,0 +1,248 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { CourseEntity } from 'src/database/entities/course.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { StandardType } from 'src/shared/enums/standard-type';
+import { DataSource, EntityManager, FindOptionsWhere, In, Repository } from 'typeorm';
+import { SettingsHelperService } from '../../settings/settings-helper.service';
+import {
+  BatchDeleteStandardsDto,
+  CreateStandardDto,
+  UpdateExpectedStandardsBatchDto,
+  UpdateStandardDto,
+  UpdateStandardNotesDto,
+} from '../standard.dto';
+import { WorkloadCalculationService } from './workload-calculation.service';
+
+@Injectable()
+export class StandardBasicService {
+  constructor(
+    @InjectRepository(StandardEntity)
+    private readonly standardRepository: Repository<StandardEntity>,
+    @InjectRepository(EducationalSystemEntity)
+    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
+    private readonly dataSource: DataSource,
+    private readonly settingsHelperService: SettingsHelperService,
+  ) {}
+
+  async batchDelete(filters: BatchDeleteStandardsDto, type: StandardType): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const standards = await manager.find(StandardEntity, {
+        where: { id: In(Array.from(new Set(filters.ids))) },
+      });
+
+      if (standards.length === 0) {
+        throw new NotFoundException('Không tìm thấy quy chuẩn nào');
+      }
+
+      await manager.remove(StandardEntity, standards);
+    });
+  }
+
+  async update(id: string, updateStandardDto: UpdateStandardDto, type: StandardType): Promise<StandardEntity> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, type },
+      relations: {
+        educationalSystem: true,
+        timeSlots: true,
+      },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy quy chuẩn');
+    }
+
+    const { actualHours, studentCount, educationalSystemId, ...rest } = updateStandardDto;
+
+    if (studentCount !== undefined && studentCount !== standard.studentCount) {
+      standard.studentCount = studentCount;
+      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+      standard.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
+        studentCount,
+        crowdClassCoefficientConvention,
+      );
+    }
+
+    if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
+      const educationalSystem = await this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } });
+      if (!educationalSystem) {
+        throw new NotFoundException('Không tìm thấy hệ đào tạo');
+      }
+
+      standard.educationalSystemId = educationalSystem.id;
+      standard.educationalSystem = educationalSystem;
+
+      const firstTimeSlot = standard.timeSlots?.[0] ?? null;
+      if (firstTimeSlot) {
+        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
+        const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
+        const overtimeCoefficientConvention = await this.settingsHelperService.getOvertimeCoefficient();
+
+        standard.overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
+          overtimeCoefficientConvention,
+          educationalSystem.educationLevels,
+          isWeekend,
+          isOverTime,
+        );
+      }
+    }
+
+    standard.standardHours = WorkloadCalculationService.calculateStandardHours({
+      actualHours: actualHours || standard.actualHours,
+      overtimeCoefficient: standard.overtimeCoefficient,
+      crowdClassCoefficient: standard.crowdClassCoefficient,
+      educationalSystemCoefficient: standard.educationalSystem?.coefficient ?? 1.0,
+    });
+
+    this.standardRepository.merge(standard, rest);
+    return await this.standardRepository.save(standard);
+  }
+
+  async updateNotes(id: string, updateNotesDto: UpdateStandardNotesDto, type: StandardType): Promise<StandardEntity> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, type },
+      select: {
+        id: true,
+        type: true,
+        notes: true,
+      },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy bản ghi');
+    }
+
+    standard.notes = updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
+    return await this.standardRepository.save(standard);
+  }
+
+  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, type: StandardType) {
+    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semesterId, startDate, endDate } = dto;
+
+    if (!startDate && !endDate) {
+      throw new BadRequestException('Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate');
+    }
+
+    const whereConditions: FindOptionsWhere<StandardEntity> = {
+      isOfficial: false,
+      type,
+    };
+
+    if (facultyDepartmentId) whereConditions.facultyDepartmentId = facultyDepartmentId;
+    if (educationalSystemId) whereConditions.educationalSystemId = educationalSystemId;
+    if (courseId) whereConditions.courseId = courseId;
+    if (academicYearId) whereConditions.academicYearId = academicYearId;
+    if (semesterId) whereConditions.semesterId = semesterId;
+
+    const standards = await this.standardRepository.find({
+      where: whereConditions,
+    });
+
+    if (standards.length === 0) {
+      return {
+        updatedCount: 0,
+        message: 'Không tìm thấy bản ghi nào phù hợp với điều kiện lọc',
+      };
+    }
+
+    for (const standard of standards) {
+      if (startDate) standard.startDate = new Date(startDate);
+      if (endDate) standard.endDate = new Date(endDate);
+    }
+
+    await this.standardRepository.save(standards);
+
+    return {
+      updatedCount: standards.length,
+      message: `Đã cập nhật thành công ${standards.length} bản ghi`,
+    };
+  }
+
+  async remove(id: string, type: StandardType): Promise<void> {
+    const standard = await this.standardRepository.findOne({
+      where: { id, isOfficial: false, type },
+    });
+
+    if (!standard) {
+      throw new NotFoundException('Không tìm thấy bản ghi');
+    }
+
+    await this.standardRepository.delete(standard.id);
+  }
+
+  async createWithManager(
+    createStandardDto: CreateStandardDto,
+    manager: EntityManager,
+    type: StandardType,
+  ): Promise<StandardEntity> {
+    const { detailTimeSlots, ...standardData } = createStandardDto;
+
+    const existingStandard = await manager.findOne(StandardEntity, {
+      where: {
+        className: createStandardDto.className,
+        semesterId: createStandardDto.semesterId,
+        academicYearId: createStandardDto.academicYearId,
+      },
+    });
+
+    if (existingStandard) {
+      throw new ConflictException(
+        `Quy chuẩn đã tồn tại cho lớp "${createStandardDto.className}" trong kì học của năm học này`,
+      );
+    }
+
+    if (standardData.courseId) {
+      const course = await manager.findOne(CourseEntity, {
+        where: { id: standardData.courseId },
+      });
+      if (!course) {
+        standardData.courseId = undefined;
+      }
+    }
+
+    if (standardData.academicYearId) {
+      const academicYear = await manager.findOne(AcademicYearEntity, {
+        where: { id: standardData.academicYearId },
+      });
+      if (!academicYear) {
+        standardData.academicYearId = undefined;
+      }
+    }
+
+    if (!standardData.crowdClassCoefficient && standardData.studentCount && standardData.studentCount > 0) {
+      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+      standardData.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
+        standardData.studentCount,
+        crowdClassCoefficientConvention,
+      );
+    }
+
+    let educationalSystem: EducationalSystemEntity | null = null;
+    if (standardData.educationalSystemId) {
+      educationalSystem = await manager.findOne(EducationalSystemEntity, {
+        where: { id: standardData.educationalSystemId },
+      });
+    }
+
+    if (
+      standardData.actualHours &&
+      standardData.actualHours > 0 &&
+      standardData.crowdClassCoefficient &&
+      standardData.overtimeCoefficient &&
+      standardData.overtimeCoefficient > 0
+    ) {
+      const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
+      standardData.standardHours =
+        standardData.actualHours *
+        standardData.crowdClassCoefficient *
+        standardData.overtimeCoefficient *
+        educationalSystemCoefficient;
+    }
+
+    const standard = manager.create(StandardEntity, { ...standardData, type });
+    return await manager.save(StandardEntity, standard);
+  }
+}

@@ -1,5 +1,7 @@
 import { ClassSerializerInterceptor, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { BackupModule } from 'src/modules/backup/backup.module';
+import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
 import { DatabaseModule } from './database/database.module';
 import { AcademicCredentialModule } from './modules/academic-credential/academic-credential.module';
 import { AcademicYearsModule } from './modules/academic-years/academic-years.module';
@@ -10,11 +12,14 @@ import { ClassroomModule } from './modules/classroom/classroom.module';
 import { ContractModule } from './modules/contract/contract.module';
 import { CourseModule } from './modules/course/course.module';
 import { EducationalSystemModule } from './modules/educational-system/educational-system.module';
+import { ExamManagementModule } from './modules/exam-management/exam-management.module';
 import { ExemptionPercentageModule } from './modules/exemption-percentage/exemption-percentage.module';
+import { ExtraClassesModule } from './modules/extra-classes/extra-classes.module';
 import { FacultyDepartmentModule } from './modules/faculty-department/faculty-department.module';
 import { FilesModule } from './modules/files/files.module';
 import { LectureInvitationMoneyModule } from './modules/lecture-invitation-money/lecture-invitation-money.module';
 import { ProfessionalRankModule } from './modules/professional-rank/professional-rank.module';
+import { ProjectBatchModule } from './modules/project-batch/project-batch.module';
 import { ProjectLecturerHoursModule } from './modules/project-lecturer-hours/project-lecturer-hours.module';
 import { ProjectModule } from './modules/project/project.module';
 import { RequestToChangeLecturerInfoInProjectModule } from './modules/request-to-change-lecturer-info-in-project/request-to-change-lecturer-info-in-project.module';
@@ -25,6 +30,7 @@ import { SemesterModule } from './modules/semester/semester.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StandardModule } from './modules/standard/standard.module';
 import { SubjectModule } from './modules/subject/subject.module';
+import { TeachingAssignmentsModule } from './modules/teaching-assignments/teaching-assignments.module';
 import { TimeslotsModule } from './modules/timeslots/timeslots.module';
 import { TimetableModule } from './modules/timetable/timetable.module';
 import { UserModule } from './modules/user/user.module';
@@ -37,11 +43,7 @@ import { CompressionMiddleware } from './shared/middlewares/compression.middlewa
 import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
-import { ProjectBatchModule } from './modules/project-batch/project-batch.module';
-import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
-import { BackupModule } from 'src/modules/backup/backup.module';
-import { ExamManagementModule } from './modules/exam-management/exam-management.module';
-import { ExtraClassesModule } from './modules/extra-classes/extra-classes.module';
+import { CommonsModule } from './modules/commons/commons.module';
 
 @Module({
   imports: [
@@ -80,6 +82,8 @@ import { ExtraClassesModule } from './modules/extra-classes/extra-classes.module
     BackupModule,
     ExamManagementModule,
     ExtraClassesModule,
+    TeachingAssignmentsModule,
+    CommonsModule,
   ],
   providers: [
     {

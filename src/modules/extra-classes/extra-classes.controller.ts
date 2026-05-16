@@ -14,12 +14,19 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { TimetableService } from '../timetable/timetable.service';
-import { StandardService } from '../standard/standard.service';
-import { ExcelParserService } from '../timetable/excel-parser.service';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { StandardType } from 'src/shared/enums/standard-type';
+import { StandardApprovalService } from '../standard/services/standard-approval.service';
+import { StandardService } from '../standard/services/standard.service';
 import {
-  DeleteStandardByFiltersDto,
+  BatchDeleteStandardsDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
@@ -28,16 +35,10 @@ import {
   UpdateStandardDto,
   UpdateStandardNotesDto,
 } from '../standard/standard.dto';
-import { PERMISSIONS } from 'src/shared/constants/permissions';
-import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
-import { StandardEntity } from 'src/database/entities/standard.entity';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { ExcelFileValidator } from '../timetable/excel-file.validator';
+import { ExcelParserService } from '../timetable/excel-parser.service';
 import { CreateTimeTableDto, TimetableUploadDto, TimetableUploadFormDto } from '../timetable/timetable.dto';
-import { StandardType } from 'src/shared/enums/standard-type';
+import { TimetableService } from '../timetable/timetable.service';
 
 @ApiTags('Extras - Ngoài quy chuẩn')
 @Controller('extra-classes')
@@ -46,6 +47,7 @@ export class ExtraClassesController {
     private readonly timetableService: TimetableService,
     private readonly standardService: StandardService,
     private readonly excelParserService: ExcelParserService,
+    private readonly standardApprovalService: StandardApprovalService,
   ) {}
 
   @Get()
@@ -56,11 +58,11 @@ export class ExtraClassesController {
   }
 
   @Delete()
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.DELETE_BY_FILTERS.description })
-  @Permissions(PERMISSIONS.EXTRA.DELETE_BY_FILTERS.value)
+  @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_DELETE.description })
+  @Permissions(PERMISSIONS.EXTRA.BATCH_DELETE.value)
   @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    return await this.standardService.deleteByFilters(query, StandardType.Extra);
+  async deleteByFilters(@Query() query: BatchDeleteStandardsDto) {
+    return await this.standardService.batchDelete(query, StandardType.Extra);
   }
 
   @Put(':id/notes')
@@ -213,7 +215,7 @@ export class ExtraClassesController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchFacultyApprove(dto, permission, isAdmin, StandardType.Extra);
+    return await this.standardApprovalService.batchFacultyApprove(dto, permission, isAdmin, StandardType.Extra);
   }
 
   @Post('official/batch-training-approve')
@@ -227,6 +229,6 @@ export class ExtraClassesController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchTrainingApprove(dto, query, permission, isAdmin, StandardType.Extra);
+    return await this.standardApprovalService.batchTrainingApprove(dto, query, permission, isAdmin, StandardType.Extra);
   }
 }

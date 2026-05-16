@@ -3,23 +3,19 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import merge from 'src/shared/utils/merge';
-import { FindOptionsWhere, ILike, QueryFailedError, Repository } from 'typeorm';
-import { FacultyDepartmentDto, QueryFacultyDepartmentDto } from './faculty-department.dto';
-import { paginate } from 'src/shared/utils/paginate';
 import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { paginate } from 'src/shared/utils/paginate';
+import { FindOptionsWhere, ILike, In, QueryFailedError, Repository } from 'typeorm';
+import { FacultyDepartmentDto, QueryFacultyDepartmentDto, UpdateFacultyDepartmentDto } from './faculty-department.dto';
 
 @Injectable()
 export class FacultyDepartmentService {
-  private readonly logger = new Logger(FacultyDepartmentService.name);
-
   constructor(
     @InjectRepository(FacultyDepartmentEntity)
     private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
@@ -32,101 +28,165 @@ export class FacultyDepartmentService {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    const facultyDepartment = this.facultyDepartmentRepository.create(createFacultyDepartmentDto);
-
-    return await this.facultyDepartmentRepository.save(facultyDepartment);
+    try {
+      const facultyDepartment = this.facultyDepartmentRepository.create(
+        this.toEntityPayload(createFacultyDepartmentDto),
+      );
+      return await this.facultyDepartmentRepository.save(facultyDepartment);
+    } catch (error) {
+      this.handlePersistenceError(error);
+    }
   }
 
   async findAll(queryDto: QueryFacultyDepartmentDto) {
     const { search, isFaculty } = queryDto;
-    const whereConditions: FindOptionsWhere<FacultyDepartmentEntity> = {};
-
+    const baseWhere: FindOptionsWhere<FacultyDepartmentEntity> = {};
     if (isFaculty !== undefined) {
-      whereConditions.isFaculty = isFaculty;
+      baseWhere.isFaculty = isFaculty;
     }
 
     return paginate(this.facultyDepartmentRepository, queryDto, {
       where: buildSearchWhere(
-        whereConditions,
+        baseWhere,
         search
           ? [
               { field: 'name', condition: ILike(`%${search}%`) },
               { field: 'code', condition: ILike(`%${search}%`) },
+              { field: 'symbol', condition: ILike(`%${search}%`) },
             ]
           : [],
       ),
-      order: {
-        createdAt: 'DESC',
-      },
+      select: { id: true, code: true, name: true, symbol: true, description: true, isFaculty: true },
+      order: { createdAt: 'DESC' },
     });
   }
 
-  async update(
-    id: string,
-    updateFacultyDepartmentDto: FacultyDepartmentDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (id && !isAdmin && !permission.scope.includes(id)) {
+  async update(body: UpdateFacultyDepartmentDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const ids = body.data.map((item) => item.id);
+    this.validateUniqueValues(ids, 'Danh sách khoa/phòng ban không được trùng ID');
+    this.validateUniqueValues(
+      body.data.map((item) => item.code.toLowerCase()),
+      'Mã khoa/phòng ban trong danh sách cập nhật không được trùng lặp',
+    );
+
+    if (!isAdmin && ids.some((id) => !permission.scope.includes(id))) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
 
-    if (updateFacultyDepartmentDto.symbol) {
-      // Kiểm tra ký hiệu khoa/phòng ban đã tồn tại
-      const existingFacultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { symbol: updateFacultyDepartmentDto.symbol },
-      });
-      if (existingFacultyDepartment && existingFacultyDepartment.id !== id) {
-        throw new BadRequestException('Ký hiệu khoa/phòng ban đã tồn tại');
-      }
-    }
-
-    const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-      where: { id },
+    const facultyDepartments = await this.facultyDepartmentRepository.find({
+      where: { id: In(ids) },
+      select: { id: true, code: true, name: true, symbol: true, description: true, isFaculty: true },
     });
 
-    if (!facultyDepartment) {
+    if (facultyDepartments.length !== ids.length) {
+      const foundIds = new Set(facultyDepartments.map((facultyDepartment) => facultyDepartment.id));
+      const missingIds = ids.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều khoa/phòng ban không tồn tại: ${missingIds.join(', ')}`);
+    }
+
+    await this.ensureFacultyToDepartmentIsAllowed(facultyDepartments, body.data);
+
+    const facultyDepartmentMap = new Map(
+      facultyDepartments.map((facultyDepartment) => [facultyDepartment.id, facultyDepartment]),
+    );
+    const updatedFacultyDepartments = body.data.map((item) =>
+      this.facultyDepartmentRepository.merge(facultyDepartmentMap.get(item.id)!, this.toEntityPayload(item)),
+    );
+
+    try {
+      await this.facultyDepartmentRepository.manager.transaction(async (manager) => {
+        await manager.save(FacultyDepartmentEntity, updatedFacultyDepartments);
+      });
+    } catch (error) {
+      this.handlePersistenceError(error);
+    }
+
+    return this.facultyDepartmentRepository.find({
+      where: { id: In(ids) },
+      select: { id: true, code: true, name: true, symbol: true, description: true, isFaculty: true },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async remove(ids: string[], permission: CurrentPermissionType, isAdmin: boolean) {
+    this.validateUniqueValues(ids, 'Danh sách ID không được trùng lặp');
+
+    if (!isAdmin && ids.some((id) => !permission.scope.includes(id))) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+
+    const existingFacultyDepartments = await this.facultyDepartmentRepository.find({
+      where: { id: In(ids) },
+      select: { id: true },
+    });
+
+    if (existingFacultyDepartments.length !== ids.length) {
+      const existingIds = new Set(existingFacultyDepartments.map((facultyDepartment) => facultyDepartment.id));
+      const missingIds = ids.filter((id) => !existingIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều khoa/phòng ban không tồn tại: ${missingIds.join(', ')}`);
+    }
+
+    const subjectsUsingDepartments = await this.subjectRepository.exists({
+      where: { facultyDepartmentId: In(ids) },
+    });
+    if (subjectsUsingDepartments) {
+      throw new ConflictException('Không thể xóa khoa/phòng ban đang có bộ môn trực thuộc');
+    }
+
+    const result = await this.facultyDepartmentRepository.delete({ id: In(ids) });
+    if ((result.affected ?? 0) === 0) {
       throw new NotFoundException('Không tìm thấy khoa/phòng ban');
     }
 
-    // Kiểm tra nếu đang cập nhật từ khoa thành phòng ban
-    if (!updateFacultyDepartmentDto.isFaculty && facultyDepartment.isFaculty) {
-      // Kiểm tra xem có bộ môn nào đang thuộc khoa này không
-      await this.checkSubjectRelationshipForUpdate(id);
-    }
+    return ids;
+  }
 
-    try {
-      const updatedFacultyDepartment = merge(
-        facultyDepartment,
-        updateFacultyDepartmentDto,
-        ['name', 'code', 'symbol', 'description', 'isFaculty'],
-        {
-          defaults: {
-            symbol: '',
-            description: '',
-          },
-        },
-      );
+  private toEntityPayload(dto: FacultyDepartmentDto) {
+    return {
+      code: dto.code,
+      name: dto.name,
+      symbol: dto.symbol ?? '',
+      description: dto.description ?? '',
+      isFaculty: dto.isFaculty,
+    };
+  }
 
-      await this.facultyDepartmentRepository.save(updatedFacultyDepartment);
+  private async ensureFacultyToDepartmentIsAllowed(
+    currentItems: FacultyDepartmentEntity[],
+    incomingItems: UpdateFacultyDepartmentDto['data'],
+  ) {
+    const currentMap = new Map(currentItems.map((item) => [item.id, item]));
+    const changedFacultyIds = incomingItems
+      .filter((item) => currentMap.get(item.id)?.isFaculty && !item.isFaculty)
+      .map((item) => item.id);
 
-      return updatedFacultyDepartment;
-    } catch (error) {
-      this.logger.error('Lỗi cập nhật khoa/phòng ban', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException('Mã khoa/phòng ban đã tồn tại');
-      }
-      throw new BadRequestException('Không thể cập nhật khoa/phòng ban');
+    if (!changedFacultyIds.length) return;
+
+    const hasSubjects = await this.subjectRepository.exists({
+      where: { facultyDepartmentId: In(changedFacultyIds) },
+    });
+    if (hasSubjects) {
+      throw new ForbiddenException('Không thể cập nhật khoa thành phòng ban vì đang có bộ môn thuộc về khoa này');
     }
   }
 
-  private async checkSubjectRelationshipForUpdate(facultyDepartmentId: string) {
-    const subjectsUsingDepartment = await this.subjectRepository.exists({
-      where: { facultyDepartmentId },
-    });
-
-    if (subjectsUsingDepartment) {
-      throw new ForbiddenException(`Không thể cập nhật khoa thành phòng ban vì đang có bộ môn thuộc về khoa này`);
+  private validateUniqueValues(values: string[], message: string) {
+    if (new Set(values).size !== values.length) {
+      throw new BadRequestException(message);
     }
+  }
+
+  private handlePersistenceError(error: unknown): never {
+    if (error instanceof QueryFailedError) {
+      const driverError = error.driverError as { code?: string };
+      if (driverError?.code === '23505') {
+        throw new ConflictException('Mã khoa/phòng ban đã tồn tại');
+      }
+      if (driverError?.code === '23503') {
+        throw new ConflictException('Khoa/phòng ban đang được liên kết với dữ liệu khác');
+      }
+    }
+
+    throw error;
   }
 }

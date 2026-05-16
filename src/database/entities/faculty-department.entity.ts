@@ -13,7 +13,7 @@ export class FacultyDepartmentEntity extends AuditableEntity {
   symbol: string;
 
   @Column({ type: 'varchar', default: '', comment: 'Mô tả' })
-  description?: string;
+  description!: string;
 
   @Column({
     type: 'boolean',

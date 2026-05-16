@@ -9,6 +9,8 @@ export interface DynamicFieldDefinition {
   defaultValue?: DynamicFieldValue;
 }
 
+export type DynamicFieldsSchema = Record<string, DynamicFieldDefinition> | null;
+
 export type DynamicFieldValue = string | number | boolean | Date | null;
 
 export type DynamicFieldValues = Record<string, DynamicFieldValue>;

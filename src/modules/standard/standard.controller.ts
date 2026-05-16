@@ -22,8 +22,12 @@ import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { StandardType } from 'src/shared/enums/standard-type';
+import { StandardApprovalService } from './services/standard-approval.service';
+import { StandardService } from './services/standard.service';
+import { StandardWordParserService } from './services/word-parser.service';
 import {
-  DeleteStandardByFiltersDto,
+  BatchDeleteStandardsDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
@@ -34,10 +38,7 @@ import {
   UpdateStandardDto,
   UpdateStandardNotesDto,
 } from './standard.dto';
-import { StandardService } from './standard.service';
 import { WordFileValidator } from './word-file.validator';
-import { StandardWordParserService } from './word-parser.service';
-import { StandardType } from 'src/shared/enums/standard-type';
 
 @ApiTags('Standards - Quy chuẩn')
 @Controller('standards')
@@ -45,6 +46,7 @@ export class StandardController {
   constructor(
     private readonly standardService: StandardService,
     private readonly wordParserService: StandardWordParserService,
+    private readonly standardApprovalService: StandardApprovalService,
   ) {}
 
   @Get()
@@ -66,12 +68,12 @@ export class StandardController {
   }
 
   @Delete()
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.DELETE_BY_FILTERS.description })
-  @Permissions(PERMISSIONS.STANDARD.DELETE_BY_FILTERS.value)
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_DELETE.description })
+  @Permissions(PERMISSIONS.STANDARD.BATCH_DELETE.value)
   @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: DeleteStandardByFiltersDto) {
-    await this.standardService.deleteByFilters(query, StandardType.Standard);
-    return { message: 'Xóa quy chuẩn thành công' };
+  async deleteByFilters(@Body() body: BatchDeleteStandardsDto) {
+    await this.standardService.batchDelete(body, StandardType.Standard);
+    return body.ids;
   }
 
   @Post('upload-word')
@@ -187,7 +189,7 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchFacultyApprove(dto, permission, isAdmin, StandardType.Standard);
+    return await this.standardApprovalService.batchFacultyApprove(dto, permission, isAdmin, StandardType.Standard);
   }
 
   @Post('official/batch-training-approve')
@@ -201,6 +203,12 @@ export class StandardController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.standardService.batchTrainingApprove(dto, query, permission, isAdmin, StandardType.Standard);
+    return await this.standardApprovalService.batchTrainingApprove(
+      dto,
+      query,
+      permission,
+      isAdmin,
+      StandardType.Standard,
+    );
   }
 }

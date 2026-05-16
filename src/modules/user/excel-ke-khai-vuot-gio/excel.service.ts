@@ -62,7 +62,7 @@ export class ExcelService {
       await Promise.all([
         this.findUser(userId),
         this.findAcademicYear(academicYearId),
-        this.findChildSemesters(academicYearId),
+        this.findSemestersByAcademicYear(academicYearId),
         this.findEducationalSystems(false),
         this.findEducationalSystems(true),
         fetchStandardHoursRatio(this.dataSource),
@@ -137,15 +137,11 @@ export class ExcelService {
     return academicYear;
   }
 
-  private findChildSemesters(academicYearId: string): Promise<SemesterEntity[]> {
-    return this.dataSource
-      .getRepository(SemesterEntity)
-      .createQueryBuilder('semester')
-      .innerJoin('semester.parent', 'parent')
-      .where('semester.level = :level', { level: 1 })
-      .andWhere('parent.academic_year_id = :academicYearId', { academicYearId })
-      .orderBy('semester.name', 'ASC')
-      .getMany();
+  private findSemestersByAcademicYear(academicYearId: string): Promise<SemesterEntity[]> {
+    return this.dataSource.getRepository(SemesterEntity).find({
+      where: { academicYearId },
+      order: { name: 'ASC' },
+    });
   }
 
   private findEducationalSystems(isProject: boolean): Promise<EducationalSystemEntity[]> {

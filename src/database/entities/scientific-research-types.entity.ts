@@ -1,6 +1,8 @@
-import { DynamicFieldDefinition } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
+import {
+  DynamicFieldDefinition,
+  DynamicFieldsSchema,
+} from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
 import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
-import { DynamicFieldsSchema } from '../interface/scientific-research-types.types';
 import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_scientific_research_types')

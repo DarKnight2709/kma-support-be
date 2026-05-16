@@ -1,9 +1,9 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Relation } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
+import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { ContractNumberEntity } from './contract-number.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
 import { ProjectEntity } from './project.entity';
@@ -12,54 +12,19 @@ import { StandardEntity } from './standard.entity';
 @Entity('tbl_visiting_lecturers')
 export class VisitingLecturerEntity extends PersonInfoEntity {
   @Column({
-    name: 'approval',
-    type: 'int',
-    default: 0,
-    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
-  })
-  approval!: number;
-
-  @Column({
-    name: 'approval_status',
-    type: 'enum',
-    enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
-    enumName: 'approval_status_enum',
-    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
-  })
-  approvalStatus!: ApprovalStatus;
-
-  @Column({
-    name: 'training_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Đào tạo duyệt',
-  })
-  trainingApproved: boolean;
-
-  @Column({
-    name: 'faculty_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Khoa duyệt',
-  })
-  facultyApproved: boolean;
-
-  @Column({
-    name: 'academy_approved',
-    type: 'boolean',
-    default: false,
-    comment: 'Học viện duyệt',
-  })
-  academyApproved: boolean;
-
-  @Column({
     name: 'notes',
     type: 'text',
     nullable: true,
     comment: 'Ghi chú',
   })
   notes: string;
+
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 
   @Column({
     type: 'varchar',

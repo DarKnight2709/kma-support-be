@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JSDOM } from 'jsdom';
 import * as mammoth from 'mammoth';
-import { StandardUploadDataDto } from './standard.dto';
+import { StandardUploadDataDto } from '../standard.dto';
 
 @Injectable()
 export class StandardWordParserService {
@@ -10,7 +10,7 @@ export class StandardWordParserService {
       const result = await mammoth.convertToHtml({ buffer: fileBuffer });
       const html = result.value;
       return this.parseHtmlTable(html);
-    } catch (error) {
+    } catch (error: any) {
       throw new Error(`Lỗi khi đọc file Word: ${error.message}`);
     }
   }

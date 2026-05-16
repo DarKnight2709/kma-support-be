@@ -22,6 +22,8 @@ import {
 import { paginate } from 'src/shared/utils/paginate';
 import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 
 @Injectable()
 export class ProjectService {
@@ -36,6 +38,7 @@ export class ProjectService {
     private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     private readonly dataSource: DataSource,
     private readonly assignLecturerService: AssignLecturerService,
+    private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
 
   async findAll(query: ProjectQueryDto, whereConditionsProps?: FindOptionsWhere<ProjectEntity>) {
@@ -98,8 +101,6 @@ export class ProjectService {
         endDate: true,
         notes: true,
         isPublished: true,
-        approval: true,
-        approvalStatus: true,
         isFirstVisitingLecturer: true,
         isSecondVisitingLecturer: true,
         academicYear: {
@@ -165,78 +166,38 @@ export class ProjectService {
 
   // Khoa chỉ có thể duyệt khi đồ án chưa được duyệt
   async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
-    if (!dto.data?.length) {
-      throw new BadRequestException('Danh sách đồ án không được để trống');
-    }
-
-    const ids = [...new Set(dto.data.map((s) => s.id))];
-
-    if (ids.length !== dto.data.length) {
-      throw new BadRequestException('Danh sách ID đồ án bị trùng lặp');
-    }
-
     return await this.dataSource.transaction(async (manager) => {
-      // 1. Lấy danh sách đồ án cần duyệt
-      const projects = await manager.find(ProjectEntity, {
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.Project,
+        stepCode: ApprovalStepCode.Faculty,
+        items: dto.data,
+        entityTarget: ProjectEntity,
         where: {
-          id: In(ids),
           isPublished: true,
-          approval: LessThanOrEqual(0),
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
         },
         select: {
           id: true,
           isPublished: true,
-          approval: true,
-          approvalStatus: true,
           facultyDepartmentId: true,
           studentName: true,
           notes: true,
           firstLecturerId: true,
           firstVisitingLecturerId: true,
         },
+        emptyMessage: 'Không tìm thấy đồ án nào hợp lệ',
+        invalidMessage: 'Các đồ án không tồn tại, không hợp lệ hoặc không có quyền duyệt.',
+        defaultApproveWhenMissing: true,
+        validateEntities: (projects) => {
+          const incompleteProjects = projects.filter((p) => !p.firstLecturerId && !p.firstVisitingLecturerId);
+
+          if (incompleteProjects.length > 0) {
+            throw new BadRequestException(
+              'Các đồ án chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách đồ án',
+            );
+          }
+        },
       });
-
-      if (projects.length === 0) {
-        throw new NotFoundException('Không tìm thấy đồ án nào hợp lệ');
-      }
-
-      // 2. Kiểm tra các ID không tồn tại hoặc không có quyền
-      const foundIds = new Set(projects.map((p) => p.id));
-      const notFoundIds = ids.filter((id) => !foundIds.has(id));
-      if (notFoundIds.length > 0) {
-        throw new BadRequestException('Các đồ án không tồn tại, không hợp lệ hoặc không có quyền duyệt.');
-      }
-
-      // 3. Kiểm tra đầy đủ thông tin giảng viên (firstLecturer HOẶC firstVisitingLecturer)
-      const incompleteProjects = projects.filter((p) => !p.firstLecturerId && !p.firstVisitingLecturerId);
-
-      if (incompleteProjects.length > 0) {
-        throw new BadRequestException(
-          'Các đồ án chưa có đầy đủ thông tin của giảng viên giảng dạy. Vui lòng kiểm tra lại danh sách đồ án',
-        );
-      }
-
-      // 4. Build lookup map để tránh O(n²)
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      // 5. Cập nhật từng đồ án
-      const projectsToUpdate: ProjectEntity[] = [];
-
-      for (const project of projects) {
-        const projectDto = dtoMap.get(project.id)!;
-
-        // Chỉ cho phép cập nhật trạng thái duyệt của khoa khi đồ án chưa được đào tạo / văn phòng duyệt
-        project.approvalStatus = ApprovalStatus.APPROVED;
-        project.approval = 1;
-        project.notes = projectDto.isApprove ? project.notes : projectDto.notes || project.notes;
-
-        projectsToUpdate.push(project);
-      }
-
-      if (projectsToUpdate.length > 0) {
-        await manager.save(ProjectEntity, projectsToUpdate);
-      }
     });
   }
 
@@ -247,22 +208,14 @@ export class ProjectService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    if (!dto.data?.length) {
-      throw new BadRequestException('Danh sách đồ án không được để trống');
-    }
-
-    const ids = [...new Set(dto.data.map((s) => s.id))];
-
-    if (ids.length !== dto.data.length) {
-      throw new BadRequestException('Danh sách ID đồ án bị trùng lặp');
-    }
-
     return await this.dataSource.transaction(async (manager) => {
-      const projects = await manager.find(ProjectEntity, {
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.Project,
+        stepCode: ApprovalStepCode.Training,
+        items: dto.data,
+        entityTarget: ProjectEntity,
         where: {
-          id: In(ids),
           isPublished: true,
-          approval: Equal(1),
           academicYearId: query.academicYearId,
           projectBatchId: query.projectBatchId,
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
@@ -270,60 +223,29 @@ export class ProjectService {
         select: {
           id: true,
           isPublished: true,
-          approval: true,
-          approvalStatus: true,
           facultyDepartmentId: true,
           studentName: true,
           notes: true,
           academicYearId: true,
           projectBatchId: true,
         },
+        emptyMessage: 'Không tìm thấy đồ án nào hợp lệ hoặc khoa chưa duyệt trước đó',
+        invalidMessage: 'Các đồ án không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác',
       });
-
-      if (projects.length === 0) {
-        throw new NotFoundException('Không tìm thấy đồ án nào hợp lệ hoặc khoa chưa duyệt trước đó');
-      }
-
-      // Phát hiện các ID không tìm thấy (không tồn tại / sai trạng thái / không có quyền)
-      const foundIds = new Set(projects.map((p) => p.id));
-      const notFoundIds = ids.filter((id) => !foundIds.has(id));
-      if (notFoundIds.length > 0) {
-        throw new BadRequestException('Các đồ án không tồn tại, chưa được khoa duyệt hoặc không có quyền thao tác');
-      }
-
-      // Build lookup Map tránh O(n²)
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      const projectsToUpdate: ProjectEntity[] = [];
-
-      for (const project of projects) {
-        const projectDto = dtoMap.get(project.id)!;
-
-        if (projectDto.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        project.approval = projectDto.isApprove ? 2 : 0;
-        project.approvalStatus = projectDto.isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
-        project.notes = projectDto.isApprove ? project.notes : projectDto.notes || project.notes;
-
-        projectsToUpdate.push(project);
-      }
-
-      if (projectsToUpdate.length > 0) {
-        await manager.save(ProjectEntity, projectsToUpdate);
-      }
     });
   }
 
   async update(id: string, updateProjectDto: UpdateProjectDto): Promise<ProjectEntity> {
-    const project = await this.projectRepository.findOne({ where: { id } });
+    const project = await this.projectRepository.findOne({
+      where: { id },
+      relations: { approvalWorkflowInstance: true },
+    });
 
     if (!project) {
       throw new NotFoundException('Không tìm thấy đồ án hoặc đồ án đã được ban hành');
     }
 
-    if (project.approval >= 3) {
+    if ((project.approvalWorkflowInstance?.currentLevel ?? 0) >= 3) {
       throw new BadRequestException('Không thể cập nhật đồ án đã được duyệt');
     }
 

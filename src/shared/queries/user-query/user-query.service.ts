@@ -317,6 +317,7 @@ export class UserQueryService {
       .leftJoinAndSelect('s.academicYear', 'ay')
       .leftJoinAndSelect('s.facultyDepartment', 'fd')
       .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
       .where('(s.first_lecturer_id IN (:...userIds) OR s.second_lecturer_id IN (:...userIds))', { userIds });
 
     applyStandardFilters(qb, filters);
@@ -333,6 +334,7 @@ export class UserQueryService {
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
       .leftJoinAndSelect('p.projectBatch', 'pb')
+      .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
       .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds });
 
     applyProjectFilters(qb, filters);
@@ -345,6 +347,7 @@ export class UserQueryService {
     const repo = this.dataSource.getRepository(StandardEntity);
     const qb = repo
       .createQueryBuilder('s')
+      .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
       .where('(s.first_lecturer_id IN (:...userIds) OR s.second_lecturer_id IN (:...userIds))', { userIds })
       .andWhere('s.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
@@ -354,7 +357,16 @@ export class UserQueryService {
       });
     }
     if (filters.isApproved !== undefined) {
-      qb.andWhere('s.approval >= :approval', { approval: 3 });
+      qb.leftJoin(
+        'tbl_approval_workflow_instances',
+        'sApprovalInstance',
+        "sApprovalInstance.resource_id = s.id AND sApprovalInstance.resource_type = 'standard'",
+      );
+      filters.isApproved
+        ? qb.andWhere('sApprovalInstance.current_level >= :approval', { approval: 3 })
+        : qb.andWhere('(sApprovalInstance.id IS NULL OR sApprovalInstance.current_level < :approval)', {
+            approval: 3,
+          });
     }
 
     return qb.getMany();
@@ -366,6 +378,7 @@ export class UserQueryService {
     const repo = this.dataSource.getRepository(ProjectEntity);
     const qb = repo
       .createQueryBuilder('p')
+      .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
       .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds })
       .andWhere('p.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
@@ -373,7 +386,16 @@ export class UserQueryService {
       qb.andWhere('p.is_published = :isPublished', { isPublished: filters.isProjectPublished });
     }
     if (filters.isApproved !== undefined) {
-      qb.andWhere('p.approval >= :approval', { approval: 3 });
+      qb.leftJoin(
+        'tbl_approval_workflow_instances',
+        'pApprovalInstance',
+        "pApprovalInstance.resource_id = p.id AND pApprovalInstance.resource_type = 'project'",
+      );
+      filters.isApproved
+        ? qb.andWhere('pApprovalInstance.current_level >= :approval', { approval: 3 })
+        : qb.andWhere('(pApprovalInstance.id IS NULL OR pApprovalInstance.current_level < :approval)', {
+            approval: 3,
+          });
     }
 
     return qb.getMany();
@@ -409,7 +431,21 @@ export class UserQueryService {
     if (filters.semesterId) sql += ` AND std.semester_id = '${filters.semesterId}'`;
     if (filters.educationalSystemId) sql += ` AND std.educational_system_id = '${filters.educationalSystemId}'`;
     if (filters.isStandardPublished !== undefined) sql += ` AND std.is_official = ${filters.isStandardPublished}`;
-    if (filters.isApproved !== undefined) sql += ` AND std.approval >= ${filters.isApproved ? 3 : 0}`;
+    if (filters.isApproved !== undefined) {
+      sql += filters.isApproved
+        ? ` AND EXISTS (
+        SELECT 1 FROM tbl_approval_workflow_instances awi
+        WHERE awi.resource_id = std.id
+          AND awi.resource_type = 'standard'
+          AND awi.current_level >= 3
+      )`
+        : ` AND NOT EXISTS (
+        SELECT 1 FROM tbl_approval_workflow_instances awi
+        WHERE awi.resource_id = std.id
+          AND awi.resource_type = 'standard'
+          AND awi.current_level >= 3
+      )`;
+    }
     return sql;
   }
 
@@ -419,7 +455,21 @@ export class UserQueryService {
     if (filters.projectBatchId) sql += ` AND prj.project_batch_id = '${filters.projectBatchId}'`;
     if (filters.educationalSystemId) sql += ` AND prj.educational_system_id = '${filters.educationalSystemId}'`;
     if (filters.isProjectPublished !== undefined) sql += ` AND prj.is_published = ${filters.isProjectPublished}`;
-    if (filters.isApproved !== undefined) sql += ` AND prj.approval >= ${filters.isApproved ? 3 : 0}`;
+    if (filters.isApproved !== undefined) {
+      sql += filters.isApproved
+        ? ` AND EXISTS (
+        SELECT 1 FROM tbl_approval_workflow_instances awi
+        WHERE awi.resource_id = prj.id
+          AND awi.resource_type = 'project'
+          AND awi.current_level >= 3
+      )`
+        : ` AND NOT EXISTS (
+        SELECT 1 FROM tbl_approval_workflow_instances awi
+        WHERE awi.resource_id = prj.id
+          AND awi.resource_type = 'project'
+          AND awi.current_level >= 3
+      )`;
+    }
     return sql;
   }
 

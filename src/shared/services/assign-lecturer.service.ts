@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { DataSource } from 'typeorm';
 
 export type LecturerAssignment = {
   isVisitingLecturer: boolean; // Nếu true thì visitingLecturer có giá trị, ngược lại lecturer có giá trị
@@ -24,6 +24,49 @@ export type AssignLecturersResult = {
   secondFacultyDepartmentId: string | null;
 };
 
+type ParsedLecturer = {
+  name: string;
+  isVisiting: boolean;
+};
+
+type LecturerMatchMaps = {
+  users: Map<string, UserEntity>;
+  visitingLecturers: Map<string, VisitingLecturerEntity>;
+};
+
+type LecturerSimilarityRow = {
+  keyword: string;
+  is_visiting_lecturer: boolean;
+  id: string;
+  full_name: string;
+  faculty_department_id: string;
+};
+
+const EMPTY_ASSIGN_RESULT: Readonly<AssignLecturersResult> = Object.freeze({
+  isFirstVisitingLecturer: false,
+  firstLecturer: null,
+  firstVisitingLecturer: null,
+  firstFacultyDepartmentId: null,
+  isSecondVisitingLecturer: false,
+  secondLecturer: null,
+  secondVisitingLecturer: null,
+  secondFacultyDepartmentId: null,
+});
+
+const EMPTY_LECTURER_ASSIGNMENT: Readonly<LecturerAssignment> = Object.freeze({
+  isVisitingLecturer: false,
+  lecturer: null,
+  visitingLecturer: null,
+});
+
+const ACADEMIC_TITLE_PATTERN =
+  /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
+
+// Tách ra ngoài để tránh compile lại regex mỗi lần gọi hàm
+const NUMBER_PREFIX_PATTERN = /^\d+[.)]\s*/;
+const NORMALIZE_TRIM_PATTERN = /^[,.\s]+|[,.\s]+$/g;
+const WHITESPACE_PATTERN = /\s+/g;
+
 /**
  * Gán giảng viên vào first và second
  * Logic:
@@ -33,6 +76,8 @@ export type AssignLecturersResult = {
  */
 @Injectable()
 export class AssignLecturerService {
+  private readonly lecturerSimilarityThreshold = 0.85; // Ngưỡng similarity để coi là match, có thể điều chỉnh sau khi thử nghiệm thực tế
+
   constructor(private readonly dataSource: DataSource) {}
 
   async assign(
@@ -42,33 +87,26 @@ export class AssignLecturerService {
       allowTwoLecturersOverride?: boolean;
     }[],
   ) {
-    const [users, visitingLecturers] = await Promise.all([
-      this.dataSource.getRepository(UserEntity).find({
-        select: {
-          id: true,
-          fullName: true,
-          facultyDepartmentId: true,
-        },
-      }),
-      this.dataSource.getRepository(VisitingLecturerEntity).find({
-        select: {
-          id: true,
-          fullName: true,
-          facultyDepartmentId: true,
-        },
-      }),
-    ]);
+    const parsedLecturersByOriginalName = new Map<string, ParsedLecturer[]>();
+    const keywords = new Set<string>();
 
-    const userMap = new Map(users.map((u) => [this.normalizeLecturerName(u.fullName), u]));
-    const visitingLecturerMap = new Map(visitingLecturers.map((v) => [this.normalizeLecturerName(v.fullName), v]));
+    for (const item of data) {
+      const lecturerName = item.lecturerName || '';
+      const parsedLecturers = this.parseLecturerNames(lecturerName);
+
+      parsedLecturersByOriginalName.set(lecturerName, parsedLecturers);
+      parsedLecturers.forEach((lecturer) => keywords.add(lecturer.name));
+    }
+
+    const lecturerMatches = await this.findLecturerMatchesBySimilarity([...keywords]);
 
     const results: Map<string, ReturnType<typeof this.assignLecturers>> = new Map();
 
-    data.map((item) => {
+    data.forEach((item) => {
       const instructorInfo = this.assignLecturers(
         item.lecturerName,
-        userMap,
-        visitingLecturerMap,
+        parsedLecturersByOriginalName.get(item.lecturerName || '') || [],
+        lecturerMatches,
         item.educationalSystem,
         item.allowTwoLecturersOverride,
       );
@@ -78,112 +116,62 @@ export class AssignLecturerService {
     return results;
   }
 
-  private resolveLecturer(
-    name: string,
-    isVisiting: boolean,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-  ): LecturerAssignment {
-    const empty: LecturerAssignment = {
-      lecturer: null,
-      visitingLecturer: null,
-      isVisitingLecturer: false,
-    };
+  private resolveLecturer(name: string, isVisiting: boolean, lecturerMatches: LecturerMatchMaps): LecturerAssignment {
+    // Ưu tiên đúng loại, fallback sang loại còn lại
+    if (isVisiting) {
+      const visitingLecturer = lecturerMatches.visitingLecturers.get(name);
+      if (visitingLecturer) return { ...EMPTY_LECTURER_ASSIGNMENT, visitingLecturer, isVisitingLecturer: true };
 
-    // Tìm theo loại ưu tiên trước, fallback sang loại còn lại
-    const [primaryVisiting, fallbackVisiting] = isVisiting ? [true, false] : [false, true];
+      const user = lecturerMatches.users.get(name);
+      if (user) return { ...EMPTY_LECTURER_ASSIGNMENT, lecturer: user };
+    } else {
+      const user = lecturerMatches.users.get(name);
+      if (user) return { ...EMPTY_LECTURER_ASSIGNMENT, lecturer: user };
 
-    const primary = this.findLecturerByName(name, userMap, visitingLecturerMap, primaryVisiting);
-
-    if (primaryVisiting && primary.visitingLecturer) {
-      return {
-        ...empty,
-        visitingLecturer: primary.visitingLecturer,
-        isVisitingLecturer: true,
-      };
+      const visitingLecturer = lecturerMatches.visitingLecturers.get(name);
+      if (visitingLecturer) return { ...EMPTY_LECTURER_ASSIGNMENT, visitingLecturer, isVisitingLecturer: true };
     }
 
-    if (!primaryVisiting && primary.user) {
-      return {
-        ...empty,
-        lecturer: primary.user,
-      };
-    }
-
-    // Fallback
-    const fallback = this.findLecturerByName(name, userMap, visitingLecturerMap, fallbackVisiting);
-
-    if (fallbackVisiting && fallback.visitingLecturer) {
-      return {
-        ...empty,
-        visitingLecturer: fallback.visitingLecturer,
-        isVisitingLecturer: true,
-      };
-    }
-
-    if (!fallbackVisiting && fallback.user) {
-      return {
-        ...empty,
-        lecturer: fallback.user,
-      };
-    }
-
-    return empty;
+    return { ...EMPTY_LECTURER_ASSIGNMENT };
   }
 
   private assignLecturers(
     lecturerName: string | undefined,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
+    lecturers: ParsedLecturer[],
+    lecturerMatches: LecturerMatchMaps,
     educationalSystem?: EducationalSystemEntity,
     allowTwoLecturersOverride?: boolean,
   ): AssignLecturersResult {
-    const empty: AssignLecturersResult = {
-      // Giảng viên thứ nhất
-      isFirstVisitingLecturer: false,
-      firstLecturer: null,
-      firstVisitingLecturer: null,
-      firstFacultyDepartmentId: null,
-
-      // Giảng viên thứ hai
-      isSecondVisitingLecturer: false,
-      secondLecturer: null,
-      secondVisitingLecturer: null,
-      secondFacultyDepartmentId: null,
-    };
-
     // Trường hợp đặc biệt: "Giảng viên mời"
     if (lecturerName?.trim().toLowerCase() === 'giảng viên mời') {
-      return { ...empty, isFirstVisitingLecturer: true, isSecondVisitingLecturer: true };
+      return { ...EMPTY_ASSIGN_RESULT, isFirstVisitingLecturer: true, isSecondVisitingLecturer: true };
     }
 
-    if (!lecturerName?.trim()) return empty;
-
-    const lecturers = this.parseLecturerNames(lecturerName);
-    if (lecturers.length === 0) return empty;
+    if (!lecturerName?.trim() || lecturers.length === 0) {
+      return { ...EMPTY_ASSIGN_RESULT };
+    }
 
     const allowTwoLecturers = allowTwoLecturersOverride ?? educationalSystem?.countLecturer === 2;
-
-    const first = this.resolveLecturer(lecturers[0].name, lecturers[0].isVisiting, userMap, visitingLecturerMap);
+    const first = this.resolveLecturer(lecturers[0].name, lecturers[0].isVisiting, lecturerMatches);
 
     const result: AssignLecturersResult = {
-      ...empty,
+      ...EMPTY_ASSIGN_RESULT,
       firstLecturer: first.lecturer,
       firstVisitingLecturer: first.visitingLecturer,
       isFirstVisitingLecturer: first.isVisitingLecturer,
-      firstFacultyDepartmentId: lecturers[0].isVisiting
-        ? first.visitingLecturer?.facultyDepartmentId || null
-        : first.lecturer?.facultyDepartmentId || null,
+      firstFacultyDepartmentId: first.isVisitingLecturer
+        ? (first.visitingLecturer?.facultyDepartmentId ?? null)
+        : (first.lecturer?.facultyDepartmentId ?? null),
     };
 
     if (allowTwoLecturers && lecturers.length > 1) {
-      const second = this.resolveLecturer(lecturers[1].name, lecturers[1].isVisiting, userMap, visitingLecturerMap);
+      const second = this.resolveLecturer(lecturers[1].name, lecturers[1].isVisiting, lecturerMatches);
       result.secondLecturer = second.lecturer;
       result.secondVisitingLecturer = second.visitingLecturer;
       result.isSecondVisitingLecturer = second.isVisitingLecturer;
-      result.secondFacultyDepartmentId = lecturers[1].isVisiting
-        ? second.visitingLecturer?.facultyDepartmentId || null
-        : second.lecturer?.facultyDepartmentId || null;
+      result.secondFacultyDepartmentId = second.isVisitingLecturer
+        ? (second.visitingLecturer?.facultyDepartmentId ?? null)
+        : (second.lecturer?.facultyDepartmentId ?? null);
     }
 
     return result;
@@ -195,14 +183,7 @@ export class AssignLecturerService {
    */
   private normalizeLecturerName(name: string): string {
     if (!name) return name;
-
-    // Loại bỏ dấu phẩy, chấm, khoảng trắng ở đầu và cuối
-    let normalized = name.trim().replace(/^[,.\s]+|[,.\s]+$/g, '');
-
-    // Loại bỏ nhiều khoảng trắng liên tiếp thành 1 khoảng trắng
-    normalized = normalized.replace(/\s+/g, ' ');
-
-    return normalized;
+    return name.trim().replace(NORMALIZE_TRIM_PATTERN, '').replace(WHITESPACE_PATTERN, ' ');
   }
 
   /**
@@ -212,36 +193,25 @@ export class AssignLecturerService {
    * Loại bỏ học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
    * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
    */
-  private parseLecturerNames(lecturerName: string): Array<{ name: string; isVisiting: boolean }> {
-    if (!lecturerName || lecturerName.trim() === '') {
-      return [];
-    }
+  private parseLecturerNames(lecturerName: string): ParsedLecturer[] {
+    if (!lecturerName?.trim()) return [];
 
-    // Split by ; or ,
+    // Tách bởi dấu ; , + (dấu + trong character class là literal)
     const parts = lecturerName.split(/[;,+]/);
-    const result: Array<{ name: string; isVisiting: boolean }> = [];
+    const result: ParsedLecturer[] = [];
 
     for (const part of parts) {
       const trimmed = part.trim();
-      if (trimmed === '' || trimmed.toLowerCase() === 'giảng viên mời') {
-        continue;
-      }
+      if (!trimmed || trimmed.toLowerCase() === 'giảng viên mời') continue;
 
       const isVisiting = trimmed.endsWith('(GVM)');
-      let name = isVisiting ? trimmed.substring(0, trimmed.length - 5).trim() : trimmed;
+      let name = isVisiting ? trimmed.slice(0, -5).trim() : trimmed;
 
-      // Loại bỏ số thứ tự ở đầu tên
       name = this.removeNumberPrefix(name);
-
-      // Loại bỏ học hàm/học vị
       name = this.removeAcademicTitles(name);
-
-      // Normalize tên (loại bỏ dấu thừa)
       name = this.normalizeLecturerName(name);
 
-      if (name) {
-        result.push({ name, isVisiting });
-      }
+      if (name) result.push({ name, isVisiting });
     }
 
     return result;
@@ -254,12 +224,7 @@ export class AssignLecturerService {
    *     "1) Lê Văn C" => "Lê Văn C"
    */
   private removeNumberPrefix(name: string): string {
-    if (!name) return name;
-
-    // Pattern: số (có thể nhiều chữ số) + dấu chấm hoặc dấu ngoặc đóng + khoảng trắng (tùy chọn)
-    const numberPrefixPattern = /^\d+[.)]\s*/;
-
-    return name.replace(numberPrefixPattern, '').trim();
+    return name ? name.replace(NUMBER_PREFIX_PATTERN, '').trim() : name;
   }
 
   /**
@@ -270,117 +235,142 @@ export class AssignLecturerService {
   private removeAcademicTitles(name: string): string {
     if (!name) return name;
 
-    // Danh sách các học hàm/học vị phổ biến
-    // Pattern: bắt đầu với học hàm/học vị, theo sau bởi dấu cách hoặc không có gì
-    const titlePattern =
-      /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
-
-    // Loại bỏ tất cả các học hàm/học vị ở đầu (có thể có nhiều)
-    let cleanedName = name;
-    let previousName = '';
-
-    // Lặp cho đến khi không còn học hàm/học vị nào ở đầu
-    while (cleanedName !== previousName) {
-      previousName = cleanedName;
-      cleanedName = cleanedName.replace(titlePattern, '').trim();
+    let cleaned = name;
+    // Giới hạn 10 iteration để tránh vòng lặp vô hạn nếu regex có vấn đề
+    for (let i = 0; i < 10; i++) {
+      const next = cleaned.replace(ACADEMIC_TITLE_PATTERN, '').trim();
+      if (next === cleaned) break;
+      cleaned = next;
     }
 
-    return cleanedName;
+    return cleaned;
   }
 
-  /**
-   * Tìm giảng viên với tên có thể viết tắt
-   * VD: "Hoàng Thanh Nam" có thể match với "Hoàng.T. Nam", "H.T. Nam"
-   * Map key đã được normalize, nên cần so sánh cả chiều ngược lại
-   */
-  private findLecturerByName(
-    name: string,
-    userMap: Map<string, UserEntity>,
-    visitingLecturerMap: Map<string, VisitingLecturerEntity>,
-    isVisiting: boolean,
-  ): { user?: UserEntity; visitingLecturer?: VisitingLecturerEntity } {
-    const targetMap = isVisiting ? visitingLecturerMap : userMap;
+  private async findLecturerMatchesBySimilarity(keywords: string[]): Promise<LecturerMatchMaps> {
+    const uniqueKeywords = [...new Set(keywords.map((keyword) => this.normalizeLecturerName(keyword)).filter(Boolean))];
 
-    // Normalize tên tìm kiếm
-    const normalizedSearchName = this.normalizeLecturerName(name);
-
-    // 1. Thử exact match trước
-    const exactMatch = targetMap.get(normalizedSearchName);
-    if (exactMatch) {
-      return isVisiting
-        ? { visitingLecturer: exactMatch as VisitingLecturerEntity }
-        : { user: exactMatch as UserEntity };
+    if (uniqueKeywords.length === 0) {
+      return {
+        users: new Map(),
+        visitingLecturers: new Map(),
+      };
     }
 
-    // 2. Thử tìm với pattern viết tắt
-    // VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
-    // VD: "Hoàng Thanh Nam" match với "Hoàng.T. Nam" (reverse)
-    for (const [normalizedFullName, entity] of targetMap.entries()) {
-      // So sánh 2 chiều vì không biết tên nào viết tắt
-      if (
-        this.isNameMatch(normalizedSearchName, normalizedFullName) ||
-        this.isNameMatch(normalizedFullName, normalizedSearchName)
-      ) {
-        return isVisiting ? { visitingLecturer: entity as VisitingLecturerEntity } : { user: entity as UserEntity };
-      }
-    }
+    const sql = `
+        WITH input AS (
+            SELECT
+                keyword,
+                immutable_unaccent(lower(trim(keyword))) AS normalized_keyword
+            FROM unnest($1::text[]) AS t(keyword)
+            WHERE trim(keyword) <> ''
+        ),
+             candidates AS (SELECT i.keyword,
+                                   FALSE   AS is_visiting_lecturer,
+                                   u.id,
+                                   u.full_name,
+                                   u.faculty_department_id,
+                                   similarity(
+                                           immutable_unaccent(lower(trim(u.full_name))),
+                                           i.normalized_keyword
+                                   )       AS score,
+                                   CASE
+                                       WHEN immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword THEN 1
+                                       ELSE 0
+                                       END AS exact_score
+                            FROM input i
+                                     JOIN tbl_users u
+                                          ON (
+                                              immutable_unaccent(lower(trim(u.full_name))) % i.normalized_keyword
+                                                  OR immutable_unaccent(lower(trim(u.full_name))) ILIKE
+                                                     '%' || i.normalized_keyword || '%'
+                                                  OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
+                                              )
+                            WHERE similarity(
+                                          immutable_unaccent(lower(trim(u.full_name))),
+                                          i.normalized_keyword
+                                  ) > $2
+                               OR immutable_unaccent(lower(trim(u.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+                               OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
 
-    return {};
-  }
+                            UNION ALL
 
-  /**
-   * Kiểm tra xem 2 tên có match không (xử lý viết tắt)
-   * VD: "Hoàng.T. Nam" match với "Hoàng Thanh Nam"
-   *     "H.T.Nam" match với "Hoàng Thanh Nam"
-   *     "Hoàng.T.Nam" match với "Hoàng Thanh Nam"
-   */
-  private isNameMatch(abbreviatedName: string, fullName: string): boolean {
-    // Normalize cả 2 tên
-    const abbr = abbreviatedName.toLowerCase().trim();
-    const full = fullName.toLowerCase().trim();
+                            SELECT i.keyword,
+                                   TRUE    AS is_visiting_lecturer,
+                                   vl.id,
+                                   vl.full_name,
+                                   vl.faculty_department_id,
+                                   similarity(
+                                           immutable_unaccent(lower(trim(vl.full_name))),
+                                           i.normalized_keyword
+                                   )       AS score,
+                                   CASE
+                                       WHEN immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword THEN 1
+                                       ELSE 0
+                                       END AS exact_score
+                            FROM input i
+                                     JOIN tbl_visiting_lecturers vl
+                                          ON (
+                                              immutable_unaccent(lower(trim(vl.full_name))) % i.normalized_keyword
+                                                  OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE
+                                                     '%' || i.normalized_keyword || '%'
+                                                  OR
+                                              immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
+                                              )
+                            WHERE similarity(
+                                          immutable_unaccent(lower(trim(vl.full_name))),
+                                          i.normalized_keyword
+                                  ) > $2
+                               OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+                               OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword)
+        SELECT DISTINCT ON (keyword, is_visiting_lecturer) keyword,
+                                                           is_visiting_lecturer,
+                                                           id,
+                                                           full_name,
+                                                           faculty_department_id,
+                                                           score
+        FROM candidates
+        ORDER BY keyword,
+                 is_visiting_lecturer,
+                 exact_score DESC,
+                 score DESC,
+                 full_name
+    `;
 
-    // Nếu giống nhau hoàn toàn
-    if (abbr === full) return true;
+    const rows = await this.dataSource.query<LecturerSimilarityRow[]>(sql, [
+      uniqueKeywords,
+      this.lecturerSimilarityThreshold,
+    ]);
 
-    // Split tên viết tắt - xử lý cả pattern có và không có khoảng trắng
-    // VD: "H.T.Nam" hoặc "H.T. Nam" hoặc "Hoàng.T.Nam"
-    let abbrParts: string[];
-    if (abbr.includes('.')) {
-      // Nếu có dấu chấm, split theo dấu chấm và khoảng trắng
-      // Replace multiple dots/spaces with single space, then split
-      const normalized = abbr
-        .replace(/\.\s*/g, '.') // Normalize ". " thành "."
-        .replace(/\./g, ' ') // Replace "." thành " "
-        .replace(/\s+/g, ' '); // Multiple spaces thành single space
-      abbrParts = normalized.split(/\s+/).filter((p) => p.length > 0);
-    } else {
-      abbrParts = abbr.split(/\s+/);
-    }
+    const userRepository = this.dataSource.getRepository(UserEntity);
+    const visitingLecturerRepository = this.dataSource.getRepository(VisitingLecturerEntity);
+    const users = new Map<string, UserEntity>();
+    const visitingLecturers = new Map<string, VisitingLecturerEntity>();
 
-    // Split tên đầy đủ
-    const fullParts = full.split(/\s+/);
-
-    // Nếu số từ khác nhau thì không match
-    if (abbrParts.length !== fullParts.length) return false;
-
-    // Kiểm tra từng từ
-    for (let i = 0; i < abbrParts.length; i++) {
-      const abbrWord = abbrParts[i].toLowerCase();
-      const fullWord = fullParts[i].toLowerCase();
-
-      // Nếu là chữ viết tắt (1 ký tự) thì chỉ cần check ký tự đầu
-      if (abbrWord.length === 1) {
-        if (fullWord[0] !== abbrWord[0]) {
-          return false;
-        }
+    for (const row of rows) {
+      if (row.is_visiting_lecturer) {
+        visitingLecturers.set(
+          row.keyword,
+          visitingLecturerRepository.create({
+            id: row.id,
+            fullName: row.full_name,
+            facultyDepartmentId: row.faculty_department_id,
+          }),
+        );
       } else {
-        // Nếu không phải viết tắt thì phải giống nhau
-        if (abbrWord !== fullWord) {
-          return false;
-        }
+        users.set(
+          row.keyword,
+          userRepository.create({
+            id: row.id,
+            fullName: row.full_name,
+            facultyDepartmentId: row.faculty_department_id,
+          }),
+        );
       }
     }
 
-    return true;
+    return {
+      users,
+      visitingLecturers,
+    };
   }
 }

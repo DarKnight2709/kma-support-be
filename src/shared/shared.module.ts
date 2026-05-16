@@ -15,8 +15,18 @@ import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
 import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { ApprovalWorkflowService } from './services/approval-workflow.service';
+import { ApprovalWorkflowController } from './controllers/approval-workflow.controller';
 
-const services = [ConfigService, HashingService, RsaKeyManager, MinioService, AssignLecturerService, CookieAuthService];
+const services = [
+  ConfigService,
+  HashingService,
+  RsaKeyManager,
+  MinioService,
+  AssignLecturerService,
+  CookieAuthService,
+  ApprovalWorkflowService,
+];
 
 @Global()
 @Module({
@@ -32,6 +42,7 @@ const services = [ConfigService, HashingService, RsaKeyManager, MinioService, As
     HttpModule,
     SettingsModule,
   ],
+  controllers: [ApprovalWorkflowController],
   providers: [
     ...services,
     {

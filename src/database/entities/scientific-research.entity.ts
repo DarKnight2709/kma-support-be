@@ -1,10 +1,10 @@
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { ScientificResearchMember } from 'src/modules/scientific-research/dto/scientific-research.dto';
 import { DynamicFieldValues } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
+import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { ScientificResearchTypesEntity } from './scientific-research-types.entity';
 import { UserEntity } from './user.entity';
@@ -98,28 +98,17 @@ export class ScientificResearchEntity extends AuditableEntity {
   files: FileUploadResponseDto[] = [];
 
   @Column({
-    name: 'approval',
-    type: 'int',
-    default: 0,
-    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
-  })
-  approval!: number;
-
-  @Column({
-    name: 'approval_status',
-    type: 'enum',
-    enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
-    enumName: 'approval_status_enum',
-    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
-  })
-  approvalStatus!: ApprovalStatus;
-
-  @Column({
     name: 'notes',
     type: 'text',
     default: '',
     comment: 'Ghi chú',
   })
   notes: string;
+
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 }

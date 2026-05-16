@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
   IsDateString,
   IsEnum,
@@ -12,7 +13,6 @@ import {
   IsString,
   IsUUID,
   Min,
-  Max,
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
@@ -52,26 +52,22 @@ export class DetailTimeSlotsDto {
   endDate!: string;
 }
 
+export class AddToStandardTimetableItemDto {
+  id: string;
+  semesterId: string;
+}
+
 export class AddToStandardTimetableDto {
-  @ApiProperty({ description: 'Id năm học' })
-  @IsUUID()
-  @IsOptional()
-  academicYearId?: string;
-
-  @ApiProperty({ description: 'Id kỳ học' })
-  @IsUUID()
-  @IsOptional()
-  semesterId?: string;
-
-  @ApiProperty({ description: 'Id khoa/phòng ban' })
-  @IsUUID()
-  @IsOptional()
-  facultyDepartmentId?: string;
-
-  @ApiProperty({ description: 'Id Hệ đào tạo' })
-  @IsUUID()
-  @IsOptional()
-  educationalSystemId?: string;
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
+  })
+  @IsArray()
+  @ArrayUnique()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
 }
 
 // DTO cho upload Excel

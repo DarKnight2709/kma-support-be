@@ -1,11 +1,11 @@
 import { Type } from 'class-transformer';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
+import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { SemesterEntity } from './semester.entity';
 import { UserEntity } from './user.entity';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
 
 export enum ExamManagementType {
   RA_DE = 'Ra đề',
@@ -127,25 +127,13 @@ export class ExamManagementEntity extends AuditableEntity {
   })
   notes?: string;
 
-  @Column({
-    name: 'approval',
-    type: 'int',
-    default: 0,
-    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Khảo thí duyệt)',
-  })
-  approval!: number;
-
-  @Column({
-    name: 'approval_status',
-    type: 'enum',
-    enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
-    enumName: 'approval_status_enum',
-    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
-  })
-  approvalStatus!: ApprovalStatus;
-
   // Relations
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 
   @Column({
     name: 'lecturer_id',

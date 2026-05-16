@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import {
@@ -11,10 +12,10 @@ import {
   QueryFilters,
   VisitingLecturerQueryService,
 } from 'src/shared/queries/visiting-lecturer-query';
-import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
-import { DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
+import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
+import { DataSource, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
@@ -36,6 +37,7 @@ export class VisitingLecturerService {
     @InjectRepository(SubjectEntity)
     private readonly subjectRepository: Repository<SubjectEntity>,
     private readonly dataSource: DataSource,
+    private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
 
   // Generate mã giảng viên mời dựa trên khoa
@@ -128,6 +130,7 @@ export class VisitingLecturerService {
         .leftJoinAndSelect('visitingLecturer.subject', 'subject')
         .leftJoinAndSelect('visitingLecturer.academicCredential', 'academicCredential')
         .leftJoinAndSelect('visitingLecturer.professionalRank', 'professionalRank')
+        .leftJoinAndSelect('visitingLecturer.approvalWorkflowInstance', 'approvalWorkflowInstance')
         .select([
           'visitingLecturer.id',
           'visitingLecturer.fullName',
@@ -138,12 +141,11 @@ export class VisitingLecturerService {
           'visitingLecturer.gender',
           'visitingLecturer.createdAt',
           'visitingLecturer.areTeaching',
-          'visitingLecturer.approval',
-          'visitingLecturer.approvalStatus',
-          'visitingLecturer.trainingApproved',
-          'visitingLecturer.facultyApproved',
-          'visitingLecturer.academyApproved',
           'visitingLecturer.notes',
+          'approvalWorkflowInstance.id',
+          'approvalWorkflowInstance.currentLevel',
+          'approvalWorkflowInstance.approvalStatus',
+          'approvalWorkflowInstance.status',
           'facultyDepartment.id',
           'facultyDepartment.name',
           'facultyDepartment.code',
@@ -192,17 +194,27 @@ export class VisitingLecturerService {
       }
 
       if (facultyApproved !== undefined) {
-        queryBuilder.andWhere(`${facultyApproved ? 'visitingLecturer.approval = 1' : 'visitingLecturer.approval < 1'}`);
+        queryBuilder.andWhere(
+          facultyApproved
+            ? 'approvalWorkflowInstance.currentLevel >= 1'
+            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 1)',
+        );
       }
 
       if (trainingApproved !== undefined) {
         queryBuilder.andWhere(
-          `${trainingApproved ? 'visitingLecturer.approval = 2' : 'visitingLecturer.approval < 2'}`,
+          trainingApproved
+            ? 'approvalWorkflowInstance.currentLevel >= 2'
+            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 2)',
         );
       }
 
       if (academyApproved !== undefined) {
-        queryBuilder.andWhere(`${academyApproved ? 'visitingLecturer.approval = 3' : 'visitingLecturer.approval < 3'}`);
+        queryBuilder.andWhere(
+          academyApproved
+            ? 'approvalWorkflowInstance.currentLevel >= 3'
+            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 3)',
+        );
       }
 
       // Lọc theo lecturerName từ Standard nếu có
@@ -298,12 +310,15 @@ export class VisitingLecturerService {
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
-    const visitingLecturer = await this.visitingLecturerRepository.findOne({ where: { id } });
+    const visitingLecturer = await this.visitingLecturerRepository.findOne({
+      where: { id },
+      relations: { approvalWorkflowInstance: true },
+    });
 
     if (!visitingLecturer) {
       throw new NotFoundException('Không tìm thấy giảng viên mời');
     }
-    if (visitingLecturer.academyApproved) {
+    if ((visitingLecturer.approvalWorkflowInstance?.currentLevel ?? 0) >= 3) {
       throw new BadRequestException('Giảng viên mời đã được duyệt bởi Học viện. Không thể cập nhật');
     }
     if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
@@ -388,39 +403,30 @@ export class VisitingLecturerService {
     isAdmin: boolean,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
-        where: {
-          id: In(ids),
-          approval: LessThanOrEqual(0),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.VisitingLecturer,
+        stepCode: ApprovalStepCode.Faculty,
+        items: dto.data,
+        entityTarget: VisitingLecturerEntity,
+        where: {},
         select: {
           id: true,
-          approval: true,
           facultyDepartmentId: true,
         },
+        emptyMessage: 'Không tìm thấy giảng viên mời nào',
+        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
+        defaultApproveWhenMissing: true,
+        validateEntities: (visitingLecturers) => {
+          for (const visitingLecturer of visitingLecturers) {
+            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
+            }
+          }
+        },
+        beforeSave: (visitingLecturer) => {
+          visitingLecturer.notes = '';
+        },
       });
-
-      if (visitingLecturers.length === 0) {
-        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
-      }
-
-      if (visitingLecturers.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
-      }
-
-      for (const visitingLecturer of visitingLecturers) {
-        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-        }
-      }
-
-      await manager.update(
-        VisitingLecturerEntity,
-        { id: In(ids) },
-        { approval: 1, approvalStatus: ApprovalStatus.APPROVED, notes: '' },
-      );
     });
   }
   async batchTrainingApprove(
@@ -429,114 +435,60 @@ export class VisitingLecturerService {
     isAdmin: boolean,
   ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
-        where: {
-          id: In(ids),
-          approval: Equal(1),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.VisitingLecturer,
+        stepCode: ApprovalStepCode.Training,
+        items: dto.data,
+        entityTarget: VisitingLecturerEntity,
+        where: {},
         select: {
           id: true,
-          approval: true,
           facultyDepartmentId: true,
+          notes: true,
+        },
+        emptyMessage: 'Không tìm thấy giảng viên mời nào',
+        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
+        validateEntities: (visitingLecturers) => {
+          for (const visitingLecturer of visitingLecturers) {
+            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
+            }
+          }
+        },
+        beforeSave: (visitingLecturer, item) => {
+          visitingLecturer.notes = item.isApprove ? '' : item.notes || visitingLecturer.notes;
         },
       });
-
-      if (visitingLecturers.length === 0) {
-        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
-      }
-
-      if (visitingLecturers.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
-      }
-
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      for (const visitingLecturer of visitingLecturers) {
-        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-        }
-      }
-
-      const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
-
-      for (const visitingLecturer of visitingLecturers) {
-        const visitingLecturerDto = dtoMap.get(visitingLecturer.id)!;
-
-        if (visitingLecturerDto.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        visitingLecturer.approval = visitingLecturerDto.isApprove ? 2 : 0;
-        visitingLecturer.approvalStatus = visitingLecturerDto.isApprove
-          ? ApprovalStatus.APPROVED
-          : ApprovalStatus.REJECTED;
-        visitingLecturer.notes = visitingLecturerDto.isApprove
-          ? ''
-          : visitingLecturerDto.notes || visitingLecturer.notes;
-
-        visitingLecturersToUpdate.push(visitingLecturer);
-      }
-
-      await manager.save(VisitingLecturerEntity, visitingLecturersToUpdate);
     });
   }
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
   async batchAcademyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
-      const ids = dto.data.map((s) => s.id);
-
-      const visitingLecturers = await manager.find(VisitingLecturerEntity, {
-        where: {
-          id: In(ids),
-          approval: MoreThanOrEqual(2),
-        },
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.VisitingLecturer,
+        stepCode: ApprovalStepCode.Academy,
+        items: dto.data,
+        entityTarget: VisitingLecturerEntity,
+        where: {},
         select: {
           id: true,
-          approval: true,
           facultyDepartmentId: true,
+          notes: true,
+        },
+        emptyMessage: 'Không tìm thấy giảng viên mời nào',
+        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
+        validateEntities: (visitingLecturers) => {
+          for (const visitingLecturer of visitingLecturers) {
+            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
+            }
+          }
+        },
+        beforeSave: (visitingLecturer, item) => {
+          visitingLecturer.notes = item.isApprove ? '' : item.notes || visitingLecturer.notes;
         },
       });
-
-      if (visitingLecturers.length === 0) {
-        throw new NotFoundException('Không tìm thấy giảng viên mời nào');
-      }
-
-      if (visitingLecturers.length !== new Set(ids).size) {
-        throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
-      }
-
-      const dtoMap = new Map(dto.data.map((s) => [s.id, s]));
-
-      for (const visitingLecturer of visitingLecturers) {
-        if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-          throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-        }
-      }
-
-      const visitingLecturersToUpdate: VisitingLecturerEntity[] = [];
-
-      for (const visitingLecturer of visitingLecturers) {
-        const visitingLecturerDto = dtoMap.get(visitingLecturer.id)!;
-
-        if (visitingLecturerDto.isApprove === undefined) {
-          throw new BadRequestException('Trạng thái duyệt không được để trống');
-        }
-
-        visitingLecturer.approval = visitingLecturerDto.isApprove ? 3 : 1;
-        visitingLecturer.approvalStatus = visitingLecturerDto.isApprove
-          ? ApprovalStatus.APPROVED
-          : ApprovalStatus.REJECTED;
-        visitingLecturer.notes = visitingLecturerDto.isApprove
-          ? ''
-          : visitingLecturerDto.notes || visitingLecturer.notes;
-
-        visitingLecturersToUpdate.push(visitingLecturer);
-      }
-
-      await manager.save(VisitingLecturerEntity, visitingLecturersToUpdate);
     });
   }
 

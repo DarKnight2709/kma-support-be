@@ -1,6 +1,6 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import { Column, Entity, OneToMany } from 'typeorm';
 import { ClassroomEntity } from './classrooms.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_buildings')
 export class BuildingEntity extends AbstractEntity {
@@ -16,10 +16,10 @@ export class BuildingEntity extends AbstractEntity {
   @Column({
     name: 'description',
     type: 'text',
-    nullable: true,
+    default: '',
     comment: 'Mô tả',
   })
-  description?: string;
+  description!: string;
 
   @OneToMany(() => ClassroomEntity, (classroom) => classroom.building, {
     cascade: true,

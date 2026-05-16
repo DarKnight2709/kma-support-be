@@ -97,6 +97,7 @@ const PERMISSIONS_DEF = {
     LIST: p('faculty-department:list', 'Xem danh sách khoa/phòng ban'),
     CREATE: p('faculty-department:create', 'Tạo khoa/phòng ban mới'),
     UPDATE: p('faculty-department:update', 'Cập nhật khoa/phòng ban'),
+    DELETE: p('faculty-department:delete', 'Xóa khoa/phòng ban'),
   },
   LECTURE_INVITATION_MONEY: {
     LIST: p('lecture-invitation-money:list', 'Xem danh sách tiền mời giảng'),
@@ -256,7 +257,7 @@ const PERMISSIONS_DEF = {
   STANDARD: {
     LIST: p('standard:list', 'Xem danh sách quy chuẩn'),
     INFO_LECTURERS: p('standard:info-lecturers', 'Xem thông tin giảng viên theo lớp'),
-    DELETE_BY_FILTERS: p('standard:delete-by-filters', 'Xóa quy chuẩn theo các filter'),
+    BATCH_DELETE: p('standard:batch-delete', 'Xóa hàng loạt quy chuẩn'),
     BATCH_UPDATE_EXPECTED: p('standard:batch-update-expected', 'Cập nhật hàng loạt quy chuẩn dự kiến'),
     UPLOAD_WORD: p('standard:upload-word', 'Upload quy chuẩn từ file Word'),
     PUBLISH: p('standard:publish', 'Ban hành quy chuẩn dự kiến thành chính thức'),
@@ -272,6 +273,7 @@ const PERMISSIONS_DEF = {
     LIST: p('subject:list', 'Xem danh sách bộ môn'),
     CREATE: p('subject:create', 'Tạo bộ môn mới'),
     UPDATE: p('subject:update', 'Cập nhật bộ môn'),
+    DELETE: p('subject:delete', 'Xóa bộ môn'),
   },
   TIMESLOT: {
     LIST: p('timeslot:list', 'Xem danh sách ca học'),
@@ -280,7 +282,7 @@ const PERMISSIONS_DEF = {
     LIST: p('timetable:list', 'Xem danh sách thời khóa biểu'),
     CREATE: p('timetable:create', 'Tạo bản ghi thời khóa biểu'),
     UPLOAD_EXCEL: p('timetable:upload-excel', 'Upload thời khóa biểu từ file Excel'),
-    DELETE_BY_FILTERS: p('timetable:delete-by-filters', 'Xóa thời khóa biểu theo các filter'),
+    BATCH_DELETE: p('timetable:delete-by-filters', 'Xóa thời khóa biểu theo các filter'),
     ADD_TO_STANDARD: p('timetable:add-to-standard', 'Thêm các bản ghi thời khóa biểu vào bảng quy chuẩn dự kiến'),
     DETAIL: p('timetable:detail', 'Xem thông tin lớp học phần trong thời khóa biểu theo ID của lớp học phần'),
     UPDATE: p('timetable:update', 'Cập nhật lớp học phần trong thời khóa biểu'),
@@ -291,7 +293,7 @@ const PERMISSIONS_DEF = {
   EXTRA: {
     CREATE: p('extra:create', 'Tạo bản ghi ngoài quy chuẩn'),
     LIST: p('extra:list', 'Xem danh sách ngoài quy chuẩn'),
-    DELETE_BY_FILTERS: p('extra:delete-by-filters', 'Xóa ngoài quy chuẩn theo các filter'),
+    BATCH_DELETE: p('extra:delete-by-filters', 'Xóa ngoài quy chuẩn theo các filter'),
     UPDATE_NOTES: p('extra:update-notes', 'Cập nhật ghi chú cho ngoài quy chuẩn'),
     UPLOAD_EXCEL: p('extra:upload-excel', 'Upload ngoài quy chuẩn từ file Excel'),
     DETAIL: p('extra:detail', 'Xem thông tin ngoài quy chuẩn theo ID'),

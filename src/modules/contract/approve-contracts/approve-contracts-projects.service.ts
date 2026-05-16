@@ -5,10 +5,15 @@ import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 
 @Injectable()
 export class ApproveContractsProjectsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly approvalWorkflowService: ApprovalWorkflowService,
+  ) {}
 
   async batchApproveContracts(batchApproveDto: BatchApproveProjectDto, queryDto: ProjectContractToApproveDto) {
     const { items } = batchApproveDto;
@@ -46,16 +51,14 @@ export class ApproveContractsProjectsService {
           throw new NotFoundException(`Không tìm thấy đồ án nào cho giảng viên: ${lecturer.fullName}`);
         }
 
-        await manager
-          .createQueryBuilder()
-          .update(ProjectEntity)
-          .set({
-            approvalStatus: item.isApproved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED,
-            approval: item.isApproved ? 3 : 1,
-            updatedAt: new Date(),
-          })
-          .whereInIds(projectIds)
-          .execute();
+        await this.approvalWorkflowService.batchTransition(manager, {
+          resourceType: ApprovalResourceType.Project,
+          stepCode: ApprovalStepCode.Office,
+          items: projectIds.map((id) => ({ id, isApprove: item.isApproved })),
+          entityTarget: ProjectEntity,
+          emptyMessage: `Không tìm thấy đồ án nào cho giảng viên: ${lecturer.fullName}`,
+          invalidMessage: `Một số đồ án không hợp lệ hoặc chưa qua cấp đào tạo: ${lecturer.fullName}`,
+        });
       }
     });
   }

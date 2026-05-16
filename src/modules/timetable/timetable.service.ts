@@ -9,11 +9,14 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
+import { WorkloadCalculationService } from 'src/modules/standard/services/workload-calculation.service';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Location } from 'src/shared/enums/location.enum';
+import { StandardType } from 'src/shared/enums/standard-type';
 import { extractEducationalSystem, normalizeToPgDate } from 'src/shared/utils/utils';
-import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../settings/settings-helper.service';
 import {
   AddToStandardTimetableDto,
@@ -21,8 +24,6 @@ import {
   TimetableUploadDataDto,
   TimetableUploadDto,
 } from './timetable.dto';
-import { WorkloadCalculationService } from 'src/modules/standard/workload-calculation.service';
-import { StandardType } from 'src/shared/enums/standard-type';
 
 @Injectable()
 export class TimetableService {
@@ -60,20 +61,17 @@ export class TimetableService {
       const buildingRoomMap = new Map<string, Set<string>>();
       const classNameSet = new Set<string>();
 
-      const academicYear = await this.academicYearRepository.findOne({
-        where: { id: uploadDto.academicYearId },
-      });
-
       const semester = await this.semesterRepository.findOne({
         where: { id: uploadDto.semesterId },
+        relations: { academicYear: true },
       });
 
       if (!semester) {
         throw new NotFoundException('Kì học không tồn tại');
       }
 
-      if (!academicYear) {
-        throw new NotFoundException('Năm học không tồn tại');
+      if (semester.status === EntityStatus.LOCKED || semester.academicYear.status === EntityStatus.LOCKED) {
+        throw new NotFoundException('Không thể upload thời khóa biểu cho kì học hoặc năm học đã bị khóa');
       }
 
       for (const item of uploadDto.data) {
@@ -118,7 +116,7 @@ export class TimetableService {
           where: {
             className: In(Array.from(classNameSet)),
             semesterId: semester.id,
-            academicYearId: academicYear.id,
+            academicYearId: semester.academicYear.id,
           },
         }),
       ]);
@@ -176,7 +174,7 @@ export class TimetableService {
           // Check duplicate timetable (using className only since academicYear & semester are fixed from body)
           if (existingTimetableSet.has(item.className)) {
             throw new Error(
-              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester.name} năm học ${academicYear.yearCode}`,
+              `Thời khóa biểu đã tồn tại cho lớp "${item.className}" trong kì học ${semester.name} năm học ${semester.academicYear.yearCode}`,
             );
           }
 
@@ -245,7 +243,7 @@ export class TimetableService {
             startDate: normalizeToPgDate(item.startDate),
             endDate: normalizeToPgDate(item.endDate),
             courseId: course.id,
-            academicYearId: academicYear.id,
+            academicYearId: semester.academicYear.id,
             facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
             type,
@@ -471,40 +469,57 @@ export class TimetableService {
     return result;
   }
 
-  async addToStandard(addToStandardDto: AddToStandardTimetableDto) {
+  private ADD_TO_STANDARD_RULES: Array<{
+    check: (t: StandardEntity) => boolean;
+    reason: string;
+  }> = [
+    {
+      check: (t) => !t.semester || !t.semester.academicYear,
+      reason: 'Thời khóa biểu thiếu thông tin kì học hoặc năm học',
+    },
+    {
+      check: (t) => t.semester.status === EntityStatus.LOCKED || t.semester.academicYear.status === EntityStatus.LOCKED,
+      reason: 'Thời khóa biểu thuộc kì học hoặc năm học đã bị khóa',
+    },
+  ];
+
+  async addToStandard({ ids }: AddToStandardTimetableDto) {
     return await this.dataSource.transaction(async (manager) => {
-      const { academicYearId, semesterId, facultyDepartmentId, educationalSystemId } = addToStandardDto;
+      const acceptedTimetables: StandardEntity[] = [];
+      const rejectedTimetables: Array<{ id: string; reason: string }> = [];
 
-      const whereConditions: FindOptionsWhere<StandardEntity> = {
-        type: StandardType.Timetable,
-      };
-
-      if (academicYearId) {
-        whereConditions.academicYearId = academicYearId;
-      }
-
-      if (semesterId) {
-        whereConditions.semesterId = semesterId;
-      }
-
-      if (facultyDepartmentId) {
-        whereConditions.facultyDepartmentId = facultyDepartmentId;
-      }
-
-      if (educationalSystemId) {
-        whereConditions.educationalSystemId = educationalSystemId;
-      }
-
-      // Tìm tất cả timetables chưa được thêm vào standard
       const timetables = await manager.find(StandardEntity, {
-        where: whereConditions,
+        where: { id: In(ids) },
+        relations: { semester: { academicYear: true } },
       });
 
-      await manager.update(
-        StandardEntity,
-        timetables.map((t) => t.id),
-        { type: StandardType.Standard },
-      );
+      const timetableMap = new Map(timetables.map((t) => [t.id, t]));
+
+      for (const id of new Set(ids)) {
+        const timetable = timetableMap.get(id);
+
+        if (!timetable) {
+          rejectedTimetables.push({ id, reason: 'Không tìm thấy thời khóa biểu' });
+          continue;
+        }
+
+        const failedRule = this.ADD_TO_STANDARD_RULES.find(({ check }) => check(timetable));
+        if (failedRule) {
+          rejectedTimetables.push({ id, reason: failedRule.reason });
+          continue;
+        }
+
+        timetable.type = StandardType.Standard;
+        timetable.isOfficial = false;
+        acceptedTimetables.push(timetable);
+      }
+
+      await manager.save(StandardEntity, acceptedTimetables);
+
+      return {
+        accepted: acceptedTimetables.map((t) => ({ id: t.id, className: t.className })),
+        rejected: rejectedTimetables,
+      };
     });
   }
 

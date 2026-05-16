@@ -135,7 +135,7 @@ export class RoleService {
     });
 
     return {
-      data,
+      data: data.filter((role) => role.name !== SystemRole.ADMIN), // Luôn loại bỏ role Admin khỏi kết quả trả về
       meta: {
         page,
         limit,
@@ -148,7 +148,12 @@ export class RoleService {
   async findOne(id: string, user: CurrentUserType, permission: CurrentPermissionType, isAdmin: boolean) {
     const role = await this.roleRepository.findOne({
       where: { id },
-      relations: { scopeFacultyDepartment: true, users: true },
+      relations: {
+        scopeFacultyDepartment: true,
+        users: {
+          facultyDepartment: true,
+        },
+      },
       select: {
         id: true,
         name: true,
@@ -168,6 +173,11 @@ export class RoleService {
           fullName: true,
           username: true,
           code: true,
+          facultyDepartment: {
+            id: true,
+            name: true,
+            code: true,
+          },
         },
       },
     });

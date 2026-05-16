@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, In, LessThan, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,6 +11,7 @@ import { ContractEntity, ContractType } from 'src/database/entities/contract.ent
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Gender } from 'src/shared/enums/gender.enum';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 
 @Injectable()
 export class ContractService {
@@ -32,12 +34,9 @@ export class ContractService {
 
       const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
 
-      const existStandards = await this.standardRepo.findBy({
-        semesterId: In(semesterIds),
-        approval: LessThan(2),
-      });
+      const existStandards = await this.hasStandardsBelowApprovalLevel(semesterIds, 2);
 
-      if (existStandards && existStandards.length > 0) {
+      if (existStandards) {
         return {
           data: [],
           meta: {
@@ -130,26 +129,12 @@ export class ContractService {
       where: { id: semesterId },
       relations: {
         academicYear: true,
-        parent: {
-          academicYear: true,
-        },
       },
       select: {
         id: true,
         name: true,
         status: true,
         academicYearId: true,
-        parent: {
-          id: true,
-          name: true,
-          status: true,
-          academicYearId: true,
-          academicYear: {
-            id: true,
-            yearCode: true,
-            status: true,
-          },
-        },
         academicYear: {
           id: true,
           yearCode: true,
@@ -158,29 +143,18 @@ export class ContractService {
       },
     });
 
-    if (
-      !semester ||
-      (semester.academicYearId !== academicYearId && semester.parent?.academicYearId !== academicYearId)
-    ) {
+    if (!semester || semester.academicYearId !== academicYearId) {
       throw new BadRequestException('Kỳ học không tồn tại');
     }
 
-    if (
-      semester.status === EntityStatus.LOCKED ||
-      semester.academicYear?.status === EntityStatus.LOCKED ||
-      semester.parent?.status === EntityStatus.LOCKED ||
-      semester.parent?.academicYear?.status === EntityStatus.LOCKED
-    ) {
+    if (semester.status === EntityStatus.LOCKED || semester.academicYear?.status === EntityStatus.LOCKED) {
       throw new BadRequestException('Hợp đồng của học kỳ này đã được lưu. Không thể chỉnh sửa!');
     }
 
     // Lần check này yêu cầu đào tạo duyệt toàn bộ rồi, vì các lớp giảng viên cơ hữu chỉ duyệt đến đào tạo còn tài chính không duyệt
-    const existStandards = await this.standardRepo.findBy({
-      semesterId,
-      approval: LessThan(2),
-    });
+    const existStandards = await this.hasStandardsBelowApprovalLevel([semesterId], 2);
 
-    if (existStandards && existStandards.length > 0) {
+    if (existStandards) {
       throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
     }
 
@@ -229,7 +203,7 @@ export class ContractService {
         taxCode: result.taxCode || '',
         facultyDepartment: result.facultyDepartment.code,
         semester: semester.name,
-        yearCode: semester.academicYear?.yearCode || semester.parent?.academicYear?.yearCode || '',
+        yearCode: semester.academicYear?.yearCode,
         educationSystem: [
           result.educationalSystem?.educationLevels || '',
           result.educationalSystem?.tuitions || '',
@@ -254,5 +228,21 @@ export class ContractService {
 
     // 4. Khoá học kỳ lại để không có sự tác động đến học kỳ đó nữa
     await this.semesterRepo.update({ id: semesterId }, { status: EntityStatus.LOCKED });
+  }
+
+  private async hasStandardsBelowApprovalLevel(semesterIds: string[], minLevel: number): Promise<boolean> {
+    const count = await this.standardRepo
+      .createQueryBuilder('standard')
+      .leftJoin(
+        ApprovalWorkflowInstanceEntity,
+        'approvalInstance',
+        'approvalInstance.resource_id = standard.id AND approvalInstance.resource_type = :resourceType',
+        { resourceType: ApprovalResourceType.Standard },
+      )
+      .where('standard.semester_id IN (:...semesterIds)', { semesterIds })
+      .andWhere('(approvalInstance.id IS NULL OR approvalInstance.current_level < :minLevel)', { minLevel })
+      .getCount();
+
+    return count > 0;
   }
 }

@@ -130,7 +130,8 @@ export function buildStandardsGroupByEducationalSystem(
     const gross = round2(totalHours * money);
     const { net, tax } = calucateTax(gross, taxSettings);
 
-    const allOfficeApproved = esStandards.length > 0 && esStandards.every((s) => s.approval >= 3);
+    const allOfficeApproved =
+      esStandards.length > 0 && esStandards.every((s) => (s.approvalWorkflowInstance?.currentLevel ?? 0) >= 3);
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters
@@ -254,7 +255,8 @@ export function buildProjectsGroupByEducationalSystem(
     const gross = round2(totalHours * money);
     const { net, tax } = calucateTax(gross, taxSettings);
 
-    const allOfficeApproved = esProjects.length > 0 && esProjects.every((p) => p.approval >= 3);
+    const allOfficeApproved =
+      esProjects.length > 0 && esProjects.every((p) => (p.approvalWorkflowInstance?.currentLevel ?? 0) >= 3);
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters

@@ -1,9 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Query } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { IdDto } from 'src/shared/dto/IdDto';
-import { ProfessionalRankDto, QueryProfessionalRankDto } from './professional-rank.dto';
+import {
+  BatchDeleteProfessionalRanksDto,
+  PaginatedProfessionalRankResponseDto,
+  ProfessionalRankDto,
+  ProfessionalRankResponseDto,
+  QueryProfessionalRankDto,
+  UpdateProfessionalRankDto,
+} from './professional-rank.dto';
 import { ProfessionalRankService } from './professional-rank.service';
 
 @ApiTags('Hạng chức danh nghề nghiệp')
@@ -13,6 +28,10 @@ export class ProfessionalRankController {
 
   @Post()
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.CREATE.description })
+  @ApiBody({ type: ProfessionalRankDto })
+  @ApiCreatedResponse({ description: 'Tạo hạng chức danh nghề nghiệp thành công', type: ProfessionalRankResponseDto })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiConflictResponse({ description: 'Hạng chức danh nghề nghiệp đã tồn tại' })
   @HttpCode(HttpStatus.CREATED)
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.CREATE.value)
   create(@Body() createProfessionalRankDto: ProfessionalRankDto) {
@@ -21,6 +40,11 @@ export class ProfessionalRankController {
 
   @Get()
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.LIST.description })
+  @ApiOkResponse({
+    description: 'Lấy danh sách hạng chức danh nghề nghiệp thành công',
+    type: PaginatedProfessionalRankResponseDto,
+  })
+  @ApiBadRequestResponse({ description: 'Tham số truy vấn không hợp lệ' })
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.LIST.value, {
     relations: [
       PERMISSIONS.USER.CREATE.value,
@@ -33,18 +57,31 @@ export class ProfessionalRankController {
     return this.professionalRankService.findAll(query);
   }
 
-  @Put(':id')
+  @Put()
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.UPDATE.description })
+  @ApiBody({ type: UpdateProfessionalRankDto })
+  @ApiOkResponse({ description: 'Cập nhật danh sách hạng thành công', type: [ProfessionalRankResponseDto] })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy một hoặc nhiều hạng' })
+  @ApiConflictResponse({ description: 'Hạng chức danh nghề nghiệp đã tồn tại' })
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.UPDATE.value)
-  update(@Param() params: IdDto, @Body() updateProfessionalRankDto: ProfessionalRankDto) {
-    return this.professionalRankService.update(params.id, updateProfessionalRankDto);
+  update(@Body() body: UpdateProfessionalRankDto) {
+    return this.professionalRankService.update(body);
   }
 
-  @Delete(':id')
+  @Delete()
   @ApiOperation({ summary: PERMISSIONS.PROFESSIONAL_RANK.DELETE.description })
+  @ApiBody({ type: BatchDeleteProfessionalRanksDto })
+  @ApiOkResponse({
+    description: 'Xóa danh sách hạng thành công',
+    schema: { type: 'array', items: { type: 'string', format: 'uuid' } },
+  })
+  @ApiBadRequestResponse({ description: 'Dữ liệu gửi lên không hợp lệ' })
+  @ApiNotFoundResponse({ description: 'Không tìm thấy một hoặc nhiều hạng' })
+  @ApiConflictResponse({ description: 'Hạng chức danh nghề nghiệp đang được liên kết với dữ liệu khác' })
   @HttpCode(HttpStatus.OK)
   @Permissions(PERMISSIONS.PROFESSIONAL_RANK.DELETE.value)
-  remove(@Param() params: IdDto) {
-    return this.professionalRankService.remove(params.id);
+  remove(@Body() body: BatchDeleteProfessionalRanksDto) {
+    return this.professionalRankService.remove(body.ids);
   }
 }

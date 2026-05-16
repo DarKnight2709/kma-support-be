@@ -1,14 +1,15 @@
 import { Type } from 'class-transformer';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { StandardType } from 'src/shared/enums/standard-type';
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
+import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { CourseEntity } from './course.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
+import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 import { UserEntity } from './user.entity';
 import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
@@ -126,34 +127,23 @@ export class StandardEntity extends AuditableEntity {
   })
   type!: StandardType;
 
-  @Column({
-    name: 'approval',
-    type: 'int',
-    default: 0,
-    comment: 'Trạng thái duyệt (0: Chưa duyệt, 1: Khoa duyệt, 2: Đào tạo duyệt, 3: Học viện duyệt)',
-  })
-  approval!: number;
-
-  @Column({
-    name: 'approval_status',
-    type: 'enum',
-    enum: ApprovalStatus,
-    default: ApprovalStatus.PENDING,
-    enumName: 'approval_status_enum',
-    comment: 'Trạng thái duyệt (pending: Chưa duyệt, approved: Đã duyệt, rejected: Từ chối)',
-  })
-  approvalStatus!: ApprovalStatus;
-
   // ghi chú
   @Column({
     name: 'notes',
     type: 'text',
-    nullable: true,
+    default: '',
     comment: 'Ghi chú',
   })
-  notes?: string | null;
+  notes!: string;
 
   // Relations
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
+
   @OneToMany(() => TimeSlotEntity, (timeSlot) => timeSlot.standard, {
     cascade: true,
     eager: false,
@@ -262,13 +252,13 @@ export class StandardEntity extends AuditableEntity {
     nullable: true,
     comment: 'ID hệ đào tạo',
   })
-  educationalSystemId?: string | null;
+  educationalSystemId!: string | null;
 
   @ManyToOne(() => EducationalSystemEntity, {
     nullable: true,
   })
   @JoinColumn({ name: 'educational_system_id' })
-  educationalSystem?: EducationalSystemEntity | null;
+  educationalSystem!: EducationalSystemEntity | null;
 
   @Column({
     name: 'academic_year_id',
@@ -285,12 +275,18 @@ export class StandardEntity extends AuditableEntity {
   academicYear?: AcademicYearEntity | null;
 
   @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa' })
-  facultyDepartmentId?: string | null;
+  facultyDepartmentId!: string | null;
 
   @Type(() => FacultyDepartmentEntity)
   @ManyToOne(() => FacultyDepartmentEntity, {
     nullable: true,
   })
   @JoinColumn({ name: 'faculty_department_id' })
-  facultyDepartment?: FacultyDepartmentEntity | null;
+  facultyDepartment!: FacultyDepartmentEntity | null;
+
+  @OneToMany(() => TeachingAssignmentsEntity, (ta) => ta.standard, {
+    cascade: true,
+    orphanedRowAction: 'delete',
+  })
+  teachingAssignments: TeachingAssignmentsEntity[];
 }

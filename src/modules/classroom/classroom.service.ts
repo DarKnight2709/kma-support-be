@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
-import { ILike, Repository } from 'typeorm';
+import { paginate } from 'src/shared/utils/paginate';
+import { ILike, In, QueryFailedError, Repository } from 'typeorm';
 import {
   BuildingClassroomAvailabilityResponseDto,
   ClassroomAvailabilityQueryDto,
@@ -11,13 +12,11 @@ import {
   ClassroomDto,
   OccupancyDetailsDto,
   QueryClassroomDto,
+  UpdateClassroomDto,
 } from './classroom.dto';
-import { paginate } from 'src/shared/utils/paginate';
 
 @Injectable()
 export class ClassroomService {
-  private readonly logger = new Logger(ClassroomService.name);
-
   constructor(
     @InjectRepository(ClassroomEntity)
     private readonly classroomRepository: Repository<ClassroomEntity>,
@@ -28,52 +27,115 @@ export class ClassroomService {
   ) {}
 
   async create(createClassroomDto: ClassroomDto) {
-    const classroom = this.classroomRepository.create(createClassroomDto);
+    await this.validateBuildings([createClassroomDto.buildingId]);
 
-    return await this.classroomRepository.save(classroom);
+    try {
+      const classroom = this.classroomRepository.create({
+        ...createClassroomDto,
+        description: createClassroomDto.description ?? '',
+      });
+      const savedClassroom = await this.classroomRepository.save(classroom);
+      return this.findOneOrFail(savedClassroom.id);
+    } catch (error) {
+      this.handlePersistenceError(error);
+    }
   }
 
   async findAll(queryDto: QueryClassroomDto) {
+    const { search, buildingId } = queryDto;
     return paginate(this.classroomRepository, queryDto, {
       where: {
-        name: queryDto.search ? ILike(`%${queryDto.search}%`) : undefined,
-        buildingId: queryDto.buildingId || undefined,
+        name: search ? ILike(`%${search}%`) : undefined,
+        buildingId: buildingId || undefined,
       },
-      relations: {
-        building: true,
+      relations: { building: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        description: true,
+        buildingId: true,
+        building: { id: true, name: true, description: true },
       },
-      order: {
-        building: {
-          name: 'ASC',
-        },
-      },
+      order: { building: { name: 'ASC' }, name: 'ASC' },
     });
   }
 
-  async update(id: string, dto: ClassroomDto) {
-    // preload: findOne + merge dto vào entity, trả về undefined nếu không tìm thấy
-    const classroom = await this.classroomRepository.preload({
-      id,
-      name: dto.name,
-      type: dto.type,
-      description: dto.description,
-      buildingId: dto.buildingId,
+  async update(body: UpdateClassroomDto) {
+    const ids = body.data.map((item) => item.id);
+    this.validateUniqueValues(ids, 'Danh sách phòng học không được trùng ID');
+
+    const buildingIds = [...new Set(body.data.map((item) => item.buildingId))];
+    await this.validateBuildings(buildingIds);
+    this.validateUniqueValues(
+      body.data.map((item) => `${item.buildingId}:${item.name.toLowerCase()}`),
+      'Trong cùng tòa nhà không được có nhiều phòng học trùng tên',
+    );
+
+    const classrooms = await this.classroomRepository.find({
+      where: { id: In(ids) },
+      select: { id: true, name: true, type: true, description: true, buildingId: true },
     });
 
-    if (!classroom) {
-      throw new NotFoundException('Không tìm thấy phòng học');
+    if (classrooms.length !== ids.length) {
+      const foundIds = new Set(classrooms.map((classroom) => classroom.id));
+      const missingIds = ids.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều phòng học không tồn tại: ${missingIds.join(', ')}`);
     }
 
-    return this.classroomRepository.save(classroom);
+    const classroomMap = new Map(classrooms.map((classroom) => [classroom.id, classroom]));
+    const updatedClassrooms = body.data.map((item) =>
+      this.classroomRepository.merge(classroomMap.get(item.id)!, {
+        name: item.name,
+        type: item.type,
+        description: item.description ?? '',
+        buildingId: item.buildingId,
+      }),
+    );
+
+    try {
+      await this.classroomRepository.manager.transaction(async (manager) => {
+        await manager.save(ClassroomEntity, updatedClassrooms);
+      });
+    } catch (error) {
+      this.handlePersistenceError(error);
+    }
+
+    return this.classroomRepository.find({
+      where: { id: In(ids) },
+      relations: { building: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        description: true,
+        buildingId: true,
+        building: { id: true, name: true, description: true },
+      },
+      order: { building: { name: 'ASC' }, name: 'ASC' },
+    });
   }
 
-  async hardRemove(id: string) {
-    const result = await this.classroomRepository.delete(id);
-    if (result.affected === 0) {
+  async remove(ids: string[]) {
+    this.validateUniqueValues(ids, 'Danh sách ID không được trùng lặp');
+
+    const existingClassrooms = await this.classroomRepository.find({
+      where: { id: In(ids) },
+      select: { id: true },
+    });
+
+    if (existingClassrooms.length !== ids.length) {
+      const existingIds = new Set(existingClassrooms.map((classroom) => classroom.id));
+      const missingIds = ids.filter((id) => !existingIds.has(id));
+      throw new NotFoundException(`Một hoặc nhiều phòng học không tồn tại: ${missingIds.join(', ')}`);
+    }
+
+    const result = await this.classroomRepository.delete({ id: In(ids) });
+    if ((result.affected ?? 0) === 0) {
       throw new NotFoundException('Không tìm thấy phòng học');
     }
 
-    return { id };
+    return ids;
   }
 
   async getClassroomAvailability(
@@ -148,6 +210,61 @@ export class ClassroomService {
         )
         .getMany()
     );
+  }
+
+  private async findOneOrFail(id: string) {
+    const classroom = await this.classroomRepository.findOne({
+      where: { id },
+      relations: { building: true },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        description: true,
+        buildingId: true,
+        building: { id: true, name: true, description: true },
+      },
+    });
+
+    if (!classroom) {
+      throw new NotFoundException('Không tìm thấy phòng học');
+    }
+
+    return classroom;
+  }
+
+  private async validateBuildings(buildingIds: string[]) {
+    const uniqueIds = [...new Set(buildingIds)];
+    const buildings = await this.buildingRepository.find({
+      where: { id: In(uniqueIds) },
+      select: { id: true },
+    });
+
+    if (buildings.length !== uniqueIds.length) {
+      const foundIds = new Set(buildings.map((building) => building.id));
+      const missingIds = uniqueIds.filter((id) => !foundIds.has(id));
+      throw new NotFoundException(`Không tìm thấy tòa nhà: ${missingIds.join(', ')}`);
+    }
+  }
+
+  private validateUniqueValues(values: string[], message: string) {
+    if (new Set(values).size !== values.length) {
+      throw new BadRequestException(message);
+    }
+  }
+
+  private handlePersistenceError(error: unknown): never {
+    if (error instanceof QueryFailedError) {
+      const driverError = error.driverError as { code?: string };
+      if (driverError?.code === '23505') {
+        throw new ConflictException('Phòng học đã tồn tại trong tòa nhà này');
+      }
+      if (driverError?.code === '23503') {
+        throw new ConflictException('Tòa nhà không tồn tại hoặc phòng học đang được liên kết');
+      }
+    }
+
+    throw error;
   }
 }
 
