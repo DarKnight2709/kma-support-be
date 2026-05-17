@@ -60,7 +60,7 @@ export class TeachingAssignmentsEntity extends AbstractEntity {
     nullable: true,
   })
   @JoinColumn({ name: 'standard_id' })
-  standard: StandardEntity;
+  standard: StandardEntity | null;
 
   @Column({ name: 'standard_id', nullable: true })
   standardId: string | null;
@@ -70,8 +70,8 @@ export class TeachingAssignmentsEntity extends AbstractEntity {
     nullable: true,
   })
   @JoinColumn({ name: 'project_id' })
-  project: ProjectEntity;
+  project: ProjectEntity | null;
 
   @Column({ name: 'project_id', nullable: true })
-  projectId: string;
+  projectId: string | null;
 }

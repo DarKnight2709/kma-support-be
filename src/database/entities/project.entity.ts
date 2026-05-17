@@ -8,8 +8,6 @@ import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.ent
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
-import { UserEntity } from './user.entity';
-import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 @Entity('tbl_projects', { comment: 'Đồ án' })
 @Unique('UQ_PROJECT', ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'])
@@ -141,86 +139,6 @@ export class ProjectEntity extends AuditableEntity {
   })
   @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
   approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
-
-  @Column({
-    name: 'is_first_visiting_lecturer',
-    type: 'boolean',
-    default: false,
-    comment: 'Là giảng viên chính, true nếu là giảng viên mời',
-  })
-  isFirstVisitingLecturer!: boolean;
-
-  @Exclude()
-  @ApiHideProperty()
-  @Column({
-    name: 'first_visiting_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên mời chính',
-  })
-  firstVisitingLecturerId?: string | null;
-
-  @Type(() => VisitingLecturerEntity)
-  @ManyToOne(() => VisitingLecturerEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'first_visiting_lecturer_id' })
-  firstVisitingLecturer?: VisitingLecturerEntity | null;
-
-  @Column({
-    name: 'is_second_visiting_lecturer',
-    type: 'boolean',
-    default: false,
-    comment: 'Là giảng viên phụ, true nếu là giảng viên mời',
-  })
-  isSecondVisitingLecturer!: boolean;
-
-  @Exclude()
-  @ApiHideProperty()
-  @Column({
-    name: 'second_visiting_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên mời phụ',
-  })
-  secondVisitingLecturerId?: string | null;
-
-  @Type(() => VisitingLecturerEntity)
-  @ManyToOne(() => VisitingLecturerEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'second_visiting_lecturer_id' })
-  secondVisitingLecturer?: VisitingLecturerEntity | null;
-
-  @Exclude()
-  @ApiHideProperty()
-  @Column({
-    name: 'first_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên chính',
-  })
-  firstLecturerId?: string | null;
-
-  @Type(() => UserEntity)
-  @ManyToOne(() => UserEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'first_lecturer_id' })
-  firstLecturer?: UserEntity | null;
-
-  @Exclude()
-  @ApiHideProperty()
-  @Column({
-    name: 'second_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên phụ',
-  })
-  secondLecturerId?: string | null;
-
-  @Type(() => UserEntity)
-  @ManyToOne(() => UserEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'second_lecturer_id' })
-  secondLecturer?: UserEntity | null;
 
   @Exclude()
   @ApiHideProperty()

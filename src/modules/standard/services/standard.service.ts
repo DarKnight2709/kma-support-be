@@ -4,6 +4,8 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { StandardType } from 'src/shared/enums/standard-type';
 import { FindOptionsWhere } from 'typeorm';
 import {
+  BatchUpdateOfficialStandardsDto,
+  BatchUpdateStandardNotesDto,
   BatchDeleteStandardsDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
@@ -60,6 +62,10 @@ export class StandardService {
     return await this.standardBasicService.updateNotes(id, updateNotesDto, type);
   }
 
+  async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType): Promise<StandardEntity[]> {
+    return await Promise.all(dto.data.map(({ id, ...item }) => this.standardBasicService.updateNotes(id, item, type)));
+  }
+
   async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
     return await this.standardBasicService.batchUpdate(dto, type);
   }
@@ -74,6 +80,15 @@ export class StandardService {
     type: StandardType,
   ): Promise<StandardEntity> {
     return await this.standardOfficialService.updateOfficialStandard(id, updateDto, type);
+  }
+
+  async batchUpdateOfficialStandards(
+    dto: BatchUpdateOfficialStandardsDto,
+    type: StandardType,
+  ): Promise<StandardEntity[]> {
+    return await Promise.all(
+      dto.data.map(({ id, ...item }) => this.standardOfficialService.updateOfficialStandard(id, item, type)),
+    );
   }
 
   async uploadFromWord(uploadDto: StandardUploadDto) {

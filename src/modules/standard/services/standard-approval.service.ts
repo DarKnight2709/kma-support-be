@@ -38,17 +38,24 @@ export class StandardApprovalService {
           facultyDepartmentId: true,
           className: true,
           notes: true,
-          firstLecturerId: true,
-          firstVisitingLecturerId: true,
           standardHours: true,
+          teachingAssignments: {
+            id: true,
+            lecturerId: true,
+            visitingLecturerId: true,
+          },
         },
+        relations: { teachingAssignments: true },
         emptyMessage: 'Không tìm thấy quy chuẩn nào hợp lệ',
         invalidMessage: 'Các quy chuẩn không tồn tại, không hợp lệ hoặc không có quyền duyệt.',
         defaultApproveWhenMissing: true,
         validateEntities: (standards) => {
-          const incompleteStandards = standards.filter(
-            (s) => (!s.firstLecturerId && !s.firstVisitingLecturerId) || !s.standardHours || s.standardHours <= 0,
-          );
+          const incompleteStandards = standards.filter((s) => {
+            const hasMainLecturer = s.teachingAssignments?.some(
+              (assignment) => assignment.lecturerId || assignment.visitingLecturerId,
+            );
+            return !hasMainLecturer || !s.standardHours || s.standardHours <= 0;
+          });
 
           if (incompleteStandards.length > 0) {
             throw new BadRequestException(`Các quy chuẩn chưa đủ thông tin giảng viên hoặc số tiết chuẩn`);

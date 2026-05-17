@@ -10,8 +10,6 @@ import { CourseEntity } from './course.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
-import { UserEntity } from './user.entity';
-import { VisitingLecturerEntity } from './visiting-lecturer.entity';
 
 @Entity('tbl_standards', { comment: 'Quy chuẩn' })
 @Unique(['className', 'semesterId', 'academicYearId'])
@@ -173,78 +171,6 @@ export class StandardEntity extends AuditableEntity {
   @ManyToOne(() => CourseEntity, { nullable: true })
   @JoinColumn({ name: 'course_id' })
   course?: CourseEntity | null;
-
-  @Column({
-    name: 'is_first_visiting_lecturer',
-    type: 'boolean',
-    default: false,
-    comment: 'Là giảng viên chính, true nếu là giảng viên mời',
-  })
-  isFirstVisitingLecturer!: boolean;
-
-  @Column({
-    name: 'first_visiting_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên mời chính',
-  })
-  firstVisitingLecturerId?: string | null;
-
-  @Type(() => VisitingLecturerEntity)
-  @ManyToOne(() => VisitingLecturerEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'first_visiting_lecturer_id' })
-  firstVisitingLecturer?: VisitingLecturerEntity | null;
-
-  @Column({
-    name: 'is_second_visiting_lecturer',
-    type: 'boolean',
-    default: false,
-    comment: 'Là giảng viên phụ, true nếu là giảng viên mời',
-  })
-  isSecondVisitingLecturer!: boolean;
-
-  @Column({
-    name: 'second_visiting_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên mời phụ',
-  })
-  secondVisitingLecturerId?: string | null;
-
-  @Type(() => VisitingLecturerEntity)
-  @ManyToOne(() => VisitingLecturerEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'second_visiting_lecturer_id' })
-  secondVisitingLecturer?: VisitingLecturerEntity | null;
-
-  @Column({
-    name: 'first_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên chính',
-  })
-  firstLecturerId?: string | null;
-
-  @Type(() => UserEntity)
-  @ManyToOne(() => UserEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'first_lecturer_id' })
-  firstLecturer?: UserEntity | null;
-
-  @Column({
-    name: 'second_lecturer_id',
-    nullable: true,
-    comment: 'ID giảng viên phụ',
-  })
-  secondLecturerId?: string | null;
-
-  @Type(() => UserEntity)
-  @ManyToOne(() => UserEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'second_lecturer_id' })
-  secondLecturer?: UserEntity | null;
 
   // Educational System
   @Column({

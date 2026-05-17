@@ -12,6 +12,8 @@ export {
   calcTotalStandardHours,
   classifyProjects,
   classifyStandards,
+  getTeachingAssignment,
+  getTeachingAssignmentIds,
   groupByLecturerId,
   type ProjectLecturerHoursMap,
 } from './calculators';

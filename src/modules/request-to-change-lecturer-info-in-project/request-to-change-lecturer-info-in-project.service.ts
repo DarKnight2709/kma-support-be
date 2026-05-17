@@ -455,39 +455,44 @@ export class RequestToChangeLecturerInfoInProjectService {
 
       let projectUpdateCount = 0;
       for (const update of projectUpdates) {
-        const {
-          firstLecturer,
-          secondLecturer,
-          firstVisitingLecturer,
-          secondVisitingLecturer,
-          isFirstVisitingLecturer,
-          isSecondVisitingLecturer,
-        } = update.lecturerAssignment;
+        const { firstLecturer, secondLecturer, firstVisitingLecturer, secondVisitingLecturer } =
+          update.lecturerAssignment;
 
         await queryRunner.query(
           `
             UPDATE tbl_projects 
             SET instructor_name = $1,
-                first_lecturer_id = $2,
-                second_lecturer_id = $3,
-                first_visiting_lecturer_id = $4,
-                second_visiting_lecturer_id = $5,
-                is_first_visiting_lecturer = $6,
-                is_second_visiting_lecturer = $7,
                 updated_at = NOW()
-            WHERE id = $8
+            WHERE id = $2
           `,
-          [
-            update.newLecturerName,
-            firstLecturer?.id || null,
-            secondLecturer?.id || null,
-            firstVisitingLecturer?.id || null,
-            secondVisitingLecturer?.id || null,
-            isFirstVisitingLecturer,
-            isSecondVisitingLecturer,
-            update.id,
-          ],
+          [update.newLecturerName, update.id],
         );
+
+        await queryRunner.query('DELETE FROM tbl_teaching_assignments WHERE project_id = $1', [update.id]);
+
+        const assignmentRows = [
+          {
+            role: 'main',
+            lecturerId: firstLecturer?.id ?? null,
+            visitingLecturerId: firstVisitingLecturer?.id ?? null,
+          },
+          {
+            role: 'assistant',
+            lecturerId: secondLecturer?.id ?? null,
+            visitingLecturerId: secondVisitingLecturer?.id ?? null,
+          },
+        ].filter((assignment) => assignment.lecturerId || assignment.visitingLecturerId);
+
+        for (const assignment of assignmentRows) {
+          await queryRunner.query(
+            `
+              INSERT INTO tbl_teaching_assignments
+                (type, role, lecturer_id, visiting_lecturer_id, project_id, created_at, updated_at)
+              VALUES ('project', $1, $2, $3, $4, NOW(), NOW())
+            `,
+            [assignment.role, assignment.lecturerId, assignment.visitingLecturerId, update.id],
+          );
+        }
 
         projectUpdateCount += 1;
       }

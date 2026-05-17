@@ -25,6 +25,7 @@ import {
   fetchProjectLecturerHours,
   fetchStandardHoursRatio,
   findMoney as findMoneyFromIndex,
+  getTeachingAssignmentIds,
   groupByLecturerId,
   type MoneyLookupIndex,
   type ProjectLecturerHoursMap,
@@ -92,10 +93,7 @@ export class VisitingLecturerQueryService {
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
 
-    const standardsByLecturer = groupByLecturerId(standards, (s) => [
-      s.firstVisitingLecturerId,
-      s.secondVisitingLecturerId,
-    ]);
+    const standardsByLecturer = groupByLecturerId(standards, (s) => getTeachingAssignmentIds(s, 'VISITING'));
     const { stdMap: yearStdByLecturer, prjMap: yearPrjByLecturer } = this.buildYearMaps(
       yearData,
       options.includeTotalHoursInYear,
@@ -207,10 +205,7 @@ export class VisitingLecturerQueryService {
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
 
-    const projectsByLecturer = groupByLecturerId(projects, (p) => [
-      p.firstVisitingLecturerId,
-      p.secondVisitingLecturerId,
-    ]);
+    const projectsByLecturer = groupByLecturerId(projects, (p) => getTeachingAssignmentIds(p, 'VISITING'));
     const { stdMap: yearStdByLecturer, prjMap: yearPrjByLecturer } = this.buildYearMaps(
       yearData,
       options.includeTotalHoursInYear,
@@ -319,8 +314,8 @@ export class VisitingLecturerQueryService {
       return { stdMap: new Map(), prjMap: new Map() };
     }
     return {
-      stdMap: groupByLecturerId(yearData.standards, (s) => [s.firstVisitingLecturerId, s.secondVisitingLecturerId]),
-      prjMap: groupByLecturerId(yearData.projects, (p) => [p.firstVisitingLecturerId, p.secondVisitingLecturerId]),
+      stdMap: groupByLecturerId(yearData.standards, (s) => getTeachingAssignmentIds(s, 'VISITING')),
+      prjMap: groupByLecturerId(yearData.projects, (p) => getTeachingAssignmentIds(p, 'VISITING')),
     };
   }
 
@@ -378,11 +373,9 @@ export class VisitingLecturerQueryService {
       .leftJoinAndSelect('s.semester', 'sem')
       .leftJoinAndSelect('s.facultyDepartment', 'fd')
       .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.teachingAssignments', 'sta')
       .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
-      .where(
-        '(s.first_visiting_lecturer_id IN (:...lecturerIds) OR s.second_visiting_lecturer_id IN (:...lecturerIds))',
-        { lecturerIds },
-      );
+      .where('sta.visiting_lecturer_id IN (:...lecturerIds)', { lecturerIds });
 
     applyStandardFilters(qb, filters);
 
@@ -399,11 +392,9 @@ export class VisitingLecturerQueryService {
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
       .leftJoinAndSelect('p.projectBatch', 'pb')
+      .leftJoinAndSelect('p.teachingAssignments', 'pta')
       .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
-      .where(
-        '(p.first_visiting_lecturer_id IN (:...lecturerIds) OR p.second_visiting_lecturer_id IN (:...lecturerIds))',
-        { lecturerIds },
-      );
+      .where('pta.visiting_lecturer_id IN (:...lecturerIds)', { lecturerIds });
 
     applyProjectFilters(qb, filters);
     return qb.getMany();
@@ -433,19 +424,15 @@ export class VisitingLecturerQueryService {
     const stdRepo = this.dataSource.getRepository(StandardEntity);
     const stdQb = stdRepo
       .createQueryBuilder('s')
-      .where(
-        '(s.first_visiting_lecturer_id IN (:...lecturerIds) OR s.second_visiting_lecturer_id IN (:...lecturerIds))',
-        { lecturerIds },
-      );
+      .leftJoinAndSelect('s.teachingAssignments', 'sta')
+      .where('sta.visiting_lecturer_id IN (:...lecturerIds)', { lecturerIds });
     applyStandardFilters(stdQb, yearFilters);
 
     const prjRepo = this.dataSource.getRepository(ProjectEntity);
     const prjQb = prjRepo
       .createQueryBuilder('p')
-      .where(
-        '(p.first_visiting_lecturer_id IN (:...lecturerIds) OR p.second_visiting_lecturer_id IN (:...lecturerIds))',
-        { lecturerIds },
-      );
+      .leftJoinAndSelect('p.teachingAssignments', 'pta')
+      .where('pta.visiting_lecturer_id IN (:...lecturerIds)', { lecturerIds });
     applyProjectFilters(prjQb, yearFilters);
 
     const [standards, projects] = await Promise.all([stdQb.getMany(), prjQb.getMany()]);
@@ -550,7 +537,8 @@ export class VisitingLecturerQueryService {
     const sub = repo
       .createQueryBuilder('std')
       .select('1')
-      .where('(std.first_visiting_lecturer_id = vl.id OR std.second_visiting_lecturer_id = vl.id)');
+      .innerJoin('std.teachingAssignments', 'std_ta')
+      .where('std_ta.visiting_lecturer_id = vl.id');
 
     this.applyCommonSubqueryFilters(sub, 'std', filters);
 
@@ -575,10 +563,8 @@ export class VisitingLecturerQueryService {
     const sub = repo
       .createQueryBuilder('prj')
       .select('1')
-      .where(
-        '(prj.first_visiting_lecturer_id = vl.id AND prj.is_first_visiting_lecturer = true)' +
-          ' OR (prj.second_visiting_lecturer_id = vl.id AND prj.is_second_visiting_lecturer = true)',
-      );
+      .innerJoin('prj.teachingAssignments', 'prj_ta')
+      .where('prj_ta.visiting_lecturer_id = vl.id');
 
     this.applyCommonSubqueryFilters(sub, 'prj', filters);
 
@@ -610,7 +596,11 @@ export class VisitingLecturerQueryService {
       .createQueryBuilder()
       .select('1')
       .from(table, `chk1_${suffix}`)
-      .where(`chk1_${suffix}.first_visiting_lecturer_id = vl.id`)
+      .innerJoin(
+        'tbl_teaching_assignments',
+        `chk1_${suffix}_ta`,
+        `chk1_${suffix}_ta.${type}_id = chk1_${suffix}.id AND chk1_${suffix}_ta.visiting_lecturer_id = vl.id AND chk1_${suffix}_ta.role = 'main'`,
+      )
       .leftJoin(
         'tbl_approval_workflow_instances',
         `chk1_${suffix}_approval_instance`,
@@ -628,7 +618,11 @@ export class VisitingLecturerQueryService {
       .createQueryBuilder()
       .select('1')
       .from(table, `chk2_${suffix}`)
-      .where(`chk2_${suffix}.second_visiting_lecturer_id = vl.id`)
+      .innerJoin(
+        'tbl_teaching_assignments',
+        `chk2_${suffix}_ta`,
+        `chk2_${suffix}_ta.${type}_id = chk2_${suffix}.id AND chk2_${suffix}_ta.visiting_lecturer_id = vl.id AND chk2_${suffix}_ta.role = 'assistant'`,
+      )
       .leftJoin(
         'tbl_approval_workflow_instances',
         `chk2_${suffix}_approval_instance`,

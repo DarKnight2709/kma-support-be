@@ -53,49 +53,39 @@ export class StandardOfficialService {
 
     const allowTwoLecturers = educationalSystem.countLecturer === 2;
 
-    // Xử lý teaching assignments
-    // Xử lý giảng viên chính
     const oldTeachingAssignments = standard.teachingAssignments ?? [];
 
-    let mainTeachingAssignment = oldTeachingAssignments.find((ta) => ta.role === TeachingRole.MAIN);
-
-    if (!mainTeachingAssignment) {
-      mainTeachingAssignment = this.teachingAssignmentsRepository.create({
-        type: TeachingAssignmentType.STANDARD,
-        role: TeachingRole.MAIN,
-      });
-    }
-
-    mainTeachingAssignment = this.teachingAssignmentsRepository.merge(mainTeachingAssignment, {
-      lecturerId: updateDto.isFirstVisitingLecturer ? null : updateDto.firstLecturerId,
-      visitingLecturerId: updateDto.isFirstVisitingLecturer ? updateDto.firstLecturerId : null,
-    });
-
-    standard.teachingAssignments = [mainTeachingAssignment];
-
-    // Xử lý giảng viên phụ (nếu có và nếu hệ đào tạo cho phép)
-    if (allowTwoLecturers && updateDto.secondLecturerId) {
-      let assistantTeachingAssignment = oldTeachingAssignments.find((ta) => ta.role === TeachingRole.ASSISTANT);
-
-      if (!assistantTeachingAssignment) {
-        assistantTeachingAssignment = this.teachingAssignmentsRepository.create({
-          type: TeachingAssignmentType.STANDARD,
-          role: TeachingRole.ASSISTANT,
-        });
-      }
-
-      assistantTeachingAssignment = this.teachingAssignmentsRepository.merge(assistantTeachingAssignment, {
-        lecturerId: updateDto.isSecondVisitingLecturer ? null : updateDto.secondLecturerId,
-        visitingLecturerId: updateDto.isSecondVisitingLecturer ? updateDto.secondLecturerId : null,
+    standard.teachingAssignments = updateDto.teachingAssignments
+      .filter((assignment) => assignment.role === TeachingRole.MAIN || allowTwoLecturers)
+      .filter((assignment) => assignment.lecturerId || assignment.visitingLecturerId)
+      .map((assignment) => {
+        const oldAssignment = oldTeachingAssignments.find((ta) => ta.role === assignment.role);
+        return this.teachingAssignmentsRepository.merge(
+          oldAssignment ??
+            this.teachingAssignmentsRepository.create({
+              type: TeachingAssignmentType.STANDARD,
+              role: assignment.role,
+            }),
+          {
+            type: TeachingAssignmentType.STANDARD,
+            role: assignment.role,
+            lecturerId: assignment.visitingLecturerId ? null : (assignment.lecturerId ?? null),
+            visitingLecturerId: assignment.visitingLecturerId ?? null,
+          },
+        );
       });
 
-      standard.teachingAssignments.push(assistantTeachingAssignment);
+    if (!standard.teachingAssignments.some((assignment) => assignment.role === TeachingRole.MAIN)) {
+      throw new BadRequestException('Quy chuẩn phải có giảng viên chính');
     }
 
     standard.facultyDepartmentId = updateDto.facultyDepartmentId;
     standard.educationalSystemId = updateDto.educationalSystemId;
     standard.startDate = new Date(updateDto.startDate);
     standard.endDate = new Date(updateDto.endDate);
+    if (updateDto.notes !== undefined) {
+      standard.notes = updateDto.notes;
+    }
 
     return this.standardRepository.save(standard);
   }
@@ -127,7 +117,7 @@ export class StandardOfficialService {
 
       const standards = await manager.find(StandardEntity, {
         where: { id: In(ids), type, isOfficial: false },
-        relations: { semester: { academicYear: true }, educationalSystem: true },
+        relations: { semester: { academicYear: true }, educationalSystem: true, teachingAssignments: true },
       });
 
       const standardMap = new Map(standards.map((s) => [s.id, s]));

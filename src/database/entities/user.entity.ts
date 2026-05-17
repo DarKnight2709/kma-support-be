@@ -3,11 +3,10 @@ import { Exclude } from 'class-transformer';
 import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
 import { ExemptionPercentageEntity } from './exemption-percentage.entity';
-import { ProjectEntity } from './project.entity';
 import { RoleEntity } from './role.entity';
 import { ScientificResearchEntity } from './scientific-research.entity';
-import { StandardEntity } from './standard.entity';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
+import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 
 @Entity('tbl_users')
 export class UserEntity extends PersonInfoEntity {
@@ -42,17 +41,8 @@ export class UserEntity extends PersonInfoEntity {
   @JoinColumn({ name: 'exemption_percentage_id' })
   exemptionPercentage: ExemptionPercentageEntity;
 
-  @OneToMany(() => StandardEntity, (standard) => standard.firstLecturer)
-  firstLecturerStandards: StandardEntity[];
-
-  @OneToMany(() => StandardEntity, (standard) => standard.secondLecturer)
-  secondLecturerStandards: StandardEntity[];
-
-  @OneToMany(() => ProjectEntity, (project) => project.firstLecturer)
-  firstLecturerProjects: ProjectEntity[];
-
-  @OneToMany(() => ProjectEntity, (project) => project.secondLecturer)
-  secondLecturerProjects: ProjectEntity[];
+  @OneToMany(() => TeachingAssignmentsEntity, (teachingAssignment) => teachingAssignment.lecturer)
+  teachingAssignments: TeachingAssignmentsEntity[];
 
   @ManyToMany(() => RoleEntity, (role) => role.users, {
     onDelete: 'CASCADE',

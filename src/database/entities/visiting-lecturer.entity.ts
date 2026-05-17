@@ -6,8 +6,7 @@ import { PersonInfoEntity } from '../base/person-info.entity';
 import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { ContractNumberEntity } from './contract-number.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
-import { ProjectEntity } from './project.entity';
-import { StandardEntity } from './standard.entity';
+import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 
 @Entity('tbl_visiting_lecturers')
 export class VisitingLecturerEntity extends PersonInfoEntity {
@@ -38,17 +37,8 @@ export class VisitingLecturerEntity extends PersonInfoEntity {
   @JoinColumn({ name: 'subject_id' })
   subject: Relation<SubjectEntity>;
 
-  @OneToMany(() => StandardEntity, (standard) => standard.firstVisitingLecturer)
-  firstVisitingStandards: StandardEntity[];
-
-  @OneToMany(() => StandardEntity, (standard) => standard.secondVisitingLecturer)
-  secondVisitingStandards: StandardEntity[];
-
-  @OneToMany(() => ProjectEntity, (project) => project.firstVisitingLecturer)
-  firstVisitingProjects: ProjectEntity[];
-
-  @OneToMany(() => ProjectEntity, (project) => project.secondVisitingLecturer)
-  secondVisitingProjects: ProjectEntity[];
+  @OneToMany(() => TeachingAssignmentsEntity, (teachingAssignment) => teachingAssignment.visitingLecturer)
+  teachingAssignments: TeachingAssignmentsEntity[];
 
   @OneToMany(() => ContractNumberEntity, (contractNumber) => contractNumber.visitingLecturer)
   contractNumbers: ContractNumberEntity[];

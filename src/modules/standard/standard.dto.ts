@@ -5,7 +5,6 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
-  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -22,6 +21,7 @@ import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorat
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
 import { Location } from 'src/shared/enums/location.enum';
+import { TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 
 export class CreateStandardDto {
   @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
@@ -431,36 +431,29 @@ export class PublishOfficialStandardsDto {
   ids: string[];
 }
 
+export class StandardTeachingAssignmentDto {
+  @ApiProperty({ description: 'Vai trò giảng viên', enum: TeachingRole })
+  @IsEnum(TeachingRole)
+  role!: TeachingRole;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên cơ hữu', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  lecturerId?: string | null;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string | null;
+}
+
 export class UpdateOfficialStandardDto {
-  @ApiProperty({
-    description: 'ID giảng viên chính (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isFirstVisitingLecturer)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsUUID()
-  firstLecturerId: string;
-
-  @ApiPropertyOptional({
-    description: 'Giảng viên chính có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
-    example: false,
-  })
-  @IsBoolean()
-  isFirstVisitingLecturer: boolean;
-
-  @ApiPropertyOptional({
-    description: 'ID giảng viên phụ (có thể là GV cơ hữu hoặc GVM, tùy thuộc vào isSecondVisitingLecturer)',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsOptional()
-  @IsUUID()
-  secondLecturerId?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'Giảng viên phụ có phải là giảng viên mời không? true = GVM, false = GV cơ hữu',
-    example: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isSecondVisitingLecturer?: boolean;
+  @ApiProperty({ description: 'Danh sách phân công giảng viên', type: [StandardTeachingAssignmentDto] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => StandardTeachingAssignmentDto)
+  teachingAssignments!: StandardTeachingAssignmentDto[];
 
   @ApiProperty({
     description: 'ID khoa/phòng ban',
@@ -489,6 +482,54 @@ export class UpdateOfficialStandardDto {
   })
   @IsDateString()
   endDate: Date | string;
+
+  @ApiPropertyOptional({ description: 'Ghi chú', required: false })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  notes?: string;
+}
+
+export class BatchUpdateOfficialStandardItemDto extends UpdateOfficialStandardDto {
+  @ApiProperty({ description: 'ID quy chuẩn chính thức' })
+  @IsUUID()
+  id!: string;
+}
+
+export class BatchUpdateOfficialStandardsDto {
+  @ApiProperty({
+    description: 'Danh sách quy chuẩn chính thức cần cập nhật',
+    type: [BatchUpdateOfficialStandardItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: BatchUpdateOfficialStandardItemDto) => item.id, {
+    message: 'Danh sách bản ghi không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => BatchUpdateOfficialStandardItemDto)
+  data!: BatchUpdateOfficialStandardItemDto[];
+}
+
+export class BatchUpdateStandardNotesItemDto extends UpdateStandardNotesDto {
+  @ApiProperty({ description: 'ID quy chuẩn' })
+  @IsUUID()
+  id!: string;
+}
+
+export class BatchUpdateStandardNotesDto {
+  @ApiProperty({
+    description: 'Danh sách ghi chú cần cập nhật',
+    type: [BatchUpdateStandardNotesItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: BatchUpdateStandardNotesItemDto) => item.id, {
+    message: 'Danh sách bản ghi không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => BatchUpdateStandardNotesItemDto)
+  data!: BatchUpdateStandardNotesItemDto[];
 }
 
 export class BatchDeleteStandardsDto {

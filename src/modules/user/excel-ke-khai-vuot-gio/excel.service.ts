@@ -13,8 +13,10 @@ import {
   buildProjectLecturerHoursMap,
   calcProjectHours,
   calcStandardHours,
+  getTeachingAssignment,
   fetchStandardHoursRatio,
 } from 'src/shared/queries/helpers';
+import { TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { DataSource, Not } from 'typeorm';
 import { BlockDef, BlockGroupDef, DocumentDef, DocumentFooter, DocumentHeader, SectionRow } from './excel-block.types';
 import { renderDocument } from './excel-document.renderer';
@@ -164,8 +166,9 @@ export class ExcelService {
       .leftJoinAndSelect('standard.course', 'course')
       .leftJoinAndSelect('standard.semester', 'semester')
       .leftJoinAndSelect('standard.educationalSystem', 'educationalSystem')
+      .leftJoinAndSelect('standard.teachingAssignments', 'standardTeachingAssignment')
       .where('standard.academic_year_id = :academicYearId', { academicYearId })
-      .andWhere('(standard.first_lecturer_id = :userId OR standard.second_lecturer_id = :userId)', { userId })
+      .andWhere('standardTeachingAssignment.lecturer_id = :userId', { userId })
       .orderBy('semester.name', 'ASC')
       .addOrderBy('course.courseName', 'ASC')
       .addOrderBy('standard.className', 'ASC')
@@ -186,8 +189,9 @@ export class ExcelService {
       .createQueryBuilder('project')
       .leftJoinAndSelect('project.projectBatch', 'projectBatch')
       .leftJoinAndSelect('project.educationalSystem', 'educationalSystem')
+      .leftJoinAndSelect('project.teachingAssignments', 'projectTeachingAssignment')
       .where('project.academic_year_id = :academicYearId', { academicYearId })
-      .andWhere('(project.first_lecturer_id = :userId OR project.second_lecturer_id = :userId)', { userId })
+      .andWhere('projectTeachingAssignment.lecturer_id = :userId', { userId })
       .orderBy('educationalSystem.educationLevels', 'ASC')
       .addOrderBy('educationalSystem.tuitions', 'ASC')
       .addOrderBy('project.studentName', 'ASC')
@@ -317,8 +321,8 @@ export class ExcelService {
                 project.studentName || '',
                 project.projectBatch?.name || '',
                 project.decisionNumber || '',
-                project.secondLecturerId || project.secondVisitingLecturerId ? 2 : 1,
-                project.firstLecturerId === userId ? 'HD chính' : 'HD hai',
+                getTeachingAssignment(project, TeachingRole.ASSISTANT) ? 2 : 1,
+                getTeachingAssignment(project, TeachingRole.MAIN)?.lecturerId === userId ? 'HD chính' : 'HD hai',
                 calcProjectHours(project, userId, plhMap, 'USER'),
               ],
             })),

@@ -3,11 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource, Equal, FindOptionsWhere, ILike, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import {
@@ -32,14 +32,25 @@ export class ProjectService {
   constructor(
     @InjectRepository(ProjectEntity)
     private readonly projectRepository: Repository<ProjectEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
+    @InjectRepository(TeachingAssignmentsEntity)
+    private readonly teachingAssignmentsRepository: Repository<TeachingAssignmentsEntity>,
     private readonly dataSource: DataSource,
     private readonly assignLecturerService: AssignLecturerService,
     private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
+
+  private buildTeachingAssignmentsFromDto(updateProjectDto: UpdateProjectDto): TeachingAssignmentsEntity[] {
+    return (updateProjectDto.teachingAssignments ?? [])
+      .filter((assignment) => assignment.lecturerId || assignment.visitingLecturerId)
+      .map((assignment) =>
+        this.teachingAssignmentsRepository.create({
+          type: TeachingAssignmentType.PROJECT,
+          role: assignment.role,
+          lecturerId: assignment.visitingLecturerId ? null : (assignment.lecturerId ?? null),
+          visitingLecturerId: assignment.visitingLecturerId ?? null,
+        }),
+      );
+  }
 
   async findAll(query: ProjectQueryDto, whereConditionsProps?: FindOptionsWhere<ProjectEntity>) {
     const { page, limit, search, ...filters } = query;
@@ -63,10 +74,6 @@ export class ProjectService {
               { field: 'studentCode', condition: ILike(`%${search}%`) },
               { field: 'topicName', condition: ILike(`%${search}%`) },
               { field: 'instructorName', condition: ILike(`%${search}%`) },
-              { field: 'firstLecturer.fullName', condition: ILike(`%${search}%`) },
-              { field: 'secondLecturer.fullName', condition: ILike(`%${search}%`) },
-              { field: 'firstVisitingLecturer.fullName', condition: ILike(`%${search}%`) },
-              { field: 'secondVisitingLecturer.fullName', condition: ILike(`%${search}%`) },
             ]
           : [],
       ),
@@ -74,10 +81,10 @@ export class ProjectService {
         projectBatch: true,
         academicYear: true,
         facultyDepartment: true,
-        firstLecturer: true,
-        secondLecturer: true,
-        firstVisitingLecturer: true,
-        secondVisitingLecturer: true,
+        teachingAssignments: {
+          lecturer: true,
+          visitingLecturer: true,
+        },
         educationalSystem: true,
       },
       select: {
@@ -101,8 +108,6 @@ export class ProjectService {
         endDate: true,
         notes: true,
         isPublished: true,
-        isFirstVisitingLecturer: true,
-        isSecondVisitingLecturer: true,
         academicYear: {
           id: true,
           yearCode: true,
@@ -112,25 +117,21 @@ export class ProjectService {
           name: true,
           code: true,
         },
-        firstLecturer: {
+        teachingAssignments: {
           id: true,
-          fullName: true,
-          code: true,
-        },
-        secondLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        firstVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        secondVisitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
+          role: true,
+          lecturerId: true,
+          visitingLecturerId: true,
+          lecturer: {
+            id: true,
+            fullName: true,
+            code: true,
+          },
+          visitingLecturer: {
+            id: true,
+            fullName: true,
+            code: true,
+          },
         },
       },
       order: {
@@ -182,14 +183,20 @@ export class ProjectService {
           facultyDepartmentId: true,
           studentName: true,
           notes: true,
-          firstLecturerId: true,
-          firstVisitingLecturerId: true,
+          teachingAssignments: {
+            id: true,
+            lecturerId: true,
+            visitingLecturerId: true,
+          },
         },
+        relations: { teachingAssignments: true },
         emptyMessage: 'Không tìm thấy đồ án nào hợp lệ',
         invalidMessage: 'Các đồ án không tồn tại, không hợp lệ hoặc không có quyền duyệt.',
         defaultApproveWhenMissing: true,
         validateEntities: (projects) => {
-          const incompleteProjects = projects.filter((p) => !p.firstLecturerId && !p.firstVisitingLecturerId);
+          const incompleteProjects = projects.filter(
+            (p) => !p.teachingAssignments?.some((assignment) => assignment.lecturerId || assignment.visitingLecturerId),
+          );
 
           if (incompleteProjects.length > 0) {
             throw new BadRequestException(
@@ -238,7 +245,7 @@ export class ProjectService {
   async update(id: string, updateProjectDto: UpdateProjectDto): Promise<ProjectEntity> {
     const project = await this.projectRepository.findOne({
       where: { id },
-      relations: { approvalWorkflowInstance: true },
+      relations: { approvalWorkflowInstance: true, teachingAssignments: true },
     });
 
     if (!project) {
@@ -249,75 +256,11 @@ export class ProjectService {
       throw new BadRequestException('Không thể cập nhật đồ án đã được duyệt');
     }
 
-    Object.assign(project, updateProjectDto);
-
-    // Fetch cả 2 giảng viên song song nếu cần
-    const [firstLecturer, firstVisitingLecturer, secondLecturer, secondVisitingLecturer] = await Promise.all([
-      !updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstLecturerId
-        ? this.userRepository.findOne({ where: { id: updateProjectDto.firstLecturerId } })
-        : null,
-      updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstVisitingLecturerId
-        ? this.visitingLecturerRepository.findOne({ where: { id: updateProjectDto.firstVisitingLecturerId } })
-        : null,
-      !updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondLecturerId
-        ? this.userRepository.findOne({ where: { id: updateProjectDto.secondLecturerId } })
-        : null,
-      updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondVisitingLecturerId
-        ? this.visitingLecturerRepository.findOne({ where: { id: updateProjectDto.secondVisitingLecturerId } })
-        : null,
-    ]);
-
-    // Validate kết quả fetch
-    if (!updateProjectDto.isFirstVisitingLecturer && updateProjectDto.firstLecturerId && !firstLecturer) {
-      throw new NotFoundException('Giảng viên chính không tồn tại');
-    }
-    if (
-      updateProjectDto.isFirstVisitingLecturer &&
-      updateProjectDto.firstVisitingLecturerId &&
-      !firstVisitingLecturer
-    ) {
-      throw new NotFoundException('Giảng viên mời chính không tồn tại');
-    }
-    if (!updateProjectDto.isSecondVisitingLecturer && updateProjectDto.secondLecturerId && !secondLecturer) {
-      throw new NotFoundException('Giảng viên phụ không tồn tại');
-    }
-    if (
-      updateProjectDto.isSecondVisitingLecturer &&
-      updateProjectDto.secondVisitingLecturerId &&
-      !secondVisitingLecturer
-    ) {
-      throw new NotFoundException('Giảng viên mời phụ không tồn tại');
-    }
-
-    // Gán giảng viên chính
-    if (updateProjectDto.isFirstVisitingLecturer) {
-      project.firstLecturerId = null;
-      project.firstLecturer = null;
-      project.isFirstVisitingLecturer = true;
-      project.firstVisitingLecturerId = firstVisitingLecturer?.id ?? null;
-      project.firstVisitingLecturer = firstVisitingLecturer ?? null;
-    } else {
-      project.firstVisitingLecturerId = null;
-      project.firstVisitingLecturer = null;
-      project.isFirstVisitingLecturer = false;
-      project.firstLecturerId = firstLecturer?.id ?? null;
-      project.firstLecturer = firstLecturer ?? null;
-    }
-
-    // Gán giảng viên phụ
-    if (updateProjectDto.isSecondVisitingLecturer) {
-      project.secondLecturerId = null;
-      project.secondLecturer = null;
-      project.isSecondVisitingLecturer = true;
-      project.secondVisitingLecturerId = secondVisitingLecturer?.id ?? null;
-      project.secondVisitingLecturer = secondVisitingLecturer ?? null;
-    } else {
-      project.secondVisitingLecturerId = null;
-      project.secondVisitingLecturer = null;
-      project.isSecondVisitingLecturer = false;
-      project.secondLecturerId = secondLecturer?.id ?? null;
-      project.secondLecturer = secondLecturer ?? null;
-    }
+    const { teachingAssignments: _teachingAssignments, ...projectData } = updateProjectDto as UpdateProjectDto & {
+      teachingAssignments?: TeachingAssignmentsEntity[];
+    };
+    Object.assign(project, projectData);
+    project.teachingAssignments = this.buildTeachingAssignmentsFromDto(updateProjectDto);
 
     return await this.projectRepository.save(project);
   }
@@ -383,22 +326,45 @@ export class ProjectService {
             startDate: uploadDto.startDate,
             endDate: uploadDto.endDate,
             notes: uploadDto.notes,
-            firstLecturerId: instructorInfo.firstLecturer?.id,
-            firstVisitingLecturerId: instructorInfo.firstVisitingLecturer?.id,
-            isFirstVisitingLecturer: instructorInfo.isFirstVisitingLecturer,
-            secondLecturerId: instructorInfo.secondLecturer?.id,
-            secondVisitingLecturerId: instructorInfo.secondVisitingLecturer?.id,
-            isSecondVisitingLecturer: instructorInfo.isSecondVisitingLecturer,
+            teachingAssignments: [
+              instructorInfo.firstLecturer || instructorInfo.firstVisitingLecturer
+                ? manager.create(TeachingAssignmentsEntity, {
+                    type: TeachingAssignmentType.PROJECT,
+                    role: TeachingRole.MAIN,
+                    lecturerId: instructorInfo.isFirstVisitingLecturer
+                      ? null
+                      : (instructorInfo.firstLecturer?.id ?? null),
+                    visitingLecturerId: instructorInfo.isFirstVisitingLecturer
+                      ? (instructorInfo.firstVisitingLecturer?.id ?? null)
+                      : null,
+                  })
+                : null,
+              instructorInfo.secondLecturer || instructorInfo.secondVisitingLecturer
+                ? manager.create(TeachingAssignmentsEntity, {
+                    type: TeachingAssignmentType.PROJECT,
+                    role: TeachingRole.ASSISTANT,
+                    lecturerId: instructorInfo.isSecondVisitingLecturer
+                      ? null
+                      : (instructorInfo.secondLecturer?.id ?? null),
+                    visitingLecturerId: instructorInfo.isSecondVisitingLecturer
+                      ? (instructorInfo.secondVisitingLecturer?.id ?? null)
+                      : null,
+                  })
+                : null,
+            ].filter((assignment): assignment is TeachingAssignmentsEntity => !!assignment),
             facultyDepartmentId: uploadDto.facultyDepartmentId,
             isPublished: false,
           }),
         );
       }
 
-      await manager.upsert(ProjectEntity, projectsToUpsert, {
-        skipUpdateIfNoValuesChanged: true,
-        conflictPaths: ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'],
+      await manager.delete(ProjectEntity, {
+        studentCode: In(uploadDto.data.map((item) => item.studentCode)),
+        academicYearId: uploadDto.academicYearId,
+        projectBatchId: uploadDto.projectBatchId,
+        isPublished: false,
       });
+      await manager.save(ProjectEntity, projectsToUpsert);
     });
 
     return { inserted, updated };

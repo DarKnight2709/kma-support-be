@@ -1,6 +1,8 @@
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
+import { TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { round2 } from 'src/shared/utils/utils';
 import { LecturerMode, StandardHoursRatio } from '../types';
 
@@ -22,6 +24,42 @@ export function buildProjectLecturerHoursMap(items: ProjectLecturerHoursEntity[]
   return map;
 }
 
+function assignmentMatches(assignment: TeachingAssignmentsEntity, lecturerId: string, mode: LecturerMode): boolean {
+  return mode === 'USER' ? assignment.lecturerId === lecturerId : assignment.visitingLecturerId === lecturerId;
+}
+
+function hasLecturer(assignment?: TeachingAssignmentsEntity): boolean {
+  return !!(assignment?.lecturerId || assignment?.visitingLecturerId);
+}
+
+export function getTeachingAssignment(
+  item: Pick<ProjectEntity | StandardEntity, 'teachingAssignments'>,
+  role: TeachingRole,
+): TeachingAssignmentsEntity | undefined {
+  return item.teachingAssignments?.find((assignment) => assignment.role === role && hasLecturer(assignment));
+}
+
+export function getTeachingAssignmentIds(
+  item: Pick<ProjectEntity | StandardEntity, 'teachingAssignments'>,
+  mode: LecturerMode,
+): string[] {
+  return (
+    item.teachingAssignments
+      ?.map((assignment) => (mode === 'USER' ? assignment.lecturerId : assignment.visitingLecturerId))
+      .filter((id): id is string => !!id) ?? []
+  );
+}
+
+export function hasTeachingAssignmentFor(
+  item: Pick<ProjectEntity | StandardEntity, 'teachingAssignments'>,
+  lecturerId: string,
+  role: TeachingRole,
+  mode: LecturerMode,
+): boolean {
+  const assignment = getTeachingAssignment(item, role);
+  return assignment ? assignmentMatches(assignment, lecturerId, mode) : false;
+}
+
 /**
  * Tính số tiết cho first lecturer trong 1 project
  *
@@ -33,7 +71,7 @@ export function calcFirstLecturerProjectHours(project: ProjectEntity, hoursMap: 
   const plh = project.educationalSystemId ? hoursMap.get(project.educationalSystemId) : undefined;
   if (!plh) return 0;
 
-  const hasSecond = !!(project.secondLecturerId || project.secondVisitingLecturerId);
+  const hasSecond = !!getTeachingAssignment(project, TeachingRole.ASSISTANT);
   if (hasSecond) {
     return round2(Number(plh.firstLecturerHours) || 0);
   }
@@ -58,11 +96,8 @@ export function calcProjectHours(
   hoursMap: ProjectLecturerHoursMap,
   mode: LecturerMode,
 ): number {
-  const isFirstLecturer =
-    mode === 'USER' ? project.firstLecturerId === lecturerId : project.firstVisitingLecturerId === lecturerId;
-
-  const isSecondLecturer =
-    mode === 'USER' ? project.secondLecturerId === lecturerId : project.secondVisitingLecturerId === lecturerId;
+  const isFirstLecturer = hasTeachingAssignmentFor(project, lecturerId, TeachingRole.MAIN, mode);
+  const isSecondLecturer = hasTeachingAssignmentFor(project, lecturerId, TeachingRole.ASSISTANT, mode);
 
   if (isFirstLecturer) {
     return calcFirstLecturerProjectHours(project, hoursMap);
@@ -107,8 +142,8 @@ export function classifyProjects(
   for (const p of projects) {
     const hours = calcProjectHours(p, lecturerId, hoursMap, mode);
 
-    const isFirst = mode === 'USER' ? p.firstLecturerId === lecturerId : p.firstVisitingLecturerId === lecturerId;
-    const isSecond = mode === 'USER' ? p.secondLecturerId === lecturerId : p.secondVisitingLecturerId === lecturerId;
+    const isFirst = hasTeachingAssignmentFor(p, lecturerId, TeachingRole.MAIN, mode);
+    const isSecond = hasTeachingAssignmentFor(p, lecturerId, TeachingRole.ASSISTANT, mode);
 
     if (isFirst) {
       firstLecturer.push({ ...p, calculatedHours: hours });
@@ -163,14 +198,11 @@ export function calcStandardHours(
 ): number {
   const hours = Number(standard.standardHours) || 0;
 
-  const isFirstLecturer =
-    mode === 'USER' ? standard.firstLecturerId === lecturerId : standard.firstVisitingLecturerId === lecturerId;
-
-  const isSecondLecturer =
-    mode === 'USER' ? standard.secondLecturerId === lecturerId : standard.secondVisitingLecturerId === lecturerId;
+  const isFirstLecturer = hasTeachingAssignmentFor(standard, lecturerId, TeachingRole.MAIN, mode);
+  const isSecondLecturer = hasTeachingAssignmentFor(standard, lecturerId, TeachingRole.ASSISTANT, mode);
 
   if (isFirstLecturer) {
-    const hasSecond = !!(standard.secondLecturerId || standard.secondVisitingLecturerId);
+    const hasSecond = !!getTeachingAssignment(standard, TeachingRole.ASSISTANT);
     return calcFirstLecturerHours(hours, hasSecond, ratio);
   }
 
@@ -213,8 +245,8 @@ export function classifyStandards(
   for (const s of standards) {
     const hours = calcStandardHours(s, lecturerId, ratio, mode);
 
-    const isFirst = mode === 'USER' ? s.firstLecturerId === lecturerId : s.firstVisitingLecturerId === lecturerId;
-    const isSecond = mode === 'USER' ? s.secondLecturerId === lecturerId : s.secondVisitingLecturerId === lecturerId;
+    const isFirst = hasTeachingAssignmentFor(s, lecturerId, TeachingRole.MAIN, mode);
+    const isSecond = hasTeachingAssignmentFor(s, lecturerId, TeachingRole.ASSISTANT, mode);
 
     if (isFirst) {
       firstLecturer.push({ ...s, calculatedHours: hours });

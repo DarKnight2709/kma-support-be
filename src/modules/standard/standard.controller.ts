@@ -9,12 +9,13 @@ import {
   ParseFilePipe,
   Post,
   Put,
+  Param,
   Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
@@ -26,13 +27,18 @@ import { StandardService } from './services/standard.service';
 import { StandardWordParserService } from './services/word-parser.service';
 import {
   BatchDeleteStandardsDto,
+  BatchUpdateOfficialStandardsDto,
+  BatchUpdateStandardNotesDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDto,
   StandardUploadFormDto,
+  UpdateOfficialStandardDto,
+  UpdateStandardNotesDto,
   UpdateStandardsDto,
 } from './standard.dto';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { WordFileValidator } from './word-file.validator';
 
 @ApiTags('Standards - Quy chuẩn')
@@ -120,6 +126,43 @@ export class StandardController {
   @HttpCode(HttpStatus.OK)
   async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
     return await this.standardService.publishOfficialStandards(dto, StandardType.Standard);
+  }
+
+  @Put('official')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateOfficialStandards(@Body() dto: BatchUpdateOfficialStandardsDto): Promise<StandardEntity[]> {
+    return await this.standardService.batchUpdateOfficialStandards(dto, StandardType.Standard);
+  }
+
+  @Put('official/:id')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
+  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
+  @HttpCode(HttpStatus.OK)
+  async updateOfficialStandard(
+    @Param('id') id: string,
+    @Body() updateDto: UpdateOfficialStandardDto,
+  ): Promise<StandardEntity> {
+    return await this.standardService.updateOfficialStandard(id, updateDto, StandardType.Standard);
+  }
+
+  @Put('notes')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateNotes(@Body() dto: BatchUpdateStandardNotesDto): Promise<StandardEntity[]> {
+    return await this.standardService.batchUpdateNotes(dto, StandardType.Standard);
+  }
+
+  @Put(':id/notes')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
+  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
+  @HttpCode(HttpStatus.OK)
+  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
+    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Standard);
   }
 
   // ============ APPROVAL ENDPOINTS ============

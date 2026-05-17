@@ -11,9 +11,7 @@ export interface StandardHoursRatio {
 }
 
 /**
- * Mode xác định dùng trường nào trên StandardEntity/ProjectEntity
- * - 'USER': firstLecturerId / secondLecturerId
- * - 'VISITING': firstVisitingLecturerId / secondVisitingLecturerId
+ * Mode xác định dùng lecturerId hay visitingLecturerId trong teachingAssignments.
  */
 export type LecturerMode = 'USER' | 'VISITING';
 

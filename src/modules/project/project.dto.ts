@@ -1,9 +1,26 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import { IsDate, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
+import { TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
+
+export class ProjectTeachingAssignmentDto {
+  @ApiProperty({ description: 'Vai trò giảng viên', enum: TeachingRole })
+  @IsEnum(TeachingRole)
+  role!: TeachingRole;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên cơ hữu', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  lecturerId?: string | null;
+
+  @ApiPropertyOptional({ description: 'ID giảng viên mời', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string | null;
+}
 
 export class CreateProjectDto {
   @ApiProperty({ description: 'Tên sinh viên' })
@@ -80,53 +97,11 @@ export class CreateProjectDto {
   @IsUUID()
   facultyDepartmentId?: string;
 
-  @ApiPropertyOptional({
-    description: 'ID giảng viên chính',
-    nullable: true,
-  })
+  @ApiPropertyOptional({ description: 'Danh sách phân công giảng viên', type: [ProjectTeachingAssignmentDto] })
   @IsOptional()
-  @IsUUID()
-  firstLecturerId?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'ID giảng viên phụ',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  secondLecturerId?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'ID giảng viên mời chính',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  firstVisitingLecturerId?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'ID giảng viên mời phụ',
-    nullable: true,
-  })
-  @IsOptional()
-  @IsUUID()
-  secondVisitingLecturerId?: string | null;
-
-  @ApiPropertyOptional({
-    description: 'Giảng viên chính là giảng viên mời',
-    default: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isFirstVisitingLecturer?: boolean;
-
-  @ApiPropertyOptional({
-    description: 'Giảng viên phụ là giảng viên mời',
-    default: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  isSecondVisitingLecturer?: boolean;
+  @ValidateNested({ each: true })
+  @Type(() => ProjectTeachingAssignmentDto)
+  teachingAssignments?: ProjectTeachingAssignmentDto[];
 }
 
 export class UpdateProjectDto extends CreateProjectDto {}

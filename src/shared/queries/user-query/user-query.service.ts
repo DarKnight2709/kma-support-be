@@ -23,6 +23,7 @@ import {
   fetchProjectLecturerHours,
   fetchStandardHoursRatio,
   findMoney as findMoneyFromIndex,
+  getTeachingAssignmentIds,
   groupByLecturerId,
   type SummaryBuilderContext,
 } from '../helpers';
@@ -83,12 +84,12 @@ export class UserQueryService {
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
 
-    const standardsByUser = groupByLecturerId(standards, (s) => [s.firstLecturerId, s.secondLecturerId]);
+    const standardsByUser = groupByLecturerId(standards, (s) => getTeachingAssignmentIds(s, 'USER'));
     const yearStandardsByUser = options.includeTotalHoursInYear
-      ? groupByLecturerId(allStandardsForYear, (s) => [s.firstLecturerId, s.secondLecturerId])
+      ? groupByLecturerId(allStandardsForYear, (s) => getTeachingAssignmentIds(s, 'USER'))
       : new Map();
     const yearProjectsByUser = options.includeTotalHoursInYear
-      ? groupByLecturerId(allProjectsForYear, (p) => [p.firstLecturerId, p.secondLecturerId])
+      ? groupByLecturerId(allProjectsForYear, (p) => getTeachingAssignmentIds(p, 'USER'))
       : new Map();
 
     const results: UserStandardsResult[] = [];
@@ -201,12 +202,12 @@ export class UserQueryService {
     const moneyIndex = buildMoneyLookupIndex(moneyEntries);
     const plhMap = buildProjectLecturerHoursMap(plhEntries);
 
-    const projectsByUser = groupByLecturerId(projects, (p) => [p.firstLecturerId, p.secondLecturerId]);
+    const projectsByUser = groupByLecturerId(projects, (p) => getTeachingAssignmentIds(p, 'USER'));
     const yearStandardsByUser = options.includeTotalHoursInYear
-      ? groupByLecturerId(allStandardsForYear, (s) => [s.firstLecturerId, s.secondLecturerId])
+      ? groupByLecturerId(allStandardsForYear, (s) => getTeachingAssignmentIds(s, 'USER'))
       : new Map();
     const yearProjectsByUser = options.includeTotalHoursInYear
-      ? groupByLecturerId(allProjectsForYear, (p) => [p.firstLecturerId, p.secondLecturerId])
+      ? groupByLecturerId(allProjectsForYear, (p) => getTeachingAssignmentIds(p, 'USER'))
       : new Map();
 
     const results: UserProjectsResult[] = [];
@@ -317,8 +318,9 @@ export class UserQueryService {
       .leftJoinAndSelect('s.academicYear', 'ay')
       .leftJoinAndSelect('s.facultyDepartment', 'fd')
       .leftJoinAndSelect('s.course', 'c')
+      .leftJoinAndSelect('s.teachingAssignments', 'sta')
       .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
-      .where('(s.first_lecturer_id IN (:...userIds) OR s.second_lecturer_id IN (:...userIds))', { userIds });
+      .where('sta.lecturer_id IN (:...userIds)', { userIds });
 
     applyStandardFilters(qb, filters);
     return qb.getMany();
@@ -334,8 +336,9 @@ export class UserQueryService {
       .leftJoinAndSelect('p.academicYear', 'ay')
       .leftJoinAndSelect('p.facultyDepartment', 'fd')
       .leftJoinAndSelect('p.projectBatch', 'pb')
+      .leftJoinAndSelect('p.teachingAssignments', 'pta')
       .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
-      .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds });
+      .where('pta.lecturer_id IN (:...userIds)', { userIds });
 
     applyProjectFilters(qb, filters);
     return qb.getMany();
@@ -347,8 +350,9 @@ export class UserQueryService {
     const repo = this.dataSource.getRepository(StandardEntity);
     const qb = repo
       .createQueryBuilder('s')
+      .leftJoinAndSelect('s.teachingAssignments', 'sta')
       .leftJoinAndSelect('s.approvalWorkflowInstance', 'sWorkflowInstance')
-      .where('(s.first_lecturer_id IN (:...userIds) OR s.second_lecturer_id IN (:...userIds))', { userIds })
+      .where('sta.lecturer_id IN (:...userIds)', { userIds })
       .andWhere('s.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
     if (filters.isStandardPublished !== undefined) {
@@ -378,8 +382,9 @@ export class UserQueryService {
     const repo = this.dataSource.getRepository(ProjectEntity);
     const qb = repo
       .createQueryBuilder('p')
+      .leftJoinAndSelect('p.teachingAssignments', 'pta')
       .leftJoinAndSelect('p.approvalWorkflowInstance', 'pWorkflowInstance')
-      .where('(p.first_lecturer_id IN (:...userIds) OR p.second_lecturer_id IN (:...userIds))', { userIds })
+      .where('pta.lecturer_id IN (:...userIds)', { userIds })
       .andWhere('p.academic_year_id = :academicYearId', { academicYearId: filters.academicYearId });
 
     if (filters.isProjectPublished !== undefined) {
@@ -426,7 +431,7 @@ export class UserQueryService {
   }
 
   private buildStandardExistsSubquery(filters: UserQueryFilters): string {
-    let sql = `SELECT 1 FROM tbl_standards std WHERE (std.first_lecturer_id = u.id OR std.second_lecturer_id = u.id)`;
+    let sql = `SELECT 1 FROM tbl_standards std INNER JOIN tbl_teaching_assignments std_ta ON std_ta.standard_id = std.id WHERE std_ta.lecturer_id = u.id`;
     if (filters.academicYearId) sql += ` AND std.academic_year_id = '${filters.academicYearId}'`;
     if (filters.semesterId) sql += ` AND std.semester_id = '${filters.semesterId}'`;
     if (filters.educationalSystemId) sql += ` AND std.educational_system_id = '${filters.educationalSystemId}'`;
@@ -450,7 +455,7 @@ export class UserQueryService {
   }
 
   private buildProjectExistsSubquery(filters: UserQueryFilters): string {
-    let sql = `SELECT 1 FROM tbl_projects prj WHERE (prj.first_lecturer_id = u.id OR prj.second_lecturer_id = u.id)`;
+    let sql = `SELECT 1 FROM tbl_projects prj INNER JOIN tbl_teaching_assignments prj_ta ON prj_ta.project_id = prj.id WHERE prj_ta.lecturer_id = u.id`;
     if (filters.academicYearId) sql += ` AND prj.academic_year_id = '${filters.academicYearId}'`;
     if (filters.projectBatchId) sql += ` AND prj.project_batch_id = '${filters.projectBatchId}'`;
     if (filters.educationalSystemId) sql += ` AND prj.educational_system_id = '${filters.educationalSystemId}'`;
