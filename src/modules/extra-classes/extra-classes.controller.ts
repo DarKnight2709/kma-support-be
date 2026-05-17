@@ -30,10 +30,10 @@ import {
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
-  UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
   UpdateStandardNotesDto,
+  UpdateStandardsDto,
 } from '../standard/standard.dto';
 import { ExcelFileValidator } from '../timetable/excel-file.validator';
 import { ExcelParserService } from '../timetable/excel-parser.service';
@@ -161,7 +161,7 @@ export class ExtraClassesController {
   @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_UPDATE.description })
   @Permissions(PERMISSIONS.EXTRA.BATCH_UPDATE.value)
   @HttpCode(HttpStatus.OK)
-  async batchUpdateExpectedExtraClasses(@Body() dto: UpdateExpectedStandardsBatchDto) {
+  async batchUpdateExpectedExtraClasses(@Body() dto: UpdateStandardsDto) {
     return await this.standardService.batchUpdate(dto, StandardType.Extra);
   }
 

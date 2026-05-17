@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
-  Param,
   ParseFilePipe,
   Post,
   Put,
@@ -15,8 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { StandardEntity } from 'src/database/entities/standard.entity';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
@@ -33,10 +31,7 @@ import {
   StandardQueryDto,
   StandardUploadDto,
   StandardUploadFormDto,
-  UpdateExpectedStandardsBatchDto,
-  UpdateOfficialStandardDto,
-  UpdateStandardDto,
-  UpdateStandardNotesDto,
+  UpdateStandardsDto,
 } from './standard.dto';
 import { WordFileValidator } from './word-file.validator';
 
@@ -67,9 +62,17 @@ export class StandardController {
     return await this.standardService.findAllWithPermission(query, permission, isAdmin);
   }
 
+  @Put()
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE.description })
+  @Permissions(PERMISSIONS.STANDARD.UPDATE.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateExpectedStandards(@Body() dto: UpdateStandardsDto) {
+    return await this.standardService.batchUpdate(dto, StandardType.Standard);
+  }
+
   @Delete()
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_DELETE.description })
-  @Permissions(PERMISSIONS.STANDARD.BATCH_DELETE.value)
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.DELETE.description })
+  @Permissions(PERMISSIONS.STANDARD.DELETE.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Body() body: BatchDeleteStandardsDto) {
     await this.standardService.batchDelete(body, StandardType.Standard);
@@ -117,63 +120,6 @@ export class StandardController {
   @HttpCode(HttpStatus.OK)
   async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
     return await this.standardService.publishOfficialStandards(dto, StandardType.Standard);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.DETAIL.description })
-  @Permissions(PERMISSIONS.STANDARD.DETAIL.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.standardService.findOne(id, StandardType.Standard);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE.description })
-  @Permissions(PERMISSIONS.STANDARD.UPDATE.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateStandardDto: UpdateStandardDto): Promise<StandardEntity> {
-    return await this.standardService.update(id, updateStandardDto, StandardType.Standard);
-  }
-
-  @Put(':id/notes')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
-  @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Standard);
-  }
-
-  @Put('expected/batch-update')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.description })
-  @Permissions(PERMISSIONS.STANDARD.BATCH_UPDATE_EXPECTED.value)
-  @HttpCode(HttpStatus.OK)
-  async batchUpdateExpectedStandards(@Body() dto: UpdateExpectedStandardsBatchDto) {
-    return await this.standardService.batchUpdate(dto, StandardType.Standard);
-  }
-
-  @Put('official/:id')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
-  @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
-  @HttpCode(HttpStatus.OK)
-  async updateOfficialStandard(
-    @Param('id') id: string,
-    @Body() updateDto: UpdateOfficialStandardDto,
-  ): Promise<StandardEntity> {
-    return await this.standardService.updateOfficialStandard(id, updateDto, StandardType.Standard);
-  }
-
-  @Delete(':id')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.DELETE.description })
-  @Permissions(PERMISSIONS.STANDARD.DELETE.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string): Promise<{ message: string }> {
-    await this.standardService.remove(id, StandardType.Standard);
-    return { message: 'Xóa quy chuẩn thành công' };
   }
 
   // ============ APPROVAL ENDPOINTS ============

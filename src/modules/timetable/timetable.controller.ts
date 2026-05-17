@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
-  Param,
   ParseFilePipe,
   Post,
   Put,
@@ -15,16 +14,9 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { StandardEntity } from 'src/database/entities/standard.entity';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { StandardService } from 'src/modules/standard/services/standard.service';
-import {
-  BatchDeleteStandardsDto,
-  StandardQueryDto,
-  UpdateExpectedStandardsBatchDto,
-  UpdateStandardDto,
-  UpdateStandardNotesDto,
-} from 'src/modules/standard/standard.dto';
+import { BatchDeleteStandardsDto, StandardQueryDto, UpdateStandardsDto } from 'src/modules/standard/standard.dto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { StandardType } from 'src/shared/enums/standard-type';
@@ -54,56 +46,26 @@ export class TimetableController {
     return await this.standardService.findAll(query, null, StandardType.Timetable);
   }
 
+  @Put()
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.UPDATE.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateTimetables(@Body() dto: UpdateStandardsDto) {
+    return await this.standardService.batchUpdate(dto, StandardType.Timetable);
+  }
+
   @Delete()
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_DELETE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.BATCH_DELETE.value)
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.DELETE.value)
   @HttpCode(HttpStatus.OK)
   async deleteByFilters(@Query() query: BatchDeleteStandardsDto) {
     return await this.standardService.batchDelete(query, StandardType.Timetable);
-  }
-
-  @Put(':id/notes')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE_NOTES.description })
-  @Permissions(PERMISSIONS.TIMETABLE.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
-  @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Timetable);
   }
 
   @Post('upload-excel')
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.description })
   @Permissions(PERMISSIONS.TIMETABLE.UPLOAD_EXCEL.value)
   @HttpCode(HttpStatus.CREATED)
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    description: 'File Excel chứa thời khóa biểu',
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-        location: {
-          type: 'string',
-          enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
-          description: 'Địa điểm',
-        },
-        academicYearId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID năm học',
-        },
-        semesterId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID kì học',
-        },
-      },
-      required: ['file', 'location', 'academicYearId', 'semesterId'],
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (_req, file, callback) => {
@@ -124,7 +86,6 @@ export class TimetableController {
     file: Express.Multer.File,
     @Query() uploadFormDto: TimetableUploadFormDto,
   ) {
-    // Parse Excel file and convert to DTO
     const excelData = await this.excelParserService.parseExcelFile(file.buffer);
 
     const uploadDto: TimetableUploadDto = {
@@ -151,40 +112,5 @@ export class TimetableController {
   @HttpCode(HttpStatus.CREATED)
   async addToStandard(@Body() addToStandardDto: AddToStandardTimetableDto) {
     return await this.timetableService.addToStandard(addToStandardDto);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DETAIL.description })
-  @Permissions(PERMISSIONS.TIMETABLE.DETAIL.value)
-  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
-  @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.standardService.findOne(id, StandardType.Timetable);
-  }
-
-  @Put('batch-update')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.BATCH_UPDATE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.BATCH_UPDATE.value)
-  @HttpCode(HttpStatus.OK)
-  async batchUpdateTimetables(@Body() dto: UpdateExpectedStandardsBatchDto) {
-    return await this.standardService.batchUpdate(dto, StandardType.Timetable);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.UPDATE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.UPDATE.value)
-  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
-  @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateStandardDto): Promise<StandardEntity> {
-    return await this.standardService.update(id, updateTimetableDto, StandardType.Timetable);
-  }
-
-  @Delete(':id')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.DELETE.value)
-  @ApiParam({ name: 'id', description: 'ID thời khóa biểu' })
-  @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string) {
-    return await this.standardService.remove(id, StandardType.Timetable);
   }
 }

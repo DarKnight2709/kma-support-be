@@ -9,10 +9,10 @@ import {
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDto,
-  UpdateExpectedStandardsBatchDto,
   UpdateOfficialStandardDto,
   UpdateStandardDto,
   UpdateStandardNotesDto,
+  UpdateStandardsDto,
 } from '../standard.dto';
 import { StandardBasicService } from './standard-basic.service';
 import { StandardOfficialService } from './standard-official.service';
@@ -60,7 +60,7 @@ export class StandardService {
     return await this.standardBasicService.updateNotes(id, updateNotesDto, type);
   }
 
-  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, type: StandardType) {
+  async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
     return await this.standardBasicService.batchUpdate(dto, type);
   }
 

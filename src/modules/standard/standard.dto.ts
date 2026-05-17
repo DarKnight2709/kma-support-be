@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMinSize,
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
@@ -500,4 +501,91 @@ export class BatchDeleteStandardsDto {
   @ArrayNotEmpty()
   @IsUUID('4', { each: true })
   ids: string[];
+}
+
+export class UpdateStandardItemDto {
+  @ApiProperty({ description: 'ID của thời khóa biểu' })
+  @IsUUID()
+  @IsNotEmpty()
+  id!: string;
+
+  @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  className!: string;
+
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
+  @IsNotEmpty()
+  semesterId!: string;
+
+  @ApiProperty({ description: 'Hình thức học' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  classType!: string;
+
+  @ApiProperty({ description: 'Tên giảng viên theo TKB' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  lecturerName!: string;
+
+  @ApiProperty({ description: 'Ghi chú' })
+  @Trim()
+  @IsString()
+  notes: string = '';
+
+  @ApiProperty({ description: 'Số lượng sinh viên' })
+  @IsInt()
+  @Min(0)
+  @IsNotEmpty()
+  studentCount!: number;
+
+  @ApiProperty({ description: 'Số tiết thực (tính hệ số)' })
+  @IsNumber()
+  @Min(0)
+  @IsNotEmpty()
+  actualHours!: number;
+
+  @ApiProperty({ description: 'Ngày bắt đầu', example: '2025-09-15' })
+  @IsDateString()
+  @IsNotEmpty()
+  startDate!: string;
+
+  @ApiProperty({ description: 'Ngày kết thúc', example: '2025-12-20' })
+  @IsDateString()
+  @IsNotEmpty()
+  endDate!: string;
+
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsUUID()
+  @IsNotEmpty()
+  facultyDepartmentId!: string;
+
+  @ApiProperty({ description: 'ID học phần' })
+  @IsUUID()
+  @IsNotEmpty()
+  courseId!: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
+  @IsNotEmpty()
+  educationalSystemId!: string;
+}
+
+export class UpdateStandardsDto {
+  @ApiProperty({
+    description: 'Danh sách bản ghi cần cập nhật',
+    type: [UpdateStandardItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: UpdateStandardItemDto) => item.id, {
+    message: 'Danh sách bản ghi không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => UpdateStandardItemDto)
+  data: UpdateStandardItemDto[];
 }

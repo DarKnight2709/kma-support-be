@@ -1,19 +1,21 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { StandardType } from 'src/shared/enums/standard-type';
-import { DataSource, EntityManager, FindOptionsWhere, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../../settings/settings-helper.service';
 import {
   BatchDeleteStandardsDto,
   CreateStandardDto,
-  UpdateExpectedStandardsBatchDto,
   UpdateStandardDto,
   UpdateStandardNotesDto,
+  UpdateStandardsDto,
 } from '../standard.dto';
 import { WorkloadCalculationService } from './workload-calculation.service';
 
@@ -119,46 +121,70 @@ export class StandardBasicService {
     return await this.standardRepository.save(standard);
   }
 
-  async batchUpdate(dto: UpdateExpectedStandardsBatchDto, type: StandardType) {
-    const { facultyDepartmentId, educationalSystemId, courseId, academicYearId, semesterId, startDate, endDate } = dto;
+  async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
+    return await this.dataSource.transaction(async (manager) => {
+      const accepted: StandardEntity[] = [];
+      const rejected: { id: string; reason: string }[] = [];
 
-    if (!startDate && !endDate) {
-      throw new BadRequestException('Phải cung cấp ít nhất một trong hai trường: startDate hoặc endDate');
-    }
+      const idSet = new Set(dto.data.map((item) => item.id));
+      const semesterIds = new Set(dto.data.map((item) => item.semesterId));
 
-    const whereConditions: FindOptionsWhere<StandardEntity> = {
-      isOfficial: false,
-      type,
-    };
+      const semesters = await manager.find(SemesterEntity, {
+        where: { id: In(Array.from(semesterIds)) },
+        relations: {
+          academicYear: true,
+        },
+      });
 
-    if (facultyDepartmentId) whereConditions.facultyDepartmentId = facultyDepartmentId;
-    if (educationalSystemId) whereConditions.educationalSystemId = educationalSystemId;
-    if (courseId) whereConditions.courseId = courseId;
-    if (academicYearId) whereConditions.academicYearId = academicYearId;
-    if (semesterId) whereConditions.semesterId = semesterId;
+      const semestersMap = new Map(semesters.map((s) => [s.id, s]));
 
-    const standards = await this.standardRepository.find({
-      where: whereConditions,
-    });
+      const standards = await manager.find(StandardEntity, {
+        where: { id: In(Array.from(idSet)), type, isOfficial: false },
+        relations: {
+          semester: {
+            academicYear: true,
+          },
+        },
+      });
 
-    if (standards.length === 0) {
+      const standardsMap = new Map(standards.map((s) => [s.id, s]));
+
+      for (const item of dto.data) {
+        const standard = standardsMap.get(item.id);
+        if (!standard) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy quy chuẩn' });
+          continue;
+        }
+
+        const nextSemester = semestersMap.get(item.semesterId);
+        if (!nextSemester) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy kỳ học' });
+          continue;
+        }
+
+        if (
+          standard.semester.status === EntityStatus.LOCKED ||
+          standard.semester.academicYear.status === EntityStatus.LOCKED ||
+          nextSemester.status === EntityStatus.LOCKED ||
+          nextSemester.academicYear.status === EntityStatus.LOCKED
+        ) {
+          rejected.push({ id: item.id, reason: 'Kỳ học hoặc năm học đã bị khóa' });
+          continue;
+        }
+
+        manager.merge(StandardEntity, standard, item);
+        accepted.push(standard);
+      }
+
+      if (accepted.length > 0) {
+        await manager.save(StandardEntity, accepted);
+      }
+
       return {
-        updatedCount: 0,
-        message: 'Không tìm thấy bản ghi nào phù hợp với điều kiện lọc',
+        accepted: accepted.map((s) => ({ id: s.id, className: s.className })),
+        rejected,
       };
-    }
-
-    for (const standard of standards) {
-      if (startDate) standard.startDate = new Date(startDate);
-      if (endDate) standard.endDate = new Date(endDate);
-    }
-
-    await this.standardRepository.save(standards);
-
-    return {
-      updatedCount: standards.length,
-      message: `Đã cập nhật thành công ${standards.length} bản ghi`,
-    };
+    });
   }
 
   async remove(id: string, type: StandardType): Promise<void> {
