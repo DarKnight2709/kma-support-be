@@ -5,18 +5,19 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { Client } from 'minio';
 import { ClsModule } from 'nestjs-cls';
 import envConfig from 'src/configs/env.config';
+import { CommonsModule } from 'src/modules/commons/commons.module';
 import { SettingsModule } from 'src/modules/settings/settings.module';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { ApprovalWorkflowController } from './controllers/approval-workflow.controller';
 import { MINIO_TOKEN } from './decorators/minio.decorator';
 import { ApiExceptionFilter } from './filters/api-exception.filter';
 import { ApiValidationPipe } from './pipes/validation.pipe';
+import { ApprovalWorkflowService } from './services/approval-workflow.service';
 import { ConfigService } from './services/config.service';
 import { CookieAuthService } from './services/cookie-auth.service';
 import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
-import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
-import { ApprovalWorkflowService } from './services/approval-workflow.service';
-import { ApprovalWorkflowController } from './controllers/approval-workflow.controller';
 
 const services = [
   ConfigService,
@@ -41,6 +42,7 @@ const services = [
     }),
     HttpModule,
     SettingsModule,
+    CommonsModule,
   ],
   controllers: [ApprovalWorkflowController],
   providers: [

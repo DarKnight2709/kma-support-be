@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { PaginatedResult } from 'src/shared/dto/PaginationDto';
+import { NormalizeNameUtils } from 'src/shared/utils/normalize-name';
 import { DataSource } from 'typeorm';
+import { LecturerSearchResult } from './commons.type';
 
 @Injectable()
 export class CommonsService {
+  private readonly lecturerSimilarityThreshold = 0.85; // Ngưỡng similarity để coi là match, có thể điều chỉnh sau khi thử nghiệm thực tế
+
   constructor(private readonly dataSource: DataSource) {}
+
   async searchLecturerOrUser(keyword: string) {
     const q = keyword.trim();
     const minScore = 0.5;
@@ -45,5 +51,214 @@ export class CommonsService {
       `,
       [q, minScore],
     );
+  }
+
+  private readonly GVM_KEYWORDS = ['giảng viên mời', 'gvm', 'gv mời'];
+
+  private isGvmKeyword(keyword: string): boolean {
+    const normalized = NormalizeNameUtils.normalizeLecturerName(keyword).toLowerCase() ?? '';
+    return this.GVM_KEYWORDS.some((gvm) => normalized === gvm || normalized.includes(gvm));
+  }
+
+  async searchLecturersByKeywords(
+    keyword: string,
+    page = 1,
+    limit = 50,
+    searchText?: string,
+  ): Promise<PaginatedResult<LecturerSearchResult>> {
+    const offset = (page - 1) * limit;
+
+    const parsedLecturers = NormalizeNameUtils.parseLecturerNames(keyword, true);
+    const normalizedParsedLecturers = parsedLecturers
+      .map((lecturer) => ({
+        name: NormalizeNameUtils.normalizeLecturerName(lecturer.name),
+        isVisiting: lecturer.isVisiting,
+      }))
+      .filter((lecturer) => lecturer.name);
+
+    const hasGvmKeyword = normalizedParsedLecturers.some((lecturer) => this.isGvmKeyword(lecturer.name));
+    const userKeywords = [
+      ...new Set(
+        normalizedParsedLecturers
+          .filter((lecturer) => !lecturer.isVisiting && !this.isGvmKeyword(lecturer.name))
+          .map((lecturer) => lecturer.name),
+      ),
+    ];
+    const visitingKeywords = [
+      ...new Set(
+        normalizedParsedLecturers
+          .filter((lecturer) => lecturer.isVisiting && !this.isGvmKeyword(lecturer.name))
+          .map((lecturer) => lecturer.name),
+      ),
+    ];
+
+    if (!hasGvmKeyword && userKeywords.length === 0 && visitingKeywords.length === 0) {
+      return { data: [], meta: { page, limit, total: 0, totalPages: 0 } };
+    }
+
+    type Row = {
+      is_visiting_lecturer: boolean;
+      id: string;
+      full_name: string;
+      code: string;
+      score: number;
+      total_count: string;
+      faculty_department_id: string | null;
+      faculty_department_code: string | null;
+      faculty_department_name: string | null;
+    };
+
+    const rows = await this.dataSource.query<Row[]>(
+      `
+        WITH
+        user_input AS (
+          SELECT immutable_unaccent(lower(trim(k))) AS normalized_keyword
+          FROM unnest($1::text[]) AS t(k)
+          WHERE trim(k) <> ''
+        ),
+        visiting_input AS (
+          SELECT immutable_unaccent(lower(trim(k))) AS normalized_keyword
+          FROM unnest($2::text[]) AS t(k)
+          WHERE trim(k) <> ''
+        ),
+        similarity_candidates AS (
+          SELECT
+            FALSE           AS is_visiting_lecturer,
+            u.id,
+            u.full_name,
+            u.code,
+            fd.id           AS faculty_department_id,
+            fd.code         AS faculty_department_code,
+            fd.name         AS faculty_department_name,
+            MAX(similarity(
+              immutable_unaccent(lower(trim(u.full_name))),
+              i.normalized_keyword
+            ))              AS score
+          FROM user_input i
+          JOIN tbl_users u
+            ON immutable_unaccent(lower(trim(u.full_name))) % i.normalized_keyword
+            OR immutable_unaccent(lower(trim(u.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+            OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
+          LEFT JOIN tbl_faculty_departments fd ON fd.id = u.faculty_department_id
+          WHERE similarity(immutable_unaccent(lower(trim(u.full_name))), i.normalized_keyword)
+                  > $3
+            OR immutable_unaccent(lower(trim(u.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+            OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
+          GROUP BY u.id, u.full_name, u.code, fd.id, fd.code, fd.name
+
+          UNION ALL
+
+          SELECT
+            TRUE            AS is_visiting_lecturer,
+            vl.id,
+            vl.full_name,
+            vl.code,
+            fd.id           AS faculty_department_id,
+            fd.code         AS faculty_department_code,
+            fd.name         AS faculty_department_name,
+            MAX(similarity(
+              immutable_unaccent(lower(trim(vl.full_name))),
+              i.normalized_keyword
+            ))              AS score
+          FROM visiting_input i
+          JOIN tbl_visiting_lecturers vl
+            ON immutable_unaccent(lower(trim(vl.full_name))) % i.normalized_keyword
+            OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+            OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
+          LEFT JOIN tbl_faculty_departments fd ON fd.id = vl.faculty_department_id
+          WHERE similarity(immutable_unaccent(lower(trim(vl.full_name))), i.normalized_keyword)
+                  > $3
+            OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+            OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
+          GROUP BY vl.id, vl.full_name, vl.code, fd.id, fd.code, fd.name
+        ),
+
+        gvm_candidates AS (
+          SELECT
+            TRUE    AS is_visiting_lecturer,
+            vl.id,
+            vl.full_name,
+            vl.code,
+            fd.id   AS faculty_department_id,
+            fd.code AS faculty_department_code,
+            fd.name AS faculty_department_name,
+            0.0     AS score
+          FROM tbl_visiting_lecturers vl
+          LEFT JOIN tbl_faculty_departments fd ON fd.id = vl.faculty_department_id
+          WHERE $4 = TRUE
+        ),
+
+        merged AS (
+          SELECT DISTINCT ON (is_visiting_lecturer, id)
+            is_visiting_lecturer,
+            id,
+            full_name,
+            code,
+            faculty_department_id,
+            faculty_department_code,
+            faculty_department_name,
+            score
+          FROM (
+            SELECT * FROM similarity_candidates
+            UNION ALL
+            SELECT * FROM gvm_candidates
+          ) combined
+          ORDER BY is_visiting_lecturer, id, score DESC
+        )
+
+        SELECT
+          is_visiting_lecturer,
+          id,
+          full_name,
+          code,
+          faculty_department_id,
+          faculty_department_code,
+          faculty_department_name,
+          score,
+          COUNT(*) OVER () AS total_count
+        FROM merged
+        WHERE $7::text IS NULL
+          OR immutable_unaccent(lower(trim(full_name)))
+                ILIKE '%' || immutable_unaccent(lower(trim($7::text))) || '%'
+        ORDER BY score DESC, full_name
+        LIMIT $5 OFFSET $6
+    `,
+      [
+        userKeywords,
+        visitingKeywords,
+        this.lecturerSimilarityThreshold,
+        hasGvmKeyword,
+        limit,
+        offset,
+        searchText ?? null,
+      ],
+    );
+
+    const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
+
+    const data: LecturerSearchResult[] = rows.map((row) => ({
+      id: row.id,
+      fullName: row.full_name,
+      code: row.code,
+      sourceType: row.is_visiting_lecturer ? 'VISITING_LECTURER' : 'USER',
+      score: row.score,
+      facultyDepartment: row.faculty_department_id
+        ? {
+            id: row.faculty_department_id,
+            code: row.faculty_department_code!,
+            name: row.faculty_department_name!,
+          }
+        : null,
+    }));
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 }

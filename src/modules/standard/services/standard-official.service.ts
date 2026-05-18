@@ -31,6 +31,7 @@ export class StandardOfficialService {
     const standard = await this.standardRepository.findOne({
       where: { id, type, isOfficial: true },
       relations: {
+        approvalWorkflowInstance: true,
         teachingAssignments: true,
       },
     });

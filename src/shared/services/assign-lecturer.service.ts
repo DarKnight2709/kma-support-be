@@ -3,6 +3,20 @@ import { EducationalSystemEntity } from 'src/database/entities/educational-syste
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { DataSource } from 'typeorm';
+import { NormalizeNameUtils, ParsedLecturer } from '../utils/normalize-name';
+
+export type LecturerMatchMaps = {
+  users: Map<string, UserEntity>;
+  visitingLecturers: Map<string, VisitingLecturerEntity>;
+};
+
+export type LecturerSimilarityRow = {
+  keyword: string;
+  is_visiting_lecturer: boolean;
+  id: string;
+  full_name: string;
+  faculty_department_id: string;
+};
 
 export type LecturerAssignment = {
   isVisitingLecturer: boolean; // Nếu true thì visitingLecturer có giá trị, ngược lại lecturer có giá trị
@@ -24,24 +38,6 @@ export type AssignLecturersResult = {
   secondFacultyDepartmentId: string | null;
 };
 
-type ParsedLecturer = {
-  name: string;
-  isVisiting: boolean;
-};
-
-type LecturerMatchMaps = {
-  users: Map<string, UserEntity>;
-  visitingLecturers: Map<string, VisitingLecturerEntity>;
-};
-
-type LecturerSimilarityRow = {
-  keyword: string;
-  is_visiting_lecturer: boolean;
-  id: string;
-  full_name: string;
-  faculty_department_id: string;
-};
-
 const EMPTY_ASSIGN_RESULT: Readonly<AssignLecturersResult> = Object.freeze({
   isFirstVisitingLecturer: false,
   firstLecturer: null,
@@ -59,14 +55,6 @@ const EMPTY_LECTURER_ASSIGNMENT: Readonly<LecturerAssignment> = Object.freeze({
   visitingLecturer: null,
 });
 
-const ACADEMIC_TITLE_PATTERN =
-  /^(GS\.TS\.|PGS\.TS\.|GS\.|PGS\.|TS\.|ThS\.|CN\.|KS\.|BS\.|BSCKII\.|BSCKI\.|Ths\.|Ts\.|Gs\.|Pgs\.)\s*/i;
-
-// Tách ra ngoài để tránh compile lại regex mỗi lần gọi hàm
-const NUMBER_PREFIX_PATTERN = /^\d+[.)]\s*/;
-const NORMALIZE_TRIM_PATTERN = /^[,.\s]+|[,.\s]+$/g;
-const WHITESPACE_PATTERN = /\s+/g;
-
 /**
  * Gán giảng viên vào first và second
  * Logic:
@@ -77,7 +65,6 @@ const WHITESPACE_PATTERN = /\s+/g;
 @Injectable()
 export class AssignLecturerService {
   private readonly lecturerSimilarityThreshold = 0.85; // Ngưỡng similarity để coi là match, có thể điều chỉnh sau khi thử nghiệm thực tế
-
   constructor(private readonly dataSource: DataSource) {}
 
   async assign(
@@ -92,7 +79,7 @@ export class AssignLecturerService {
 
     for (const item of data) {
       const lecturerName = item.lecturerName || '';
-      const parsedLecturers = this.parseLecturerNames(lecturerName);
+      const parsedLecturers = NormalizeNameUtils.parseLecturerNames(lecturerName);
 
       parsedLecturersByOriginalName.set(lecturerName, parsedLecturers);
       parsedLecturers.forEach((lecturer) => keywords.add(lecturer.name));
@@ -177,77 +164,10 @@ export class AssignLecturerService {
     return result;
   }
 
-  /**
-   * Normalize tên giảng viên: loại bỏ dấu thừa, khoảng trắng thừa
-   * VD: " Nguyễn Văn A, " => "Nguyễn Văn A"
-   */
-  private normalizeLecturerName(name: string): string {
-    if (!name) return name;
-    return name.trim().replace(NORMALIZE_TRIM_PATTERN, '').replace(WHITESPACE_PATTERN, ' ');
-  }
-
-  /**
-   * Parse tên giảng viên từ chuỗi lecturerName
-   * Có thể có 1 hoặc 2 giảng viên, cách nhau bằng dấu ; hoặc ,
-   * Nếu kết thúc bằng "(GVM)" thì là giảng viên mời
-   * Loại bỏ học hàm/học vị (TS., GS.TS., PGS.TS., ThS., ...) trước khi trả về
-   * Normalize tên (loại bỏ dấu thừa, khoảng trắng thừa)
-   */
-  private parseLecturerNames(lecturerName: string): ParsedLecturer[] {
-    if (!lecturerName?.trim()) return [];
-
-    // Tách bởi dấu ; , + (dấu + trong character class là literal)
-    const parts = lecturerName.split(/[;,+]/);
-    const result: ParsedLecturer[] = [];
-
-    for (const part of parts) {
-      const trimmed = part.trim();
-      if (!trimmed || trimmed.toLowerCase() === 'giảng viên mời') continue;
-
-      const isVisiting = trimmed.endsWith('(GVM)');
-      let name = isVisiting ? trimmed.slice(0, -5).trim() : trimmed;
-
-      name = this.removeNumberPrefix(name);
-      name = this.removeAcademicTitles(name);
-      name = this.normalizeLecturerName(name);
-
-      if (name) result.push({ name, isVisiting });
-    }
-
-    return result;
-  }
-
-  /**
-   * Loại bỏ số thứ tự ở đầu tên
-   * VD: "1. Nguyễn Văn A" => "Nguyễn Văn A"
-   *     "10. Trần Thị B" => "Trần Thị B"
-   *     "1) Lê Văn C" => "Lê Văn C"
-   */
-  private removeNumberPrefix(name: string): string {
-    return name ? name.replace(NUMBER_PREFIX_PATTERN, '').trim() : name;
-  }
-
-  /**
-   * Loại bỏ học hàm/học vị khỏi tên giảng viên
-   * VD: "TS. Nguyễn Văn A" => "Nguyễn Văn A"
-   *     "GS.TS. Trần Thị B" => "Trần Thị B"
-   */
-  private removeAcademicTitles(name: string): string {
-    if (!name) return name;
-
-    let cleaned = name;
-    // Giới hạn 10 iteration để tránh vòng lặp vô hạn nếu regex có vấn đề
-    for (let i = 0; i < 10; i++) {
-      const next = cleaned.replace(ACADEMIC_TITLE_PATTERN, '').trim();
-      if (next === cleaned) break;
-      cleaned = next;
-    }
-
-    return cleaned;
-  }
-
   private async findLecturerMatchesBySimilarity(keywords: string[]): Promise<LecturerMatchMaps> {
-    const uniqueKeywords = [...new Set(keywords.map((keyword) => this.normalizeLecturerName(keyword)).filter(Boolean))];
+    const uniqueKeywords = [
+      ...new Set(keywords.map((keyword) => NormalizeNameUtils.normalizeLecturerName(keyword)).filter(Boolean)),
+    ];
 
     if (uniqueKeywords.length === 0) {
       return {
@@ -257,84 +177,84 @@ export class AssignLecturerService {
     }
 
     const sql = `
-        WITH input AS (
-            SELECT
-                keyword,
-                immutable_unaccent(lower(trim(keyword))) AS normalized_keyword
-            FROM unnest($1::text[]) AS t(keyword)
-            WHERE trim(keyword) <> ''
-        ),
-             candidates AS (SELECT i.keyword,
-                                   FALSE   AS is_visiting_lecturer,
-                                   u.id,
-                                   u.full_name,
-                                   u.faculty_department_id,
-                                   similarity(
-                                           immutable_unaccent(lower(trim(u.full_name))),
-                                           i.normalized_keyword
-                                   )       AS score,
-                                   CASE
-                                       WHEN immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword THEN 1
-                                       ELSE 0
-                                       END AS exact_score
-                            FROM input i
-                                     JOIN tbl_users u
-                                          ON (
-                                              immutable_unaccent(lower(trim(u.full_name))) % i.normalized_keyword
-                                                  OR immutable_unaccent(lower(trim(u.full_name))) ILIKE
-                                                     '%' || i.normalized_keyword || '%'
-                                                  OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
-                                              )
-                            WHERE similarity(
-                                          immutable_unaccent(lower(trim(u.full_name))),
-                                          i.normalized_keyword
-                                  ) > $2
-                               OR immutable_unaccent(lower(trim(u.full_name))) ILIKE '%' || i.normalized_keyword || '%'
-                               OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
-
-                            UNION ALL
-
-                            SELECT i.keyword,
-                                   TRUE    AS is_visiting_lecturer,
-                                   vl.id,
-                                   vl.full_name,
-                                   vl.faculty_department_id,
-                                   similarity(
-                                           immutable_unaccent(lower(trim(vl.full_name))),
-                                           i.normalized_keyword
-                                   )       AS score,
-                                   CASE
-                                       WHEN immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword THEN 1
-                                       ELSE 0
-                                       END AS exact_score
-                            FROM input i
-                                     JOIN tbl_visiting_lecturers vl
-                                          ON (
-                                              immutable_unaccent(lower(trim(vl.full_name))) % i.normalized_keyword
-                                                  OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE
-                                                     '%' || i.normalized_keyword || '%'
-                                                  OR
-                                              immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
-                                              )
-                            WHERE similarity(
-                                          immutable_unaccent(lower(trim(vl.full_name))),
-                                          i.normalized_keyword
-                                  ) > $2
-                               OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
-                               OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword)
-        SELECT DISTINCT ON (keyword, is_visiting_lecturer) keyword,
-                                                           is_visiting_lecturer,
-                                                           id,
-                                                           full_name,
-                                                           faculty_department_id,
-                                                           score
-        FROM candidates
-        ORDER BY keyword,
-                 is_visiting_lecturer,
-                 exact_score DESC,
-                 score DESC,
-                 full_name
-    `;
+          WITH input AS (
+              SELECT
+                  keyword,
+                  immutable_unaccent(lower(trim(keyword))) AS normalized_keyword
+              FROM unnest($1::text[]) AS t(keyword)
+              WHERE trim(keyword) <> ''
+          ),
+               candidates AS (SELECT i.keyword,
+                                     FALSE   AS is_visiting_lecturer,
+                                     u.id,
+                                     u.full_name,
+                                     u.faculty_department_id,
+                                     similarity(
+                                             immutable_unaccent(lower(trim(u.full_name))),
+                                             i.normalized_keyword
+                                     )       AS score,
+                                     CASE
+                                         WHEN immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword THEN 1
+                                         ELSE 0
+                                         END AS exact_score
+                              FROM input i
+                                       JOIN tbl_users u
+                                            ON (
+                                                immutable_unaccent(lower(trim(u.full_name))) % i.normalized_keyword
+                                                    OR immutable_unaccent(lower(trim(u.full_name))) ILIKE
+                                                       '%' || i.normalized_keyword || '%'
+                                                    OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
+                                                )
+                              WHERE similarity(
+                                            immutable_unaccent(lower(trim(u.full_name))),
+                                            i.normalized_keyword
+                                    ) > $2
+                                 OR immutable_unaccent(lower(trim(u.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+                                 OR immutable_unaccent(lower(trim(u.full_name))) = i.normalized_keyword
+  
+                              UNION ALL
+  
+                              SELECT i.keyword,
+                                     TRUE    AS is_visiting_lecturer,
+                                     vl.id,
+                                     vl.full_name,
+                                     vl.faculty_department_id,
+                                     similarity(
+                                             immutable_unaccent(lower(trim(vl.full_name))),
+                                             i.normalized_keyword
+                                     )       AS score,
+                                     CASE
+                                         WHEN immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword THEN 1
+                                         ELSE 0
+                                         END AS exact_score
+                              FROM input i
+                                       JOIN tbl_visiting_lecturers vl
+                                            ON (
+                                                immutable_unaccent(lower(trim(vl.full_name))) % i.normalized_keyword
+                                                    OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE
+                                                       '%' || i.normalized_keyword || '%'
+                                                    OR
+                                                immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
+                                                )
+                              WHERE similarity(
+                                            immutable_unaccent(lower(trim(vl.full_name))),
+                                            i.normalized_keyword
+                                    ) > $2
+                                 OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
+                                 OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword)
+          SELECT DISTINCT ON (keyword, is_visiting_lecturer) keyword,
+                                                             is_visiting_lecturer,
+                                                             id,
+                                                             full_name,
+                                                             faculty_department_id,
+                                                             score
+          FROM candidates
+          ORDER BY keyword,
+                   is_visiting_lecturer,
+                   exact_score DESC,
+                   score DESC,
+                   full_name
+      `;
 
     const rows = await this.dataSource.query<LecturerSimilarityRow[]>(sql, [
       uniqueKeywords,

@@ -40,9 +40,10 @@ export class StandardQueryService {
           type,
         };
 
-    return paginate(this.standardRepository, query, {
+    return await paginate(this.standardRepository, query, {
       where: finalWhereConditions,
       relations: {
+        approvalWorkflowInstance: true,
         teachingAssignments: {
           lecturer: true,
           visitingLecturer: true,
@@ -97,6 +98,7 @@ export class StandardQueryService {
     const standard = await this.standardRepository.findOne({
       where: { id, type },
       relations: {
+        approvalWorkflowInstance: true,
         teachingAssignments: {
           lecturer: true,
           visitingLecturer: true,
@@ -120,6 +122,12 @@ export class StandardQueryService {
   private getSelectionFields(): FindOptionsSelect<StandardEntity> {
     return {
       id: true,
+      approvalWorkflowInstance: {
+        id: true,
+        currentLevel: true,
+        approvalStatus: true,
+        status: true,
+      },
       className: true,
       studentCount: true,
       classType: true,
