@@ -460,6 +460,7 @@ export class UpdateOfficialStandardDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsUUID()
+  @IsNotEmpty()
   facultyDepartmentId: string;
 
   @ApiProperty({
@@ -467,21 +468,18 @@ export class UpdateOfficialStandardDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsUUID()
+  @IsNotEmpty()
   educationalSystemId: string;
 
-  @ApiProperty({
-    description: 'Ngày bắt đầu',
-    example: '2025-01-15',
-  })
+  @ApiProperty({ description: 'Ngày bắt đầu', example: '2025-09-15' })
   @IsDateString()
-  startDate: Date | string;
+  @IsNotEmpty()
+  startDate!: string;
 
-  @ApiProperty({
-    description: 'Ngày kết thúc',
-    example: '2025-05-30',
-  })
+  @ApiProperty({ description: 'Ngày kết thúc', example: '2025-12-20' })
   @IsDateString()
-  endDate: Date | string;
+  @IsNotEmpty()
+  endDate!: string;
 
   @ApiPropertyOptional({ description: 'Ghi chú', required: false })
   @IsOptional()

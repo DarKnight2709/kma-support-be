@@ -141,15 +141,6 @@ export class ExtraClassesController {
     return await this.standardService.publishOfficialStandards(dto, StandardType.Extra);
   }
 
-  @Delete(':id')
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.DELETE.description })
-  @Permissions(PERMISSIONS.EXTRA.DELETE.value)
-  @ApiParam({ name: 'id', description: 'ID ngoài quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async remove(@Param('id') id: string) {
-    return await this.standardService.remove(id, StandardType.Extra);
-  }
-
   // ============ APPROVAL ENDPOINTS ============
 
   @Post('official/batch-faculty-approve')

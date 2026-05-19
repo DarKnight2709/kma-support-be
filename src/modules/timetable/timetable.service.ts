@@ -27,6 +27,20 @@ import {
 
 @Injectable()
 export class TimetableService {
+  private ADD_TO_STANDARD_RULES: Array<{
+    check: (t: StandardEntity) => boolean;
+    reason: string;
+  }> = [
+    {
+      check: (t) => !t.semester || !t.semester.academicYear,
+      reason: 'Thời khóa biểu thiếu thông tin kì học hoặc năm học',
+    },
+    {
+      check: (t) => t.semester.status === EntityStatus.LOCKED || t.semester.academicYear.status === EntityStatus.LOCKED,
+      reason: 'Thời khóa biểu thuộc kì học hoặc năm học đã bị khóa',
+    },
+  ];
+
   constructor(
     @InjectRepository(AcademicYearEntity)
     private readonly academicYearRepository: Repository<AcademicYearEntity>,
@@ -463,25 +477,10 @@ export class TimetableService {
         type,
       });
 
-      const savedTimetable = await manager.save(StandardEntity, timetable);
-      result = savedTimetable;
+      result = await manager.save(StandardEntity, timetable);
     });
     return result;
   }
-
-  private ADD_TO_STANDARD_RULES: Array<{
-    check: (t: StandardEntity) => boolean;
-    reason: string;
-  }> = [
-    {
-      check: (t) => !t.semester || !t.semester.academicYear,
-      reason: 'Thời khóa biểu thiếu thông tin kì học hoặc năm học',
-    },
-    {
-      check: (t) => t.semester.status === EntityStatus.LOCKED || t.semester.academicYear.status === EntityStatus.LOCKED,
-      reason: 'Thời khóa biểu thuộc kì học hoặc năm học đã bị khóa',
-    },
-  ];
 
   async addToStandard({ ids }: AddToStandardTimetableDto) {
     return await this.dataSource.transaction(async (manager) => {

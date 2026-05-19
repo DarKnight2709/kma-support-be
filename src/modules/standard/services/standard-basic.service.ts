@@ -33,7 +33,7 @@ export class StandardBasicService {
   async batchDelete(filters: BatchDeleteStandardsDto, type: StandardType): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const standards = await manager.find(StandardEntity, {
-        where: { id: In(Array.from(new Set(filters.ids))) },
+        where: { id: In(Array.from(new Set(filters.ids))), type },
       });
 
       if (standards.length === 0) {
@@ -130,29 +130,43 @@ export class StandardBasicService {
       const accepted: StandardEntity[] = [];
       const rejected: { id: string; reason: string }[] = [];
 
-      const idSet = new Set(dto.data.map((item) => item.id));
+      // Lấy danh sách học kỳ để check học kỳ đó bị khoá hay chưa
       const semesterIds = new Set(dto.data.map((item) => item.semesterId));
 
-      const semesters = await manager.find(SemesterEntity, {
-        where: { id: In(Array.from(semesterIds)) },
-        relations: {
-          academicYear: true,
-        },
-      });
+      // Lấy danh sách hệ đào tạo để lấy hệ số của hệ đào tạo
+      const educationalSystemIds = new Set(dto.data.map((item) => item.educationalSystemId));
 
-      const semestersMap = new Map(semesters.map((s) => [s.id, s]));
+      // Lấy danh sách bản ghi cần cập nhật
+      const idSet = new Set(dto.data.map((item) => item.id));
 
-      const standards = await manager.find(StandardEntity, {
-        where: { id: In(Array.from(idSet)), type, isOfficial: false },
-        relations: {
-          semester: {
+      const [semesters, educationalSystems, standards, crowdClassCoefficientConvention] = await Promise.all([
+        manager.find(SemesterEntity, {
+          where: { id: In(Array.from(semesterIds)) },
+          relations: {
             academicYear: true,
           },
-        },
-      });
+        }),
+        manager.find(EducationalSystemEntity, {
+          where: {
+            id: In(Array.from(educationalSystemIds)),
+          },
+        }),
+        manager.find(StandardEntity, {
+          where: { id: In(Array.from(idSet)), type, isOfficial: false },
+          relations: {
+            semester: {
+              academicYear: true,
+            },
+          },
+        }),
+        this.settingsHelperService.getCrowdedClassCoefficient(),
+      ]);
 
+      const semestersMap = new Map(semesters.map((s) => [s.id, s]));
+      const educationalSystemMap = new Map(educationalSystems.map((eds) => [eds.id, eds]));
       const standardsMap = new Map(standards.map((s) => [s.id, s]));
 
+      // Cập nhật lần lượt các bản ghi trên ram
       for (const item of dto.data) {
         const standard = standardsMap.get(item.id);
         if (!standard) {
@@ -176,14 +190,35 @@ export class StandardBasicService {
           continue;
         }
 
+        const educationalSystem = educationalSystemMap.get(item.educationalSystemId);
+        if (!educationalSystem) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy hệ đào tạo' });
+          continue;
+        }
+
+        const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
+          item.studentCount,
+          crowdClassCoefficientConvention,
+        );
+
+        const standardHours = WorkloadCalculationService.calculateStandardHours({
+          actualHours: item.actualHours,
+          overtimeCoefficient: standard.overtimeCoefficient,
+          crowdClassCoefficient: crowdClassCoefficient,
+          educationalSystemCoefficient: educationalSystem.coefficient,
+        });
+
         manager.merge(StandardEntity, standard, {
           ...item,
+          crowdClassCoefficient,
+          standardHours,
           semester: nextSemester,
           semesterId: nextSemester.id,
         });
         accepted.push(standard);
       }
 
+      // Lưu 1 loạt các bản ghi đã cập nhật
       if (accepted.length > 0) {
         await manager.save(StandardEntity, accepted);
       }
@@ -193,18 +228,6 @@ export class StandardBasicService {
         rejected,
       };
     });
-  }
-
-  async remove(id: string, type: StandardType): Promise<void> {
-    const standard = await this.standardRepository.findOne({
-      where: { id, isOfficial: false, type },
-    });
-
-    if (!standard) {
-      throw new NotFoundException('Không tìm thấy bản ghi');
-    }
-
-    await this.standardRepository.delete(standard.id);
   }
 
   async createWithManager(

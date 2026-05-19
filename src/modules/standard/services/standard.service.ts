@@ -11,7 +11,6 @@ import {
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDto,
-  UpdateStandardDto,
   UpdateStandardsDto,
 } from '../standard.dto';
 import { StandardBasicService } from './standard-basic.service';
@@ -52,20 +51,12 @@ export class StandardService {
     return await this.standardBasicService.batchDelete(filters, type);
   }
 
-  async update(id: string, updateStandardDto: UpdateStandardDto, type: StandardType): Promise<StandardEntity> {
-    return await this.standardBasicService.update(id, updateStandardDto, type);
-  }
-
   async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType) {
     return await this.standardBasicService.batchUpdateNotes(dto, type);
   }
 
   async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
     return await this.standardBasicService.batchUpdate(dto, type);
-  }
-
-  async remove(id: string, type: StandardType): Promise<void> {
-    return await this.standardBasicService.remove(id, type);
   }
 
   async batchUpdateOfficialStandards(dto: BatchUpdateOfficialStandardsDto, type: StandardType) {
