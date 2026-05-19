@@ -5,7 +5,7 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
@@ -16,6 +16,7 @@ import {
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
+  BatchUpdateProjectNotesDto,
   UpdateProjectDto,
   UpdateProjectsByFilterDto,
 } from './project.dto';
@@ -166,12 +167,12 @@ export class ProjectService {
   }
 
   // Khoa chỉ có thể duyệt khi đồ án chưa được duyệt
-  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchFacultyApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     return await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.Project,
         stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
+        items: dto.items,
         entityTarget: ProjectEntity,
         where: {
           isPublished: true,
@@ -192,7 +193,6 @@ export class ProjectService {
         relations: { teachingAssignments: true },
         emptyMessage: 'Không tìm thấy đồ án nào hợp lệ',
         invalidMessage: 'Các đồ án không tồn tại, không hợp lệ hoặc không có quyền duyệt.',
-        defaultApproveWhenMissing: true,
         validateEntities: (projects) => {
           const incompleteProjects = projects.filter(
             (p) => !p.teachingAssignments?.some((assignment) => assignment.lecturerId || assignment.visitingLecturerId),
@@ -210,7 +210,7 @@ export class ProjectService {
 
   // Đào tạo có thể duyệt đồ án khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
   async batchTrainingApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     query: ProjectInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
@@ -219,7 +219,7 @@ export class ProjectService {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.Project,
         stepCode: ApprovalStepCode.Training,
-        items: dto.data,
+        items: dto.items,
         entityTarget: ProjectEntity,
         where: {
           isPublished: true,
@@ -281,6 +281,28 @@ export class ProjectService {
     project.notes = updateNotesDto.notes;
 
     return await this.projectRepository.save(project);
+  }
+
+  async batchUpdateNotes(dto: BatchUpdateProjectNotesDto): Promise<ProjectEntity[]> {
+    const ids = dto.data.map((item) => item.id);
+    const projects = await this.projectRepository.find({
+      where: { id: In(ids) },
+      select: {
+        id: true,
+        notes: true,
+      },
+    });
+
+    if (projects.length !== ids.length) {
+      throw new NotFoundException('Không tìm thấy một hoặc nhiều đồ án');
+    }
+
+    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+    for (const project of projects) {
+      project.notes = notesById.get(project.id) ?? '';
+    }
+
+    return await this.projectRepository.save(projects);
   }
 
   async uploadFromWord(uploadDto: ProjectUploadDto) {

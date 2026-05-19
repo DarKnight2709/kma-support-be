@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { ProjectContractToApproveDto } from 'src/modules/project/project.dto';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
@@ -54,7 +53,11 @@ export class ApproveContractsProjectsService {
         await this.approvalWorkflowService.batchTransition(manager, {
           resourceType: ApprovalResourceType.Project,
           stepCode: ApprovalStepCode.Office,
-          items: projectIds.map((id) => ({ id, isApprove: item.isApproved })),
+          items: projectIds.map((id) => ({
+            id,
+            decision: item.decision,
+            notes: item.notes,
+          })),
           entityTarget: ProjectEntity,
           emptyMessage: `Không tìm thấy đồ án nào cho giảng viên: ${lecturer.fullName}`,
           invalidMessage: `Một số đồ án không hợp lệ hoặc chưa qua cấp đào tạo: ${lecturer.fullName}`,

@@ -6,7 +6,8 @@ import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import { Brackets, DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, Repository, TreeRepository } from 'typeorm';
 import {
@@ -157,6 +158,7 @@ export class ScientificResearchService {
         'research.createdAt',
         'research.updatedAt',
         'approvalWorkflowInstance.id',
+        'approvalWorkflowInstance.resourceType',
         'approvalWorkflowInstance.currentLevel',
         'approvalWorkflowInstance.approvalStatus',
         'approvalWorkflowInstance.status',
@@ -405,8 +407,59 @@ export class ScientificResearchService {
     await this.researchRepo.remove(research);
   }
 
+  async batchUpdateNotes(
+    dto: BatchUpdateNotesDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<ScientificResearchEntity[]> {
+    const ids = dto.data.map((item) => item.id);
+    const scientificResearches = await this.researchRepo.find({
+      where: { id: In(ids) },
+      relations: {
+        type: {
+          parent: true,
+        },
+        mainAuthors: true,
+        members: true,
+      },
+      select: {
+        id: true,
+        notes: true,
+        facultyDepartmentId: true,
+        type: {
+          id: true,
+          parent: {
+            id: true,
+            withFacultyDepartment: true,
+          },
+        },
+        mainAuthors: {
+          id: true,
+          facultyDepartmentId: true,
+        },
+        members: {
+          id: true,
+          facultyDepartmentId: true,
+        },
+      },
+    });
+
+    if (scientificResearches.length !== ids.length) {
+      throw new BadRequestException('Danh sách ID nghiên cứu khoa học không hợp lệ');
+    }
+
+    this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin);
+
+    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+    for (const scientificResearch of scientificResearches) {
+      scientificResearch.notes = notesById.get(scientificResearch.id) ?? '';
+    }
+
+    return await this.researchRepo.save(scientificResearches);
+  }
+
   async batchFacultyApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<void> {
@@ -414,7 +467,7 @@ export class ScientificResearchService {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.ScientificResearch,
         stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
+        items: dto.items,
         entityTarget: ScientificResearchEntity,
         where: {},
         relations: {
@@ -445,11 +498,10 @@ export class ScientificResearchService {
         },
         emptyMessage: 'Không tìm thấy nghiên cứu khoa học nào',
         invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
-        defaultApproveWhenMissing: true,
         validateEntities: (scientificResearches) =>
           this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
-        beforeSave: (scientificResearch) => {
-          scientificResearch.notes = '';
+        beforeSave: (scientificResearch, item, isApprove) => {
+          scientificResearch.notes = isApprove ? '' : item.notes || scientificResearch.notes;
         },
       });
     });
@@ -458,7 +510,7 @@ export class ScientificResearchService {
   // === APPROVAL WORKFLOW METHODS ===
 
   async batchTrainingApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<void> {
@@ -466,7 +518,7 @@ export class ScientificResearchService {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.ScientificResearch,
         stepCode: ApprovalStepCode.Training,
-        items: dto.data,
+        items: dto.items,
         entityTarget: ScientificResearchEntity,
         where: {},
         relations: {
@@ -500,20 +552,20 @@ export class ScientificResearchService {
         invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
         validateEntities: (scientificResearches) =>
           this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
-        beforeSave: (scientificResearch, item) => {
-          scientificResearch.notes = item.isApprove ? '' : item.notes || scientificResearch.notes;
+        beforeSave: (scientificResearch, item, isApprove) => {
+          scientificResearch.notes = isApprove ? '' : item.notes || scientificResearch.notes;
         },
       });
     });
   }
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
-  async batchAcademyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchAcademyApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.ScientificResearch,
         stepCode: ApprovalStepCode.Academy,
-        items: dto.data,
+        items: dto.items,
         entityTarget: ScientificResearchEntity,
         where: {},
         relations: {
@@ -547,8 +599,8 @@ export class ScientificResearchService {
         invalidMessage: 'Danh sách ID nghiên cứu khoa học không hợp lệ',
         validateEntities: (scientificResearches) =>
           this.validateScientificResearchApprovalPermission(scientificResearches, permission, isAdmin),
-        beforeSave: (scientificResearch, item) => {
-          scientificResearch.notes = item.isApprove ? '' : item.notes || scientificResearch.notes;
+        beforeSave: (scientificResearch, item, isApprove) => {
+          scientificResearch.notes = isApprove ? '' : item.notes || scientificResearch.notes;
         },
       });
     });

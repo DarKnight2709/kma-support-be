@@ -146,6 +146,10 @@ const PERMISSIONS_DEF = {
       'Tạo yêu cầu thay đổi thông tin giảng viên đồ án mới',
     ),
     DELETE: p('request-to-change-lecturer-info-in-project:delete', 'Xóa yêu cầu thay đổi thông tin giảng viên đồ án'),
+    UPDATE_NOTES: p(
+      'request-to-change-lecturer-info-in-project:update-notes',
+      'Cập nhật ghi chú yêu cầu thay đổi thông tin giảng viên đồ án',
+    ),
     BATCH_FACULTY_APPROVE: p(
       'request-to-change-lecturer-info-in-project:batch-faculty-approve',
       'Duyệt hàng loạt yêu cầu thay đổi thông tin giảng viên đồ án của khoa',
@@ -175,6 +179,10 @@ const PERMISSIONS_DEF = {
     DELETE: p(
       'request-to-change-lecturer-info-in-standard:delete',
       'Xóa yêu cầu thay đổi thông tin giảng viên trong quy chuẩn',
+    ),
+    UPDATE_NOTES: p(
+      'request-to-change-lecturer-info-in-standard:update-notes',
+      'Cập nhật ghi chú yêu cầu thay đổi thông tin giảng viên trong quy chuẩn',
     ),
     BATCH_FACULTY_APPROVE: p(
       'request-to-change-lecturer-info-in-standard:batch-faculty-approve',
@@ -211,6 +219,7 @@ const PERMISSIONS_DEF = {
     CREATE: p('scientific-research:create', 'Tạo nghiên cứu khoa học mới'),
     UPDATE: p('scientific-research:update', 'Cập nhật nghiên cứu khoa học'),
     DELETE: p('scientific-research:delete', 'Xóa nghiên cứu khoa học'),
+    UPDATE_NOTES: p('scientific-research:update-notes', 'Cập nhật ghi chú nghiên cứu khoa học'),
     STATS: p('scientific-research:stats', 'Thống kê nghiên cứu khoa học'),
     BATCH_FACULTY_APPROVE: p(
       'scientific-research:batch-faculty-approve',
@@ -324,6 +333,7 @@ const PERMISSIONS_DEF = {
     STATISTICS: p('visiting-lecturer:statistics', 'Thống kê giảng viên mời'),
     DETAIL: p('visiting-lecturer:detail', 'Xem thông tin chi tiết giảng viên mời'),
     UPDATE: p('visiting-lecturer:update', 'Cập nhật giảng viên mời'),
+    UPDATE_NOTES: p('visiting-lecturer:update-notes', 'Cập nhật ghi chú giảng viên mời'),
     DELETE: p('visiting-lecturer:delete', 'Xóa vĩnh viễn giảng viên mời'),
     BATCH_FACULTY_APPROVE: p('visiting-lecturer:batch-faculty-approve', 'Duyệt hàng loạt giảng viên mời của khoa'),
     BATCH_TRAINING_APPROVE: p('visiting-lecturer:batch-training-approve', 'Duyệt hàng loạt giảng viên mời của đào tạo'),
@@ -347,6 +357,7 @@ const PERMISSIONS_DEF = {
     CREATE: p('exam-management:create', 'Thêm bản ghi ra đề/coi thi/chấm thi'),
     UPDATE: p('exam-management:update', 'Cập nhật bản ghi ra đề/coi thi/chấm thi'),
     DELETE: p('exam-management:delete', 'Xóa bản ghi ra đề/coi thi/chấm thi'),
+    UPDATE_NOTES: p('exam-management:update-notes', 'Cập nhật ghi chú ra đề/coi thi/chấm thi'),
     BATCH_FACULTY_APPROVE: p('exam-management:batch-faculty-approve', 'Khoa duyệt hàng loạt ra đề/coi thi/chấm thi'),
     BATCH_KHAO_THI_APPROVE: p(
       'exam-management:batch-khao-thi-approve',

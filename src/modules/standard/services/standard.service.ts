@@ -4,16 +4,14 @@ import { CurrentPermissionType } from 'src/shared/decorators/current-permission.
 import { StandardType } from 'src/shared/enums/standard-type';
 import { FindOptionsWhere } from 'typeorm';
 import {
+  BatchDeleteStandardsDto,
   BatchUpdateOfficialStandardsDto,
   BatchUpdateStandardNotesDto,
-  BatchDeleteStandardsDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
   StandardUploadDto,
-  UpdateOfficialStandardDto,
   UpdateStandardDto,
-  UpdateStandardNotesDto,
   UpdateStandardsDto,
 } from '../standard.dto';
 import { StandardBasicService } from './standard-basic.service';
@@ -58,12 +56,8 @@ export class StandardService {
     return await this.standardBasicService.update(id, updateStandardDto, type);
   }
 
-  async updateNotes(id: string, updateNotesDto: UpdateStandardNotesDto, type: StandardType): Promise<StandardEntity> {
-    return await this.standardBasicService.updateNotes(id, updateNotesDto, type);
-  }
-
-  async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType): Promise<StandardEntity[]> {
-    return await Promise.all(dto.data.map(({ id, ...item }) => this.standardBasicService.updateNotes(id, item, type)));
+  async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType) {
+    return await this.standardBasicService.batchUpdateNotes(dto, type);
   }
 
   async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
@@ -74,21 +68,8 @@ export class StandardService {
     return await this.standardBasicService.remove(id, type);
   }
 
-  async updateOfficialStandard(
-    id: string,
-    updateDto: UpdateOfficialStandardDto,
-    type: StandardType,
-  ): Promise<StandardEntity> {
-    return await this.standardOfficialService.updateOfficialStandard(id, updateDto, type);
-  }
-
-  async batchUpdateOfficialStandards(
-    dto: BatchUpdateOfficialStandardsDto,
-    type: StandardType,
-  ): Promise<StandardEntity[]> {
-    return await Promise.all(
-      dto.data.map(({ id, ...item }) => this.standardOfficialService.updateOfficialStandard(id, item, type)),
-    );
+  async batchUpdateOfficialStandards(dto: BatchUpdateOfficialStandardsDto, type: StandardType) {
+    return await this.standardOfficialService.batchUpdateOfficialStandards(dto, type);
   }
 
   async uploadFromWord(uploadDto: StandardUploadDto) {

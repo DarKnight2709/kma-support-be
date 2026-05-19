@@ -12,9 +12,9 @@ import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../../settings/settings-helper.service';
 import {
   BatchDeleteStandardsDto,
+  BatchUpdateStandardNotesDto,
   CreateStandardDto,
   UpdateStandardDto,
-  UpdateStandardNotesDto,
   UpdateStandardsDto,
 } from '../standard.dto';
 import { WorkloadCalculationService } from './workload-calculation.service';
@@ -103,22 +103,26 @@ export class StandardBasicService {
     return await this.standardRepository.save(standard);
   }
 
-  async updateNotes(id: string, updateNotesDto: UpdateStandardNotesDto, type: StandardType): Promise<StandardEntity> {
-    const standard = await this.standardRepository.findOne({
-      where: { id, type },
-      select: {
-        id: true,
-        type: true,
-        notes: true,
-      },
+  async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType) {
+    const ids = dto.data.map((item) => item.id);
+
+    const standards = await this.standardRepository.find({
+      where: { id: In(ids), type },
+      select: { id: true, type: true, notes: true },
     });
 
-    if (!standard) {
-      throw new NotFoundException('Không tìm thấy bản ghi');
-    }
+    const standardMap = new Map(standards.map((s) => [s.id, s]));
 
-    standard.notes = updateNotesDto.notes !== undefined ? updateNotesDto.notes : '';
-    return await this.standardRepository.save(standard);
+    const updatedStandards = dto.data.map(({ id, ...updateDto }) => {
+      const standard = standardMap.get(id);
+      if (!standard) throw new NotFoundException(`Không tìm thấy bản ghi: ${id}`);
+
+      standard.notes = updateDto.notes ?? '';
+      return standard;
+    });
+
+    await this.standardRepository.save(updatedStandards);
+    return;
   }
 
   async batchUpdate(dto: UpdateStandardsDto, type: StandardType) {
@@ -172,7 +176,11 @@ export class StandardBasicService {
           continue;
         }
 
-        manager.merge(StandardEntity, standard, item);
+        manager.merge(StandardEntity, standard, {
+          ...item,
+          semester: nextSemester,
+          semesterId: nextSemester.id,
+        });
         accepted.push(standard);
       }
 

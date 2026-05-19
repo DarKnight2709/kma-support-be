@@ -9,18 +9,17 @@ import {
   ParseFilePipe,
   Post,
   Put,
-  Param,
   Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { StandardApprovalService } from './services/standard-approval.service';
 import { StandardService } from './services/standard.service';
@@ -34,11 +33,8 @@ import {
   StandardQueryDto,
   StandardUploadDto,
   StandardUploadFormDto,
-  UpdateOfficialStandardDto,
-  UpdateStandardNotesDto,
   UpdateStandardsDto,
 } from './standard.dto';
-import { StandardEntity } from 'src/database/entities/standard.entity';
 import { WordFileValidator } from './word-file.validator';
 
 @ApiTags('Standards - Quy chuẩn')
@@ -132,37 +128,16 @@ export class StandardController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
   @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
   @HttpCode(HttpStatus.OK)
-  async batchUpdateOfficialStandards(@Body() dto: BatchUpdateOfficialStandardsDto): Promise<StandardEntity[]> {
+  async batchUpdateOfficialStandards(@Body() dto: BatchUpdateOfficialStandardsDto) {
     return await this.standardService.batchUpdateOfficialStandards(dto, StandardType.Standard);
-  }
-
-  @Put('official/:id')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_OFFICIAL.description })
-  @Permissions(PERMISSIONS.STANDARD.UPDATE_OFFICIAL.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn chính thức' })
-  @HttpCode(HttpStatus.OK)
-  async updateOfficialStandard(
-    @Param('id') id: string,
-    @Body() updateDto: UpdateOfficialStandardDto,
-  ): Promise<StandardEntity> {
-    return await this.standardService.updateOfficialStandard(id, updateDto, StandardType.Standard);
   }
 
   @Put('notes')
   @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
   @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
   @HttpCode(HttpStatus.OK)
-  async batchUpdateNotes(@Body() dto: BatchUpdateStandardNotesDto): Promise<StandardEntity[]> {
+  async batchUpdateNotes(@Body() dto: BatchUpdateStandardNotesDto) {
     return await this.standardService.batchUpdateNotes(dto, StandardType.Standard);
-  }
-
-  @Put(':id/notes')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD.UPDATE_NOTES.description })
-  @Permissions(PERMISSIONS.STANDARD.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Standard);
   }
 
   // ============ APPROVAL ENDPOINTS ============
@@ -171,10 +146,10 @@ export class StandardController {
   @Post('official/batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.STANDARD.BATCH_FACULTY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -184,10 +159,10 @@ export class StandardController {
   @Post('official/batch-training-approve')
   @ApiOperation({ summary: PERMISSIONS.STANDARD.BATCH_TRAINING_APPROVE.description })
   @Permissions(PERMISSIONS.STANDARD.BATCH_TRAINING_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @Query() query: StandardInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,

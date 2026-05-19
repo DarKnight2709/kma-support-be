@@ -17,7 +17,8 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import {
   CreateScientificResearchDto,
   GetStatsScientificResearchDto,
@@ -49,6 +50,18 @@ export class ScientificResearchController {
   @ApiQuery({ type: QueryScientificResearchDto })
   findAll(@Query() query: QueryScientificResearchDto) {
     return this.researchService.findAll(query);
+  }
+
+  @Put('notes')
+  @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.UPDATE_NOTES.value)
+  @ApiBody({ type: BatchUpdateNotesDto })
+  async batchUpdateNotes(
+    @Body() dto: BatchUpdateNotesDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.researchService.batchUpdateNotes(dto, permission, isAdmin);
   }
 
   @Put(':id')
@@ -83,9 +96,9 @@ export class ScientificResearchController {
   @Post('batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_FACULTY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -95,9 +108,9 @@ export class ScientificResearchController {
   @Post('batch-training-approve')
   @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_TRAINING_APPROVE.description })
   @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_TRAINING_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchTrainingApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -107,9 +120,9 @@ export class ScientificResearchController {
   @Post('batch-academy-approve')
   @ApiOperation({ summary: PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_ACADEMY_APPROVE.description })
   @Permissions(PERMISSIONS.SCIENTIFIC_RESEARCH.BATCH_ACADEMY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchAcademyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

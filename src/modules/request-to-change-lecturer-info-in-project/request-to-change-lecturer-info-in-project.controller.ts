@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import { IdDto } from 'src/shared/dto/IdDto';
 import {
   CreateRequestToChangeLecturerInfoInProjectDto,
@@ -40,12 +41,20 @@ export class RequestToChangeLecturerInfoInProjectController {
     return await this.requestService.hardRemove(params.id);
   }
 
+  @Put('notes')
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.UPDATE_NOTES.value)
+  @ApiBody({ type: BatchUpdateNotesDto })
+  async batchUpdateNotes(@Body() dto: BatchUpdateNotesDto) {
+    return await this.requestService.batchUpdateNotes(dto);
+  }
+
   @Post('batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_FACULTY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -57,9 +66,9 @@ export class RequestToChangeLecturerInfoInProjectController {
     summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_TRAINING_APPROVE.description,
   })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_TRAINING_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchTrainingApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -71,9 +80,9 @@ export class RequestToChangeLecturerInfoInProjectController {
     summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_OFFICE_APPROVE.description,
   })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.BATCH_OFFICE_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   async batchOfficeApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {

@@ -4,7 +4,6 @@ import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lectur
 import { DataSource } from 'typeorm';
 import { BatchApproveDto } from '../contract.dto';
 import { StandardEntity } from '../../../database/entities/standard.entity';
-import { ApprovalStatus } from '../../../shared/enums/approval-status';
 import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
@@ -58,7 +57,11 @@ export class ApproveContractsService {
         await this.approvalWorkflowService.batchTransition(manager, {
           resourceType: ApprovalResourceType.Standard,
           stepCode: ApprovalStepCode.Office,
-          items: standardIds.map((id) => ({ id, isApprove: item.isApproved })),
+          items: standardIds.map((id) => ({
+            id,
+            decision: item.decision,
+            notes: item.notes,
+          })),
           entityTarget: StandardEntity,
           emptyMessage: `Không tìm thấy quy chuẩn nào cho giảng viên: ${lecturer.fullName}`,
           invalidMessage: `Một số quy chuẩn không hợp lệ hoặc chưa qua cấp đào tạo: ${lecturer.fullName}`,

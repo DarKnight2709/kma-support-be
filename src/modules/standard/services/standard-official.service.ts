@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
@@ -8,7 +8,7 @@ import { StandardType } from 'src/shared/enums/standard-type';
 import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
 import { DataSource, In, Repository } from 'typeorm';
-import { PublishOfficialStandardsDto, UpdateOfficialStandardDto } from '../standard.dto';
+import { BatchUpdateOfficialStandardsDto, PublishOfficialStandardsDto } from '../standard.dto';
 
 @Injectable()
 export class StandardOfficialService {
@@ -23,72 +23,87 @@ export class StandardOfficialService {
     private readonly assignLecturerService: AssignLecturerService,
   ) {}
 
-  async updateOfficialStandard(
-    id: string,
-    updateDto: UpdateOfficialStandardDto,
-    type: StandardType,
-  ): Promise<StandardEntity> {
-    const standard = await this.standardRepository.findOne({
-      where: { id, type, isOfficial: true },
-      relations: {
-        approvalWorkflowInstance: true,
-        teachingAssignments: true,
-      },
-    });
+  async batchUpdateOfficialStandards(dto: BatchUpdateOfficialStandardsDto, type: StandardType) {
+    const ids = dto.data.map((item) => item.id);
+    const educationalSystemIds = [...new Set(dto.data.map((item) => item.educationalSystemId))];
 
-    if (!standard) throw new NotFoundException('Không tìm thấy quy chuẩn');
+    const [standards, educationalSystems] = await Promise.all([
+      this.standardRepository.find({
+        where: { id: In(ids), type, isOfficial: true },
+        relations: { approvalWorkflowInstance: true, teachingAssignments: true },
+      }),
+      this.educationalSystemRepository.findBy({ id: In(educationalSystemIds) }),
+    ]);
 
-    if ((standard.approvalWorkflowInstance?.currentLevel ?? 0) >= 3) {
-      throw new BadRequestException('Không thể cập nhật quy chuẩn đã được duyệt');
-    }
+    const standardMap = new Map(standards.map((s) => [s.id, s]));
+    const educationalSystemMap = new Map(educationalSystems.map((es) => [es.id, es]));
 
-    // Resolve educationalSystem sau update để check allowTwoLecturers
-    const educationalSystem = await this.educationalSystemRepository.findOne({
-      where: { id: updateDto.educationalSystemId },
-      select: { id: true, countLecturer: true },
-    });
+    const accepted: StandardEntity[] = [];
+    const rejected: { id: string; reason: string }[] = [];
 
-    if (!educationalSystem) {
-      throw new BadRequestException('Hệ đào tạo không tồn tại');
-    }
+    for (const { id, ...updateDto } of dto.data) {
+      const standard = standardMap.get(id);
+      if (!standard) {
+        rejected.push({ id, reason: 'Không tìm thấy quy chuẩn' });
+        continue;
+      }
 
-    const allowTwoLecturers = educationalSystem.countLecturer === 2;
+      if ((standard.approvalWorkflowInstance?.currentLevel ?? 0) >= 3) {
+        rejected.push({ id, reason: 'Quy chuẩn đã ở trạng thái không thể chỉnh sửa' });
+        continue;
+      }
 
-    const oldTeachingAssignments = standard.teachingAssignments ?? [];
+      const educationalSystem = educationalSystemMap.get(updateDto.educationalSystemId);
+      if (!educationalSystem) {
+        rejected.push({ id, reason: 'Hệ đào tạo không tồn tại' });
+        continue;
+      }
 
-    standard.teachingAssignments = updateDto.teachingAssignments
-      .filter((assignment) => assignment.role === TeachingRole.MAIN || allowTwoLecturers)
-      .filter((assignment) => assignment.lecturerId || assignment.visitingLecturerId)
-      .map((assignment) => {
-        const oldAssignment = oldTeachingAssignments.find((ta) => ta.role === assignment.role);
-        return this.teachingAssignmentsRepository.merge(
-          oldAssignment ??
-            this.teachingAssignmentsRepository.create({
+      const allowTwoLecturers = educationalSystem.countLecturer === 2;
+      const oldTeachingAssignments = standard.teachingAssignments ?? [];
+
+      // Build trước, validate xong mới assign vào entity
+      const newTeachingAssignments = updateDto.teachingAssignments
+        .filter((a) => a.role === TeachingRole.MAIN || allowTwoLecturers)
+        .filter((a) => a.lecturerId || a.visitingLecturerId)
+        .map((a) => {
+          const old = oldTeachingAssignments.find((ta) => ta.role === a.role);
+          return this.teachingAssignmentsRepository.merge(
+            old ??
+              this.teachingAssignmentsRepository.create({
+                type: TeachingAssignmentType.STANDARD,
+                role: a.role,
+              }),
+            {
               type: TeachingAssignmentType.STANDARD,
-              role: assignment.role,
-            }),
-          {
-            type: TeachingAssignmentType.STANDARD,
-            role: assignment.role,
-            lecturerId: assignment.visitingLecturerId ? null : (assignment.lecturerId ?? null),
-            visitingLecturerId: assignment.visitingLecturerId ?? null,
-          },
-        );
-      });
+              role: a.role,
+              lecturerId: a.visitingLecturerId ? null : (a.lecturerId ?? null),
+              visitingLecturerId: a.visitingLecturerId ?? null,
+            },
+          );
+        });
 
-    if (!standard.teachingAssignments.some((assignment) => assignment.role === TeachingRole.MAIN)) {
-      throw new BadRequestException('Quy chuẩn phải có giảng viên chính');
+      if (!newTeachingAssignments.some((a) => a.role === TeachingRole.MAIN)) {
+        rejected.push({ id, reason: 'Phải có giảng viên chính' });
+        continue;
+      }
+
+      standard.teachingAssignments = newTeachingAssignments;
+      standard.facultyDepartmentId = updateDto.facultyDepartmentId;
+      standard.educationalSystemId = updateDto.educationalSystemId;
+      standard.startDate = new Date(updateDto.startDate);
+      standard.endDate = new Date(updateDto.endDate);
+      if (updateDto.notes !== undefined) standard.notes = updateDto.notes;
+
+      accepted.push(standard);
     }
 
-    standard.facultyDepartmentId = updateDto.facultyDepartmentId;
-    standard.educationalSystemId = updateDto.educationalSystemId;
-    standard.startDate = new Date(updateDto.startDate);
-    standard.endDate = new Date(updateDto.endDate);
-    if (updateDto.notes !== undefined) {
-      standard.notes = updateDto.notes;
-    }
+    await this.standardRepository.save(accepted);
 
-    return this.standardRepository.save(standard);
+    return {
+      accepted: accepted.map((s) => ({ id: s.id, className: s.className })),
+      rejected,
+    };
   }
 
   private VALIDATION_RULES: Array<{

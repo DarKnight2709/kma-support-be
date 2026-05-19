@@ -35,9 +35,9 @@ export interface ApprovalEntityState {
   notes?: string | null;
 }
 
-export interface ApprovalBatchItem {
+export interface ApprovalTransitionItem {
   id: string;
-  isApprove?: boolean;
+  decision: ApprovalAction;
   notes?: string;
 }
 
@@ -45,10 +45,6 @@ export interface ApprovalStepTemplate {
   code: ApprovalStepCode;
   label: string;
   order: number;
-  approvalLevel: number;
-  rejectToLevel: number;
-  allowApproveFrom: (currentLevel: number) => boolean;
-  allowRejectFrom: (currentLevel: number) => boolean;
 }
 
 export interface ApprovalFlowTemplate {
@@ -60,16 +56,14 @@ export interface ApprovalFlowTemplate {
 export interface ApprovalBatchTransitionOptions<T extends ApprovalEntityState> {
   resourceType: ApprovalResourceType;
   stepCode: ApprovalStepCode;
-  items: ApprovalBatchItem[];
+  items: ApprovalTransitionItem[];
   entityTarget: EntityTarget<T>;
   where?: FindOptionsWhere<T> | FindOptionsWhere<T>[];
   select?: FindOptionsSelect<T>;
   relations?: FindOptionsRelations<T>;
   emptyMessage: string;
   invalidMessage: string;
-  requireDecision?: boolean;
-  defaultApproveWhenMissing?: boolean;
-  beforeSave?: (entity: T, item: ApprovalBatchItem) => void;
+  beforeSave?: (entity: T, item: ApprovalTransitionItem, isApprove: boolean) => void;
   validateEntities?: (entities: T[]) => void | Promise<void>;
 }
 

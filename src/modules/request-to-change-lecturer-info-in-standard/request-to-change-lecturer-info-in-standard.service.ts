@@ -12,7 +12,8 @@ import { StandardEntity } from 'src/database/entities/standard.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import { normalizeLecturerName } from 'src/shared/utils/utils';
 import {
   DataSource,
@@ -187,6 +188,7 @@ export class RequestToChangeLecturerInfoInStandardService {
           updatedAt: true,
           approvalWorkflowInstance: {
             id: true,
+            resourceType: true,
             currentLevel: true,
             approvalStatus: true,
             status: true,
@@ -244,6 +246,28 @@ export class RequestToChangeLecturerInfoInStandardService {
     return request;
   }
 
+  async batchUpdateNotes(dto: BatchUpdateNotesDto): Promise<RequestToChangeLecturerInfoInStandardEntity[]> {
+    const ids = dto.data.map((item) => item.id);
+    const requests = await this.requestRepository.find({
+      where: { id: In(ids) },
+      select: {
+        id: true,
+        notes: true,
+      },
+    });
+
+    if (requests.length !== ids.length) {
+      throw new BadRequestException('Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ');
+    }
+
+    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+    for (const request of requests) {
+      request.notes = notesById.get(request.id) ?? '';
+    }
+
+    return await this.requestRepository.save(requests);
+  }
+
   async hardRemove(id: string) {
     const request = await this.findOne(id);
 
@@ -263,12 +287,12 @@ export class RequestToChangeLecturerInfoInStandardService {
   // === APPROVAL WORKFLOW METHODS ===
 
   // Khoa chỉ có thể duyệt khi quy chuẩn chưa được duyệt
-  async batchFacultyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchFacultyApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.RequestChangeLecturerInStandard,
         stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
+        items: dto.items,
         entityTarget: RequestToChangeLecturerInfoInStandardEntity,
         where: {
           isPublished: false,
@@ -287,7 +311,6 @@ export class RequestToChangeLecturerInfoInStandardService {
         },
         emptyMessage: 'Không tìm thấy yêu cầu nào',
         invalidMessage: 'Danh sách ID yêu cầu không hợp lệ',
-        defaultApproveWhenMissing: true,
         validateEntities: (requests) => {
           for (const request of requests) {
             if (
@@ -299,20 +322,20 @@ export class RequestToChangeLecturerInfoInStandardService {
             }
           }
         },
-        beforeSave: (request) => {
-          request.notes = '';
+        beforeSave: (request, item, isApprove) => {
+          request.notes = isApprove ? '' : item.notes || request.notes;
         },
       });
     });
   }
 
   // Đào tạo có thể duyệt đào tạo khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
-  async batchTrainingApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchTrainingApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.RequestChangeLecturerInStandard,
         stepCode: ApprovalStepCode.Training,
-        items: dto.data,
+        items: dto.items,
         entityTarget: RequestToChangeLecturerInfoInStandardEntity,
         where: {
           isPublished: false,
@@ -343,20 +366,20 @@ export class RequestToChangeLecturerInfoInStandardService {
             }
           }
         },
-        beforeSave: (request, item) => {
-          request.notes = item.isApprove ? '' : item.notes || request.notes;
+        beforeSave: (request, item, isApprove) => {
+          request.notes = isApprove ? '' : item.notes || request.notes;
         },
       });
     });
   }
 
   // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
-  async batchOfficeApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchOfficeApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.RequestChangeLecturerInStandard,
         stepCode: ApprovalStepCode.Office,
-        items: dto.data,
+        items: dto.items,
         entityTarget: RequestToChangeLecturerInfoInStandardEntity,
         where: {
           isPublished: false,
@@ -387,8 +410,8 @@ export class RequestToChangeLecturerInfoInStandardService {
             }
           }
         },
-        beforeSave: (request, item) => {
-          request.notes = item.isApprove ? '' : item.notes || request.notes;
+        beforeSave: (request, item, isApprove) => {
+          request.notes = isApprove ? '' : item.notes || request.notes;
         },
       });
     });

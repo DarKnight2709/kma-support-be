@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -13,6 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { ApprovalAction } from 'src/shared/approval/approval-workflow.types';
 
 export class PreviewContractNumberDto {
   @ApiProperty({
@@ -294,12 +296,13 @@ export class BatchApproveItemDto {
   educationalSystemId!: string;
 
   @ApiProperty({
-    description: 'Trạng thái duyệt',
-    example: true,
+    description: 'Quyết định duyệt',
+    enum: ApprovalAction,
+    example: ApprovalAction.Approve,
   })
-  @IsBoolean()
+  @IsEnum(ApprovalAction)
   @IsNotEmpty()
-  isApproved!: boolean;
+  decision!: ApprovalAction;
 
   @ApiProperty({
     description: 'Ghi chú',
@@ -907,12 +910,13 @@ export class BatchApproveProjectItemDto {
   educationalSystemId!: string;
 
   @ApiProperty({
-    description: 'Trạng thái duyệt',
-    example: true,
+    description: 'Quyết định duyệt',
+    enum: ApprovalAction,
+    example: ApprovalAction.Approve,
   })
-  @IsBoolean()
+  @IsEnum(ApprovalAction)
   @IsNotEmpty()
-  isApproved!: boolean;
+  decision!: ApprovalAction;
 
   @ApiProperty({
     description: 'Ghi chú',

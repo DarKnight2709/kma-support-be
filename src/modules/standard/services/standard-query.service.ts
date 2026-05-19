@@ -124,6 +124,7 @@ export class StandardQueryService {
       id: true,
       approvalWorkflowInstance: {
         id: true,
+        resourceType: true,
         currentLevel: true,
         approvalStatus: true,
         status: true,

@@ -1,53 +1,34 @@
 import { ApprovalFlowTemplate, ApprovalResourceType, ApprovalStepCode } from './approval-workflow.types';
+import { VISITING_LECTURER_APPROVAL_FLOW } from 'src/modules/visiting-lecturer/visiting-lecturer.approval-flow';
 
 const facultyStep = {
   code: ApprovalStepCode.Faculty,
   label: 'Khoa duyệt',
   order: 1,
-  approvalLevel: 1,
-  rejectToLevel: 0,
-  allowApproveFrom: (currentLevel: number) => currentLevel <= 0,
-  allowRejectFrom: (currentLevel: number) => currentLevel <= 0,
 };
 
 const trainingStep = {
   code: ApprovalStepCode.Training,
   label: 'Đào tạo duyệt',
   order: 2,
-  approvalLevel: 2,
-  rejectToLevel: 0,
-  allowApproveFrom: (currentLevel: number) => currentLevel === 1,
-  allowRejectFrom: (currentLevel: number) => currentLevel === 1,
 };
 
 const officeStep = {
   code: ApprovalStepCode.Office,
   label: 'Văn phòng duyệt',
   order: 3,
-  approvalLevel: 3,
-  rejectToLevel: 1,
-  allowApproveFrom: (currentLevel: number) => currentLevel >= 2,
-  allowRejectFrom: (currentLevel: number) => currentLevel >= 2,
 };
 
 const academyStep = {
   code: ApprovalStepCode.Academy,
   label: 'Học viện duyệt',
   order: 3,
-  approvalLevel: 3,
-  rejectToLevel: 1,
-  allowApproveFrom: (currentLevel: number) => currentLevel >= 2,
-  allowRejectFrom: (currentLevel: number) => currentLevel >= 2,
 };
 
 const khaoThiStep = {
   code: ApprovalStepCode.KhaoThi,
   label: 'Khảo thí duyệt',
   order: 2,
-  approvalLevel: 2,
-  rejectToLevel: 0,
-  allowApproveFrom: (currentLevel: number) => currentLevel === 1,
-  allowRejectFrom: (currentLevel: number) => currentLevel === 1,
 };
 
 export const APPROVAL_FLOW_TEMPLATES: Record<ApprovalResourceType, ApprovalFlowTemplate> = {
@@ -62,9 +43,7 @@ export const APPROVAL_FLOW_TEMPLATES: Record<ApprovalResourceType, ApprovalFlowT
     steps: [facultyStep, trainingStep, officeStep],
   },
   [ApprovalResourceType.VisitingLecturer]: {
-    code: 'visiting-lecturer.faculty.training.academy',
-    resourceType: ApprovalResourceType.VisitingLecturer,
-    steps: [facultyStep, trainingStep, academyStep],
+    ...VISITING_LECTURER_APPROVAL_FLOW,
   },
   [ApprovalResourceType.ScientificResearch]: {
     code: 'scientific-research.faculty.training.academy',

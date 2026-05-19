@@ -5,7 +5,8 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import {
   LecturerProjectsResult,
   LecturerStandardsResult,
@@ -15,7 +16,7 @@ import {
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames, round2 } from 'src/shared/utils/utils';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import {
   CreateVisitingLecturerDto,
   QueryVisitingLecturerDto,
@@ -110,9 +111,7 @@ export class VisitingLecturerService {
       academicCredentialId,
       gender,
       areTeaching,
-      trainingApproved,
-      facultyApproved,
-      academyApproved,
+      fullyApproved,
       standardClassName,
       visitingLecturerIds,
     } = queryDto;
@@ -143,6 +142,7 @@ export class VisitingLecturerService {
           'visitingLecturer.areTeaching',
           'visitingLecturer.notes',
           'approvalWorkflowInstance.id',
+          'approvalWorkflowInstance.resourceType',
           'approvalWorkflowInstance.currentLevel',
           'approvalWorkflowInstance.approvalStatus',
           'approvalWorkflowInstance.status',
@@ -193,27 +193,12 @@ export class VisitingLecturerService {
         });
       }
 
-      if (facultyApproved !== undefined) {
+      if (fullyApproved !== undefined) {
         queryBuilder.andWhere(
-          facultyApproved
-            ? 'approvalWorkflowInstance.currentLevel >= 1'
-            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 1)',
-        );
-      }
-
-      if (trainingApproved !== undefined) {
-        queryBuilder.andWhere(
-          trainingApproved
-            ? 'approvalWorkflowInstance.currentLevel >= 2'
-            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 2)',
-        );
-      }
-
-      if (academyApproved !== undefined) {
-        queryBuilder.andWhere(
-          academyApproved
-            ? 'approvalWorkflowInstance.currentLevel >= 3'
-            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < 3)',
+          fullyApproved
+            ? 'approvalWorkflowInstance.currentLevel >= :visitingLecturerApprovalMaxLevel'
+            : '(approvalWorkflowInstance.id IS NULL OR approvalWorkflowInstance.currentLevel < :visitingLecturerApprovalMaxLevel)',
+          { visitingLecturerApprovalMaxLevel: 3 },
         );
       }
 
@@ -263,7 +248,15 @@ export class VisitingLecturerService {
       queryBuilder.skip(skip).take(limit);
 
       // Lấy dữ liệu
-      const data = await queryBuilder.getMany();
+      const data = (await queryBuilder.getMany()).map((visitingLecturer) => ({
+        ...visitingLecturer,
+        approvalWorkflowInstance: visitingLecturer.approvalWorkflowInstance
+          ? {
+              ...visitingLecturer.approvalWorkflowInstance,
+              fullyApproved: (visitingLecturer.approvalWorkflowInstance.currentLevel ?? 0) >= 3,
+            }
+          : null,
+      }));
 
       return {
         data,
@@ -395,80 +388,65 @@ export class VisitingLecturerService {
     }
   }
 
-  // === APPROVAL WORKFLOW METHODS ===
-
   async batchFacultyApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      await this.approvalWorkflowService.batchTransition(manager, {
-        resourceType: ApprovalResourceType.VisitingLecturer,
-        stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
-        entityTarget: VisitingLecturerEntity,
-        where: {},
-        select: {
-          id: true,
-          facultyDepartmentId: true,
-        },
-        emptyMessage: 'Không tìm thấy giảng viên mời nào',
-        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
-        defaultApproveWhenMissing: true,
-        validateEntities: (visitingLecturers) => {
-          for (const visitingLecturer of visitingLecturers) {
-            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-            }
-          }
-        },
-        beforeSave: (visitingLecturer) => {
-          visitingLecturer.notes = '';
-        },
-      });
-    });
-  }
-  async batchTrainingApprove(
-    dto: BatchApprovalActionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      await this.approvalWorkflowService.batchTransition(manager, {
-        resourceType: ApprovalResourceType.VisitingLecturer,
-        stepCode: ApprovalStepCode.Training,
-        items: dto.data,
-        entityTarget: VisitingLecturerEntity,
-        where: {},
-        select: {
-          id: true,
-          facultyDepartmentId: true,
-          notes: true,
-        },
-        emptyMessage: 'Không tìm thấy giảng viên mời nào',
-        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
-        validateEntities: (visitingLecturers) => {
-          for (const visitingLecturer of visitingLecturers) {
-            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-            }
-          }
-        },
-        beforeSave: (visitingLecturer, item) => {
-          visitingLecturer.notes = item.isApprove ? '' : item.notes || visitingLecturer.notes;
-        },
-      });
-    });
+    await this.transitionApproval(ApprovalStepCode.Faculty, dto, permission, isAdmin);
   }
 
-  // Văn phòng có thể bỏ duyệt đào tạo khi đào tạo đã duyệt trước đó
-  async batchAcademyApprove(dto: BatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchUpdateNotes(dto: BatchUpdateNotesDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    const ids = dto.data.map((item) => item.id);
+    const visitingLecturers = await this.visitingLecturerRepository.find({
+      where: { id: In(ids) },
+      select: {
+        id: true,
+        facultyDepartmentId: true,
+        notes: true,
+      },
+    });
+
+    if (visitingLecturers.length !== ids.length) {
+      throw new BadRequestException('Danh sách ID giảng viên mời không hợp lệ');
+    }
+
+    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+    for (const visitingLecturer of visitingLecturers) {
+      if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+        throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
+      }
+      visitingLecturer.notes = notesById.get(visitingLecturer.id) ?? '';
+    }
+
+    await this.visitingLecturerRepository.save(visitingLecturers);
+
+    return;
+  }
+
+  async batchTrainingApprove(
+    dto: BatchApprovalTransitionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<void> {
+    await this.transitionApproval(ApprovalStepCode.Training, dto, permission, isAdmin);
+  }
+
+  async batchAcademyApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+    await this.transitionApproval(ApprovalStepCode.Academy, dto, permission, isAdmin);
+  }
+
+  private async transitionApproval(
+    stepCode: ApprovalStepCode,
+    dto: BatchApprovalTransitionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.VisitingLecturer,
-        stepCode: ApprovalStepCode.Academy,
-        items: dto.data,
+        stepCode,
+        items: dto.items,
         entityTarget: VisitingLecturerEntity,
         where: {},
         select: {
@@ -485,8 +463,8 @@ export class VisitingLecturerService {
             }
           }
         },
-        beforeSave: (visitingLecturer, item) => {
-          visitingLecturer.notes = item.isApprove ? '' : item.notes || visitingLecturer.notes;
+        beforeSave: (visitingLecturer, item, isApprove) => {
+          visitingLecturer.notes = isApprove ? '' : item.notes || visitingLecturer.notes;
         },
       });
     });

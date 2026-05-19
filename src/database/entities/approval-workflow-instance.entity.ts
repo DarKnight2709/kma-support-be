@@ -1,7 +1,8 @@
-import { Column, Entity, Index, Unique } from 'typeorm';
+import { AfterLoad, Column, Entity, Index, Unique } from 'typeorm';
 import { AbstractEntity } from '../base/abstract.entity';
 import { ApprovalInstanceStatus, ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
 import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { APPROVAL_FLOW_TEMPLATES } from 'src/shared/approval/approval-flow-templates';
 
 @Entity('tbl_approval_workflow_instances', { comment: 'Trạng thái thực thi quy trình duyệt' })
 @Unique('UQ_APPROVAL_INSTANCE_RESOURCE', ['resourceId'])
@@ -41,4 +42,12 @@ export class ApprovalWorkflowInstanceEntity extends AbstractEntity {
     default: ApprovalInstanceStatus.Pending,
   })
   status!: ApprovalInstanceStatus;
+
+  fullyApproved!: boolean;
+
+  @AfterLoad()
+  setFullyApproved() {
+    const template = APPROVAL_FLOW_TEMPLATES[this.resourceType];
+    this.fullyApproved = !!template && (this.currentLevel ?? 0) >= template.steps.length;
+  }
 }

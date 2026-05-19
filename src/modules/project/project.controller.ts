@@ -20,7 +20,7 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import {
   ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
@@ -28,6 +28,7 @@ import {
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
+  BatchUpdateProjectNotesDto,
   UpdateProjectDto,
   UpdateProjectNotesDto,
   UpdateProjectsByFilterDto,
@@ -180,6 +181,15 @@ export class ProjectController {
     return await this.projectService.updateByFilter(dto);
   }
 
+  @Put('notes')
+  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.PROJECT.UPDATE_NOTES.value)
+  @ApiBody({ type: BatchUpdateProjectNotesDto })
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateNotes(@Body() dto: BatchUpdateProjectNotesDto): Promise<ProjectEntity[]> {
+    return await this.projectService.batchUpdateNotes(dto);
+  }
+
   @Put(':id')
   @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE.description })
   @Permissions(PERMISSIONS.PROJECT.UPDATE.value)
@@ -201,10 +211,10 @@ export class ProjectController {
   @Post('published/batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.PROJECT.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.PROJECT.BATCH_FACULTY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -214,10 +224,10 @@ export class ProjectController {
   @Post('published/batch-training-approve')
   @ApiOperation({ summary: PERMISSIONS.PROJECT.BATCH_TRAINING_APPROVE.description })
   @Permissions(PERMISSIONS.PROJECT.BATCH_TRAINING_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @Query() query: ProjectInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,

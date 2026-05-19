@@ -14,13 +14,14 @@ import {
   ExamManagementDto,
   ExamManagementQueryDto,
   RaDeCoiThiChamThiApprovalQueryDto,
-  RDCTCTBatchApprovalActionDto,
   UpdateExamManagementDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 
 interface ParsedRow {
   lecturerName: string;
@@ -374,7 +375,7 @@ export class ExamManagementService {
         semesterId: true,
         notes: true,
         createdAt: true,
-        approvalWorkflowInstance: { id: true, currentLevel: true, approvalStatus: true, status: true },
+        approvalWorkflowInstance: { id: true, resourceType: true, currentLevel: true, approvalStatus: true, status: true },
         lecturer: { id: true, fullName: true, code: true },
         facultyDepartment: { id: true, name: true, code: true },
         academicYear: { id: true, yearCode: true },
@@ -384,12 +385,12 @@ export class ExamManagementService {
     });
   }
 
-  async batchFacultyApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchFacultyApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     return await this.dataSource.transaction(async (manager) => {
       const result = await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.ExamManagement,
         stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
+        items: dto.items,
         entityTarget: this.repository.target,
         where: {
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
@@ -405,12 +406,12 @@ export class ExamManagementService {
     });
   }
 
-  async batchKhaoThiApprove(dto: RDCTCTBatchApprovalActionDto, permission: CurrentPermissionType, isAdmin: boolean) {
+  async batchKhaoThiApprove(dto: BatchApprovalTransitionDto, permission: CurrentPermissionType, isAdmin: boolean) {
     return await this.dataSource.transaction(async (manager) => {
       const result = await this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.ExamManagement,
         stepCode: ApprovalStepCode.KhaoThi,
-        items: dto.data,
+        items: dto.items,
         entityTarget: this.repository.target,
         where: {
           ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
@@ -424,6 +425,35 @@ export class ExamManagementService {
         message: 'Khảo thí đã xử lý duyệt thành công',
       };
     });
+  }
+
+  async batchUpdateNotes(
+    dto: BatchUpdateNotesDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<ExamManagementEntity[]> {
+    const ids = dto.data.map((item) => item.id);
+    const entities = await this.repository.find({
+      where: {
+        id: In(ids),
+        ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
+      },
+      select: {
+        id: true,
+        notes: true,
+      },
+    });
+
+    if (entities.length !== ids.length) {
+      throw new NotFoundException('Một hoặc nhiều bản ghi không tồn tại hoặc không có quyền thao tác');
+    }
+
+    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+    for (const entity of entities) {
+      entity.notes = notesById.get(entity.id) ?? '';
+    }
+
+    return await this.repository.save(entities);
   }
 
   private async validateRelations(items: ExamManagementDto[]) {

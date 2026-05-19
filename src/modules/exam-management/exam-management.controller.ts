@@ -34,13 +34,14 @@ import {
   ExamManagementResponseDto,
   PaginatedExamManagementResponseDto,
   RaDeCoiThiChamThiApprovalQueryDto,
-  RDCTCTBatchApprovalActionDto,
   UpdateExamManagementDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
 import { ExamManagementService } from './exam-management.service';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 
 @ApiTags('Ra đề/Coi thi/Chấm thi')
 @Controller('exam-management')
@@ -118,9 +119,10 @@ export class ExamManagementController {
   @Post('batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.BATCH_FACULTY_APPROVE.value)
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
-    @Body() dto: RDCTCTBatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -130,13 +132,27 @@ export class ExamManagementController {
   @Post('batch-khao-thi-approve')
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.BATCH_KHAO_THI_APPROVE.description })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.BATCH_KHAO_THI_APPROVE.value)
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchKhaoThiApprove(
-    @Body() dto: RDCTCTBatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
     return await this.service.batchKhaoThiApprove(dto, permission, isAdmin);
+  }
+
+  @Put('notes')
+  @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.UPDATE_NOTES.description })
+  @Permissions(PERMISSIONS.EXAM_MANAGEMENT.UPDATE_NOTES.value)
+  @ApiBody({ type: BatchUpdateNotesDto })
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateNotes(
+    @Body() dto: BatchUpdateNotesDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.service.batchUpdateNotes(dto, permission, isAdmin);
   }
 
   @Put()

@@ -293,33 +293,6 @@ export class CreateVisitingLecturerDto {
   qrCode?: FileUploadResponseDto;
 
   @ApiProperty({
-    description: 'Đào tạo duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  trainingApproved?: boolean = false;
-
-  @ApiProperty({
-    description: 'Khoa duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  facultyApproved?: boolean = false;
-
-  @ApiProperty({
-    description: 'Học viện duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  academyApproved?: boolean = false;
-
-  @ApiProperty({
     description: 'Ghi chú',
     example: 'Giảng viên mời có kinh nghiệm tốt',
     required: false,
@@ -791,33 +764,6 @@ export class UpdateVisitingLecturerDto {
   qrCode?: FileUploadResponseDto;
 
   @ApiProperty({
-    description: 'Đào tạo duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  trainingApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Khoa duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  facultyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Học viện duyệt',
-    example: false,
-    required: false,
-  })
-  @IsOptional()
-  @IsBoolean()
-  academyApproved?: boolean;
-
-  @ApiProperty({
     description: 'Ghi chú',
     example: 'Giảng viên mời có kinh nghiệm tốt',
     required: false,
@@ -925,28 +871,12 @@ export class QueryVisitingLecturerDto extends PaginationDto {
   areTeaching?: boolean;
 
   @ApiProperty({
-    description: 'Đào tạo duyệt để lọc',
+    description: 'Lọc theo trạng thái đã duyệt đủ toàn bộ flow',
     required: false,
   })
   @IsOptional()
   @IsBooleanCustom()
-  trainingApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Khoa duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBooleanCustom()
-  facultyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Học viện duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBooleanCustom()
-  academyApproved?: boolean;
+  fullyApproved?: boolean;
 
   @ApiProperty({
     description: 'Tên lớp học phần trong Standard để suy ra giảng viên mời',

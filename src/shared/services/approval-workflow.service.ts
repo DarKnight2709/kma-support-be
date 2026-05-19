@@ -7,11 +7,12 @@ import { EntityManager, In } from 'typeorm';
 import { APPROVAL_FLOW_TEMPLATES } from '../approval/approval-flow-templates';
 import {
   ApprovalAction,
-  ApprovalBatchItem,
   ApprovalBatchTransitionOptions,
   ApprovalEntityState,
+  ApprovalFlowTemplate,
   ApprovalInstanceStatus,
-  ApprovalStepTemplate,
+  ApprovalStepCode,
+  ApprovalTransitionItem,
   ApprovalTransitionResult,
 } from '../approval/approval-workflow.types';
 import { ApprovalStatus } from '../enums/approval-status';
@@ -69,23 +70,23 @@ export class ApprovalWorkflowService {
 
     for (const entity of entities) {
       const item = dtoMap.get(entity.id)!;
-      const isApprove = this.resolveDecision(item, options.requireDecision, options.defaultApproveWhenMissing);
+      const isApprove = item.decision === ApprovalAction.Approve;
       const instance = instanceMap.get(entity.id)!;
       const fromLevel = instance.currentLevel ?? 0;
       const fromStatus = instance.approvalStatus ?? ApprovalStatus.PENDING;
 
-      this.assertTransitionAllowed(step, fromLevel, isApprove);
+      this.assertTransitionAllowed(template, step.code, fromLevel, isApprove);
 
-      const toLevel = isApprove ? step.approvalLevel : step.rejectToLevel;
+      const toLevel = isApprove ? fromLevel + 1 : fromLevel - 1;
       const toStatus = isApprove ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
 
       entity.notes = isApprove ? (entity.notes ?? '') : item.notes || entity.notes;
 
-      options.beforeSave?.(entity, item);
+      options.beforeSave?.(entity, item, isApprove);
 
       instance.currentLevel = toLevel;
       instance.approvalStatus = toStatus;
-      instance.status = this.resolveInstanceStatus(template.steps.at(-1)!.approvalLevel, toLevel, isApprove);
+      instance.status = this.resolveInstanceStatus(template.steps.length, toLevel, isApprove);
 
       histories.push(
         manager.create(ApprovalWorkflowHistoryEntity, {
@@ -111,7 +112,7 @@ export class ApprovalWorkflowService {
     return { updated: entities.length, entities };
   }
 
-  private extractUniqueIds(items: ApprovalBatchItem[]): string[] {
+  private extractUniqueIds(items: ApprovalTransitionItem[]): string[] {
     if (!items?.length) {
       throw new BadRequestException('Danh sách duyệt không được để trống');
     }
@@ -120,6 +121,10 @@ export class ApprovalWorkflowService {
 
     if (ids.length !== items.length) {
       throw new BadRequestException('Danh sách ID bị trùng lặp');
+    }
+
+    if (items.some((item) => ![ApprovalAction.Approve, ApprovalAction.Reject].includes(item.decision))) {
+      throw new BadRequestException('Quyết định duyệt không hợp lệ');
     }
 
     return ids;
@@ -133,27 +138,23 @@ export class ApprovalWorkflowService {
     }
   }
 
-  private resolveDecision(item: ApprovalBatchItem, requireDecision = true, defaultApproveWhenMissing = false): boolean {
-    if (item.isApprove !== undefined) {
-      return item.isApprove;
-    }
+  private assertTransitionAllowed(
+    template: ApprovalFlowTemplate,
+    stepCode: ApprovalStepCode,
+    currentLevel: number,
+    isApprove: boolean,
+  ): void {
+    const stepIndex = template.steps.findIndex((step) => step.code === stepCode);
+    const expectedStep = template.steps[currentLevel];
+    const canApprove = isApprove && expectedStep?.code === stepCode;
+    const canRejectPreviousStep = !isApprove && stepIndex > 0 && currentLevel === stepIndex;
+    const canRejectFinalStep = !isApprove && stepIndex === template.steps.length - 1 && currentLevel === stepIndex + 1;
 
-    if (defaultApproveWhenMissing) {
-      return true;
-    }
-
-    if (requireDecision) {
-      throw new BadRequestException('Trạng thái duyệt không được để trống');
-    }
-
-    return true;
-  }
-
-  private assertTransitionAllowed(step: ApprovalStepTemplate, currentLevel: number, isApprove: boolean): void {
-    const allowed = isApprove ? step.allowApproveFrom(currentLevel) : step.allowRejectFrom(currentLevel);
-    if (!allowed) {
+    if (!canApprove && !canRejectPreviousStep && !canRejectFinalStep) {
       throw new BadRequestException(
-        `Không thể ${isApprove ? 'duyệt' : 'bỏ duyệt'} cấp ${step.label} khi bản ghi đang ở mức ${currentLevel}`,
+        `Không thể ${isApprove ? 'duyệt' : 'từ chối'} bước này. Bước đang chờ là ${
+          expectedStep?.label ?? 'đã hoàn tất'
+        }`,
       );
     }
   }

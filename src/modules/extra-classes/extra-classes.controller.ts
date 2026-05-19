@@ -15,24 +15,22 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { StandardApprovalService } from '../standard/services/standard-approval.service';
 import { StandardService } from '../standard/services/standard.service';
 import {
   BatchDeleteStandardsDto,
+  BatchUpdateStandardNotesDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
-  UpdateOfficialStandardDto,
-  UpdateStandardDto,
-  UpdateStandardNotesDto,
   UpdateStandardsDto,
 } from '../standard/standard.dto';
 import { ExcelFileValidator } from '../timetable/excel-file.validator';
@@ -65,48 +63,18 @@ export class ExtraClassesController {
     return await this.standardService.batchDelete(query, StandardType.Extra);
   }
 
-  @Put(':id/notes')
+  @Put('notes')
   @ApiOperation({ summary: PERMISSIONS.EXTRA.UPDATE_NOTES.description })
   @Permissions(PERMISSIONS.EXTRA.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID ngoài quy chuẩn' })
   @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateStandardNotesDto): Promise<StandardEntity> {
-    return await this.standardService.updateNotes(id, updateNotesDto, StandardType.Extra);
+  async batchUpdateNotes(@Body() dto: BatchUpdateStandardNotesDto) {
+    return await this.standardService.batchUpdateNotes(dto, StandardType.Extra);
   }
 
   @Post('upload-excel')
   @ApiOperation({ summary: PERMISSIONS.EXTRA.UPLOAD_EXCEL.description })
   @Permissions(PERMISSIONS.EXTRA.UPLOAD_EXCEL.value)
   @HttpCode(HttpStatus.CREATED)
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    description: 'File Excel chứa thời khóa biểu',
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-        location: {
-          type: 'string',
-          enum: ['Học viện Kỹ thuật mật mã', 'Phân hiệu học viện'],
-          description: 'Địa điểm',
-        },
-        academicYearId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID năm học',
-        },
-        semesterId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID kì học',
-        },
-      },
-      required: ['file', 'location', 'academicYearId', 'semesterId'],
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (_req, file, callback) => {
@@ -173,27 +141,6 @@ export class ExtraClassesController {
     return await this.standardService.publishOfficialStandards(dto, StandardType.Extra);
   }
 
-  @Put('official/:id')
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.UPDATE_OFFICIAL.description })
-  @Permissions(PERMISSIONS.EXTRA.UPDATE_OFFICIAL.value)
-  @ApiParam({ name: 'id', description: 'ID ngoài quy chuẩn chính thức' })
-  @HttpCode(HttpStatus.OK)
-  async updateOfficialExtraClasses(
-    @Param('id') id: string,
-    @Body() updateDto: UpdateOfficialStandardDto,
-  ): Promise<StandardEntity> {
-    return await this.standardService.updateOfficialStandard(id, updateDto, StandardType.Extra);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.UPDATE.description })
-  @Permissions(PERMISSIONS.EXTRA.UPDATE.value)
-  @ApiParam({ name: 'id', description: 'ID ngoài quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateTimetableDto: UpdateStandardDto): Promise<StandardEntity> {
-    return await this.standardService.update(id, updateTimetableDto, StandardType.Extra);
-  }
-
   @Delete(':id')
   @ApiOperation({ summary: PERMISSIONS.EXTRA.DELETE.description })
   @Permissions(PERMISSIONS.EXTRA.DELETE.value)
@@ -208,10 +155,10 @@ export class ExtraClassesController {
   @Post('official/batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.EXTRA.BATCH_FACULTY_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchFacultyApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
@@ -221,10 +168,10 @@ export class ExtraClassesController {
   @Post('official/batch-training-approve')
   @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_TRAINING_APPROVE.description })
   @Permissions(PERMISSIONS.EXTRA.BATCH_TRAINING_APPROVE.value)
-  @ApiBody({ type: BatchApprovalActionDto })
+  @ApiBody({ type: BatchApprovalTransitionDto })
   @HttpCode(HttpStatus.OK)
   async batchTrainingApprove(
-    @Body() dto: BatchApprovalActionDto,
+    @Body() dto: BatchApprovalTransitionDto,
     @Query() query: StandardInfoLecturersQueryDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,

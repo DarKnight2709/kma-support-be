@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { BatchApprovalActionDto } from 'src/shared/dto/ApprovalActionDto.dto';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
@@ -17,7 +17,7 @@ export class StandardApprovalService {
   ) {}
 
   async batchFacultyApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
     type: StandardType,
@@ -26,7 +26,7 @@ export class StandardApprovalService {
       this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.Standard,
         stepCode: ApprovalStepCode.Faculty,
-        items: dto.data,
+        items: dto.items,
         entityTarget: StandardEntity,
         where: this.getScopedOfficialWhere(permission, isAdmin, type),
         select: {
@@ -46,7 +46,6 @@ export class StandardApprovalService {
         relations: { teachingAssignments: true },
         emptyMessage: 'Không tìm thấy quy chuẩn nào hợp lệ',
         invalidMessage: 'Các quy chuẩn không tồn tại, không hợp lệ hoặc không có quyền duyệt.',
-        defaultApproveWhenMissing: true,
         validateEntities: (standards) => {
           const incompleteStandards = standards.filter(
             (standard) => !this.hasMainLecturer(standard) || !standard.standardHours || standard.standardHours <= 0,
@@ -62,7 +61,7 @@ export class StandardApprovalService {
 
   // Đào tạo có thể duyệt quy chuẩn chính thức khi khoa đã duyệt trước đó, và có thể bỏ duyệt của khoa
   async batchTrainingApprove(
-    dto: BatchApprovalActionDto,
+    dto: BatchApprovalTransitionDto,
     query: StandardInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
@@ -72,7 +71,7 @@ export class StandardApprovalService {
       this.approvalWorkflowService.batchTransition(manager, {
         resourceType: ApprovalResourceType.Standard,
         stepCode: ApprovalStepCode.Training,
-        items: dto.data,
+        items: dto.items,
         entityTarget: StandardEntity,
         where: this.getScopedOfficialWhere(permission, isAdmin, type, query),
         select: {

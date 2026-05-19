@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDate, IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsDate,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
@@ -112,6 +123,24 @@ export class UpdateProjectNotesDto {
   @Trim()
   @IsString()
   notes?: string;
+}
+
+export class BatchUpdateProjectNotesItemDto extends UpdateProjectNotesDto {
+  @ApiProperty({ description: 'ID đồ án' })
+  @IsUUID()
+  id!: string;
+}
+
+export class BatchUpdateProjectNotesDto {
+  @ApiProperty({ description: 'Danh sách ghi chú cần cập nhật', type: [BatchUpdateProjectNotesItemDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: BatchUpdateProjectNotesItemDto) => item.id, {
+    message: 'Danh sách đồ án không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => BatchUpdateProjectNotesItemDto)
+  data!: BatchUpdateProjectNotesItemDto[];
 }
 
 export class ProjectInfoLecturersQueryDto extends PaginationDto {
