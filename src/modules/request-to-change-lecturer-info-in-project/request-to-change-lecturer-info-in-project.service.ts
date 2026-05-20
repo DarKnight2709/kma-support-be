@@ -14,19 +14,15 @@ import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-tra
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import {
   DataSource,
-  Equal,
-  FindOperator,
   FindOptionsWhere,
   ILike,
   In,
   IsNull,
   LessThan,
-  LessThanOrEqual,
   MoreThanOrEqual,
   QueryFailedError,
   Repository,
 } from 'typeorm';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
 import {
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
@@ -55,7 +51,7 @@ export class RequestToChangeLecturerInfoInProjectService {
       where: { id: In([...projectIds]) },
       select: {
         id: true,
-        instructorName: true,
+        lecturerName: true,
         studentName: true,
         topicName: true,
       },
@@ -86,7 +82,7 @@ export class RequestToChangeLecturerInfoInProjectService {
           throw new NotFoundException(`Không tìm thấy đồ án`);
         }
 
-        if (project?.instructorName?.toLowerCase().trim() === item.newLecturerName.toLowerCase().trim()) {
+        if (project?.lecturerName?.toLowerCase().trim() === item.newLecturerName.toLowerCase().trim()) {
           throw new BadRequestException(
             `Tên giảng viên mới ${item.newLecturerName} đã tồn tại trong đồ án ${project?.studentName} - ${project?.topicName}`,
           );
@@ -94,7 +90,7 @@ export class RequestToChangeLecturerInfoInProjectService {
 
         return this.requestRepository.create({
           ...item,
-          oldLecturerName: project?.instructorName || '',
+          oldLecturerName: project?.lecturerName || '',
           notes: item?.notes || '',
         });
       });
@@ -167,7 +163,6 @@ export class RequestToChangeLecturerInfoInProjectService {
           approvalWorkflowInstance: true,
           project: {
             projectBatch: true,
-            academicYear: true,
             facultyDepartment: true,
             educationalSystem: true,
           },
@@ -192,14 +187,10 @@ export class RequestToChangeLecturerInfoInProjectService {
             studentName: true,
             studentCode: true,
             topicName: true,
-            instructorName: true,
+            lecturerName: true,
             projectBatch: {
               id: true,
               name: true,
-            },
-            academicYear: {
-              id: true,
-              yearCode: true,
             },
             facultyDepartment: {
               id: true,
@@ -234,7 +225,6 @@ export class RequestToChangeLecturerInfoInProjectService {
       where: { id },
       relations: {
         project: {
-          academicYear: true,
           facultyDepartment: true,
           educationalSystem: true,
         },

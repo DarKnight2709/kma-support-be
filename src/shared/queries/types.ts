@@ -111,7 +111,6 @@ export interface StandardItemResult {
   semester: { id: string; name: string };
   startDate: Date | null;
   endDate: Date | null;
-  academicYear: { id: string; yearCode: string };
   course: { id: string; courseCode: string; courseName: string; credits: number };
   facultyDepartment: { id: string; name: string; code: string };
   educationalSystem: EducationalSystemInfo;
@@ -126,7 +125,6 @@ export interface ProjectItemResult {
   endDate: Date;
   standardHours: number;
   projectBatch: { id: string; name: string };
-  academicYear: { id: string; yearCode: string };
   facultyDepartment: { id: string; name: string; code: string };
   educationalSystem: EducationalSystemInfo;
 }

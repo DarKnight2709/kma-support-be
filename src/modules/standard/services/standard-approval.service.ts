@@ -78,7 +78,6 @@ export class StandardApprovalService {
           id: true,
           isOfficial: true,
           facultyDepartmentId: true,
-          academicYearId: true,
           semesterId: true,
           className: true,
           notes: true,
@@ -98,7 +97,6 @@ export class StandardApprovalService {
     return {
       isOfficial: true,
       type,
-      academicYearId: query?.academicYearId,
       semesterId: query?.semesterId,
       ...(isAdmin ? {} : { facultyDepartmentId: In(permission.scope) }),
     };

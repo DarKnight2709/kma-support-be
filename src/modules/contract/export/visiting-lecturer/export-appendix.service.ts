@@ -75,7 +75,7 @@ export class ExportAppendixService extends BaseExcelExportService<LecturerRow> {
 
     const firstStandard = res[0].firstVisitingStandards?.[0] ?? res[0].secondVisitingStandards?.[0];
     const filename = this.generateFilename(dto, {
-      academicYearCode: firstStandard?.academicYear?.yearCode ?? '',
+      academicYearCode: '',
       semester: { id: semesters[0].id ?? '', name: semesters[0].name ?? '' },
       educationalSystem: {
         educationLevels: firstStandard?.educationalSystem?.educationLevels ?? '',

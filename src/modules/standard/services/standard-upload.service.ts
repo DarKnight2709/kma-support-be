@@ -64,7 +64,6 @@ export class StandardUploadService {
           where: {
             className: In(Array.from(classNameSet)),
             semesterId: uploadDto.semesterId,
-            academicYearId: uploadDto.academicYearId,
             type: StandardType.Standard,
             isOfficial: false,
           },

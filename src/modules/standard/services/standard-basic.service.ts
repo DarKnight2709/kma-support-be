@@ -180,7 +180,6 @@ export class StandardBasicService {
       where: {
         className: createStandardDto.className,
         semesterId: createStandardDto.semesterId,
-        academicYearId: createStandardDto.academicYearId,
       },
     });
 

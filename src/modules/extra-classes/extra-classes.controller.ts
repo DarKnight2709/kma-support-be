@@ -6,7 +6,6 @@ import {
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
-  Param,
   ParseFilePipe,
   Post,
   Put,
@@ -15,8 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
-import { StandardEntity } from 'src/database/entities/standard.entity';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
@@ -35,7 +33,7 @@ import {
 } from '../standard/standard.dto';
 import { ExcelFileValidator } from '../timetable/excel-file.validator';
 import { ExcelParserService } from '../timetable/excel-parser.service';
-import { CreateTimeTableDto, TimetableUploadDto, TimetableUploadFormDto } from '../timetable/timetable.dto';
+import { TimetableUploadDto, TimetableUploadFormDto } from '../timetable/timetable.dto';
 import { TimetableService } from '../timetable/timetable.service';
 
 @ApiTags('Extras - Ngoài quy chuẩn')
@@ -101,31 +99,13 @@ export class ExtraClassesController {
     const uploadDto: TimetableUploadDto = {
       data: excelData,
       location: uploadFormDto.location,
-      academicYearId: uploadFormDto.academicYearId,
       semesterId: uploadFormDto.semesterId,
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto, StandardType.Extra);
   }
 
-  @Post('create')
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.CREATE.description })
-  @Permissions(PERMISSIONS.EXTRA.CREATE.value)
-  @HttpCode(HttpStatus.CREATED)
-  async create(@Body() dto: CreateTimeTableDto) {
-    return await this.timetableService.createOne(dto, StandardType.Extra);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: PERMISSIONS.EXTRA.DETAIL.description })
-  @Permissions(PERMISSIONS.EXTRA.DETAIL.value)
-  @ApiParam({ name: 'id', description: 'ID ngoài quy chuẩn' })
-  @HttpCode(HttpStatus.OK)
-  async findOne(@Param('id') id: string): Promise<StandardEntity> {
-    return await this.standardService.findOne(id, StandardType.Extra);
-  }
-
-  @Put('batch-update')
+  @Put()
   @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_UPDATE.description })
   @Permissions(PERMISSIONS.EXTRA.BATCH_UPDATE.value)
   @HttpCode(HttpStatus.OK)

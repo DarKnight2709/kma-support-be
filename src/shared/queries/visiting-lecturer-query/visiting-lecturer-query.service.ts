@@ -829,9 +829,6 @@ export class VisitingLecturerQueryService {
         id: standard.semester ? standard.semester.id : '',
         name: standard.semester ? standard.semester.name : '',
       },
-      academicYear: standard.academicYear
-        ? { id: standard.academicYear.id, yearCode: standard.academicYear.yearCode }
-        : { id: '', yearCode: '' },
       course: standard.course
         ? {
             id: standard.course.id,
@@ -879,9 +876,6 @@ export class VisitingLecturerQueryService {
       projectBatch: project.projectBatch
         ? { id: project.projectBatch.id, name: project.projectBatch.name }
         : { id: '', name: '' },
-      academicYear: project.academicYear
-        ? { id: project.academicYear.id, yearCode: project.academicYear.yearCode }
-        : { id: '', yearCode: '' },
       facultyDepartment: project.facultyDepartment
         ? {
             id: project.facultyDepartment.id,

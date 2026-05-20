@@ -69,7 +69,7 @@ export class ExportAppendixProjectService extends BaseExcelExportService<Project
 
     const firstProject = projectsData[0].firstVisitingProjects?.[0] ?? projectsData[0].secondVisitingProjects?.[0];
     const filename = this.generateFilename(dto, {
-      academicYearCode: firstProject?.academicYear?.yearCode ?? '',
+      academicYearCode: '',
       projectBatchName: firstProject?.projectBatch?.name ?? '',
       educationalSystem: {
         educationLevels: firstProject?.educationalSystem?.educationLevels ?? '',

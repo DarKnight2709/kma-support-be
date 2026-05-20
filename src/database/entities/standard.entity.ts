@@ -4,7 +4,6 @@ import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
-import { AcademicYearEntity } from './academic-years.entity';
 import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { CourseEntity } from './course.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
@@ -12,7 +11,7 @@ import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 
 @Entity('tbl_standards', { comment: 'Quy chuẩn' })
-@Unique(['className', 'semesterId', 'academicYearId'])
+@Unique(['className', 'semesterId', 'isOfficial'])
 export class StandardEntity extends AuditableEntity {
   @Column({
     name: 'class_name',
@@ -185,20 +184,6 @@ export class StandardEntity extends AuditableEntity {
   })
   @JoinColumn({ name: 'educational_system_id' })
   educationalSystem!: EducationalSystemEntity | null;
-
-  @Column({
-    name: 'academic_year_id',
-    comment: 'ID năm học',
-    nullable: true,
-  })
-  academicYearId?: string | null;
-
-  @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity, {
-    nullable: true,
-  })
-  @JoinColumn({ name: 'academic_year_id' })
-  academicYear?: AcademicYearEntity | null;
 
   @Column({ name: 'faculty_department_id', nullable: true, comment: 'ID khoa' })
   facultyDepartmentId!: string | null;

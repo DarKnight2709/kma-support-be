@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -114,60 +114,12 @@ export class CreateStandardDto {
   educationalSystemId?: string;
 }
 
-export class UpdateStandardDto extends OmitType(CreateStandardDto, [
-  'crowdClassCoefficient',
-  'standardHours',
-  'detailTimeSlots',
-  'overtimeCoefficient',
-] as const) {}
-
 export class UpdateStandardNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
   @IsOptional()
   @Trim()
   @IsString()
   notes?: string;
-}
-
-export class UpdateExpectedStandardsBatchDto {
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban để lọc' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-
-  @ApiPropertyOptional({ description: 'ID học phần để lọc' })
-  @IsOptional()
-  @IsUUID()
-  courseId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học để lọc' })
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'ID kì học để lọc' })
-  @IsUUID()
-  semesterId?: string;
-
-  @ApiPropertyOptional({
-    description: 'Ngày bắt đầu mới',
-    example: '2025-09-15',
-  })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({
-    description: 'Ngày kết thúc mới',
-    example: '2025-12-20',
-  })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
 }
 
 export class StandardInfoLecturersQueryDto extends PaginationDto {

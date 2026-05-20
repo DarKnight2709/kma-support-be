@@ -5,7 +5,6 @@ import {
   HttpCode,
   HttpStatus,
   MaxFileSizeValidator,
-  Param,
   ParseFilePipe,
   Post,
   Put,
@@ -14,7 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -22,16 +21,14 @@ import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import {
+  BatchUpdateProjectNotesDto,
   ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
   ProjectUploadBodyDto,
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
-  BatchUpdateProjectNotesDto,
-  UpdateProjectDto,
-  UpdateProjectNotesDto,
-  UpdateProjectsByFilterDto,
+  UpdateProjectsDto,
 } from './project.dto';
 import { ProjectService } from './project.service';
 import { WordFileValidator } from './word-file.validator';
@@ -67,67 +64,6 @@ export class ProjectController {
   @ApiOperation({ summary: PERMISSIONS.PROJECT.UPLOAD_WORD.description })
   @Permissions(PERMISSIONS.PROJECT.UPLOAD_WORD.value)
   @HttpCode(HttpStatus.CREATED)
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    description: 'File Word và thông tin đợt đồ án',
-    schema: {
-      type: 'object',
-      required: [
-        'file',
-        'educationalSystemId',
-        'projectBatchId',
-        'academicYearId',
-        'decisionNumber',
-        'startDate',
-        'endDate',
-      ],
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'File Word chứa danh sách đồ án',
-        },
-        educationalSystemId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID hệ đào tạo',
-        },
-        projectBatchId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID đợt đồ án',
-        },
-        academicYearId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID năm học',
-        },
-        facultyDepartmentId: {
-          type: 'string',
-          format: 'uuid',
-          description: 'ID khoa/phòng ban',
-        },
-        decisionNumber: {
-          type: 'string',
-          description: 'Số quyết định',
-        },
-        startDate: {
-          type: 'string',
-          format: 'date-time',
-          description: 'Ngày bắt đầu',
-        },
-        endDate: {
-          type: 'string',
-          format: 'date-time',
-          description: 'Ngày kết thúc',
-        },
-        notes: {
-          type: 'string',
-          description: 'Ghi chú',
-        },
-      },
-    },
-  })
   @UseInterceptors(
     FileInterceptor('file', {
       fileFilter: (req, file, callback) => {
@@ -173,12 +109,12 @@ export class ProjectController {
     return await this.projectService.publishProjects(dto);
   }
 
-  @Put('update-by-filter')
+  @Put()
   @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE_BY_FILTER.description })
   @Permissions(PERMISSIONS.PROJECT.UPDATE_BY_FILTER.value)
   @HttpCode(HttpStatus.OK)
-  async updateByFilter(@Body() dto: UpdateProjectsByFilterDto) {
-    return await this.projectService.updateByFilter(dto);
+  async updateByFilter(@Body() dto: UpdateProjectsDto) {
+    return await this.projectService.update(dto);
   }
 
   @Put('notes')
@@ -188,24 +124,6 @@ export class ProjectController {
   @HttpCode(HttpStatus.OK)
   async batchUpdateNotes(@Body() dto: BatchUpdateProjectNotesDto): Promise<ProjectEntity[]> {
     return await this.projectService.batchUpdateNotes(dto);
-  }
-
-  @Put(':id')
-  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE.description })
-  @Permissions(PERMISSIONS.PROJECT.UPDATE.value)
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
-  @HttpCode(HttpStatus.OK)
-  async update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto): Promise<ProjectEntity> {
-    return await this.projectService.update(id, updateProjectDto);
-  }
-
-  @Put(':id/notes')
-  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE_NOTES.description })
-  @Permissions(PERMISSIONS.PROJECT.UPDATE_NOTES.value)
-  @ApiParam({ name: 'id', description: 'ID đồ án' })
-  @HttpCode(HttpStatus.OK)
-  async updateNotes(@Param('id') id: string, @Body() updateNotesDto: UpdateProjectNotesDto): Promise<ProjectEntity> {
-    return await this.projectService.updateNotes(id, updateNotesDto);
   }
 
   @Post('published/batch-faculty-approve')

@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { InjectRepository } from '@nestjs/typeorm';
 import { BuildingEntity } from 'src/database/entities/building.entity';
 import { ClassroomEntity } from 'src/database/entities/classrooms.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
@@ -18,12 +17,7 @@ import { StandardType } from 'src/shared/enums/standard-type';
 import { extractEducationalSystem, normalizeToPgDate } from 'src/shared/utils/utils';
 import { DataSource, In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../settings/settings-helper.service';
-import {
-  AddToStandardTimetableDto,
-  CreateTimeTableDto,
-  TimetableUploadDataDto,
-  TimetableUploadDto,
-} from './timetable.dto';
+import { AddToStandardTimetableDto, TimetableUploadDataDto, TimetableUploadDto } from './timetable.dto';
 
 @Injectable()
 export class TimetableService {
@@ -42,24 +36,13 @@ export class TimetableService {
   ];
 
   constructor(
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(SemesterEntity)
     private readonly semesterRepository: Repository<SemesterEntity>,
-    @InjectRepository(FacultyDepartmentEntity)
-    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
-    @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
   ) {}
 
-  async uploadFromExcel(
-    uploadDto: TimetableUploadDto,
-    type: StandardType,
-  ): Promise<{
-    success: number;
-    errors: Array<{ row: number; data: TimetableUploadDataDto; error: string }>;
-  }> {
+  async uploadFromExcel(uploadDto: TimetableUploadDto, type: StandardType) {
     const results = {
       success: 0,
       errors: [] as Array<{
@@ -125,12 +108,11 @@ export class TimetableService {
           where: { name: In(Array.from(buildingRoomMap.keys())) },
           relations: { classrooms: true },
         }),
-        // Query existing timetables for the same academicYear & semester
+        // Query existing timetables for the same semester
         manager.find(StandardEntity, {
           where: {
             className: In(Array.from(classNameSet)),
             semesterId: semester.id,
-            academicYearId: semester.academicYear.id,
           },
         }),
       ]);
@@ -377,109 +359,6 @@ export class TimetableService {
     });
 
     return results;
-  }
-
-  async createOne(createDataDto: CreateTimeTableDto, type: StandardType) {
-    let result = {};
-    await this.dataSource.transaction(async (manager) => {
-      const academicYear = await this.academicYearRepository.findOne({
-        where: { id: createDataDto.academicYearId },
-      });
-
-      if (!academicYear) {
-        throw new NotFoundException('Năm học không tồn tại');
-      }
-
-      const semester = await this.semesterRepository.findOne({
-        where: { id: createDataDto.semesterId },
-      });
-
-      if (!semester) {
-        throw new NotFoundException('Kì học không tồn tại');
-      }
-
-      const facultyDepartment = await this.facultyDepartmentRepository.findOne({
-        where: { id: createDataDto.facultyDepartmentId },
-      });
-
-      if (!facultyDepartment) {
-        throw new NotFoundException('Khoa/phòng ban không tồn tại');
-      }
-
-      const course = await manager.findOne(CourseEntity, {
-        where: { id: createDataDto.courseId },
-      });
-
-      if (!course) {
-        throw new NotFoundException('Học phần không tồn tại');
-      }
-
-      const educationalSystem = await manager.findOne(EducationalSystemEntity, {
-        where: { id: createDataDto.educationalSystemId },
-      });
-
-      if (!educationalSystem) {
-        throw new NotFoundException('Hệ đào tạo không tồn tại');
-      }
-
-      const [overtimeCoefficientConvention, crowdClassCoefficientConvention, existingTimetable] = await Promise.all([
-        this.settingsHelperService.getOvertimeCoefficient(),
-        this.settingsHelperService.getCrowdedClassCoefficient(),
-        manager.findOne(StandardEntity, {
-          where: {
-            className: createDataDto.className,
-            semesterId: semester.id,
-            academicYearId: academicYear.id,
-          },
-        }),
-      ]);
-
-      const classType = createDataDto.classType.toUpperCase();
-      if (existingTimetable) {
-        throw new Error(
-          `Thời khóa biểu đã tồn tại cho lớp "${createDataDto.className}" trong kì học ${semester.name} năm học ${academicYear.yearCode}`,
-        );
-      }
-
-      const overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
-        overtimeCoefficientConvention,
-        educationalSystem?.educationLevels ?? EducationLevels.University,
-        false,
-        false,
-      );
-
-      const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
-        createDataDto.studentCount,
-        crowdClassCoefficientConvention,
-      );
-
-      const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
-
-      const standardHours =
-        createDataDto.actualHours * crowdClassCoefficient * overtimeCoefficient * educationalSystemCoefficient;
-
-      const timetable = manager.create(StandardEntity, {
-        className: createDataDto.className,
-        classType,
-        semesterId: createDataDto.semesterId,
-        studentCount: createDataDto.studentCount,
-        crowdClassCoefficient,
-        actualHours: createDataDto.actualHours,
-        overtimeCoefficient,
-        standardHours,
-        lecturerName: createDataDto.lecturerName,
-        startDate: normalizeToPgDate(createDataDto.startDate),
-        endDate: normalizeToPgDate(createDataDto.endDate),
-        courseId: createDataDto.courseId,
-        academicYearId: createDataDto.academicYearId,
-        facultyDepartmentId: createDataDto.facultyDepartmentId,
-        educationalSystemId: createDataDto.educationalSystemId,
-        type,
-      });
-
-      result = await manager.save(StandardEntity, timetable);
-    });
-    return result;
   }
 
   async addToStandard({ ids }: AddToStandardTimetableDto) {

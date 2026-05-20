@@ -1,16 +1,14 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Unique } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
-import { AcademicYearEntity } from './academic-years.entity';
 import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 
 @Entity('tbl_projects', { comment: 'Đồ án' })
-@Unique('UQ_PROJECT', ['studentCode', 'academicYearId', 'projectBatchId', 'isPublished'])
+@Unique('UQ_PROJECT', ['studentCode', 'projectBatchId', 'isPublished'])
 export class ProjectEntity extends AuditableEntity {
   @Column({
     name: 'student_name',
@@ -30,8 +28,6 @@ export class ProjectEntity extends AuditableEntity {
   })
   studentCode!: string;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'educational_system_id',
     nullable: true,
@@ -53,13 +49,13 @@ export class ProjectEntity extends AuditableEntity {
   topicName!: string;
 
   @Column({
-    name: 'instructor_name',
+    name: 'lecturer_name',
     type: 'varchar',
     length: 255,
     nullable: false,
     comment: 'Tên cán bộ/giảng viên hướng dẫn',
   })
-  instructorName!: string;
+  lecturerName!: string;
 
   @Column({
     name: 'work_unit',
@@ -82,19 +78,6 @@ export class ProjectEntity extends AuditableEntity {
   @ManyToOne(() => ProjectBatchEntity)
   @JoinColumn({ name: 'project_batch_id' })
   projectBatch!: ProjectBatchEntity;
-
-  // Năm học
-  @Column({
-    name: 'academic_year_id',
-    nullable: false,
-    comment: 'ID năm học',
-  })
-  academicYearId!: string;
-
-  @Type(() => AcademicYearEntity)
-  @ManyToOne(() => AcademicYearEntity)
-  @JoinColumn({ name: 'academic_year_id' })
-  academicYear!: AcademicYearEntity;
 
   // Số quyết định
   @Column({
@@ -128,10 +111,10 @@ export class ProjectEntity extends AuditableEntity {
   @Column({
     name: 'notes',
     type: 'text',
-    nullable: true,
     comment: 'Ghi chú',
+    default: '',
   })
-  notes?: string;
+  notes!: string;
 
   @OneToOne(() => ApprovalWorkflowInstanceEntity, {
     nullable: true,
@@ -140,8 +123,6 @@ export class ProjectEntity extends AuditableEntity {
   @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
   approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 
-  @Exclude()
-  @ApiHideProperty()
   @Column({
     name: 'faculty_department_id',
     nullable: true,

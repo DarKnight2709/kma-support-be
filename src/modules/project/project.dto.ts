@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
+  ArrayNotEmpty,
   ArrayUnique,
   IsArray,
   IsDate,
@@ -162,11 +163,6 @@ export class ProjectInfoLecturersQueryDto extends PaginationDto {
   @IsUUID()
   projectBatchId?: string;
 
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
   @IsUUID()
@@ -191,11 +187,6 @@ export class ProjectQueryDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   projectBatchId?: string;
-
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
@@ -267,25 +258,16 @@ export class ProjectUploadDto extends ProjectUploadBodyDto {
 }
 
 export class PublishProjectsDto {
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
-  @IsUUID()
-  academicYearId?: string;
-
-  @ApiPropertyOptional({ description: 'Đợt đồ án' })
-  @IsOptional()
-  @IsUUID()
-  projectBatchId?: string;
-
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
+  })
+  @IsArray()
+  @ArrayUnique()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
 }
 
 export class UpdateProjectDataDto {
@@ -312,7 +294,7 @@ export class UpdateProjectDataDto {
   decisionNumber?: string;
 }
 
-export class UpdateProjectsByFilterDto {
+export class UpdateProjectsDto {
   @ApiPropertyOptional({ description: 'ID năm học' })
   @IsOptional()
   @IsUUID()

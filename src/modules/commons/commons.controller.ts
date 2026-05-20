@@ -15,7 +15,7 @@ export class CommonsController {
   @Public()
   @Get('search-lecturers-by-keywords')
   async searchLecturersByKeywords(@Query() query: SearchLecturerDto) {
-    return await this.commonsService.searchLecturersByKeywords(
+    return await this.commonsService.searchLecturersByKeywordsV2(
       query.keywords,
       query.page,
       query.limit,

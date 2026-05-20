@@ -22,12 +22,7 @@ import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { ExcelFileValidator } from './excel-file.validator';
 import { ExcelParserService } from './excel-parser.service';
-import {
-  AddToStandardTimetableDto,
-  CreateTimeTableDto,
-  TimetableUploadDto,
-  TimetableUploadFormDto,
-} from './timetable.dto';
+import { AddToStandardTimetableDto, TimetableUploadDto, TimetableUploadFormDto } from './timetable.dto';
 import { TimetableService } from './timetable.service';
 
 @ApiTags('Thời khóa biểu')
@@ -91,19 +86,10 @@ export class TimetableController {
     const uploadDto: TimetableUploadDto = {
       data: excelData,
       location: uploadFormDto.location,
-      academicYearId: uploadFormDto.academicYearId,
       semesterId: uploadFormDto.semesterId,
     };
 
     return await this.timetableService.uploadFromExcel(uploadDto, StandardType.Timetable);
-  }
-
-  @Post('create')
-  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.CREATE.description })
-  @Permissions(PERMISSIONS.TIMETABLE.CREATE.value)
-  @HttpCode(HttpStatus.CREATED)
-  async create(@Body() dto: CreateTimeTableDto) {
-    return await this.timetableService.createOne(dto, StandardType.Timetable);
   }
 
   @Post('add-to-standard')

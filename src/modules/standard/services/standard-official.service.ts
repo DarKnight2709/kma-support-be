@@ -151,8 +151,10 @@ export class StandardOfficialService {
       const acceptedStandards: StandardEntity[] = [];
       const rejectedStandards: Array<{ id: string; reason: string }> = [];
 
+      const idSet = new Set(ids);
+
       const standards = await manager.find(StandardEntity, {
-        where: { id: In(ids), type, isOfficial: false },
+        where: { id: In(Array.from(idSet)), type, isOfficial: false },
         relations: { semester: { academicYear: true }, educationalSystem: true, teachingAssignments: true },
       });
 
@@ -165,7 +167,7 @@ export class StandardOfficialService {
         })),
       );
 
-      for (const id of new Set(ids)) {
+      for (const id of idSet) {
         const standard = standardMap.get(id);
 
         if (!standard) {

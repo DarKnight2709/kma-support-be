@@ -555,9 +555,6 @@ export class UserQueryService {
       },
       startDate: standard.startDate ?? null,
       endDate: standard.endDate ?? null,
-      academicYear: standard.academicYear
-        ? { id: standard.academicYear.id, yearCode: standard.academicYear.yearCode }
-        : { id: '', yearCode: '' },
       course: standard.course
         ? {
             id: standard.course.id,
@@ -619,9 +616,6 @@ export class UserQueryService {
       projectBatch: project.projectBatch
         ? { id: project.projectBatch.id, name: project.projectBatch.name }
         : { id: '', name: '' },
-      academicYear: project.academicYear
-        ? { id: project.academicYear.id, yearCode: project.academicYear.yearCode }
-        : { id: '', yearCode: '' },
       facultyDepartment: project.facultyDepartment
         ? {
             id: project.facultyDepartment.id,
