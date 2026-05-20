@@ -102,10 +102,10 @@ export class StandardEntity extends AuditableEntity {
     name: 'lecturer_name',
     type: 'varchar',
     length: 255,
-    nullable: true,
+    default: '',
     comment: 'Tên giảng viên trên thời khóa biểu',
   })
-  lecturerName?: string;
+  lecturerName: string;
 
   @Column({
     name: 'is_official',

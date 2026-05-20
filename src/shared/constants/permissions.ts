@@ -176,6 +176,10 @@ const PERMISSIONS_DEF = {
       'request-to-change-lecturer-info-in-standard:create',
       'Tạo yêu cầu thay đổi thông tin giảng viên trong quy chuẩn mới',
     ),
+    UPDATE: p(
+      'request-to-change-lecturer-info-in-standard:update',
+      'Cập nhật yêu cầu thay đổi thông tin giảng viên trong quy chuẩn mới',
+    ),
     DELETE: p(
       'request-to-change-lecturer-info-in-standard:delete',
       'Xóa yêu cầu thay đổi thông tin giảng viên trong quy chuẩn',

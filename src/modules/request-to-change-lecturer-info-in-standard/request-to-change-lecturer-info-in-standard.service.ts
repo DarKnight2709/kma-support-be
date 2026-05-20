@@ -1,42 +1,27 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { RequestToChangeLecturerInfoInStandardEntity } from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
+import {
+  RequestToChangeLecturerInfoInStandardEntity
+} from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { UserEntity } from 'src/database/entities/user.entity';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
-import { normalizeLecturerName } from 'src/shared/utils/utils';
+import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
-  DataSource,
-  Equal,
-  FindOperator,
-  FindOptionsWhere,
-  ILike,
-  In,
-  IsNull,
-  LessThan,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-  QueryFailedError,
-  Repository,
-} from 'typeorm';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import {
+  BatchRequestToChangeLecturerInfoInStandardDto,
+  BatchUpdateRequestToChangeLecturerInfoInStandardDto,
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
-import { AssignLecturerService, AssignLecturersResult } from 'src/shared/services/assign-lecturer.service';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { EntityStatus } from 'src/shared/enums/entity-status';
+import { paginate } from 'src/shared/utils/paginate';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
+import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 
 @Injectable()
 export class RequestToChangeLecturerInfoInStandardService {
@@ -45,243 +30,263 @@ export class RequestToChangeLecturerInfoInStandardService {
   constructor(
     @InjectRepository(RequestToChangeLecturerInfoInStandardEntity)
     private readonly requestRepository: Repository<RequestToChangeLecturerInfoInStandardEntity>,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepository: Repository<StandardEntity>,
-    @InjectRepository(UserEntity)
-    private readonly userRepository: Repository<UserEntity>,
-    @InjectRepository(VisitingLecturerEntity)
-    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
     private readonly dataSource: DataSource,
     private readonly assignLecturerService: AssignLecturerService,
     private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
 
   async create(createDto: CreateRequestToChangeLecturerInfoInStandardDto) {
-    const standardIds = new Set(createDto.data.map((item) => item.standardId));
-    const standards = await this.standardRepository.find({
-      where: { id: In([...standardIds]) },
-      select: {
-        id: true,
-        lecturerName: true,
-        className: true,
-        notes: true,
-      },
-    });
+    return this.dataSource.transaction(async (manager) => {
+      const standardIds = new Set(createDto.data.map((item) => item.standardId));
+      const standards = await manager.find(StandardEntity, {
+        where: { id: In([...standardIds]) },
+        select: {
+          id: true,
+          lecturerName: true,
+          approvalWorkflowInstance: true,
+          semester: {
+            id: true,
+            name: true,
+            status: true,
+            academicYear: {
+              id: true,
+              status: true,
+              yearCode: true,
+            },
+          },
+        },
+        relations: {
+          semester: {
+            academicYear: true,
+          },
+          approvalWorkflowInstance: true,
+        },
+      });
 
-    if (standards.length !== standardIds.size) {
-      throw new NotFoundException('Không tìm thấy quy chuẩn nào');
-    }
+      if (standards.length !== standardIds.size) {
+        throw new NotFoundException('Không tìm thấy quy chuẩn nào');
+      }
 
-    const existingRequest = await this.requestRepository.exists({
-      where: {
-        standardId: In([...standardIds]),
-        isPublished: false,
-      },
-    });
+      const requests: RequestToChangeLecturerInfoInStandardEntity[] = [];
 
-    if (existingRequest) {
-      throw new ConflictException(
-        'Yêu cầu thay đổi thông tin giảng viên đã tồn tại vui lòng xoá bản ghi cũ để tạo mới',
-      );
-    }
-
-    try {
-      const requests = createDto.data.map((item) => {
-        const standard = standards.find((s) => s.id === item.standardId);
+      for (const request of createDto.data) {
+        const standard = standards.find((s) => s.id === request.standardId);
 
         if (!standard) {
           throw new NotFoundException(`Không tìm thấy quy chuẩn`);
         }
 
-        if (standard?.lecturerName?.toLowerCase().trim() === item.newLecturerName.toLowerCase().trim()) {
+        if (
+          standard.semester.status === EntityStatus.LOCKED ||
+          standard.semester.academicYear.status === EntityStatus.LOCKED
+        ) {
+          throw new BadRequestException('Có quy chuẩn thuộc kỳ học năm học đã khoá.');
+        }
+
+        if (standard.approvalWorkflowInstance && standard.approvalWorkflowInstance.fullyApproved) {
+          throw new BadRequestException('Có quy chuẩn đã được học viện duyệt, không thể cập nhật thông tin.');
+        }
+
+        if (standard.lecturerName.toLowerCase().trim() === request.newLecturerName.toLowerCase().trim()) {
+          continue;
+        }
+
+        requests.push(
+          manager.create(RequestToChangeLecturerInfoInStandardEntity, {
+            ...request,
+            oldLecturerName: standard.lecturerName,
+            notes: request.notes || '',
+          }),
+        );
+      }
+
+      await manager.save(RequestToChangeLecturerInfoInStandardEntity, requests);
+    });
+  }
+
+  async batchUpdate(updateDto: BatchUpdateRequestToChangeLecturerInfoInStandardDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const idSet = new Set(updateDto.data.map((item) => item.id));
+
+      const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
+        where: { id: In(Array.from(idSet)) },
+        relations: {
+          standard: {
+            approvalWorkflowInstance: true,
+            semester: {
+              academicYear: true,
+            },
+          },
+          approvalWorkflowInstance: true,
+        },
+      });
+
+      if (requests.length !== idSet.size) {
+        throw new BadRequestException('Một số yêu cầu không tồn tại');
+      }
+
+      const requestsMap = new Map(requests.map((r) => [r.id, r]));
+
+      const updateRequests: RequestToChangeLecturerInfoInStandardEntity[] = [];
+
+      for (const item of updateDto.data) {
+        const request = requestsMap.get(item.id);
+
+        if (!request) {
+          throw new BadRequestException('Không tìm thấy yêu cầu');
+        }
+
+        if (
+          request.approvalWorkflowInstance?.fullyApproved ||
+          request.standard.approvalWorkflowInstance?.fullyApproved ||
+          request.isPublished
+        ) {
           throw new BadRequestException(
-            `Tên giảng viên mới ${item.newLecturerName} đã tồn tại trong quy chuẩn ${standard?.className}`,
+            'Quy chuẩn hoặc yêu cầu này đã được phê duyệt hoặc ban hành, không thể thay đổi',
           );
         }
 
-        return this.requestRepository.create({
-          ...item,
-          oldLecturerName: standard?.lecturerName || '',
-          notes: item?.notes || '',
-        });
-      });
+        if (
+          request.standard.semester.status === EntityStatus.LOCKED ||
+          request.standard.semester.academicYear.status === EntityStatus.LOCKED
+        ) {
+          throw new BadRequestException('Quy chuẩn thuộc kỳ học hoặc năm học đã bị khoá');
+        }
 
-      return await this.requestRepository.save(requests);
-    } catch (error) {
-      if (error instanceof NotFoundException || error instanceof BadRequestException) {
-        throw error;
-      }
-      this.logger.error('Lỗi tạo yêu cầu thay đổi thông tin giảng viên', error);
-      if (error instanceof QueryFailedError) {
-        throw new ConflictException(
-          'Yêu cầu thay đổi thông tin giảng viên đã tồn tại vui lòng xoá bản ghi cũ để tạo mới',
+        if (request.newLecturerName.toLowerCase().trim() === item.newLecturerName.toLowerCase().trim()) {
+          continue;
+        }
+
+        updateRequests.push(
+          manager.create(RequestToChangeLecturerInfoInStandardEntity, {
+            id: request.id,
+            newLecturerName: item.newLecturerName,
+          }),
         );
       }
-      throw new BadRequestException('Không thể tạo yêu cầu thay đổi thông tin giảng viên');
-    }
+
+      await manager.save(RequestToChangeLecturerInfoInStandardEntity, updateRequests);
+    });
   }
 
   async findAll(queryDto: QueryRequestToChangeLecturerInfoInStandardDto) {
-    try {
-      const { page, limit, search, trainingApproved, facultyApproved, officeApproved, isPublished } = queryDto;
-      const skip = (page - 1) * limit;
+    const { search, semesterId, isPublished } = queryDto;
 
-      let approvalLevel: number | undefined = undefined;
-      let approvalMatched: boolean | undefined = undefined;
+    const whereConditions: FindOptionsWhere<RequestToChangeLecturerInfoInStandardEntity> = {
+      isPublished: isPublished !== undefined ? isPublished : undefined,
+      standard: {
+        semesterId: semesterId !== undefined ? semesterId : undefined,
+      },
+    };
 
-      if (facultyApproved !== undefined) {
-        approvalLevel = 1;
-        approvalMatched = facultyApproved;
-      }
-      if (trainingApproved !== undefined) {
-        approvalLevel = 2;
-        approvalMatched = trainingApproved;
-      }
-      if (officeApproved !== undefined) {
-        approvalLevel = 3;
-        approvalMatched = officeApproved;
-      }
-
-      const whereConditions: FindOptionsWhere<RequestToChangeLecturerInfoInStandardEntity> = {
-        isPublished: isPublished !== undefined ? isPublished : undefined,
-      };
-      const approvalWhere =
-        approvalLevel === undefined
-          ? [whereConditions]
-          : approvalMatched
-            ? [
-                {
-                  ...whereConditions,
-                  approvalWorkflowInstance: { currentLevel: MoreThanOrEqual(approvalLevel) },
-                },
-              ]
-            : [
-                { ...whereConditions, approvalWorkflowInstance: { id: IsNull() } },
-                { ...whereConditions, approvalWorkflowInstance: { currentLevel: LessThan(approvalLevel) } },
-              ];
-
-      const [data, total] = await this.requestRepository.findAndCount({
-        where: approvalWhere.map((condition) => ({
-          ...condition,
-          newLecturerName: search ? ILike(`%${search}%`) : undefined,
-        })),
-        skip,
-        take: limit,
-        order: {
-          oldLecturerName: 'ASC',
-        },
-        relations: {
-          approvalWorkflowInstance: true,
-          standard: {
-            course: true,
+    return paginate(this.requestRepository, queryDto, {
+      where: buildSearchWhere(
+        whereConditions,
+        search
+          ? [
+              { field: 'oldLecturerName', condition: ILike(`%${search}%`) },
+              { field: 'newLecturerName', condition: ILike(`%${search}%`) },
+              { field: 'standard.className', condition: ILike(`%${search}%`) },
+            ]
+          : [],
+      ),
+      order: {
+        createdAt: 'DESC',
+        newLecturerName: 'ASC',
+      },
+      relations: {
+        approvalWorkflowInstance: true,
+        standard: {
+          facultyDepartment: true,
+          semester: {
             academicYear: true,
-            facultyDepartment: true,
           },
         },
-        select: {
+      },
+      select: {
+        id: true,
+        newLecturerName: true,
+        oldLecturerName: true,
+        notes: true,
+        isPublished: true,
+        createdAt: true,
+        updatedAt: true,
+        approvalWorkflowInstance: {
           id: true,
-          newLecturerName: true,
-          oldLecturerName: true,
-          notes: true,
-          isPublished: true,
-          createdAt: true,
-          updatedAt: true,
-          approvalWorkflowInstance: {
+          resourceType: true,
+          currentLevel: true,
+          approvalStatus: true,
+          status: true,
+        },
+        standard: {
+          id: true,
+          className: true,
+          semester: {
             id: true,
-            resourceType: true,
-            currentLevel: true,
-            approvalStatus: true,
+            name: true,
             status: true,
-          },
-          standard: {
-            id: true,
-            className: true,
-            semester: true,
-            lecturerName: true,
-            course: true,
             academicYear: {
               id: true,
+              status: true,
               yearCode: true,
             },
-            facultyDepartment: {
-              id: true,
-              name: true,
-              code: true,
-            },
           },
+          lecturerName: true,
+          facultyDepartment: {
+            id: true,
+            name: true,
+            code: true,
+          },
+        },
+      },
+    });
+  }
+
+  async batchUpdateNotes(dto: BatchUpdateNotesDto) {
+    return this.dataSource.transaction(async (manager) => {
+      const ids = dto.data.map((item) => item.id);
+      const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
+        where: { id: In(ids) },
+        select: {
+          id: true,
+          notes: true,
         },
       });
 
-      return {
-        data,
-        meta: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi lấy danh sách yêu cầu thay đổi thông tin giảng viên', error);
-      throw new BadRequestException('Không thể lấy danh sách yêu cầu thay đổi thông tin giảng viên');
-    }
-  }
+      if (requests.length !== ids.length) {
+        throw new BadRequestException('Danh sách yêu cầu thay đổi thông tin giảng viên không hợp lệ');
+      }
 
-  async findOne(id: string) {
-    const request = await this.requestRepository.findOne({
-      where: { id },
-      relations: {
-        standard: {
-          course: true,
-          academicYear: true,
-          facultyDepartment: true,
-        },
-      },
+      const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
+      for (const request of requests) {
+        request.notes = notesById.get(request.id) ?? '';
+      }
+
+      await manager.save(RequestToChangeLecturerInfoInStandardEntity, requests);
     });
-
-    if (!request) {
-      throw new NotFoundException('Không tìm thấy yêu cầu thay đổi thông tin giảng viên');
-    }
-
-    return request;
   }
 
-  async batchUpdateNotes(dto: BatchUpdateNotesDto): Promise<RequestToChangeLecturerInfoInStandardEntity[]> {
-    const ids = dto.data.map((item) => item.id);
-    const requests = await this.requestRepository.find({
-      where: { id: In(ids) },
-      select: {
-        id: true,
-        notes: true,
-      },
+  async batchDelete(ids: string[]) {
+    await this.dataSource.transaction(async (manager) => {
+      const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
+        where: { id: In(Array.from(new Set(ids))) },
+        relations: {
+          approvalWorkflowInstance: true,
+        },
+      });
+
+      if (requests.length === 0) {
+        throw new NotFoundException('Không tìm thấy yêu cầu nào');
+      }
+
+      requests.map((request) => {
+        if (request.isPublished || request.approvalWorkflowInstance?.fullyApproved) {
+          throw new BadRequestException('Không thể xoá các yêu cầu đã được duyệt hoặc đã được ban hành');
+        }
+      });
+
+      await manager.remove(RequestToChangeLecturerInfoInStandardEntity, requests);
     });
-
-    if (requests.length !== ids.length) {
-      throw new BadRequestException('Danh sách ID yêu cầu thay đổi thông tin giảng viên không hợp lệ');
-    }
-
-    const notesById = new Map(dto.data.map((item) => [item.id, item.notes ?? '']));
-    for (const request of requests) {
-      request.notes = notesById.get(request.id) ?? '';
-    }
-
-    return await this.requestRepository.save(requests);
-  }
-
-  async hardRemove(id: string) {
-    const request = await this.findOne(id);
-
-    if (request.isPublished) {
-      throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu đã được ban hành');
-    }
-    try {
-      await this.requestRepository.remove(request);
-
-      return { id };
-    } catch (error) {
-      this.logger.error('Lỗi xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên', error);
-      throw new BadRequestException('Không thể xóa vĩnh viễn yêu cầu thay đổi thông tin giảng viên');
-    }
   }
 
   // === APPROVAL WORKFLOW METHODS ===
@@ -419,181 +424,106 @@ export class RequestToChangeLecturerInfoInStandardService {
 
   // === PUBLISH FUNCTIONALITY ===
 
-  async publish() {
-    const queryRunner = this.standardRepository.manager.connection.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+  async publish({ ids }: BatchRequestToChangeLecturerInfoInStandardDto) {
+    return await this.dataSource.transaction(async (manager) => {
+      const idSet = new Set(ids);
 
-    try {
-      // Lấy tất cả các yêu cầu đã được bộ giáo dục duyệt và chưa ban hành
-      const approvedRequests = await this.requestRepository.find({
-        where: {
-          approvalWorkflowInstance: { currentLevel: MoreThanOrEqual(3) },
-          isPublished: false,
-        },
+      const requests = await manager.find(RequestToChangeLecturerInfoInStandardEntity, {
+        where: { id: In(Array.from(idSet)), isPublished: false },
         relations: {
-          approvalWorkflowInstance: true,
           standard: {
+            semester: {
+              academicYear: true,
+            },
+            approvalWorkflowInstance: true,
             educationalSystem: true,
           },
+          approvalWorkflowInstance: true,
         },
       });
 
-      if (approvedRequests.length === 0) {
-        await queryRunner.rollbackTransaction();
-        await queryRunner.release();
-        return {
-          message: 'Không có yêu cầu nào cần ban hành',
-          publishedCount: 0,
-        };
+      if (idSet.size !== requests.length) {
+        throw new BadRequestException('Không tìm thấy yêu cầu');
       }
 
-      this.logger.log(`Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu`);
-
-      // Load tất cả users và visiting lecturers để tạo maps cho việc lookup nhanh
-      const [users, visitingLecturers] = await Promise.all([
-        this.userRepository.find({
-          select: { id: true, fullName: true },
-          withDeleted: false,
-        }),
-        this.visitingLecturerRepository.find({
-          select: { id: true, fullName: true },
-          withDeleted: false,
-        }),
-      ]);
-
-      // Tạo maps với key là normalized name để lookup nhanh
-      const userMap = new Map<string, UserEntity>();
-      const visitingLecturerMap = new Map<string, VisitingLecturerEntity>();
-
-      for (const user of users) {
-        const normalizedName = normalizeLecturerName(user.fullName);
-        if (normalizedName) {
-          userMap.set(normalizedName, user);
+      requests.map((request) => {
+        if (!request.approvalWorkflowInstance?.fullyApproved) {
+          throw new BadRequestException('Yêu cầu chưa được duyệt toàn bộ: ' + request.standard.className);
         }
-      }
-
-      for (const vl of visitingLecturers) {
-        const normalizedName = normalizeLecturerName(vl.fullName);
-        if (normalizedName) {
-          visitingLecturerMap.set(normalizedName, vl);
+        if (
+          request.standard.semester.status === EntityStatus.LOCKED ||
+          request.standard.semester.academicYear.status === EntityStatus.LOCKED
+        ) {
+          throw new BadRequestException(
+            'Quy chuẩn thuộc kỳ học hoặc năm học đã bị khoá: ' + request.standard.className,
+          );
         }
-      }
+        if (request.standard.approvalWorkflowInstance?.fullyApproved) {
+          throw new BadRequestException('Quy chuẩn đã được duyệt không thể thay đổi: ' + request.standard.className);
+        }
+      });
 
-      // Chuẩn bị dữ liệu cho batch update
-      const standardUpdates: {
-        id: string;
-        newLecturerName: string;
-        lecturerAssignment: AssignLecturersResult;
-      }[] = [];
-      const requestIds: string[] = [];
+      const standards = requests.map((r) =>
+        manager.create(StandardEntity, {
+          id: r.standardId,
+          lecturerName: r.newLecturerName,
+          educationalSystem: r.standard.educationalSystem,
+        }),
+      );
 
       const lecturerData = await this.assignLecturerService.assign(
-        approvedRequests.map((item) => ({
-          lecturerName: item.newLecturerName,
-          educationalSystem: item.standard.educationalSystem || undefined,
+        standards.map((s) => ({
+          lecturerName: s.lecturerName,
+          educationalSystem: s.educationalSystem || undefined,
         })),
       );
 
-      for (const request of approvedRequests) {
-        if (!request.standard) {
-          this.logger.warn(`Request ${request.id} không có thông tin standard`);
-          continue;
-        }
+      for (const standard of standards) {
+        const lecturerInfo = lecturerData.get(standard.lecturerName || '')!;
 
-        // Parse lecturerName mới và gán ID giảng viên
-        const lecturerAssignment = lecturerData.get(request.newLecturerName)!;
-
-        // Chuẩn bị update cho standard
-        standardUpdates.push({
-          id: request.standardId,
-          newLecturerName: request.newLecturerName,
-          lecturerAssignment,
-        });
-
-        requestIds.push(request.id);
-      }
-
-      // Batch update standards với cả lecturer assignment
-      if (standardUpdates.length > 0) {
-        for (const update of standardUpdates) {
-          const { firstLecturer, secondLecturer, firstVisitingLecturer, secondVisitingLecturer } =
-            update.lecturerAssignment;
-
-          await queryRunner.query(
-            `
-            UPDATE tbl_standards 
-            SET lecturer_name = $1,
-                updated_at = NOW()
-            WHERE id = $2
-          `,
-            [update.newLecturerName.replace(/'/g, "''"), update.id],
+        if (lecturerInfo.firstLecturer || lecturerInfo.firstVisitingLecturer) {
+          const mainTeachingAssignment = manager.merge(
+            TeachingAssignmentsEntity,
+            manager.create(TeachingAssignmentsEntity, {
+              type: TeachingAssignmentType.STANDARD,
+              role: TeachingRole.MAIN,
+            }),
+            {
+              lecturerId: lecturerInfo.isFirstVisitingLecturer ? null : (lecturerInfo.firstLecturer?.id ?? null),
+              visitingLecturerId: lecturerInfo.isFirstVisitingLecturer
+                ? (lecturerInfo.firstVisitingLecturer?.id ?? null)
+                : null,
+            },
           );
-
-          await queryRunner.query('DELETE FROM tbl_teaching_assignments WHERE standard_id = $1', [update.id]);
-
-          const assignmentRows = [
-            {
-              role: 'main',
-              lecturerId: firstLecturer?.id ?? null,
-              visitingLecturerId: firstVisitingLecturer?.id ?? null,
-            },
-            {
-              role: 'assistant',
-              lecturerId: secondLecturer?.id ?? null,
-              visitingLecturerId: secondVisitingLecturer?.id ?? null,
-            },
-          ].filter((assignment) => assignment.lecturerId || assignment.visitingLecturerId);
-
-          for (const assignment of assignmentRows) {
-            await queryRunner.query(
-              `
-                INSERT INTO tbl_teaching_assignments
-                  (type, role, lecturer_id, visiting_lecturer_id, standard_id, created_at, updated_at)
-                VALUES ('standard', $1, $2, $3, $4, NOW(), NOW())
-              `,
-              [assignment.role, assignment.lecturerId, assignment.visitingLecturerId, update.id],
-            );
-          }
+          standard.teachingAssignments = [mainTeachingAssignment];
         }
 
-        this.logger.log(`Đã cập nhật ${standardUpdates.length} bản ghi trong bảng standards với thông tin giảng viên`);
+        if (lecturerInfo.secondLecturer || lecturerInfo.secondVisitingLecturer) {
+          const assistantTeachingAssignment = manager.merge(
+            TeachingAssignmentsEntity,
+            manager.create(TeachingAssignmentsEntity, {
+              type: TeachingAssignmentType.STANDARD,
+              role: TeachingRole.ASSISTANT,
+            }),
+            {
+              lecturerId: lecturerInfo.isSecondVisitingLecturer ? null : (lecturerInfo.secondLecturer?.id ?? null),
+              visitingLecturerId: lecturerInfo.isSecondVisitingLecturer
+                ? (lecturerInfo.secondVisitingLecturer?.id ?? null)
+                : null,
+            },
+          );
+          standard.teachingAssignments.push(assistantTeachingAssignment);
+        }
       }
 
-      // Batch update requests để đánh dấu đã publish
-      if (requestIds.length > 0) {
-        const requestIdsList = requestIds.map((id) => `'${id}'`).join(',');
-        await queryRunner.query(`
-          UPDATE tbl_request_to_change_lecturer_info_in_standard 
-          SET is_published = true, updated_at = NOW()
-          WHERE id IN (${requestIdsList})
-        `);
-
-        this.logger.log(`Đã đánh dấu ${requestIds.length || 0} yêu cầu là đã ban hành`);
-      }
-
-      await queryRunner.commitTransaction();
-
-      const result = {
-        message: `Đã ban hành thành công ${requestIds.length || 0} yêu cầu`,
-        publishedCount: requestIds.length,
-        totalRequests: approvedRequests.length,
-        standardsUpdated: standardUpdates.length,
-        lecturersParsed: standardUpdates.length,
-      };
-
-      this.logger.log(
-        `Ban hành hoàn tất: ${requestIds.length || 0}/${approvedRequests.length || 0} yêu cầu, ` +
-          `${standardUpdates.length || 0} standards với giảng viên đã được parse`,
-      );
-
-      return result;
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      this.logger.error('Lỗi ban hành yêu cầu thay đổi thông tin giảng viên', error);
-      throw new BadRequestException('Không thể ban hành yêu cầu thay đổi thông tin giảng viên');
-    } finally {
-      await queryRunner.release();
-    }
+      await Promise.all([
+        manager.update(
+          RequestToChangeLecturerInfoInStandardEntity,
+          { id: In(Array.from(idSet)) },
+          { isPublished: true },
+        ),
+        manager.save(StandardEntity, standards),
+      ]);
+    });
   }
 }

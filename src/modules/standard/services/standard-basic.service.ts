@@ -5,7 +5,6 @@ import { CourseEntity } from 'src/database/entities/course.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
-import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
@@ -14,7 +13,6 @@ import {
   BatchDeleteStandardsDto,
   BatchUpdateStandardNotesDto,
   CreateStandardDto,
-  UpdateStandardDto,
   UpdateStandardsDto,
 } from '../standard.dto';
 import { WorkloadCalculationService } from './workload-calculation.service';
@@ -42,65 +40,6 @@ export class StandardBasicService {
 
       await manager.remove(StandardEntity, standards);
     });
-  }
-
-  async update(id: string, updateStandardDto: UpdateStandardDto, type: StandardType): Promise<StandardEntity> {
-    const standard = await this.standardRepository.findOne({
-      where: { id, type },
-      relations: {
-        educationalSystem: true,
-        timeSlots: true,
-      },
-    });
-
-    if (!standard) {
-      throw new NotFoundException('Không tìm thấy quy chuẩn');
-    }
-
-    const { actualHours, studentCount, educationalSystemId, ...rest } = updateStandardDto;
-
-    if (studentCount !== undefined && studentCount !== standard.studentCount) {
-      standard.studentCount = studentCount;
-      const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
-      standard.crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
-        studentCount,
-        crowdClassCoefficientConvention,
-      );
-    }
-
-    if (educationalSystemId && educationalSystemId !== standard.educationalSystemId) {
-      const educationalSystem = await this.educationalSystemRepository.findOne({ where: { id: educationalSystemId } });
-      if (!educationalSystem) {
-        throw new NotFoundException('Không tìm thấy hệ đào tạo');
-      }
-
-      standard.educationalSystemId = educationalSystem.id;
-      standard.educationalSystem = educationalSystem;
-
-      const firstTimeSlot = standard.timeSlots?.[0] ?? null;
-      if (firstTimeSlot) {
-        const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
-        const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
-        const overtimeCoefficientConvention = await this.settingsHelperService.getOvertimeCoefficient();
-
-        standard.overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
-          overtimeCoefficientConvention,
-          educationalSystem.educationLevels,
-          isWeekend,
-          isOverTime,
-        );
-      }
-    }
-
-    standard.standardHours = WorkloadCalculationService.calculateStandardHours({
-      actualHours: actualHours || standard.actualHours,
-      overtimeCoefficient: standard.overtimeCoefficient,
-      crowdClassCoefficient: standard.crowdClassCoefficient,
-      educationalSystemCoefficient: standard.educationalSystem?.coefficient ?? 1.0,
-    });
-
-    this.standardRepository.merge(standard, rest);
-    return await this.standardRepository.save(standard);
   }
 
   async batchUpdateNotes(dto: BatchUpdateStandardNotesDto, type: StandardType) {

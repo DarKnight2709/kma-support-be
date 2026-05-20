@@ -1,6 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMinSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  ValidateNested,
+} from 'class-validator';
 import { IsBooleanCustom } from 'src/shared/decorators/is-boolean-custom.decorator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
@@ -45,6 +55,40 @@ export class CreateRequestToChangeLecturerInfoInStandardDto {
   data: CreateRequestToChangeLecturerInfoInStandardItemDto[];
 }
 
+export class BatchUpdateRequestToChangeLecturerInfoInStandardItemDto {
+  @ApiProperty({
+    description: 'ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @IsUUID()
+  @IsNotEmpty()
+  id: string;
+
+  @ApiProperty({
+    description: 'Tên giảng viên mới',
+    example: 'TS. Nguyễn Văn A',
+  })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  newLecturerName: string;
+}
+
+export class BatchUpdateRequestToChangeLecturerInfoInStandardDto {
+  @ApiProperty({
+    description: 'Danh sách yêu cầu cần cập nhật',
+    type: [BatchUpdateRequestToChangeLecturerInfoInStandardItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: BatchUpdateRequestToChangeLecturerInfoInStandardItemDto) => item.id, {
+    message: 'Danh sách yêu cầu cập nhật không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => BatchUpdateRequestToChangeLecturerInfoInStandardItemDto)
+  data: BatchUpdateRequestToChangeLecturerInfoInStandardItemDto[];
+}
+
 export class QueryRequestToChangeLecturerInfoInStandardDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên giảng viên mới)',
@@ -56,28 +100,13 @@ export class QueryRequestToChangeLecturerInfoInStandardDto extends PaginationDto
   search?: string;
 
   @ApiProperty({
-    description: 'Đào tạo duyệt để lọc',
+    description: 'ID học kỳ',
     required: false,
   })
   @IsOptional()
-  @IsBooleanCustom()
-  trainingApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Khoa duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBooleanCustom()
-  facultyApproved?: boolean;
-
-  @ApiProperty({
-    description: 'Bộ giáo dục duyệt để lọc',
-    required: false,
-  })
-  @IsOptional()
-  @IsBooleanCustom()
-  officeApproved?: boolean;
+  @IsUUID()
+  @IsNotEmpty()
+  semesterId?: string;
 
   @ApiProperty({
     description: 'Trạng thái ban hành để lọc',
@@ -86,4 +115,19 @@ export class QueryRequestToChangeLecturerInfoInStandardDto extends PaginationDto
   @IsOptional()
   @IsBooleanCustom()
   isPublished?: boolean;
+}
+
+export class BatchRequestToChangeLecturerInfoInStandardDto {
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique({
+    message: 'Danh sách ID không được trùng lặp',
+  })
+  @IsUUID('4', { each: true })
+  ids: string[];
 }

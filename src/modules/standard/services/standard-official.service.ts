@@ -180,16 +180,14 @@ export class StandardOfficialService {
         }
 
         const lecturerInfo = lecturerData.get(standard.lecturerName || '')!;
-        const oldTeachingAssignments = standard.teachingAssignments ?? [];
 
         if (lecturerInfo.firstLecturer || lecturerInfo.firstVisitingLecturer) {
           const mainTeachingAssignment = manager.merge(
             TeachingAssignmentsEntity,
-            oldTeachingAssignments.find((ta) => ta.role === TeachingRole.MAIN) ??
-              manager.create(TeachingAssignmentsEntity, {
-                type: TeachingAssignmentType.STANDARD,
-                role: TeachingRole.MAIN,
-              }),
+            manager.create(TeachingAssignmentsEntity, {
+              type: TeachingAssignmentType.STANDARD,
+              role: TeachingRole.MAIN,
+            }),
             {
               lecturerId: lecturerInfo.isFirstVisitingLecturer ? null : (lecturerInfo.firstLecturer?.id ?? null),
               visitingLecturerId: lecturerInfo.isFirstVisitingLecturer
@@ -203,14 +201,11 @@ export class StandardOfficialService {
         if (lecturerInfo.secondLecturer || lecturerInfo.secondVisitingLecturer) {
           const assistantTeachingAssignment = manager.merge(
             TeachingAssignmentsEntity,
-            oldTeachingAssignments.find((ta) => ta.role === TeachingRole.ASSISTANT) ??
-              manager.create(TeachingAssignmentsEntity, {
-                type: TeachingAssignmentType.STANDARD,
-                role: TeachingRole.ASSISTANT,
-              }),
-            {
+            manager.create(TeachingAssignmentsEntity, {
               type: TeachingAssignmentType.STANDARD,
               role: TeachingRole.ASSISTANT,
+            }),
+            {
               lecturerId: lecturerInfo.isSecondVisitingLecturer ? null : (lecturerInfo.secondLecturer?.id ?? null),
               visitingLecturerId: lecturerInfo.isSecondVisitingLecturer
                 ? (lecturerInfo.secondVisitingLecturer?.id ?? null)

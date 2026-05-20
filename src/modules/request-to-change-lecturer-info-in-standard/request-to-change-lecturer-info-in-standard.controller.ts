@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Put, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -6,8 +6,9 @@ import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
-import { IdDto } from '../../shared/dto/IdDto';
 import {
+  BatchRequestToChangeLecturerInfoInStandardDto,
+  BatchUpdateRequestToChangeLecturerInfoInStandardDto,
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
@@ -34,11 +35,19 @@ export class RequestToChangeLecturerInfoInStandardController {
     return await this.requestService.findAll(queryDto);
   }
 
-  @Delete(':id')
+  @Put()
+  @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.UPDATE.description })
+  @ApiBody({ type: BatchUpdateRequestToChangeLecturerInfoInStandardDto })
+  @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.UPDATE.value)
+  update(@Body() body: BatchUpdateRequestToChangeLecturerInfoInStandardDto) {
+    return this.requestService.batchUpdate(body);
+  }
+
+  @Delete()
   @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.DELETE.description })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.DELETE.value)
-  async hardRemove(@Param() params: IdDto) {
-    return await this.requestService.hardRemove(params.id);
+  async delete(@Body() body: BatchRequestToChangeLecturerInfoInStandardDto) {
+    return await this.requestService.batchDelete(body.ids);
   }
 
   @Put('notes')
@@ -88,7 +97,8 @@ export class RequestToChangeLecturerInfoInStandardController {
   @Post('publish')
   @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.PUBLISH.description })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_STANDARD.PUBLISH.value)
-  async publish() {
-    return await this.requestService.publish();
+  @ApiBody({ type: BatchRequestToChangeLecturerInfoInStandardDto })
+  async publish(@Body() body: BatchRequestToChangeLecturerInfoInStandardDto) {
+    return await this.requestService.publish(body);
   }
 }

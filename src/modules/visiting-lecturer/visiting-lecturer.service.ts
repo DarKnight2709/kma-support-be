@@ -226,7 +226,6 @@ export class VisitingLecturerService {
 
       // Lọc theo visitingLecturerIds
       if (visitingLecturerIds && visitingLecturerIds.length > 0) {
-        console.log('🚀 ~ VisitingLecturerService ~ findAll ~ visitingLecturerIds:', visitingLecturerIds);
         queryBuilder.addSelect(
           `CASE WHEN visitingLecturer.id IN (:...visitingLecturerIds) THEN 0 ELSE 1 END`,
           'priority',
@@ -436,40 +435,6 @@ export class VisitingLecturerService {
     await this.transitionApproval(ApprovalStepCode.Academy, dto, permission, isAdmin);
   }
 
-  private async transitionApproval(
-    stepCode: ApprovalStepCode,
-    dto: BatchApprovalTransitionDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      await this.approvalWorkflowService.batchTransition(manager, {
-        resourceType: ApprovalResourceType.VisitingLecturer,
-        stepCode,
-        items: dto.items,
-        entityTarget: VisitingLecturerEntity,
-        where: {},
-        select: {
-          id: true,
-          facultyDepartmentId: true,
-          notes: true,
-        },
-        emptyMessage: 'Không tìm thấy giảng viên mời nào',
-        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
-        validateEntities: (visitingLecturers) => {
-          for (const visitingLecturer of visitingLecturers) {
-            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
-            }
-          }
-        },
-        beforeSave: (visitingLecturer, item, isApprove) => {
-          visitingLecturer.notes = isApprove ? '' : item.notes || visitingLecturer.notes;
-        },
-      });
-    });
-  }
-
   async getClassStatsByVisitingLecturerRefactored(
     queryDto: QueryVisitingLecturerStatsWithPaginationDto,
     permission: CurrentPermissionType,
@@ -579,6 +544,40 @@ export class VisitingLecturerService {
       this.logger.error('Lỗi khi lấy thống kê giảng viên mời', error);
       throw new BadRequestException('Không thể lấy thống kê giảng viên mời');
     }
+  }
+
+  private async transitionApproval(
+    stepCode: ApprovalStepCode,
+    dto: BatchApprovalTransitionDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      await this.approvalWorkflowService.batchTransition(manager, {
+        resourceType: ApprovalResourceType.VisitingLecturer,
+        stepCode,
+        items: dto.items,
+        entityTarget: VisitingLecturerEntity,
+        where: {},
+        select: {
+          id: true,
+          facultyDepartmentId: true,
+          notes: true,
+        },
+        emptyMessage: 'Không tìm thấy giảng viên mời nào',
+        invalidMessage: 'Danh sách ID giảng viên mời không hợp lệ',
+        validateEntities: (visitingLecturers) => {
+          for (const visitingLecturer of visitingLecturers) {
+            if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
+              throw new ForbiddenException(`Không có quyền truy cập giảng viên mời: ${visitingLecturer.id}`);
+            }
+          }
+        },
+        beforeSave: (visitingLecturer, item, isApprove) => {
+          visitingLecturer.notes = isApprove ? '' : item.notes || visitingLecturer.notes;
+        },
+      });
+    });
   }
 
   private async findVisitingLecturerIdsByLecturerName(lecturerName: string): Promise<string[]> {
