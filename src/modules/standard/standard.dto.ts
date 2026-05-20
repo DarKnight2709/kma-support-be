@@ -359,11 +359,6 @@ export class StandardUploadDto {
   @IsEnum(Location)
   location!: Location;
 
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId!: string;
-
   @ApiPropertyOptional({ description: 'ID kì học' })
   @IsNotEmpty()
   @IsUUID()

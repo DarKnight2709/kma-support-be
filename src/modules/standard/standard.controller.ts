@@ -109,7 +109,6 @@ export class StandardController {
     const uploadDto: StandardUploadDto = {
       data: wordData,
       location: uploadFormDto.location,
-      academicYearId: uploadFormDto.academicYearId,
       semesterId: uploadFormDto.semesterId,
     };
 

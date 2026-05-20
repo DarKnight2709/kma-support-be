@@ -1,6 +1,13 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import {
+  courseSelection,
+  educationalSystemSelection,
+  facultyDepartmentSelection,
+  semesterSelection,
+  teachingAssignmentSelection,
+} from 'src/shared/constants/relation-selection';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
@@ -142,53 +149,15 @@ export class StandardQueryService {
       isOfficial: true,
       type: true,
       notes: true,
-      teachingAssignments: {
-        id: true,
-        role: true,
-        type: true,
-        lecturerId: true,
-        lecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-        visitingLecturerId: true,
-        visitingLecturer: {
-          id: true,
-          fullName: true,
-          code: true,
-        },
-      },
+      teachingAssignments: teachingAssignmentSelection,
       semesterId: true,
-      semester: {
-        id: true,
-        name: true,
-        academicYear: {
-          id: true,
-          yearCode: true,
-        },
-      },
+      semester: semesterSelection,
       educationalSystemId: true,
-      educationalSystem: {
-        id: true,
-        educationLevels: true,
-        tuitions: true,
-        coefficient: true,
-        countLecturer: true,
-        studentCategory: true,
-      },
+      educationalSystem: educationalSystemSelection,
       facultyDepartmentId: true,
-      facultyDepartment: {
-        id: true,
-        name: true,
-        code: true,
-      },
+      facultyDepartment: facultyDepartmentSelection,
       courseId: true,
-      course: {
-        id: true,
-        courseName: true,
-        courseCode: true,
-      },
+      course: courseSelection,
     };
   }
 }

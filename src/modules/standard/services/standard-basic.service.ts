@@ -22,8 +22,6 @@ export class StandardBasicService {
   constructor(
     @InjectRepository(StandardEntity)
     private readonly standardRepository: Repository<StandardEntity>,
-    @InjectRepository(EducationalSystemEntity)
-    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
   ) {}

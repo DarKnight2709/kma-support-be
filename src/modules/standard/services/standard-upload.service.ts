@@ -1,10 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { CourseEntity } from 'src/database/entities/course.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Location } from 'src/shared/enums/location.enum';
 import { StandardType } from 'src/shared/enums/standard-type';
 import { extractEducationalSystem } from 'src/shared/utils/utils';
@@ -19,7 +19,6 @@ export class StandardUploadService {
   private readonly logger = new Logger(StandardUploadService.name);
 
   constructor(
-    @InjectRepository(AcademicYearEntity)
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
     private readonly standardBasicService: StandardBasicService,
@@ -27,6 +26,20 @@ export class StandardUploadService {
 
   async uploadFromWord(uploadDto: StandardUploadDto) {
     await this.dataSource.transaction(async (manager) => {
+      // Kiểm tra năm học, kỳ học có bị khoá không
+      const semester = await manager.findOne(SemesterEntity, {
+        where: { id: uploadDto.semesterId },
+        relations: { academicYear: true },
+      });
+
+      if (!semester) {
+        throw new BadRequestException('Kỳ học không tồn tại');
+      }
+
+      if (semester.status === EntityStatus.LOCKED || semester.academicYear.status === EntityStatus.LOCKED) {
+        throw new BadRequestException('Năm học hoặc kỳ học đã bị khoá, không thể upload quy chuẩn');
+      }
+
       const courseCodeSet = new Set<string>();
       const courseNameSet = new Set<string>();
       const classNameSet = new Set<string>();
@@ -165,7 +178,6 @@ export class StandardUploadService {
             startDate: item.startDate,
             endDate: item.endDate,
             courseId: course?.id,
-            academicYearId: uploadDto.academicYearId,
             facultyDepartmentId,
             educationalSystemId: educationalSystem?.id || undefined,
           },

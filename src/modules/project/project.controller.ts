@@ -89,7 +89,6 @@ export class ProjectController {
     const uploadDto: ProjectUploadDto = {
       educationalSystemId: body.educationalSystemId,
       projectBatchId: body.projectBatchId,
-      academicYearId: body.academicYearId,
       decisionNumber: body.decisionNumber,
       startDate: new Date(body.startDate),
       endDate: new Date(body.endDate),

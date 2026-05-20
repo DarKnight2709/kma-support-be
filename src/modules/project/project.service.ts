@@ -1,13 +1,24 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import {
+  educationalSystemSelection,
+  facultyDepartmentSelection,
+  projectBatchSelection,
+  teachingAssignmentSelection,
+} from 'src/shared/constants/relation-selection';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { paginate } from 'src/shared/utils/paginate';
 import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
   BatchUpdateProjectNotesDto,
@@ -18,12 +29,6 @@ import {
   QueryProjectStatsWithPaginationDto,
   UpdateProjectsDto,
 } from './project.dto';
-import { paginate } from 'src/shared/utils/paginate';
-import { buildSearchWhere } from 'src/shared/utils/build-search-where';
-import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
-import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
-import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
-import { EntityStatus } from 'src/shared/enums/entity-status';
 
 @Injectable()
 export class ProjectService {
@@ -49,8 +54,6 @@ export class ProjectService {
   constructor(
     @InjectRepository(ProjectEntity)
     private readonly projectRepository: Repository<ProjectEntity>,
-    @InjectRepository(TeachingAssignmentsEntity)
-    private readonly teachingAssignmentsRepository: Repository<TeachingAssignmentsEntity>,
     private readonly dataSource: DataSource,
     private readonly assignLecturerService: AssignLecturerService,
     private readonly approvalWorkflowService: ApprovalWorkflowService,
@@ -99,56 +102,23 @@ export class ProjectService {
         id: true,
         studentName: true,
         studentCode: true,
-        educationalSystemId: true,
-        educationalSystem: {
-          id: true,
-          educationLevels: true,
-          tuitions: true,
-          countLecturer: true,
-        },
         topicName: true,
         lecturerName: true,
         workUnit: true,
-        projectBatchId: true,
-        projectBatch: {
-          id: true,
-          name: true,
-          status: true,
-          academicYear: {
-            id: true,
-            yearCode: true,
-            status: true,
-          },
-        },
         decisionNumber: true,
         startDate: true,
         endDate: true,
         notes: true,
         isPublished: true,
+        educationalSystemId: true,
+        educationalSystem: educationalSystemSelection,
+        projectBatchId: true,
+        projectBatch: projectBatchSelection,
         facultyDepartmentId: true,
-        facultyDepartment: {
-          id: true,
-          name: true,
-          code: true,
-        },
+        facultyDepartment: facultyDepartmentSelection,
         ...(filters.isPublished
           ? {
-              teachingAssignments: {
-                id: true,
-                role: true,
-                lecturerId: true,
-                visitingLecturerId: true,
-                lecturer: {
-                  id: true,
-                  fullName: true,
-                  code: true,
-                },
-                visitingLecturer: {
-                  id: true,
-                  fullName: true,
-                  code: true,
-                },
-              },
+              teachingAssignments: teachingAssignmentSelection,
             }
           : {}),
       },
@@ -283,13 +253,6 @@ export class ProjectService {
     const updated = 0;
 
     await this.dataSource.transaction(async (manager) => {
-      const academicYear = await manager.findOne(AcademicYearEntity, {
-        where: { id: uploadDto.academicYearId },
-      });
-      if (!academicYear) {
-        throw new NotFoundException('Năm học không tồn tại');
-      }
-
       // Check facultyDepartmentId từ uploadDto một lần nếu có
       const facultyDepartment = await manager.findOne(FacultyDepartmentEntity, {
         where: { id: uploadDto.facultyDepartmentId },
@@ -313,10 +276,9 @@ export class ProjectService {
             studentCode: item.studentCode,
             educationalSystemId: uploadDto.educationalSystemId,
             topicName: item.topicName,
-            instructorName: item.instructorName,
+            lecturerName: item.instructorName,
             workUnit: item.workUnit,
             projectBatchId: uploadDto.projectBatchId,
-            academicYearId: uploadDto.academicYearId,
             decisionNumber: uploadDto.decisionNumber,
             startDate: uploadDto.startDate,
             endDate: uploadDto.endDate,
@@ -355,7 +317,6 @@ export class ProjectService {
 
       await manager.delete(ProjectEntity, {
         studentCode: In(uploadDto.data.map((item) => item.studentCode)),
-        academicYearId: uploadDto.academicYearId,
         projectBatchId: uploadDto.projectBatchId,
         isPublished: false,
       });
@@ -453,29 +414,11 @@ export class ProjectService {
   }
 
   /**
-   * Cập nhật hàng loạt đồ án theo filter
+   * Cập nhật hàng loạt đồ án
    */
   async update(dto: UpdateProjectsDto): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      const whereConditions: FindOptionsWhere<ProjectEntity> = {
-        isPublished: false,
-        ...(dto.academicYearId && { academicYearId: dto.academicYearId }),
-        ...(dto.projectBatchId && { projectBatchId: dto.projectBatchId }),
-        ...(dto.facultyDepartmentId && { facultyDepartmentId: dto.facultyDepartmentId }),
-        ...(dto.educationalSystemId && { educationalSystemId: dto.educationalSystemId }),
-      };
-
-      const updateData: Partial<ProjectEntity> = {};
-      const { startDate, endDate, notes, decisionNumber } = dto.updateData;
-
-      if (startDate !== undefined) updateData.startDate = startDate;
-      if (endDate !== undefined) updateData.endDate = endDate;
-      if (notes !== undefined) updateData.notes = notes;
-      if (decisionNumber !== undefined) updateData.decisionNumber = decisionNumber;
-
-      if (Object.keys(updateData).length === 0) return;
-
-      await manager.update(ProjectEntity, whereConditions, updateData);
+      // TODO: Cập nhật nhá
     });
   }
 

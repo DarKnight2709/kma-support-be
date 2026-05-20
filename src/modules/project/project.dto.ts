@@ -62,7 +62,7 @@ export class CreateProjectDto {
   @IsNotEmpty()
   @Trim()
   @IsString()
-  instructorName!: string;
+  lecturerName!: string;
 
   @ApiProperty({ description: 'Cơ quan/đơn vị công tác' })
   @IsNotEmpty()
@@ -74,11 +74,6 @@ export class CreateProjectDto {
   @IsUUID()
   @IsNotEmpty()
   projectBatchId!: string;
-
-  @ApiProperty({ description: 'ID năm học' })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId!: string;
 
   @ApiProperty({ description: 'Số quyết định' })
   @IsNotEmpty()
@@ -116,20 +111,16 @@ export class CreateProjectDto {
   teachingAssignments?: ProjectTeachingAssignmentDto[];
 }
 
-export class UpdateProjectDto extends CreateProjectDto {}
+export class BatchUpdateProjectNotesItemDto {
+  @ApiProperty({ description: 'ID đồ án' })
+  @IsUUID()
+  id!: string;
 
-export class UpdateProjectNotesDto {
   @ApiProperty({ description: 'Ghi chú', required: false })
   @IsOptional()
   @Trim()
   @IsString()
   notes?: string;
-}
-
-export class BatchUpdateProjectNotesItemDto extends UpdateProjectNotesDto {
-  @ApiProperty({ description: 'ID đồ án' })
-  @IsUUID()
-  id!: string;
 }
 
 export class BatchUpdateProjectNotesDto {
@@ -218,11 +209,6 @@ export class ProjectUploadBodyDto {
   @IsNotEmpty()
   projectBatchId!: string;
 
-  @ApiProperty({ description: 'ID năm học' })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId!: string;
-
   @ApiProperty({ description: 'ID khoa/phòng ban' })
   @IsUUID()
   @IsNotEmpty()
@@ -294,32 +280,97 @@ export class UpdateProjectDataDto {
   decisionNumber?: string;
 }
 
-export class UpdateProjectsDto {
-  @ApiPropertyOptional({ description: 'ID năm học' })
-  @IsOptional()
+export class UpdateProjectsItemDto {
+  @ApiProperty({ description: 'ID đồ án' })
   @IsUUID()
-  academicYearId?: string;
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  id!: string;
 
-  @ApiPropertyOptional({ description: 'Đợt đồ án' })
-  @IsOptional()
+  @ApiProperty({ description: 'Tên sinh viên' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  studentName!: string;
+
+  @ApiProperty({ description: 'Mã sinh viên' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  studentCode!: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo' })
   @IsUUID()
-  projectBatchId?: string;
+  @IsNotEmpty()
+  educationalSystemId!: string;
+
+  @ApiProperty({ description: 'Tên đề tài' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  topicName!: string;
+
+  @ApiProperty({ description: 'Tên cán bộ/giảng viên hướng dẫn' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  lecturerName!: string;
+
+  @ApiProperty({ description: 'Cơ quan/đơn vị công tác' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  workUnit!: string;
+
+  @ApiProperty({ description: 'Đợt đồ án' })
+  @IsUUID()
+  @IsNotEmpty()
+  projectBatchId!: string;
+
+  @ApiProperty({ description: 'Số quyết định' })
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  decisionNumber!: string;
+
+  @ApiProperty({ description: 'Ngày bắt đầu đồ án', type: Date })
+  @Type(() => Date)
+  @IsDate()
+  @IsNotEmpty()
+  startDate!: Date;
+
+  @ApiProperty({ description: 'Ngày kết thúc đồ án', type: Date })
+  @Type(() => Date)
+  @IsDate()
+  @IsNotEmpty()
+  endDate!: Date;
+
+  @ApiPropertyOptional({ description: 'Ghi chú' })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  notes?: string;
 
   @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+}
 
-  @ApiPropertyOptional({ description: 'ID hệ đào tạo' })
-  @IsOptional()
-  @IsUUID()
-  educationalSystemId?: string;
-
-  @ApiProperty({ description: 'Dữ liệu cập nhật' })
-  @IsNotEmpty()
+export class UpdateProjectsDto {
+  @ApiProperty({
+    description: 'Danh sách đồ án cần cập nhật',
+    type: [UpdateProjectsItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: UpdateProjectsItemDto) => item.id, {
+    message: 'Danh sách bản ghi không được trùng ID',
+  })
   @ValidateNested({ each: true })
-  @Type(() => UpdateProjectDataDto)
-  updateData!: UpdateProjectDataDto;
+  @Type(() => UpdateProjectsItemDto)
+  data!: UpdateProjectsItemDto[];
 }
 
 export class QueryProjectStatsWithPaginationDto extends PaginationDto {
