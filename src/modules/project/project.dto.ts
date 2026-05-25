@@ -346,16 +346,10 @@ export class UpdateProjectsItemDto {
   @IsNotEmpty()
   endDate!: Date;
 
-  @ApiPropertyOptional({ description: 'Ghi chú' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsOptional()
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsNotEmpty()
   @IsUUID()
-  facultyDepartmentId?: string;
+  facultyDepartmentId!: string;
 }
 
 export class UpdateProjectsDto {
@@ -371,6 +365,75 @@ export class UpdateProjectsDto {
   @ValidateNested({ each: true })
   @Type(() => UpdateProjectsItemDto)
   data!: UpdateProjectsItemDto[];
+}
+
+export class UpdateProjectsInfoLecturersItemDto {
+  @ApiProperty({ description: 'ID đồ án' })
+  @IsUUID()
+  @IsNotEmpty()
+  @Trim()
+  @IsString()
+  id!: string;
+
+  @ApiProperty({ description: 'Ngày bắt đầu đồ án', type: Date })
+  @Type(() => Date)
+  @IsDate()
+  @IsNotEmpty()
+  startDate!: Date;
+
+  @ApiProperty({ description: 'Ngày kết thúc đồ án', type: Date })
+  @Type(() => Date)
+  @IsDate()
+  @IsNotEmpty()
+  endDate!: Date;
+
+  @ApiProperty({ description: 'Đợt đồ án' })
+  @IsUUID()
+  @IsNotEmpty()
+  projectBatchId!: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
+  @IsNotEmpty()
+  educationalSystemId!: string;
+
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsNotEmpty()
+  @IsUUID()
+  facultyDepartmentId!: string;
+
+  @ApiPropertyOptional({ description: 'Danh sách phân công giảng viên', type: [ProjectTeachingAssignmentDto] })
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => ProjectTeachingAssignmentDto)
+  teachingAssignments?: ProjectTeachingAssignmentDto[];
+}
+
+export class UpdateProjectsInfoLecturersDto {
+  @ApiProperty({
+    description: 'Danh sách đồ án cần cập nhật',
+    type: [UpdateProjectsInfoLecturersItemDto],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique((item: UpdateProjectsInfoLecturersItemDto) => item.id, {
+    message: 'Danh sách bản ghi không được trùng ID',
+  })
+  @ValidateNested({ each: true })
+  @Type(() => UpdateProjectsInfoLecturersItemDto)
+  data!: UpdateProjectsInfoLecturersItemDto[];
+}
+
+export class DeleteProjectsDto {
+  @ApiProperty({
+    description: 'Danh sách ID',
+    type: [String],
+    example: ['550e8400-e29b-41d4-a716-446655440000', '550e8400-e29b-41d4-a716-446655440001'],
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
 }
 
 export class QueryProjectStatsWithPaginationDto extends PaginationDto {

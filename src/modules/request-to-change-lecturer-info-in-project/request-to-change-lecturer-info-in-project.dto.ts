@@ -45,6 +45,17 @@ export class CreateRequestToChangeLecturerInfoInProjectDto {
   data: CreateRequestToChangeLecturerInfoInProjectItemDto[];
 }
 
+export class BatchRequestToChangeLecturerInfoInProjectDto {
+  @ApiProperty({
+    description: 'Danh sách ID yêu cầu thay đổi giảng viên',
+    type: [String],
+    example: ['123e4567-e89b-12d3-a456-426614174000'],
+  })
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  ids: string[];
+}
+
 export class QueryRequestToChangeLecturerInfoInProjectDto extends PaginationDto {
   @ApiProperty({
     description: 'Từ khóa tìm kiếm (tìm trong tên giảng viên mới)',

@@ -8,6 +8,7 @@ import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-tra
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import { IdDto } from 'src/shared/dto/IdDto';
 import {
+  BatchRequestToChangeLecturerInfoInProjectDto,
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
@@ -92,7 +93,8 @@ export class RequestToChangeLecturerInfoInProjectController {
   @Post('publish')
   @ApiOperation({ summary: PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.PUBLISH.description })
   @Permissions(PERMISSIONS.REQUEST_TO_CHANGE_LECTURER_INFO_IN_PROJECT.PUBLISH.value)
-  async publish() {
-    return await this.requestService.publish();
+  @ApiBody({ type: BatchRequestToChangeLecturerInfoInProjectDto })
+  async publish(@Body() body: BatchRequestToChangeLecturerInfoInProjectDto) {
+    return await this.requestService.publish(body);
   }
 }

@@ -24,6 +24,7 @@ import {
   Repository,
 } from 'typeorm';
 import {
+  BatchRequestToChangeLecturerInfoInProjectDto,
   CreateRequestToChangeLecturerInfoInProjectDto,
   QueryRequestToChangeLecturerInfoInProjectDto,
 } from './request-to-change-lecturer-info-in-project.dto';
@@ -404,14 +405,16 @@ export class RequestToChangeLecturerInfoInProjectService {
     });
   }
 
-  async publish() {
+  async publish({ ids }: BatchRequestToChangeLecturerInfoInProjectDto) {
     const queryRunner = this.projectRepository.manager.connection.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
+      const idSet = new Set(ids);
       const approvedRequests = await this.requestRepository.find({
         where: {
+          id: In(Array.from(idSet)),
           approvalWorkflowInstance: { currentLevel: MoreThanOrEqual(3) },
           isPublished: false,
         },
@@ -423,13 +426,8 @@ export class RequestToChangeLecturerInfoInProjectService {
         },
       });
 
-      if (approvedRequests.length === 0) {
-        await queryRunner.rollbackTransaction();
-        await queryRunner.release();
-        return {
-          message: 'Không có yêu cầu nào cần ban hành',
-          publishedCount: 0,
-        };
+      if (idSet.size !== approvedRequests.length) {
+        throw new BadRequestException('Không tìm thấy yêu cầu hoặc yêu cầu chưa được duyệt toàn bộ');
       }
 
       this.logger.log(`Bắt đầu ban hành ${approvedRequests.length || 0} yêu cầu đồ án`);

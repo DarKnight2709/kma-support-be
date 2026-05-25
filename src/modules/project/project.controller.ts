@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -22,6 +23,7 @@ import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import {
   BatchUpdateProjectNotesDto,
+  DeleteProjectsDto,
   ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
   ProjectUploadBodyDto,
@@ -29,6 +31,7 @@ import {
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
   UpdateProjectsDto,
+  UpdateProjectsInfoLecturersDto,
 } from './project.dto';
 import { ProjectService } from './project.service';
 import { WordFileValidator } from './word-file.validator';
@@ -109,11 +112,27 @@ export class ProjectController {
   }
 
   @Put()
-  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE_BY_FILTER.description })
-  @Permissions(PERMISSIONS.PROJECT.UPDATE_BY_FILTER.value)
+  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE.description })
+  @Permissions(PERMISSIONS.PROJECT.UPDATE.value)
   @HttpCode(HttpStatus.OK)
-  async updateByFilter(@Body() dto: UpdateProjectsDto) {
+  async update(@Body() dto: UpdateProjectsDto) {
     return await this.projectService.update(dto);
+  }
+
+  @Put('official')
+  @ApiOperation({ summary: PERMISSIONS.PROJECT.UPDATE_OFFICIAL.description })
+  @Permissions(PERMISSIONS.PROJECT.UPDATE_OFFICIAL.value)
+  @HttpCode(HttpStatus.OK)
+  async updateOfficial(@Body() dto: UpdateProjectsInfoLecturersDto) {
+    return await this.projectService.updateOfficial(dto);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: PERMISSIONS.PROJECT.DELETE.description })
+  @Permissions(PERMISSIONS.PROJECT.DELETE.value)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(@Body() dto: DeleteProjectsDto) {
+    await this.projectService.delete(dto);
   }
 
   @Put('notes')
@@ -125,7 +144,7 @@ export class ProjectController {
     return await this.projectService.batchUpdateNotes(dto);
   }
 
-  @Post('published/batch-faculty-approve')
+  @Post('official/batch-faculty-approve')
   @ApiOperation({ summary: PERMISSIONS.PROJECT.BATCH_FACULTY_APPROVE.description })
   @Permissions(PERMISSIONS.PROJECT.BATCH_FACULTY_APPROVE.value)
   @ApiBody({ type: BatchApprovalTransitionDto })
@@ -138,7 +157,7 @@ export class ProjectController {
     return await this.projectService.batchFacultyApprove(dto, permission, isAdmin);
   }
 
-  @Post('published/batch-training-approve')
+  @Post('official/batch-training-approve')
   @ApiOperation({ summary: PERMISSIONS.PROJECT.BATCH_TRAINING_APPROVE.description })
   @Permissions(PERMISSIONS.PROJECT.BATCH_TRAINING_APPROVE.value)
   @ApiBody({ type: BatchApprovalTransitionDto })

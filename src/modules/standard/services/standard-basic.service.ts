@@ -29,7 +29,7 @@ export class StandardBasicService {
   async batchDelete(filters: BatchDeleteStandardsDto, type: StandardType): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const standards = await manager.find(StandardEntity, {
-        where: { id: In(Array.from(new Set(filters.ids))), type },
+        where: { id: In(Array.from(new Set(filters.ids))), type, isOfficial: false },
       });
 
       if (standards.length === 0) {

@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
@@ -22,12 +24,14 @@ import { paginate } from 'src/shared/utils/paginate';
 import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
   BatchUpdateProjectNotesDto,
+  DeleteProjectsDto,
   ProjectInfoLecturersQueryDto,
   ProjectQueryDto,
   ProjectUploadDto,
   PublishProjectsDto,
   QueryProjectStatsWithPaginationDto,
   UpdateProjectsDto,
+  UpdateProjectsInfoLecturersDto,
 } from './project.dto';
 
 @Injectable()
@@ -416,9 +420,229 @@ export class ProjectService {
   /**
    * Cập nhật hàng loạt đồ án
    */
-  async update(dto: UpdateProjectsDto): Promise<void> {
+  async update(dto: UpdateProjectsDto) {
+    return await this.dataSource.transaction(async (manager) => {
+      const accepted: ProjectEntity[] = [];
+      const rejected: { id: string; reason: string }[] = [];
+
+      const projectBatchIds = new Set(dto.data.map((item) => item.projectBatchId));
+      const educationalSystemIds = new Set(dto.data.map((item) => item.educationalSystemId));
+      const ids = new Set(dto.data.map((item) => item.id));
+
+      const [projectBatches, educationalSystems, projects] = await Promise.all([
+        manager.find(ProjectBatchEntity, {
+          where: { id: In(Array.from(projectBatchIds)) },
+          relations: { academicYear: true },
+        }),
+        manager.find(EducationalSystemEntity, {
+          where: { id: In(Array.from(educationalSystemIds)) },
+        }),
+        manager.find(ProjectEntity, {
+          where: { id: In(Array.from(ids)), isPublished: false },
+          relations: {
+            projectBatch: {
+              academicYear: true,
+            },
+          },
+        }),
+      ]);
+
+      const projectBatchMap = new Map(projectBatches.map((batch) => [batch.id, batch]));
+      const educationalSystemMap = new Map(educationalSystems.map((system) => [system.id, system]));
+      const projectMap = new Map(projects.map((project) => [project.id, project]));
+
+      for (const item of dto.data) {
+        const project = projectMap.get(item.id);
+        if (!project) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy đồ án' });
+          continue;
+        }
+
+        const nextProjectBatch = projectBatchMap.get(item.projectBatchId);
+        if (!nextProjectBatch) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy đợt đồ án' });
+          continue;
+        }
+
+        if (
+          project.projectBatch.status === EntityStatus.LOCKED ||
+          project.projectBatch.academicYear.status === EntityStatus.LOCKED ||
+          nextProjectBatch.status === EntityStatus.LOCKED ||
+          nextProjectBatch.academicYear.status === EntityStatus.LOCKED
+        ) {
+          rejected.push({ id: item.id, reason: 'Đợt đồ án hoặc năm học đã bị khóa' });
+          continue;
+        }
+
+        const educationalSystem = educationalSystemMap.get(item.educationalSystemId);
+        if (!educationalSystem) {
+          rejected.push({ id: item.id, reason: 'Không tìm thấy hệ đào tạo' });
+          continue;
+        }
+
+        manager.merge(ProjectEntity, project, {
+          ...item,
+          projectBatch: nextProjectBatch,
+          projectBatchId: nextProjectBatch.id,
+        });
+        accepted.push(project);
+      }
+
+      if (accepted.length > 0) {
+        await manager.save(ProjectEntity, accepted);
+      }
+
+      return {
+        accepted: accepted.map((project) => ({ id: project.id, topicName: project.topicName })),
+        rejected,
+      };
+    });
+  }
+
+  async updateOfficial(dto: UpdateProjectsInfoLecturersDto) {
+    return await this.dataSource.transaction(async (manager) => {
+      const accepted: ProjectEntity[] = [];
+      const rejected: { id: string; reason: string }[] = [];
+
+      const ids = dto.data.map((item) => item.id);
+      const projectBatchIds = [...new Set(dto.data.map((item) => item.projectBatchId))];
+      const educationalSystemIds = [...new Set(dto.data.map((item) => item.educationalSystemId))];
+
+      const [projects, projectBatches, educationalSystems] = await Promise.all([
+        manager.find(ProjectEntity, {
+          where: { id: In(ids), isPublished: true },
+          relations: {
+            projectBatch: {
+              academicYear: true,
+            },
+            teachingAssignments: true,
+          },
+        }),
+        manager.find(ProjectBatchEntity, {
+          where: { id: In(projectBatchIds) },
+          relations: { academicYear: true },
+        }),
+        manager.find(EducationalSystemEntity, {
+          where: { id: In(educationalSystemIds) },
+        }),
+      ]);
+
+      const projectMap = new Map(projects.map((project) => [project.id, project]));
+      const projectBatchMap = new Map(projectBatches.map((batch) => [batch.id, batch]));
+      const educationalSystemMap = new Map(educationalSystems.map((system) => [system.id, system]));
+
+      for (const item of dto.data) {
+        const { id, teachingAssignments, ...updateDto } = item;
+        const project = projectMap.get(id);
+        if (!project) {
+          rejected.push({ id, reason: 'Không tìm thấy đồ án' });
+          continue;
+        }
+
+        const nextProjectBatch = projectBatchMap.get(updateDto.projectBatchId);
+        if (!nextProjectBatch) {
+          rejected.push({ id, reason: 'Không tìm thấy đợt đồ án' });
+          continue;
+        }
+
+        if (
+          project.projectBatch.status === EntityStatus.LOCKED ||
+          project.projectBatch.academicYear.status === EntityStatus.LOCKED ||
+          nextProjectBatch.status === EntityStatus.LOCKED ||
+          nextProjectBatch.academicYear.status === EntityStatus.LOCKED
+        ) {
+          rejected.push({ id, reason: 'Đợt đồ án hoặc năm học đã bị khóa' });
+          continue;
+        }
+
+        const educationalSystem = educationalSystemMap.get(updateDto.educationalSystemId);
+        if (!educationalSystem) {
+          rejected.push({ id, reason: 'Không tìm thấy hệ đào tạo' });
+          continue;
+        }
+
+        let nextTeachingAssignments = project.teachingAssignments ?? [];
+
+        if (teachingAssignments) {
+          const allowTwoLecturers = educationalSystem.countLecturer === 2;
+          const oldTeachingAssignments = project.teachingAssignments ?? [];
+          nextTeachingAssignments = [];
+          const mainDto = teachingAssignments.find((assignment) => assignment.role === TeachingRole.MAIN);
+          const assistantDto = teachingAssignments.find((assignment) => assignment.role === TeachingRole.ASSISTANT);
+
+          if (!mainDto || (!mainDto.lecturerId && !mainDto.visitingLecturerId)) {
+            rejected.push({ id, reason: 'Phải có giảng viên chính' });
+            continue;
+          }
+
+          const mainTeachingAssignment = manager.merge(
+            TeachingAssignmentsEntity,
+            oldTeachingAssignments.find((assignment) => assignment.role === TeachingRole.MAIN) ??
+              manager.create(TeachingAssignmentsEntity, {
+                type: TeachingAssignmentType.PROJECT,
+                role: TeachingRole.MAIN,
+              }),
+            {
+              type: TeachingAssignmentType.PROJECT,
+              role: TeachingRole.MAIN,
+              lecturerId: mainDto.visitingLecturerId ? null : (mainDto.lecturerId ?? null),
+              visitingLecturerId: mainDto.visitingLecturerId ?? null,
+            },
+          );
+
+          nextTeachingAssignments.push(mainTeachingAssignment);
+
+          if (allowTwoLecturers && assistantDto && (assistantDto.lecturerId || assistantDto.visitingLecturerId)) {
+            const assistantTeachingAssignment = manager.merge(
+              TeachingAssignmentsEntity,
+              oldTeachingAssignments.find((assignment) => assignment.role === TeachingRole.ASSISTANT) ??
+                manager.create(TeachingAssignmentsEntity, {
+                  type: TeachingAssignmentType.PROJECT,
+                  role: TeachingRole.ASSISTANT,
+                }),
+              {
+                type: TeachingAssignmentType.PROJECT,
+                role: TeachingRole.ASSISTANT,
+                lecturerId: assistantDto.visitingLecturerId ? null : (assistantDto.lecturerId ?? null),
+                visitingLecturerId: assistantDto.visitingLecturerId ?? null,
+              },
+            );
+            nextTeachingAssignments.push(assistantTeachingAssignment);
+          }
+        }
+
+        manager.merge(ProjectEntity, project, {
+          ...updateDto,
+          projectBatch: nextProjectBatch,
+          projectBatchId: nextProjectBatch.id,
+          teachingAssignments: nextTeachingAssignments,
+        });
+
+        accepted.push(project);
+      }
+
+      if (accepted.length > 0) {
+        await manager.save(ProjectEntity, accepted);
+      }
+
+      return {
+        accepted: accepted.map((project) => ({ id: project.id, topicName: project.topicName })),
+        rejected,
+      };
+    });
+  }
+
+  async delete({ ids }: DeleteProjectsDto): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
-      // TODO: Cập nhật nhá
+      const projects = await manager.find(ProjectEntity, {
+        where: { id: In(Array.from(new Set(ids))), isPublished: false },
+      });
+
+      if (projects.length === 0) {
+        throw new NotFoundException('Không tìm thấy đồ án nào');
+      }
+
+      await manager.remove(ProjectEntity, projects);
     });
   }
 

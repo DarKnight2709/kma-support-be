@@ -118,6 +118,7 @@ const PERMISSIONS_DEF = {
     PUBLISH: p('project:publish', 'Ban hành đồ án dự kiến thành chính thức'),
     UPDATE_BY_FILTER: p('project:update-by-filter', 'Cập nhật hàng loạt đồ án theo filter'),
     UPDATE: p('project:update', 'Cập nhật đồ án dự kiến'),
+    UPDATE_OFFICIAL: p('project:update-official', 'Cập nhật đồ án chính thức'),
     UPDATE_NOTES: p('project:update-notes', 'Cập nhật ghi chú cho đồ án'),
     DELETE: p('project:delete', 'Xóa đồ án dự kiến'),
     BATCH_FACULTY_APPROVE: p('project:batch-faculty-approve', 'Duyệt hàng loạt đồ án của khoa'),
