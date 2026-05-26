@@ -24,13 +24,11 @@ import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { Public } from 'src/shared/decorators/public.decorator';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { Readable } from 'stream';
-import { ExpectedProjectContractDto, ProjectContractToApproveDto } from '../project/project.dto';
 import { WordFileValidator } from '../standard/word-file.validator';
-import { ContractToApproveDto, ExpectedContractDto } from '../visiting-lecturer/visiting-lecturer.dto';
 import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
 import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
-import { ContractProjectService } from './base/contract-project.service';
-import { ContractService } from './base/contract.service';
+import { ProjectContractService } from './base/project-contract.service';
+import { StandardContractService } from './base/standard-contract.service';
 import { ContractFormService } from './contract-form.service';
 import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
 import { ContractNumberService } from './contract-numbers/contract-number.service';
@@ -59,12 +57,20 @@ import { ExportSupportingAppendixProjectService } from './export/project/export-
 import { ExportAppendixService } from './export/visiting-lecturer/export-appendix.service';
 import { ExportContractService } from './export/visiting-lecturer/export-contract.service';
 import { ExportSupportingAppendixService } from './export/visiting-lecturer/export-supporting-appendix.service';
+import {
+  ExpectedStandardContractDto,
+  StandardContractToApproveDto,
+} from 'src/modules/contract/dtos/standard-contract.dto';
+import {
+  ExpectedProjectContractDto,
+  ProjectContractToApproveDto,
+} from 'src/modules/contract/dtos/project-contract.dto';
 
 @ApiTags('Hợp đồng')
 @Controller('contract')
 export class ContractController {
   constructor(
-    private readonly contractService: ContractService,
+    private readonly contractService: StandardContractService,
     private readonly contractFormService: ContractFormService,
     private readonly exportContractService: ExportContractService,
     private readonly exportContractProjectService: ExportContractProjectService,
@@ -75,7 +81,7 @@ export class ContractController {
     private readonly contractNumberService: ContractNumberService,
     private readonly contractNumberProjectService: ContractNumberProjectService,
     private readonly approveContractsService: ApproveContractsService,
-    private readonly contractProjectService: ContractProjectService,
+    private readonly contractProjectService: ProjectContractService,
     private readonly approveContractsProjectsService: ApproveContractsProjectsService,
   ) {}
 
@@ -83,17 +89,17 @@ export class ContractController {
   @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPECTED_LIST.value)
   getExpectedContract(
-    @Query() queryDto: ExpectedContractDto,
+    @Query() queryDto: ExpectedStandardContractDto,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return this.contractService.getExpectedContractRefactored(queryDto, permission, isAdmin);
+    return this.contractService.getExpectedStandardContract(queryDto, permission, isAdmin);
   }
 
   @Get('to-approve-contracts')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.value)
-  getContractToApprove(@Query() queryDto: ContractToApproveDto) {
+  getContractToApprove(@Query() queryDto: StandardContractToApproveDto) {
     return this.contractService.getContractToApproveRefactored(queryDto);
   }
 
@@ -114,7 +120,7 @@ export class ContractController {
   @Post('office-batch-approve')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.BATCH_APPROVE.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.BATCH_APPROVE.value)
-  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto, @Query() queryDto: ContractToApproveDto) {
+  batchApproveContracts(@Body() batchApproveDto: BatchApproveDto, @Query() queryDto: StandardContractToApproveDto) {
     return this.approveContractsService.batchApproveContracts(batchApproveDto, queryDto);
   }
 

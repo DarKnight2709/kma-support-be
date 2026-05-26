@@ -1,9 +1,10 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
 import {
   DynamicFieldDefinition,
   DynamicFieldsSchema,
 } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_scientific_research_types')
 @Tree('closure-table')
@@ -34,10 +35,13 @@ export class ScientificResearchTypesEntity extends AbstractEntity {
   @Column({
     name: 'standard_hours',
     type: 'decimal',
+    precision: 10,
+    scale: 2,
     default: 0,
     comment: 'Số giờ tiêu chuẩn cho loại nghiên cứu khoa học',
+    transformer: ColumnNumericTransformer,
   })
-  standardHours: number;
+  standardHours!: number;
 
   @Column({
     type: 'int',

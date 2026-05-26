@@ -1,21 +1,39 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, Repository } from 'typeorm';
-import { ContractToApproveDto, ExpectedContractDto } from '../../visiting-lecturer/visiting-lecturer.dto';
-import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { InjectRepository } from '@nestjs/typeorm';
-import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
+import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { ProfessionalRankEntity } from 'src/database/entities/professional-rank.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { SubjectEntity } from 'src/database/entities/subject.entity';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import {
+  ExpectedStandardContractDto,
+  StandardContractToApproveDto,
+} from 'src/modules/contract/dtos/standard-contract.dto';
+import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
+import { ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Gender } from 'src/shared/enums/gender.enum';
-import { StandardEntity } from 'src/database/entities/standard.entity';
-import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
+import { selectFields } from 'src/shared/utils/select-fields';
+import {
+  buildMoneyLookupIndex,
+  calculateStandardHours,
+  calculateStartDateEndDate,
+  calucateTax,
+  findMoney,
+} from 'src/shared/utils/standard-calculator';
+import { Brackets, DataSource, Repository } from 'typeorm';
 
 @Injectable()
-export class ContractService {
-  private readonly logger = new Logger(ContractService.name);
+export class StandardContractService {
+  private readonly logger = new Logger(StandardContractService.name);
 
   constructor(
     private readonly dataSource: DataSource,
@@ -25,16 +43,19 @@ export class ContractService {
     private readonly semesterRepo: Repository<SemesterEntity>,
     @InjectRepository(ContractEntity)
     private readonly contractRepo: Repository<ContractEntity>,
+    @InjectRepository(VisitingLecturerEntity)
+    private readonly visitingLecturerRepo: Repository<VisitingLecturerEntity>,
+    @InjectRepository(LectureInvitationMoneyEntity)
+    private readonly lecturerInvitationMoneyRepo: Repository<LectureInvitationMoneyEntity>,
+    private readonly settingHelperService: SettingsHelperService,
   ) {}
 
   // Lấy danh sách hợp đồng cho tài chính duyệt
-  async getContractToApproveRefactored(queryDto: ContractToApproveDto) {
+  async getContractToApproveRefactored(queryDto: StandardContractToApproveDto) {
     try {
-      const { page, limit, search, semesterId, ...filters } = queryDto;
+      const { page, limit, search, ...filters } = queryDto;
 
-      const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
-
-      const existStandards = await this.hasStandardsBelowApprovalLevel(semesterIds, 2);
+      const existStandards = await this.hasStandardsBelowApprovalLevel([], 2);
 
       if (existStandards) {
         return {
@@ -52,7 +73,6 @@ export class ContractService {
       const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
         {
           ...filters,
-          semesterId: semesterIds,
         },
         {
           groupBy: 'educationalSystem',
@@ -77,50 +97,193 @@ export class ContractService {
   }
 
   // Lấy danh sách hợp đồng dự kiến
-  async getExpectedContractRefactored(
-    queryDto: ExpectedContractDto,
+  async getExpectedStandardContract(
+    queryDto: ExpectedStandardContractDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
   ) {
     if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
-    try {
-      const { page, limit, search, semesterId, ...filters } = queryDto;
 
-      const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
+    const { visitingLecturerId, educationalSystemId, semesterId, facultyDepartmentId, search, page, limit } = queryDto;
 
-      const service = new VisitingLecturerQueryService(this.dataSource);
-      const { data: paginatedResults, total: totalLecturers } = await service.queryWithStandards(
-        {
-          ...filters,
-          semesterId: semesterIds,
-          facultyDepartmentId: filters.facultyDepartmentId
-            ? filters.facultyDepartmentId
-            : !isAdmin
-              ? permission.scope
-              : undefined,
-        },
-        {
-          includeDetailFields: true,
-          includeTotalHoursInYear: true,
-          includeStartEndDate: true,
-        },
-      );
+    const qb = this.visitingLecturerRepo
+      .createQueryBuilder('vl')
+      // Select lấy các trường cần thiết
+      .select([
+        ...selectFields<VisitingLecturerEntity>('vl', [
+          'id',
+          'fullName',
+          'code',
+          'position',
+          'taxCode',
+          'phone',
+          'email',
+          'salaryCoefficient',
+          'areTeaching',
+          'bankName',
+          'bankAccount',
+          'bankBranch',
+          'citizenId',
+          'academicCredentialId',
+          'subjectId',
+          'professionalRankId',
+        ]),
+        ...selectFields<AcademicCredentialsEntity>('ac', ['id', 'name']),
+        ...selectFields<ProfessionalRankEntity>('pr', ['id', 'name']),
+        ...selectFields<SubjectEntity>('sub', ['id', 'name', 'code']),
+        ...selectFields<TeachingAssignmentsEntity>('ta', ['id', 'role', 'standardId']),
+        ...selectFields<StandardEntity>('std', [
+          'id',
+          'className',
+          'standardHours',
+          'startDate',
+          'endDate',
+          'educationalSystemId',
+        ]),
+      ])
+      // JOIN để lọc chỉ lấy giảng viên có ít nhất 1 phân công
+      .innerJoin('vl.teachingAssignments', 'ta')
+      // JOIN vào standard để lọc theo semesterId và educationalSystemId
+      .innerJoin(
+        'ta.standard',
+        'std',
+        'std.semesterId = :semesterId AND std.educationalSystemId = :educationalSystemId AND std.isOfficial = :isOfficial',
+        { semesterId, educationalSystemId, isOfficial: true },
+      )
+      .loadRelationCountAndMap('std.teachingAssignmentCount', 'std.teachingAssignments')
+      .leftJoin('vl.academicCredential', 'ac')
+      .leftJoin('vl.professionalRank', 'pr')
+      .leftJoin('vl.subject', 'sub');
 
-      return {
-        data: paginatedResults,
-        meta: {
-          total: totalLecturers,
-          page,
-          limit,
-          totalPages: 1,
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án dự kiến', error);
-      throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án dự kiến');
+    // Lọc theo visitingLecturerId nếu có
+    if (visitingLecturerId) {
+      qb.andWhere('vl.id = :visitingLecturerId', { visitingLecturerId });
     }
+
+    // Lọc theo khoa/phòng ban nếu có
+    if (facultyDepartmentId) {
+      qb.andWhere(
+        new Brackets((qb2) => {
+          qb2
+            // Thuộc khoa trực tiếp (subjectId null, facultyDepartmentId trên PersonInfoEntity)
+            .where('vl.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId })
+            // Hoặc thuộc bộ môn thuộc khoa đó
+            .orWhere('sub.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId });
+        }),
+      );
+    }
+
+    // Tìm kiếm theo tên hoặc mã
+    if (search) {
+      const keyword = `%${search}%`;
+      qb.andWhere(
+        new Brackets((qb2) => {
+          qb2.where('vl.fullName ILIKE :keyword', { keyword }).orWhere('vl.code ILIKE :keyword', { keyword });
+        }),
+      );
+    }
+
+    // Tránh duplicate do nhiều teachingAssignment
+    qb.distinct(true);
+
+    const [data, total] = await qb
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    const standardHoursRatio = await this.settingHelperService.getStandardHoursRatio();
+    const taxSetting = await this.settingHelperService.getTaxSetting();
+
+    type QueryFilterLectureInvitationMoneyType = {
+      educationalSystemId: string;
+      academicCredentialId: string;
+    };
+
+    const queryFilterLectureInvitationMoney = Array.from(
+      data
+        .flatMap((lecturer) =>
+          lecturer.teachingAssignments.flatMap((teachingAssignment) => {
+            if (!teachingAssignment.standard?.educationalSystemId) {
+              return [];
+            }
+
+            return [
+              {
+                educationalSystemId: teachingAssignment.standard.educationalSystemId,
+                academicCredentialId: lecturer.academicCredentialId,
+              },
+            ];
+          }),
+        )
+        .reduce((map, item) => {
+          const key = `${item.educationalSystemId}:${item.academicCredentialId}`;
+          map.set(key, item);
+          return map;
+        }, new Map<string, QueryFilterLectureInvitationMoneyType>())
+        .values(),
+    );
+
+    const lecturerInvitationMoneys = await this.lecturerInvitationMoneyRepo.find({
+      where: queryFilterLectureInvitationMoney,
+    });
+
+    const lecturerInvitationMoneysMap = buildMoneyLookupIndex(lecturerInvitationMoneys);
+
+    return {
+      data: data.map((l) => {
+        const { startDate, endDate } = calculateStartDateEndDate(l.teachingAssignments, { addDayToEndDate: true });
+
+        const totalStandardHours = l.teachingAssignments.reduce((sum, ta) => {
+          const standardHours = calculateStandardHours(
+            ta.standard?.standardHours,
+            standardHoursRatio,
+            ta.standard?.teachingAssignmentCount,
+            ta.role,
+          );
+
+          return sum + standardHours;
+        }, 0);
+
+        const gross = l.teachingAssignments.reduce((sum, ta) => {
+          const lectureInvitationMoney = findMoney(
+            lecturerInvitationMoneysMap,
+            educationalSystemId,
+            l.academicCredentialId,
+            l.salaryCoefficient,
+            l.professionalRankId,
+          );
+
+          const standardHours = calculateStandardHours(
+            ta.standard?.standardHours,
+            standardHoursRatio,
+            ta.standard?.teachingAssignmentCount,
+            ta.role,
+          );
+
+          return sum + lectureInvitationMoney * standardHours;
+        }, 0);
+
+        const { tax, net } = calucateTax(gross, taxSetting);
+
+        return {
+          ...l,
+          startDate,
+          endDate,
+          totalStandardHours,
+          gross,
+          tax,
+          net,
+        };
+      }),
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async saveContract(academicYearId: string, semesterId: string): Promise<void> {

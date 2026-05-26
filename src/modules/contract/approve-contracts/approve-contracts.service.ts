@@ -1,12 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ContractToApproveDto } from 'src/modules/visiting-lecturer/visiting-lecturer.dto';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveDto } from '../contract.dto';
-import { StandardEntity } from '../../../database/entities/standard.entity';
-import { extractSemesterIds } from '../../../shared/utils/extractSemesterIds';
+import { StandardEntity } from 'src/database/entities/standard.entity';
+import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { StandardContractToApproveDto } from 'src/modules/contract/dtos/standard-contract.dto';
 
 @Injectable()
 export class ApproveContractsService {
@@ -15,9 +15,9 @@ export class ApproveContractsService {
     private readonly approvalWorkflowService: ApprovalWorkflowService,
   ) {}
 
-  async batchApproveContracts(batchApproveDto: BatchApproveDto, queryDto: ContractToApproveDto) {
+  async batchApproveContracts(batchApproveDto: BatchApproveDto, queryDto: StandardContractToApproveDto) {
     const { items } = batchApproveDto;
-    const { academicYearId, semesterId } = queryDto;
+    const { semesterId } = queryDto;
 
     const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
 
@@ -32,7 +32,6 @@ export class ApproveContractsService {
         const { data: lecturerData } = await visitingLecturerService.queryWithStandards(
           {
             visitingLecturerId: item.visitingLecturerId,
-            academicYearId,
             educationalSystemId: item.educationalSystemId,
             semesterId: semesterIds,
             isStandardPublished: true,

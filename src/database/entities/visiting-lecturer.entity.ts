@@ -1,5 +1,3 @@
-import { ApiHideProperty } from '@nestjs/swagger';
-import { Exclude } from 'class-transformer';
 import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
@@ -43,8 +41,6 @@ export class VisitingLecturerEntity extends PersonInfoEntity {
   @OneToMany(() => ContractNumberEntity, (contractNumber) => contractNumber.visitingLecturer)
   contractNumbers: ContractNumberEntity[];
 
-  @ApiHideProperty()
-  @Exclude()
   @Column({
     type: 'varchar',
     name: 'professional_rank_id',

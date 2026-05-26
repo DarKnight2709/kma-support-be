@@ -128,8 +128,9 @@ export class StandardOfficialService {
         manager.merge(StandardEntity, standard, {
           ...updateDto,
           standardHours,
-          teachingAssignments: newTeachingAssignments,
         });
+
+        standard.teachingAssignments = newTeachingAssignments;
 
         accepted.push(standard);
       }

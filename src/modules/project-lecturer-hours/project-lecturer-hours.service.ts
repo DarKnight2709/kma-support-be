@@ -3,15 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 import { Repository } from 'typeorm';
 import { ProjectLecturerHoursDto } from './project-lecturer-hours.dto';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 
 @Injectable()
 export class ProjectLecturerHoursService {
   constructor(
     @InjectRepository(ProjectLecturerHoursEntity)
     private readonly projectLecturerHoursRepository: Repository<ProjectLecturerHoursEntity>,
-    @InjectRepository(EducationalSystemEntity)
-    private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
   ) {}
 
   async findAll() {

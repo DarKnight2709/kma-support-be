@@ -1,26 +1,29 @@
+import { AbstractEntity } from 'src/database/base/abstract.entity';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 import { Column, Entity, JoinColumn, ManyToOne, Unique } from 'typeorm';
 import { AcademicCredentialsEntity } from './academic-credentials.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
-import { AbstractEntity } from 'src/database/base/abstract.entity';
 
 @Entity('tbl_lecture_invitation_money')
 @Unique(['academicCredentialId', 'educationalSystemId', 'professionalRankId', 'salaryCoefficientAbove', 'money'])
 export class LectureInvitationMoneyEntity extends AbstractEntity {
   @Column({
     name: 'money',
-    type: 'decimal',
-    nullable: false,
+    type: 'int',
     comment: 'Số tiền mời giảng',
+    default: 0,
   })
   money!: number;
 
   @Column({
     name: 'salary_coefficient_above',
     type: 'decimal',
-    nullable: false,
+    precision: 10,
+    scale: 2,
     comment: 'Hệ số lương trên',
     default: 0,
+    transformer: ColumnNumericTransformer,
   })
   salaryCoefficientAbove!: number;
 

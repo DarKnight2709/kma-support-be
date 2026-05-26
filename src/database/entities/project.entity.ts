@@ -148,7 +148,8 @@ export class ProjectEntity extends AuditableEntity {
 
   @OneToMany(() => TeachingAssignmentsEntity, (ta) => ta.project, {
     cascade: true,
-    orphanedRowAction: 'delete',
   })
   teachingAssignments: TeachingAssignmentsEntity[];
+
+  teachingAssignmentCount!: number;
 }

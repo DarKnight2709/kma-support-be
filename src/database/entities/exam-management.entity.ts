@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import { AuditableEntity } from '../base/auditable.entity';
 import { AcademicYearEntity } from './academic-years.entity';
@@ -115,6 +116,7 @@ export class ExamManagementEntity extends AuditableEntity {
     scale: 2,
     default: 0,
     comment: 'Số tiết QC',
+    transformer: ColumnNumericTransformer,
   })
   standardHoursQC!: number;
 

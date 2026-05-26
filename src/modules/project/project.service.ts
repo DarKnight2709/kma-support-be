@@ -615,8 +615,9 @@ export class ProjectService {
           ...updateDto,
           projectBatch: nextProjectBatch,
           projectBatchId: nextProjectBatch.id,
-          teachingAssignments: nextTeachingAssignments,
         });
+
+        project.teachingAssignments = nextTeachingAssignments;
 
         accepted.push(project);
       }

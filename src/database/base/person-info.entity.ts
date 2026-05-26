@@ -2,6 +2,7 @@ import { ApiHideProperty, ApiProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Gender } from 'src/shared/enums/gender.enum';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -170,16 +171,18 @@ export abstract class PersonInfoEntity {
     name: 'salary_coefficient',
     default: 0,
     comment: 'Hệ số lương',
+    transformer: ColumnNumericTransformer,
   })
-  salaryCoefficient: number;
+  salaryCoefficient!: number;
 
   @Column({
     type: 'decimal',
     name: 'salary',
     default: 0,
     comment: 'Lương',
+    transformer: ColumnNumericTransformer,
   })
-  salary: number;
+  salary!: number;
 
   @Column({
     type: 'varchar',

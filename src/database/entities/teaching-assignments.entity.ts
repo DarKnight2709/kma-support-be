@@ -58,6 +58,7 @@ export class TeachingAssignmentsEntity extends AbstractEntity {
   @ManyToOne(() => StandardEntity, (standard) => standard.teachingAssignments, {
     onDelete: 'CASCADE',
     nullable: true,
+    orphanedRowAction: 'delete',
   })
   @JoinColumn({ name: 'standard_id' })
   standard: StandardEntity | null;
@@ -68,6 +69,7 @@ export class TeachingAssignmentsEntity extends AbstractEntity {
   @ManyToOne(() => ProjectEntity, (project) => project.teachingAssignments, {
     onDelete: 'CASCADE',
     nullable: true,
+    orphanedRowAction: 'delete',
   })
   @JoinColumn({ name: 'project_id' })
   project: ProjectEntity | null;

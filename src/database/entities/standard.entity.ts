@@ -9,6 +9,7 @@ import { CourseEntity } from './course.entity';
 import { EducationalSystemEntity } from './educational-system.entity';
 import { FacultyDepartmentEntity } from './faculty-department.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 
 @Entity('tbl_standards', { comment: 'Quy chuẩn' })
 @Unique(['className', 'semesterId', 'isOfficial'])
@@ -26,18 +27,17 @@ export class StandardEntity extends AuditableEntity {
     type: 'varchar',
     length: 100,
     comment: 'Hình thức học (LT, TH, BT...)',
-    nullable: true,
+    default: '',
   })
-  classType?: string | null;
+  classType!: string;
 
   @Column({
     name: 'student_count',
     type: 'int',
     default: 0,
     comment: 'Số sinh viên đăng ký',
-    nullable: true,
   })
-  studentCount: number;
+  studentCount!: number;
 
   @Column({
     name: 'crowd_class_coefficient',
@@ -46,18 +46,17 @@ export class StandardEntity extends AuditableEntity {
     scale: 2,
     default: 1.0,
     comment: 'Hệ số lớp đông',
-    nullable: true,
+    transformer: ColumnNumericTransformer,
   })
-  crowdClassCoefficient: number;
+  crowdClassCoefficient!: number;
 
   @Column({
     name: 'actual_hours',
     type: 'int',
     default: 0,
     comment: 'LL thực',
-    nullable: true,
   })
-  actualHours: number;
+  actualHours!: number;
 
   @Column({
     name: 'overtime_coefficient',
@@ -66,9 +65,9 @@ export class StandardEntity extends AuditableEntity {
     scale: 2,
     default: 0,
     comment: 'Hệ số ngoài giờ',
-    nullable: true,
+    transformer: ColumnNumericTransformer,
   })
-  overtimeCoefficient: number;
+  overtimeCoefficient!: number;
 
   @Column({
     name: 'standard_hours',
@@ -77,9 +76,9 @@ export class StandardEntity extends AuditableEntity {
     scale: 2,
     default: 0,
     comment: 'Số tiết quy chuẩn',
-    nullable: true,
+    transformer: ColumnNumericTransformer,
   })
-  standardHours: number;
+  standardHours!: number;
 
   @Column({
     name: 'start_date',
@@ -197,7 +196,8 @@ export class StandardEntity extends AuditableEntity {
 
   @OneToMany(() => TeachingAssignmentsEntity, (ta) => ta.standard, {
     cascade: true,
-    orphanedRowAction: 'delete',
   })
   teachingAssignments: TeachingAssignmentsEntity[];
+
+  teachingAssignmentCount!: number;
 }

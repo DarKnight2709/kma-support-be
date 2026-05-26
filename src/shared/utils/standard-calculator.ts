@@ -33,13 +33,13 @@ export function calculateStandardHours(
  */
 export function calculateStartDateEndDate(
   assignments: TeachingAssignmentsEntity[],
-  options?: { addDayToEndDate?: boolean },
+  options?: { addDayToEndDate?: boolean; isProject?: boolean },
 ) {
   let minStartTime: number | null = null;
   let maxEndTime: number | null = null;
 
-  for (const { standard } of assignments) {
-    const { startDate, endDate } = standard ?? {};
+  for (const assignment of assignments) {
+    const { startDate, endDate } = (options?.isProject ? assignment.project : assignment.standard) ?? {};
 
     if (startDate) {
       const time = new Date(startDate).getTime();

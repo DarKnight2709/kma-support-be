@@ -8,7 +8,7 @@ import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invi
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { ContractService } from './base/contract.service';
+import { StandardContractService } from './base/standard-contract.service';
 import { ContractFormService } from './contract-form.service';
 import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
 import { ContractNumberService } from './contract-numbers/contract-number.service';
@@ -21,13 +21,14 @@ import { ExportContractService } from './export/visiting-lecturer/export-contrac
 import { ExportSupportingAppendixService } from './export/visiting-lecturer/export-supporting-appendix.service';
 import { ApproveContractsService } from './approve-contracts/approve-contracts.service';
 import { ApproveContractsProjectsService } from './approve-contracts/approve-contracts-projects.service';
-import { ContractProjectService } from './base/contract-project.service';
+import { ProjectContractService } from './base/project-contract.service';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { SettingsModule } from 'src/modules/settings/settings.module';
 import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
 import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { ContractEntity } from 'src/database/entities/contract.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
+import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
 
 @Module({
   imports: [
@@ -42,13 +43,14 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
       SemesterEntity,
       ContractEntity,
       ProjectEntity,
+      ProjectLecturerHoursEntity,
     ]),
     HttpModule,
     SettingsModule,
   ],
   controllers: [ContractController],
   providers: [
-    ContractService,
+    StandardContractService,
     ContractFormService,
     ExportContractService,
     ExportContractProjectService,
@@ -60,7 +62,7 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
     ContractNumberProjectService,
     ApproveContractsService,
     ApproveContractsProjectsService,
-    ContractProjectService,
+    ProjectContractService,
     ExcelService,
     DocxtemplateService,
   ],

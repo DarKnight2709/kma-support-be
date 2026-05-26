@@ -1,4 +1,5 @@
 import { AbstractEntity } from 'src/database/base/abstract.entity';
+import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
 import { Column, Entity, Index, OneToMany } from 'typeorm';
 import { FileUploadResponseDto } from '../../modules/files/files.dto';
 import { EducationLevels } from '../../shared/enums/education-levels.enum';
@@ -58,6 +59,7 @@ export class EducationalSystemEntity extends AbstractEntity {
     default: 1.0,
     nullable: false,
     comment: 'Hệ số dùng tính số tiết quy chuẩn với các hệ đặc biệt (Cao học, ...)',
+    transformer: ColumnNumericTransformer,
   })
   coefficient!: number;
 
