@@ -1,6 +1,13 @@
-import { BadRequestException } from '@nestjs/common';
 import { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { ConfigService } from 'src/shared/services/config.service';
+
+function parseOrigins(rawOrigins: string | undefined): true | string[] {
+  if (!rawOrigins || rawOrigins.trim() === '' || rawOrigins.trim() === '*') return true;
+  return rawOrigins
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export const corsConfig = (configService: ConfigService): CorsOptions => {
   const whitelist = [
@@ -15,14 +22,11 @@ export const corsConfig = (configService: ConfigService): CorsOptions => {
     'http://192.168.1.111:40444',
     'https://office.vittapcode.id.vn',
   ];
+
+  const origins = parseOrigins(whitelist.join(','));
+
   return {
-    origin: (origin: string, callback: Function) => {
-      if (!origin || whitelist.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new BadRequestException(`CORS error: Origin '${origin}' is not allowed.`));
-      }
-    },
+    origin: origins === true ? true : origins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin'],
     exposedHeaders: ['Authorization', 'Content-Disposition'],

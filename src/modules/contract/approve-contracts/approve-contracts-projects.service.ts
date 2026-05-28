@@ -1,11 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ProjectEntity } from 'src/database/entities/project.entity';
-import { ProjectContractToApproveDto } from 'src/modules/project/project.dto';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { DataSource } from 'typeorm';
 import { BatchApproveProjectDto } from '../contract.dto';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { ProjectContractToApproveDto } from 'src/modules/contract/dtos/project-contract.dto';
 
 @Injectable()
 export class ApproveContractsProjectsService {
@@ -16,7 +16,7 @@ export class ApproveContractsProjectsService {
 
   async batchApproveContracts(batchApproveDto: BatchApproveProjectDto, queryDto: ProjectContractToApproveDto) {
     const { items } = batchApproveDto;
-    const { academicYearId, projectBatchId } = queryDto;
+    const { projectBatchId } = queryDto;
 
     if (!items?.length) {
       throw new BadRequestException('Danh sách duyệt không được để trống');
@@ -29,7 +29,6 @@ export class ApproveContractsProjectsService {
         const { data: lecturerData } = await visitingLecturerService.queryWithProjects(
           {
             visitingLecturerId: item.visitingLecturerId,
-            academicYearId,
             educationalSystemId: item.educationalSystemId,
             projectBatchId,
             isProjectPublished: true,
