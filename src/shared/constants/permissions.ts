@@ -59,6 +59,10 @@ const PERMISSIONS_DEF = {
       'Xuất phụ lục minh chứng hợp đồng quy chuẩn',
     ),
     SAVE_CONTRACTS: p('standard-contract:save-contract', 'Lưu hợp đồng mời giảng'),
+    VISITING_LECTURER_CLASS_STATISTICS: p(
+      'standard-contract:visiting-lecturer-class-statistics',
+      'Thống kê lớp mời theo giảng viên mời trong hợp đồng quy chuẩn',
+    ),
   },
   PROJECT_CONTRACT: {
     EXPECTED_LIST: p('project-contract:expected-list', 'Xem danh sách hợp đồng đồ án dự kiến'),
@@ -74,6 +78,10 @@ const PERMISSIONS_DEF = {
       'Xuất phụ lục minh chứng hợp đồng đồ án',
     ),
     SAVE_CONTRACTS: p('project-contract:save-contract', 'Lưu hợp đồng đồ án'),
+    VISITING_LECTURER_PROJECT_STATISTICS: p(
+      'project-contract:visiting-lecturer-project-statistics',
+      'Thống kê đồ án mời theo giảng viên mời trong hợp đồng đồ án',
+    ),
   },
   COURSE: {
     LIST: p('course:list', 'Xem danh sách học phần'),

@@ -17,6 +17,16 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import {
+  ExpectedProjectContractDto,
+  ProjectContractToApproveDto,
+  VistingLecturerProjectStatisticsDto,
+} from 'src/modules/contract/dtos/project-contract.dto';
+import {
+  ExpectedStandardContractDto,
+  StandardContractToApproveDto,
+  VistingLecturerClassStatisticsDto,
+} from 'src/modules/contract/dtos/standard-contract.dto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
@@ -57,14 +67,6 @@ import { ExportSupportingAppendixProjectService } from './export/project/export-
 import { ExportAppendixService } from './export/visiting-lecturer/export-appendix.service';
 import { ExportContractService } from './export/visiting-lecturer/export-contract.service';
 import { ExportSupportingAppendixService } from './export/visiting-lecturer/export-supporting-appendix.service';
-import {
-  ExpectedStandardContractDto,
-  StandardContractToApproveDto,
-} from 'src/modules/contract/dtos/standard-contract.dto';
-import {
-  ExpectedProjectContractDto,
-  ProjectContractToApproveDto,
-} from 'src/modules/contract/dtos/project-contract.dto';
 
 @ApiTags('Hợp đồng')
 @Controller('contract')
@@ -86,7 +88,7 @@ export class ContractController {
   ) {}
 
   @Get('expected-contracts')
-  @ApiOperation({ summary: 'Lấy danh sách hợp đồng dự kiến' })
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPECTED_LIST.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPECTED_LIST.value)
   getExpectedContract(
     @Query() queryDto: ExpectedStandardContractDto,
@@ -94,6 +96,20 @@ export class ContractController {
     @IsAdmin() isAdmin: boolean,
   ) {
     return this.contractService.getExpectedStandardContract(queryDto, permission, isAdmin);
+  }
+
+  @Get('visiting-lecturer-class-statistics')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.VISITING_LECTURER_CLASS_STATISTICS.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.VISITING_LECTURER_CLASS_STATISTICS.value)
+  getVisitingLecturerClassStatistics(@Query() queryDto: VistingLecturerClassStatisticsDto) {
+    return this.contractService.getVisitingLecturerClassStatistics(queryDto);
+  }
+
+  @Get('visiting-lecturer-project-statistics')
+  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.VISITING_LECTURER_PROJECT_STATISTICS.description })
+  @Permissions(PERMISSIONS.PROJECT_CONTRACT.VISITING_LECTURER_PROJECT_STATISTICS.value)
+  getVisitingLecturerProjectStatistics(@Query() queryDto: VistingLecturerProjectStatisticsDto) {
+    return this.contractProjectService.getVisitingLecturerProjectStatistics(queryDto);
   }
 
   @Get('to-approve-contracts')

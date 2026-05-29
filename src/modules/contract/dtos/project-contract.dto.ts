@@ -1,7 +1,7 @@
-import { PaginationDto } from 'src/shared/dto/PaginationDto';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
+import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class ExpectedProjectContractDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Tìm kiếm theo tên giảng viên mời' })
@@ -55,4 +55,47 @@ export class ProjectContractToApproveDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
+}
+
+export class VistingLecturerProjectStatisticsDto extends PaginationDto {
+  @ApiPropertyOptional({
+    description: 'ID giảng viên mời',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  visitingLecturerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID hệ đào tạo',
+    example: '123e4567-e89b-12d3-a456-426614174001',
+  })
+  @IsOptional()
+  @IsUUID()
+  educationalSystemId?: string;
+
+  @ApiProperty({
+    description: 'ID năm học để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  academicYearId!: string;
+
+  @ApiPropertyOptional({
+    description: 'ID đợt đồ án để lọc',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  projectBatchId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID khoa/phòng ban',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @IsOptional()
+  @IsUUID()
+  facultyDepartmentId?: string;
 }

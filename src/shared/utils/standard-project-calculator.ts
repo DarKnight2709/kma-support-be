@@ -1,9 +1,10 @@
+import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { StandardHoursRatioDto } from 'src/modules/settings/dto/standard-lecture-hours.dto';
+import { TaxSettingDto } from 'src/modules/settings/dto/tax-setting';
 import { TeachingRole } from '../enums/teaching-assignment.enum';
 import { formatDate, round2 } from './utils';
-import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
-import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
-import { TaxSettingDto } from 'src/modules/settings/dto/tax-setting';
 
 /**
  * Tính số tiết quy chuẩn cho giảng viên dựa theo số lượng và vai trò.
@@ -26,6 +27,24 @@ export function calculateStandardHours(
   const mainPortion = total === 0 ? 0 : round2(standardHours * (ratio.numerator / total));
 
   return role === TeachingRole.MAIN ? mainPortion : round2(standardHours - mainPortion);
+}
+
+export function calculateProjectHours(
+  projectLecturerHour: ProjectLecturerHoursEntity | null | undefined,
+  countLecturers: number = 1,
+  role: TeachingRole,
+) {
+  if (!projectLecturerHour) return 0;
+
+  const total = projectLecturerHour.firstLecturerHours + projectLecturerHour.secondLecturerHours;
+
+  if (countLecturers <= 1) return round2(total);
+
+  if (countLecturers > 2) return round2(total / countLecturers);
+
+  return role === TeachingRole.MAIN
+    ? round2(projectLecturerHour.firstLecturerHours)
+    : round2(projectLecturerHour.secondLecturerHours);
 }
 
 /**
