@@ -1,12 +1,18 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  RequestToChangeLecturerInfoInStandardEntity
-} from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
+import { RequestToChangeLecturerInfoInStandardEntity } from 'src/database/entities/request-to-change-lecturer-info-in-standard.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
+import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
+import { EntityStatus } from 'src/shared/enums/entity-status';
+import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
+import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { paginate } from 'src/shared/utils/paginate';
 import { DataSource, FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
   BatchRequestToChangeLecturerInfoInStandardDto,
@@ -14,19 +20,9 @@ import {
   CreateRequestToChangeLecturerInfoInStandardDto,
   QueryRequestToChangeLecturerInfoInStandardDto,
 } from './request-to-change-lecturer-info-in-standard.dto';
-import { AssignLecturerService } from 'src/shared/services/assign-lecturer.service';
-import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
-import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
-import { EntityStatus } from 'src/shared/enums/entity-status';
-import { paginate } from 'src/shared/utils/paginate';
-import { buildSearchWhere } from 'src/shared/utils/build-search-where';
-import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
-import { TeachingAssignmentType, TeachingRole } from 'src/shared/enums/teaching-assignment.enum';
 
 @Injectable()
 export class RequestToChangeLecturerInfoInStandardService {
-  private readonly logger = new Logger(RequestToChangeLecturerInfoInStandardService.name);
-
   constructor(
     @InjectRepository(RequestToChangeLecturerInfoInStandardEntity)
     private readonly requestRepository: Repository<RequestToChangeLecturerInfoInStandardEntity>,

@@ -1,5 +1,5 @@
-import { ApprovalFlowTemplate, ApprovalResourceType, ApprovalStepCode } from './approval-workflow.types';
 import { VISITING_LECTURER_APPROVAL_FLOW } from 'src/modules/visiting-lecturer/visiting-lecturer.approval-flow';
+import { ApprovalFlowTemplate, ApprovalResourceType, ApprovalStepCode } from './approval-workflow.types';
 
 const facultyStep = {
   code: ApprovalStepCode.Faculty,
@@ -35,12 +35,12 @@ export const APPROVAL_FLOW_TEMPLATES: Record<ApprovalResourceType, ApprovalFlowT
   [ApprovalResourceType.Standard]: {
     code: 'standard.faculty.training.office',
     resourceType: ApprovalResourceType.Standard,
-    steps: [facultyStep, trainingStep, officeStep],
+    steps: [facultyStep, trainingStep],
   },
   [ApprovalResourceType.Project]: {
     code: 'project.faculty.training.office',
     resourceType: ApprovalResourceType.Project,
-    steps: [facultyStep, trainingStep, officeStep],
+    steps: [facultyStep, trainingStep],
   },
   [ApprovalResourceType.VisitingLecturer]: {
     ...VISITING_LECTURER_APPROVAL_FLOW,

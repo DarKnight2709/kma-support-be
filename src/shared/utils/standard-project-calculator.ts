@@ -4,7 +4,7 @@ import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assign
 import { StandardHoursRatioDto } from 'src/modules/settings/dto/standard-lecture-hours.dto';
 import { TaxSettingDto } from 'src/modules/settings/dto/tax-setting';
 import { TeachingRole } from '../enums/teaching-assignment.enum';
-import { formatDate, round2 } from './utils';
+import { round2 } from './utils';
 
 /**
  * Tính số tiết quy chuẩn cho giảng viên dựa theo số lượng và vai trò.
@@ -71,15 +71,15 @@ export function calculateStartDateEndDate(
     }
   }
 
-  let endDateResult: string | null = null;
+  let endDateResult: Date | null = null;
   if (maxEndTime !== null) {
     const date = new Date(maxEndTime);
     if (options?.addDayToEndDate) date.setDate(date.getDate() + 1);
-    endDateResult = formatDate(date);
+    endDateResult = date;
   }
 
   return {
-    startDate: minStartTime !== null ? formatDate(new Date(minStartTime)) : null,
+    startDate: minStartTime !== null ? new Date(minStartTime) : null,
     endDate: endDateResult,
   };
 }
@@ -128,15 +128,23 @@ export function findMoney(
   academicCredentialId: string,
   salaryCoefficient: number,
   professionalRankId: string | null,
-): number {
+): { money: number; moneyLookup: LectureInvitationMoneyEntity | null } {
   const key = makeKey(educationalSystemId, academicCredentialId);
   const entries = index.get(key);
-  if (!entries || entries.length === 0) return 0;
+  if (!entries || entries.length === 0)
+    return {
+      money: 0,
+      moneyLookup: null,
+    };
 
   // Filter entries: salary_coefficient_above <= salaryCoefficient
   const eligible = entries.filter((e) => Number(e.salaryCoefficientAbove) <= Number(salaryCoefficient));
 
-  if (eligible.length === 0) return 0;
+  if (eligible.length === 0)
+    return {
+      money: 0,
+      moneyLookup: null,
+    };
 
   // Priority 1: entries matching professionalRankId
   if (professionalRankId) {
@@ -145,7 +153,10 @@ export function findMoney(
       .sort((a, b) => Number(b.salaryCoefficientAbove) - Number(a.salaryCoefficientAbove));
 
     if (withRank.length > 0) {
-      return Number(withRank[0].money) || 0;
+      return {
+        money: Number(withRank[0].money) || 0,
+        moneyLookup: withRank[0],
+      };
     }
   }
 
@@ -155,10 +166,16 @@ export function findMoney(
 
   if (!hasAnyWithRank) {
     const fallback = eligible.sort((a, b) => Number(b.salaryCoefficientAbove) - Number(a.salaryCoefficientAbove));
-    return Number(fallback[0].money) || 0;
+    return {
+      money: Number(fallback[0].money) || 0,
+      moneyLookup: fallback[0],
+    };
   }
 
-  return 0;
+  return {
+    money: 0,
+    moneyLookup: null,
+  };
 }
 
 export function calucateTax(

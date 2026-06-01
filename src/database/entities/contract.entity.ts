@@ -1,7 +1,12 @@
 import { AuditableEntity } from 'src/database/base/auditable.entity';
-import { FileUploadResponseDto } from 'src/modules/files/files.dto';
-import { Gender } from 'src/shared/enums/gender.enum';
-import { Column, Entity } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { Type } from 'class-transformer';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 
 export enum ContractType {
   INVITATION = 'Mời giảng',
@@ -10,26 +15,6 @@ export enum ContractType {
 
 @Entity('tbl_contracts')
 export class ContractEntity extends AuditableEntity {
-  @Column({ name: 'full_name', comment: 'Họ và tên', nullable: false })
-  fullName!: string;
-
-  @Column({
-    name: 'code',
-    nullable: false,
-    length: 50,
-    comment: 'Mã nhân viên duy nhất',
-  })
-  code!: string;
-
-  @Column({
-    name: 'academy_code',
-    length: 50,
-    comment: 'Mã nhân viên trong học viện',
-    default: '',
-    nullable: true,
-  })
-  academyCode: string;
-
   @Column({
     name: 'type',
     type: 'enum',
@@ -41,194 +26,16 @@ export class ContractEntity extends AuditableEntity {
   })
   type!: ContractType;
 
-  @Column({
-    name: 'gender',
-    type: 'enum',
-    enum: Gender,
-    enumName: 'gender_enum',
-    comment: 'Giới tính',
-    default: Gender.OTHER,
-    nullable: true,
-  })
-  gender!: Gender;
-
-  @Column({
-    name: 'citizen_id',
-    length: 50,
-    comment: 'Căn cước công dân',
-    default: '',
-    nullable: true,
-  })
-  citizenId?: string;
-
-  @Column({
-    name: 'citizen_id_issue_date',
-    type: 'timestamptz',
-    nullable: true,
-    comment: 'Ngày cấp CCCD',
-  })
-  citizenIdIssueDate?: Date;
-
-  @Column({
-    name: 'citizen_id_issue_place',
-    length: 255,
-    default: '',
-    comment: 'Nơi cấp CCCD',
-    nullable: true,
-  })
-  citizenIdIssuePlace?: string;
-
-  @Column({
-    name: 'citizen_id_front',
-    type: 'jsonb',
-    nullable: true,
-    comment: 'Tệp hình ảnh CCCD trước',
-  })
-  citizenIdFront?: FileUploadResponseDto;
-
-  @Column({
-    name: 'citizen_id_back',
-    type: 'jsonb',
-    nullable: true,
-    comment: 'Tệp hình ảnh CCCD sau',
-  })
-  citizenIdBack?: FileUploadResponseDto;
-
-  @Column({
-    name: 'citizen_id_address',
-    type: 'text',
-    default: '',
-    comment: 'Địa chỉ trên CCCD',
-    nullable: true,
-  })
-  citizenIdAddress?: string;
-
-  @Column({
-    name: 'current_address',
-    type: 'text',
-    default: '',
-    comment: 'Địa chỉ hiện tại',
-    nullable: true,
-  })
-  currentAddress?: string;
-
-  @Column({
-    type: 'decimal',
-    name: 'salary_coefficient',
-    default: 0,
-    comment: 'Hệ số lương',
-  })
-  salaryCoefficient: number;
-
-  @Column({
-    type: 'varchar',
-    name: 'position',
-    default: '',
-    comment: 'Chức vụ',
-    nullable: true,
-  })
-  position: string;
-
-  @Column({
-    name: 'bank_account',
-    default: '',
-    comment: 'Số tài khoản',
-    nullable: true,
-  })
-  bankAccount: string;
-
-  @Column({
-    name: 'bank_name',
-    default: '',
-    comment: 'Tên ngân hàng',
-    nullable: true,
-  })
-  bankName: string;
-
-  @Column({
-    name: 'bank_branch',
-    default: '',
-    comment: 'Chi nhánh',
-    nullable: true,
-  })
-  bankBranch: string;
-
-  @Column({
-    name: 'tax_code',
-    default: '',
-    comment: 'Mã số thuế',
-  })
-  taxCode: string;
-
-  @Column({
-    name: 'education_system',
-    nullable: false,
-    comment: 'Hệ đào tạo',
-  })
-  educationSystem: string;
-
-  @Column({
-    name: 'academic_credential',
-    nullable: false,
-    comment: 'Học hàm học vị',
-  })
-  academicCredential: string;
-
-  @Column({
-    name: 'phone',
-    length: 20,
-    nullable: true,
-    default: '',
-    comment: 'Số điện thoại',
-  })
-  phone: string;
-
-  @Column({
-    name: 'email',
-    length: 255,
-    nullable: true,
-    default: '',
-    comment: 'Địa chỉ email',
-  })
-  email: string;
-
-  @Column({
-    name: 'faculty_department',
-    nullable: false,
-    comment: 'Khoa phòng ban',
-  })
-  facultyDepartment: string;
-
-  @Column({
-    name: 'semester',
-    nullable: false,
-    comment: 'Học kỳ',
-    default: '',
-  })
-  semester: string;
-
-  @Column({
-    name: 'project_batch',
-    nullable: false,
-    comment: 'Đợt đồ án',
-    default: '',
-  })
-  projectBatch: string;
-
-  @Column({
-    name: 'yearCode',
-    nullable: false,
-    comment: 'Năm học',
-  })
-  yearCode: string;
+  @Column({ type: 'json', nullable: false, name: 'lecturer' })
+  lecturer!: VisitingLecturerEntity;
 
   @Column({
     name: 'lecturer_invitation_money',
-    type: 'int',
-    nullable: false,
+    type: 'json',
+    nullable: true,
     comment: 'Tiền mời giảng',
   })
-  lecturerInvitationMoney: number;
+  lecturerInvitationMoney: LectureInvitationMoneyEntity | null;
 
   @Column({
     type: 'decimal',
@@ -277,4 +84,53 @@ export class ContractEntity extends AuditableEntity {
     comment: 'Ngày kết thúc',
   })
   endDate: Date;
+
+  // Hỗ trợ tìm kiếm filter nhanh
+  @Column({
+    name: 'educational_system_id',
+    nullable: false,
+    comment: 'ID hệ đào tạo',
+  })
+  educationalSystemId!: string;
+
+  @Type(() => EducationalSystemEntity)
+  @ManyToOne(() => EducationalSystemEntity)
+  @JoinColumn({ name: 'educational_system_id' })
+  educationalSystem!: EducationalSystemEntity;
+
+  @Column({
+    name: 'faculty_department_id',
+    nullable: false,
+    comment: 'ID khoa/phòng ban',
+  })
+  facultyDepartmentId!: string;
+
+  @Type(() => FacultyDepartmentEntity)
+  @ManyToOne(() => FacultyDepartmentEntity)
+  @JoinColumn({ name: 'faculty_department_id' })
+  facultyDepartment!: FacultyDepartmentEntity;
+
+  @Column({
+    name: 'semester_id',
+    nullable: true,
+    comment: 'ID kì học',
+  })
+  semesterId!: string | null;
+
+  @Type(() => SemesterEntity)
+  @ManyToOne(() => SemesterEntity, { nullable: true })
+  @JoinColumn({ name: 'semester_id' })
+  semester!: SemesterEntity | null;
+
+  @Column({
+    name: 'project_batch_id',
+    nullable: true,
+    comment: 'ID đợt đồ án',
+  })
+  projectBatchId!: string | null;
+
+  @Type(() => ProjectBatchEntity)
+  @ManyToOne(() => ProjectBatchEntity, { nullable: true })
+  @JoinColumn({ name: 'project_batch_id' })
+  projectBatch!: ProjectBatchEntity | null;
 }

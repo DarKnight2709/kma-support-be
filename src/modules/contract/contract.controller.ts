@@ -23,6 +23,7 @@ import {
   VistingLecturerProjectStatisticsDto,
 } from 'src/modules/contract/dtos/project-contract.dto';
 import {
+  ConvertStandardToContractDto,
   ExpectedStandardContractDto,
   StandardContractToApproveDto,
   VistingLecturerClassStatisticsDto,
@@ -57,8 +58,6 @@ import {
   PreviewContractNumberDto,
   PreviewContractProjectDto,
   PreviewProjectContractNumberDto,
-  SaveProjectContractsDto,
-  SaveStandardContractsDto,
   UploadContractFormDto,
 } from './contract.dto';
 import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
@@ -112,6 +111,11 @@ export class ContractController {
     return this.contractProjectService.getVisitingLecturerProjectStatistics(queryDto);
   }
 
+  @Post('convert-standards-to-contracts')
+  convertStandardToContract(@Body() body: ConvertStandardToContractDto) {
+    return this.contractService.convertStandardToContract(body);
+  }
+
   @Get('to-approve-contracts')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.value)
@@ -126,12 +130,12 @@ export class ContractController {
     return this.contractProjectService.getExpectedProjectContract(queryDto);
   }
 
-  @Get('to-approve-contracts-project')
-  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.description })
-  @Permissions(PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.value)
-  getProjectContractToApprove(@Query() queryDto: ProjectContractToApproveDto) {
-    return this.contractProjectService.getProjectContractToApprove(queryDto);
-  }
+  // @Get('to-approve-contracts-project')
+  // @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.description })
+  // @Permissions(PERMISSIONS.PROJECT_CONTRACT.TO_APPROVE_LIST.value)
+  // getProjectContractToApprove(@Query() queryDto: ProjectContractToApproveDto) {
+  //   return this.contractProjectService.getProjectContractToApprove(queryDto);
+  // }
 
   @Post('office-batch-approve')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.BATCH_APPROVE.description })
@@ -244,11 +248,10 @@ export class ContractController {
     // Status 2: Tài liệu đã được chỉnh sửa và sẵn sàng để lưu
     // (Người dùng đã đóng trình soạn thảo)
     if (body.status === 2 || body.status === 6) {
+      if (!body.url) {
+        throw new Error('Callback status 2 nhưng không có URL file');
+      }
       try {
-        if (!body.url) {
-          throw new Error('Callback status 2 nhưng không có URL file');
-        }
-
         // ⚠️ QUAN TRỌNG:
         // key có dạng 'document_<educationalSystemId>_<objectName>'
         const key = body.key.split('_');
@@ -457,19 +460,19 @@ export class ContractController {
     await archive.finalize();
   }
 
-  @Post('save-standard-contracts')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
-  @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
-  async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
-    await this.contractService.saveContract(queryDto.academicYearId, queryDto.semesterId);
-    return true;
-  }
+  // @Post('save-standard-contracts')
+  // @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
+  // @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
+  // async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
+  //   await this.contractService.saveContract(queryDto.academicYearId, queryDto.semesterId);
+  //   return true;
+  // }
 
-  @Post('save-project-contracts')
-  @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.description })
-  @Permissions(PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.value)
-  async saveProjectContracts(@Query() queryDto: SaveProjectContractsDto) {
-    await this.contractProjectService.saveContract(queryDto.academicYearId, queryDto.projectBatchId);
-    return true;
-  }
+  // @Post('save-project-contracts')
+  // @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.description })
+  // @Permissions(PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.value)
+  // async saveProjectContracts(@Query() queryDto: SaveProjectContractsDto) {
+  //   await this.contractProjectService.saveContract(queryDto.academicYearId, queryDto.projectBatchId);
+  //   return true;
+  // }
 }

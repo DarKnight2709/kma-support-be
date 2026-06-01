@@ -84,15 +84,6 @@ export class StandardContractToApproveDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
-
-  @ApiProperty({
-    description: 'Tìm kiếm theo tên hoặc mã giảng viên',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  search?: string;
 }
 
 export class VistingLecturerClassStatisticsDto extends PaginationDto {
@@ -136,4 +127,15 @@ export class VistingLecturerClassStatisticsDto extends PaginationDto {
   @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
+}
+
+export class ConvertStandardToContractDto {
+  @ApiProperty({
+    description: 'ID kỳ học',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  semesterId!: string;
 }
