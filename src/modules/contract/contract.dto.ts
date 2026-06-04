@@ -881,13 +881,6 @@ export class SaveStandardContractsDto {
   @IsUUID()
   @IsNotEmpty()
   semesterId: string;
-
-  @ApiProperty({
-    description: 'Năm học',
-  })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId: string;
 }
 
 export class SaveProjectContractsDto {
@@ -897,11 +890,4 @@ export class SaveProjectContractsDto {
   @IsUUID()
   @IsNotEmpty()
   projectBatchId: string;
-
-  @ApiProperty({
-    description: 'Năm học',
-  })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId: string;
 }

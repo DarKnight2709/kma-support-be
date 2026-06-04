@@ -1,11 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { sanitizeFilename } from 'src/shared/utils/utils';
 import { Readable } from 'stream';
 import { ApproveContractsService } from '../approve-contracts/approve-contracts.service';
 import { StandardContractService } from '../base/standard-contract.service';
@@ -168,25 +167,7 @@ export class StandardContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const { archive, yearCode, semester, facultyDepartment, educationalSystem } =
-      await this.exportContractService.generateContractsZip(queryDto, permission, isAdmin);
-
-    if (!archive) {
-      throw new BadRequestException('Không thể tạo file xuất hợp đồng');
-    }
-
-    const fileName =
-      sanitizeFilename(
-        `HopDong_GiangDay_${semester}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
-      ) + '.zip';
-
-    res.set({
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
-    });
-
-    archive.pipe(res);
-    await archive.finalize();
+    // TODO: chờ làm
   }
 
   // Xem trước hợp đồng đồ án mời giảng
@@ -206,6 +187,6 @@ export class StandardContractController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
   async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
-    return this.exportContractService.saveContractsToMinio(queryDto.academicYearId, queryDto.semesterId);
+    return this.exportContractService.saveContractsToMinio(queryDto.semesterId);
   }
 }

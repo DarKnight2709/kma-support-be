@@ -202,6 +202,6 @@ export class ProjectContractController {
   @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.description })
   @Permissions(PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.value)
   async saveProjectContracts(@Query() queryDto: SaveProjectContractsDto) {
-    return this.exportContractProjectService.saveContractsToMinio(queryDto.academicYearId, queryDto.projectBatchId);
+    return this.exportContractProjectService.saveContractsToMinio(queryDto.projectBatchId);
   }
 }

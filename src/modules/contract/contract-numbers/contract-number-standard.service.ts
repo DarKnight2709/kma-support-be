@@ -2,7 +2,6 @@ import { BadRequestException, ForbiddenException, Injectable, Logger } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { DataSource, In, Repository } from 'typeorm';
 import { CreateContractNumberDto, PreviewContractNumberDto } from '../contract.dto';
 
@@ -99,7 +98,6 @@ export class ContractNumberService {
       }
     }
 
-    const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
     const facultyDepartmentFilter = !isAdmin
       ? facultyDepartmentIds && facultyDepartmentIds.length > 0
         ? facultyDepartmentIds
@@ -113,7 +111,8 @@ export class ContractNumberService {
     const contracts = await this.contractRepository.find({
       where: {
         type: ContractType.INVITATION,
-        semesterId: In(semesterIds),
+        semesterId: semesterId,
+        isSaved: false,
         ...(educationalSystemIds && educationalSystemIds.length > 0
           ? { educationalSystemId: In(educationalSystemIds) }
           : {}),

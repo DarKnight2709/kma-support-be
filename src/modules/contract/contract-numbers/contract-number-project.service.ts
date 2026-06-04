@@ -86,6 +86,7 @@ export class ContractNumberProjectService {
       where: {
         type: ContractType.PROJECT,
         projectBatchId,
+        isSaved: false,
         ...(educationalSystemIds && educationalSystemIds.length > 0
           ? { educationalSystemId: In(educationalSystemIds) }
           : {}),

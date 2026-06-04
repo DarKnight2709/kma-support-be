@@ -18,7 +18,7 @@ async function bootstrap() {
   const API_URL = configService.get('API_URL');
 
   // Body limit
-  app.useBodyParser('json', { limit: '10mb' });
+  app.useBodyParser('json', { limit: '10mb', strict: false });
 
   // Setup base trust proxy
   app.set('trust proxy', 1);
