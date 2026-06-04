@@ -28,6 +28,8 @@ import { ExportSupportingAppendixProjectService } from './export/project/export-
 import { ExportAppendixService } from './export/standard/export-appendix.service';
 import { ExportContractService } from './export/standard/export-contract.service';
 import { ExportSupportingAppendixService } from './export/standard/export-supporting-appendix.service';
+import { StandardContractController } from './controllers/standard-contract.controller';
+import { ProjectContractController } from './controllers/project-contract.controller';
 
 @Module({
   imports: [
@@ -46,7 +48,7 @@ import { ExportSupportingAppendixService } from './export/standard/export-suppor
     HttpModule,
     SettingsModule,
   ],
-  controllers: [ContractController],
+  controllers: [ContractController, StandardContractController, ProjectContractController],
   providers: [
     StandardContractService,
     ContractFormService,
