@@ -1,546 +1,147 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
-import { DataSource, Repository } from 'typeorm';
-import {
-  CreateProjectContractNumberDto,
-  LecturerProjectContractInfoDto,
-  PreviewProjectContractNumberDto,
-  ProjectContractNumberPreviewResponseDto,
-} from '../contract.dto';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
+import { In, Repository } from 'typeorm';
+import { CreateProjectContractNumberDto, PreviewProjectContractNumberDto } from '../contract.dto';
+
+type ProjectNumberingContract = ContractEntity & {
+  previewContractNumber?: string;
+  previewLiquidationNumber?: string;
+  originalContractNumber?: string;
+  originalLiquidationNumber?: string;
+};
 
 @Injectable()
 export class ContractNumberProjectService {
   private readonly logger = new Logger(ContractNumberProjectService.name);
+
   constructor(
-    @InjectRepository(ContractNumberEntity)
-    private readonly contractNumberRepository: Repository<ContractNumberEntity>,
-    private readonly dataSource: DataSource,
+    @InjectRepository(ContractEntity)
+    private readonly contractRepository: Repository<ContractEntity>,
   ) {}
+
   async previewProjectContractNumbers(queryDto: PreviewProjectContractNumberDto) {
-    try {
-      const {
-        startNumber,
-        firstCharacter,
-        lastCharacter,
-        academicYearId,
-        projectBatchId,
-        educationalSystemIds,
-        facultyDepartmentIds,
-      } = queryDto;
+    const contracts = await this.getContractsForNumbering(queryDto);
+    const data = this.withPreviewNumbers(
+      contracts,
+      queryDto.startNumber,
+      queryDto.firstCharacter,
+      queryDto.lastCharacter,
+    );
 
-      // Get all lecturer-educational system combinations
-      const combinations = await this.getVisitingLecturerEducationalSystemCombinationsForProject(
-        academicYearId,
-        projectBatchId,
-        educationalSystemIds,
-        facultyDepartmentIds,
-      );
-
-      if (combinations.length === 0) {
-        return {
-          data: [],
-          meta: {
-            total: 0,
-          },
-        };
-      }
-
-      // Sort combinations first, then assign contract numbers
-      const sortedCombinations = this.sortProjectCombinations(combinations);
-
-      // Get existing contract numbers from database
-      const existingContractNumbers = await this.getExistingProjectContractNumbers(
-        sortedCombinations,
-        academicYearId,
-        projectBatchId,
-      );
-
-      // Group by faculty, education level, and tuition with sequential numbers
-      const groupedData = this.groupProjectCombinationsByFacultyAndEducation(
-        sortedCombinations,
-        startNumber,
-        existingContractNumbers,
-        firstCharacter,
-        lastCharacter,
-      );
-
-      return {
-        data: groupedData,
-        meta: {
-          total: combinations.length,
-        },
-      };
-    } catch (error) {
-      this.logger.error('Lỗi khi xem trước số hợp đồng đồ án', error);
-      throw new BadRequestException('Lỗi không xác định khi xem trước số hợp đồng đồ án');
-    }
+    return {
+      data,
+      meta: { total: data.length },
+    };
   }
 
   async createProjectContractNumbers(createDto: CreateProjectContractNumberDto) {
-    const {
-      startNumber,
-      firstCharacter,
-      lastCharacter,
-      academicYearId,
-      projectBatchId,
-      educationalSystemIds,
-      facultyDepartmentIds,
-    } = createDto;
+    const contracts = await this.getContractsForNumbering(createDto);
 
-    // Get all lecturer-educational system combinations
-    const combinations = await this.getVisitingLecturerEducationalSystemCombinationsForProject(
-      academicYearId,
-      projectBatchId,
-      educationalSystemIds,
-      facultyDepartmentIds,
-    );
-
-    if (combinations.length === 0) {
-      throw new BadRequestException('Không tìm thấy giảng viên mời nào phù hợp với điều kiện');
-    }
-    // Check if contract numbers already exist for these combinations
-    const lecturerIds = [...new Set(combinations.map((c) => c.lecturerId))];
-    let existingQuery = this.contractNumberRepository
-      .createQueryBuilder('contract')
-      .where('contract.academic_year_id = :academicYearId', {
-        academicYearId,
-      })
-      .andWhere('contract.project_batch_id = :projectBatchId', { projectBatchId })
-      .andWhere('contract.type = :type', {
-        type: ContractNumberType.PROJECT,
-      })
-      .andWhere('contract.visiting_lecturer_id IN (:...lecturerIds)', {
-        lecturerIds,
-      });
-
-    if (educationalSystemIds && educationalSystemIds.length > 0) {
-      existingQuery = existingQuery.andWhere('contract.educational_system_id IN (:...educationalSystemIds)', {
-        educationalSystemIds,
-      });
+    if (contracts.length === 0) {
+      throw new BadRequestException('Không tìm thấy hợp đồng đồ án nào phù hợp với điều kiện');
     }
 
-    const existingContracts = await existingQuery.getMany();
-
-    if (existingContracts.length > 0) {
-      throw new BadRequestException(`Đã tồn tại ${existingContracts.length} số hợp đồng cho đợt đồ án và năm học này.`);
-    }
     try {
-      // Sort combinations first, then assign contract numbers
-      const sortedCombinations = this.sortProjectCombinations(combinations);
+      const data = this.withPreviewNumbers(
+        contracts,
+        createDto.startNumber,
+        createDto.firstCharacter,
+        createDto.lastCharacter,
+      );
+      const savedData = data.map((contract) => ({
+        ...contract,
+        contractNumber: contract.previewContractNumber || '',
+        liquidationNumber: contract.previewLiquidationNumber || '',
+      }));
 
-      // Group by faculty, education level, and tuition
-      const { groupedData, contractEntitiesData } = this.groupProjectCombinationsByFacultyAndEducationForCreation(
-        sortedCombinations,
-        startNumber,
-        firstCharacter,
-        lastCharacter,
+      await this.contractRepository.save(
+        savedData.map((contract) => ({
+          id: contract.id,
+          contractNumber: contract.contractNumber,
+          liquidationNumber: contract.liquidationNumber,
+        })),
       );
 
-      // Create contract numbers for all combinations
-      const contractNumbersToCreate: ContractNumberEntity[] = [];
-
-      for (const entityData of contractEntitiesData) {
-        const contractEntity = this.contractNumberRepository.create({
-          contractNumber: entityData.contractNumber,
-          liquidationNumber: entityData.liquidationNumber,
-          firstCharacter: firstCharacter || '',
-          lastCharacter: lastCharacter || '',
-          visitingLecturerId: entityData.lecturerId,
-          projectBatchId: projectBatchId,
-          academicYearId,
-          educationalSystemId: entityData.educationalSystemId,
-          type: ContractNumberType.PROJECT,
-        });
-
-        contractNumbersToCreate.push(contractEntity);
-      }
-
-      // Save all contract numbers
-      await this.contractNumberRepository.save(contractNumbersToCreate);
-
       return {
-        data: groupedData,
+        data: savedData,
         meta: {
-          total: contractNumbersToCreate.length,
-          message: `Đã tạo thành công ${contractNumbersToCreate.length} số hợp đồng đồ án`,
+          total: data.length,
+          message: `Đã tạo thành công ${data.length} số hợp đồng đồ án`,
         },
       };
     } catch (error) {
       this.logger.error('Lỗi khi tạo số hợp đồng đồ án', error);
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
+      if (error instanceof BadRequestException) throw error;
       throw new BadRequestException('Lỗi không xác định khi tạo số hợp đồng đồ án');
     }
   }
 
-  private sortProjectCombinations(
-    combinations: Array<{
-      lecturerId: string;
-      lecturerCode: string;
-      lecturerName: string;
-      educationalSystemId: string;
-      facultyDepartmentId: string;
-      facultyDepartmentCode: string;
-      facultyDepartmentName: string;
-      educationLevels: string;
-      tuitions: string;
-    }>,
-  ): Array<{
-    lecturerId: string;
-    lecturerCode: string;
-    lecturerName: string;
-    educationalSystemId: string;
-    facultyDepartmentId: string;
-    facultyDepartmentCode: string;
-    facultyDepartmentName: string;
-    educationLevels: string;
-    tuitions: string;
-  }> {
-    return [...combinations].sort((a, b) => {
-      // Sort by faculty code first
-      if (a.facultyDepartmentCode !== b.facultyDepartmentCode) {
-        return a.facultyDepartmentCode.localeCompare(b.facultyDepartmentCode);
-      }
-      // Then by education levels
-      if (a.educationLevels !== b.educationLevels) {
-        return a.educationLevels.localeCompare(b.educationLevels);
-      }
-      // Then by tuitions
-      if (a.tuitions !== b.tuitions) {
-        return a.tuitions.localeCompare(b.tuitions);
-      }
-      // Finally by lecturer code to ensure consistent ordering
-      return a.lecturerCode.localeCompare(b.lecturerCode);
-    });
-  }
+  private async getContractsForNumbering(
+    dto: PreviewProjectContractNumberDto | CreateProjectContractNumberDto,
+  ): Promise<ContractEntity[]> {
+    const { projectBatchId, educationalSystemIds, facultyDepartmentIds } = dto;
 
-  private groupProjectCombinationsByFacultyAndEducationForCreation(
-    combinations: Array<{
-      lecturerId: string;
-      lecturerCode: string;
-      lecturerName: string;
-      educationalSystemId: string;
-      facultyDepartmentId: string;
-      facultyDepartmentCode: string;
-      facultyDepartmentName: string;
-      educationLevels: string;
-      tuitions: string;
-    }>,
-    startNumber: number,
-    firstCharacter?: string,
-    lastCharacter?: string,
-  ): {
-    groupedData: ProjectContractNumberPreviewResponseDto[];
-    contractEntitiesData: Array<{
-      lecturerId: string;
-      educationalSystemId: string;
-      contractNumber: number;
-      liquidationNumber: number;
-    }>;
-  } {
-    const groupMap = new Map<
-      string,
-      {
-        facultyDepartmentCode: string;
-        facultyDepartmentName: string;
-        educationLevels: string;
-        tuitions: string;
-        lecturers: LecturerProjectContractInfoDto[];
-      }
-    >();
-
-    const contractEntitiesData: Array<{
-      lecturerId: string;
-      educationalSystemId: string;
-      contractNumber: number;
-      liquidationNumber: number;
-    }> = [];
-
-    let contractCounter = 0;
-
-    // Helper function to format contract number with characters
-    const formatContractNumber = (num: number): string => {
-      const prefix = firstCharacter || '';
-      const suffix = lastCharacter || '';
-      return `${prefix}${num}${suffix}`;
-    };
-
-    // Group combinations
-    for (const combination of combinations) {
-      const groupKey = `${combination.facultyDepartmentCode}|${combination.educationLevels}|${combination.tuitions}`;
-
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, {
-          facultyDepartmentCode: combination.facultyDepartmentCode,
-          facultyDepartmentName: combination.facultyDepartmentName,
-          educationLevels: combination.educationLevels,
-          tuitions: combination.tuitions,
-          lecturers: [],
-        });
-      }
-
-      const group = groupMap.get(groupKey)!;
-      const contractNumber = startNumber + contractCounter;
-      const liquidationNumber = startNumber + contractCounter;
-
-      group.lecturers.push({
-        lecturerCode: combination.lecturerCode,
-        lecturerName: combination.lecturerName,
-        previewContractNumber: contractNumber,
-        previewLiquidationNumber: liquidationNumber,
-        previewContractNumberFormatted: formatContractNumber(contractNumber),
-        previewLiquidationNumberFormatted: formatContractNumber(liquidationNumber),
-      } as any);
-
-      // Store metadata for entity creation
-      contractEntitiesData.push({
-        lecturerId: combination.lecturerId,
-        educationalSystemId: combination.educationalSystemId,
-        contractNumber,
-        liquidationNumber,
-      });
-
-      contractCounter++;
-    }
-
-    // Convert map to array (already sorted from input)
-    const groupedData = Array.from(groupMap.values());
-
-    return { groupedData, contractEntitiesData };
-  }
-
-  private groupProjectCombinationsByFacultyAndEducation(
-    combinations: Array<{
-      lecturerId: string;
-      lecturerCode: string;
-      lecturerName: string;
-      educationalSystemId: string;
-      facultyDepartmentId: string;
-      facultyDepartmentCode: string;
-      facultyDepartmentName: string;
-      educationLevels: string;
-      tuitions: string;
-    }>,
-    startNumber: number,
-    existingContractNumbers: Map<
-      string,
-      {
-        contractNumber: number;
-        liquidationNumber: number;
-        firstCharacter?: string;
-        lastCharacter?: string;
-      }
-    >,
-    firstCharacter?: string,
-    lastCharacter?: string,
-  ): ProjectContractNumberPreviewResponseDto[] {
-    // Create a map for grouping
-    const groupMap = new Map<
-      string,
-      {
-        facultyDepartmentCode: string;
-        facultyDepartmentName: string;
-        educationLevels: string;
-        tuitions: string;
-        lecturers: LecturerProjectContractInfoDto[];
-      }
-    >();
-
-    let contractCounter = 0;
-
-    // Helper function to format contract number with characters
-    const formatContractNumber = (num: number, prefix?: string, suffix?: string): string => {
-      const pre = prefix || '';
-      const suf = suffix || '';
-      return `${pre}${num.toString().padStart(3, '0')}${suf}`;
-    };
-
-    // Group combinations
-    for (const combination of combinations) {
-      const groupKey = `${combination.facultyDepartmentCode}|${combination.educationLevels}|${combination.tuitions}`;
-
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, {
-          facultyDepartmentCode: combination.facultyDepartmentCode,
-          facultyDepartmentName: combination.facultyDepartmentName,
-          educationLevels: combination.educationLevels,
-          tuitions: combination.tuitions,
-          lecturers: [],
-        });
-      }
-
-      const group = groupMap.get(groupKey)!;
-      const previewContractNumber = startNumber + contractCounter;
-      const previewLiquidationNumber = startNumber + contractCounter;
-
-      // Get existing contract number if available
-      const existingKey = `${combination.lecturerId}|${combination.educationalSystemId}`;
-      const existing = existingContractNumbers.get(existingKey);
-
-      group.lecturers.push({
-        lecturerCode: combination.lecturerCode,
-        lecturerName: combination.lecturerName,
-        currentContractNumber: existing
-          ? formatContractNumber(existing.contractNumber, existing.firstCharacter, existing.lastCharacter)
-          : undefined,
-        currentLiquidationNumber: existing
-          ? formatContractNumber(existing.liquidationNumber, existing.firstCharacter, existing.lastCharacter)
-          : undefined,
-        previewContractNumber: formatContractNumber(previewContractNumber, firstCharacter, lastCharacter),
-        previewLiquidationNumber: formatContractNumber(previewLiquidationNumber, firstCharacter, lastCharacter),
-      } as any);
-
-      contractCounter++;
-    }
-
-    // Convert map to array (already sorted from input)
-    return Array.from(groupMap.values());
-  }
-
-  private async getVisitingLecturerEducationalSystemCombinationsForProject(
-    academicYearId: string,
-    projectBatchId: string,
-    educationalSystemIds?: string[],
-    facultyDepartmentIds?: string[],
-  ): Promise<
-    Array<{
-      lecturerId: string;
-      lecturerCode: string;
-      lecturerName: string;
-      educationalSystemId: string;
-      facultyDepartmentId: string;
-      facultyDepartmentCode: string;
-      facultyDepartmentName: string;
-      educationLevels: string;
-      tuitions: string;
-    }>
-  > {
-    // Use VisitingLecturerQueryService to get lecturer-educational system combinations
-    const service = new VisitingLecturerQueryService(this.dataSource);
-    const { data: results } = await service.queryWithProjects(
-      {
-        academicYearId,
+    const contracts = await this.contractRepository.find({
+      where: {
+        type: ContractType.PROJECT,
         projectBatchId,
-        facultyDepartmentId: facultyDepartmentIds,
-        isProjectPublished: true,
+        ...(educationalSystemIds && educationalSystemIds.length > 0
+          ? { educationalSystemId: In(educationalSystemIds) }
+          : {}),
+        ...(facultyDepartmentIds && facultyDepartmentIds.length > 0
+          ? { facultyDepartmentId: In(facultyDepartmentIds) }
+          : {}),
       },
-      {
-        groupBy: 'educationalSystem',
-        onlyOfficeApproved: true,
+      relations: {
+        educationalSystem: true,
+        facultyDepartment: true,
+        projectBatch: true,
+        approvalWorkflowInstance: true,
       },
-    );
-
-    // Transform results to flat combination format
-    const combinations: Array<{
-      lecturerId: string;
-      lecturerCode: string;
-      lecturerName: string;
-      educationalSystemId: string;
-      facultyDepartmentId: string;
-      facultyDepartmentCode: string;
-      facultyDepartmentName: string;
-      educationLevels: string;
-      tuitions: string;
-    }> = [];
-
-    for (const result of results) {
-      const eduSystem = result.educationalSystem;
-      if (!eduSystem) continue;
-
-      if (educationalSystemIds && educationalSystemIds.length > 0) {
-        if (!educationalSystemIds.includes(eduSystem.educationalSystemId)) continue;
-      }
-
-      const facultyDepartment = result.facultyDepartment || { code: '', name: '' };
-
-      if (eduSystem.educationalSystemId) {
-        combinations.push({
-          lecturerId: result.id,
-          lecturerCode: result.code,
-          lecturerName: result.fullName,
-          educationalSystemId: eduSystem.educationalSystemId,
-          facultyDepartmentId: result.facultyDepartmentId,
-          facultyDepartmentCode: facultyDepartment.code || '',
-          facultyDepartmentName: facultyDepartment.name || '',
-          educationLevels: eduSystem.educationLevels,
-          tuitions: eduSystem.tuitions,
-        });
-      }
-    }
-
-    // Sort by lecturer code and educational system ID
-    combinations.sort((a, b) => {
-      const codeCompare = a.lecturerCode.localeCompare(b.lecturerCode);
-      if (codeCompare !== 0) return codeCompare;
-      return a.educationalSystemId.localeCompare(b.educationalSystemId);
     });
 
-    return combinations;
+    return this.sortContracts(contracts);
   }
 
-  private async getExistingProjectContractNumbers(
-    combinations: Array<{
-      lecturerId: string;
-      educationalSystemId: string;
-    }>,
-    academicYearId: string,
-    projectBatchId: string,
-  ): Promise<
-    Map<
-      string,
-      {
-        contractNumber: number;
-        liquidationNumber: number;
-        firstCharacter?: string;
-        lastCharacter?: string;
-      }
-    >
-  > {
-    const lecturerIds = [...new Set(combinations.map((c) => c.lecturerId))];
+  private sortContracts(contracts: ContractEntity[]): ContractEntity[] {
+    return [...contracts].sort((a, b) => {
+      const facultyCodeA = a.facultyDepartment?.code || '';
+      const facultyCodeB = b.facultyDepartment?.code || '';
+      if (facultyCodeA !== facultyCodeB) return facultyCodeA.localeCompare(facultyCodeB);
 
-    if (lecturerIds.length === 0) {
-      return new Map();
-    }
+      const educationA = a.educationalSystem?.educationLevels || '';
+      const educationB = b.educationalSystem?.educationLevels || '';
+      if (educationA !== educationB) return educationA.localeCompare(educationB);
 
-    // Query existing contract numbers
-    const existingContracts = await this.contractNumberRepository
-      .createQueryBuilder('contract')
-      .where('contract.visiting_lecturer_id IN (:...lecturerIds)', {
-        lecturerIds,
-      })
-      .andWhere('contract.academic_year_id = :academicYearId', {
-        academicYearId,
-      })
-      .andWhere('contract.project_batch_id = :projectBatchId', { projectBatchId })
-      .andWhere('contract.type = :type', {
-        type: ContractNumberType.PROJECT,
-      })
-      .getMany();
+      const tuitionA = a.educationalSystem?.tuitions || '';
+      const tuitionB = b.educationalSystem?.tuitions || '';
+      if (tuitionA !== tuitionB) return tuitionA.localeCompare(tuitionB);
 
-    // Create a map for quick lookup
-    const contractMap = new Map<
-      string,
-      {
-        contractNumber: number;
-        liquidationNumber: number;
-        firstCharacter?: string;
-        lastCharacter?: string;
-      }
-    >();
+      return (a.lecturer?.code || '').localeCompare(b.lecturer?.code || '');
+    });
+  }
 
-    for (const contract of existingContracts) {
-      const key = `${contract.visitingLecturerId}|${contract.educationalSystemId}`;
-      contractMap.set(key, {
-        contractNumber: contract.contractNumber,
-        liquidationNumber: contract.liquidationNumber,
-        firstCharacter: contract.firstCharacter,
-        lastCharacter: contract.lastCharacter,
-      });
-    }
+  private withPreviewNumbers(
+    contracts: ContractEntity[],
+    startNumber: number,
+    firstCharacter?: string,
+    lastCharacter?: string,
+  ): ProjectNumberingContract[] {
+    return contracts.map((contract, index) => {
+      const previewNumber = this.formatContractNumber(startNumber + index, firstCharacter, lastCharacter);
 
-    return contractMap;
+      return {
+        ...contract,
+        originalContractNumber: contract.contractNumber || '',
+        originalLiquidationNumber: contract.liquidationNumber || '',
+        previewContractNumber: previewNumber,
+        previewLiquidationNumber: previewNumber,
+      };
+    });
+  }
+
+  private formatContractNumber(number: number, firstCharacter?: string, lastCharacter?: string): string {
+    return `${firstCharacter || ''}${String(number).padStart(3, '0')}${lastCharacter || ''}`;
   }
 }

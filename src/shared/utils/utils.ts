@@ -529,13 +529,13 @@ export const addOneDay = (date: string | Date) => {
  */
 export function formatContractNumber(
   firstCharacter: string | undefined,
-  number: number | undefined,
+  number: number | string | undefined,
   lastCharacter: string | undefined,
 ): string {
   if (!number) return '';
 
   const prefix = firstCharacter || '';
-  const numStr = String(number).padStart(3, '0');
+  const numStr = typeof number === 'number' ? String(number).padStart(3, '0') : number;
   const suffix = lastCharacter || '';
 
   return `${prefix}${numStr}${suffix}`;
@@ -544,7 +544,7 @@ export function formatContractNumber(
 /** Format số hợp đồng kèm hậu tố /HĐ-ĐT */
 export function formatContractDisplay(
   firstChar: string | undefined,
-  number: number | undefined,
+  number: number | string | undefined,
   lastChar: string | undefined,
 ): string {
   const formatted = formatContractNumber(firstChar, number, lastChar);

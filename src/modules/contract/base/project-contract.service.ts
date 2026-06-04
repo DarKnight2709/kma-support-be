@@ -279,8 +279,29 @@ export class ProjectContractService {
       .take(limit)
       .getManyAndCount();
 
-    const projectLecturerHours = await this.projectLecturerHoursRepository.findOneBy({ educationalSystemId });
-    const taxSetting = await this.settingHelperService.getTaxSetting();
+    const projectBatch = await this.projectBatchRepo.findOne({
+      where: { id: projectBatchId },
+    });
+
+    if (!projectBatch) {
+      throw new BadRequestException('Đợt đồ án không tồn tại');
+    }
+
+    const [projectLecturerHours, taxSetting, contracts] = await Promise.all([
+      this.projectLecturerHoursRepository.findOneBy({ educationalSystemId }),
+      this.settingHelperService.getTaxSetting(),
+      this.contractRepo.find({
+        where: {
+          academicYearId: projectBatch.academicYearId,
+          projectBatchId: Not(projectBatchId),
+        },
+      }),
+    ]);
+
+    const contractsMap = contracts.reduce((map, contract) => {
+      map.set(contract.lecturer.id, contract);
+      return map;
+    }, new Map<string, ContractEntity>());
 
     type QueryFilterLectureInvitationMoneyType = {
       educationalSystemId: string;
@@ -331,7 +352,7 @@ export class ProjectContractService {
             ta.role,
           );
 
-          return sum + standardHours;
+          return sum + Number(standardHours);
         }, 0);
 
         const gross = l.teachingAssignments.reduce((sum, ta) => {
@@ -349,7 +370,7 @@ export class ProjectContractService {
             ta.role,
           );
 
-          return sum + lectureInvitationMoney.money * standardHours;
+          return sum + Number(lectureInvitationMoney.money) * Number(standardHours);
         }, 0);
 
         const { tax, net } = calucateTax(gross, taxSetting);
@@ -359,6 +380,7 @@ export class ProjectContractService {
           startDate,
           endDate,
           totalStandardHours: round2(totalStandardHours),
+          totalStandardHoursInYear: round2(Number(contractsMap.get(l.id)?.standardHours || 0) + totalStandardHours),
           gross,
           tax,
           net,

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as archiver from 'archiver';
+import archiver from 'archiver';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';

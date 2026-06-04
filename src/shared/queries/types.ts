@@ -137,8 +137,8 @@ export interface EducationalSystemInfo {
   studentCategory: string;
   money: number;
   contractForm?: any;
-  contractNumber?: number;
-  liquidationNumber?: number;
+  contractNumber?: string;
+  liquidationNumber?: string;
   firstCharacter?: string;
   lastCharacter?: string;
 }
@@ -156,8 +156,8 @@ export interface EducationalSystemSummary {
   tax: number;
   allOfficeApproved: boolean;
   contractForm?: any;
-  contractNumber?: number;
-  liquidationNumber?: number;
+  contractNumber?: string;
+  liquidationNumber?: string;
   firstCharacter?: string;
   lastCharacter?: string;
 }

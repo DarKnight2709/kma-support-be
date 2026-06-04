@@ -50,15 +50,6 @@ export class PreviewContractNumberDto {
   lastCharacter?: string;
 
   @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
-
-  @ApiProperty({
     description: 'ID kì học',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
@@ -127,15 +118,6 @@ export class CreateContractNumberDto {
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
 
   @ApiProperty({
     description: 'ID kì học',
@@ -578,15 +560,6 @@ export class PreviewProjectContractNumberDto {
   lastCharacter?: string;
 
   @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
-
-  @ApiProperty({
     description: 'ID đợt đồ án',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
@@ -655,15 +628,6 @@ export class CreateProjectContractNumberDto {
   @IsString()
   @Length(0, 50)
   lastCharacter?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  academicYearId!: string;
 
   @ApiProperty({
     description: 'ID đợt đồ án',

@@ -1,4 +1,4 @@
-import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
@@ -82,7 +82,7 @@ export class VisitingLecturerQueryService {
         fetchMoneyTable(this.dataSource),
         fetchEducationalSystems(this.dataSource),
         options.includeContractNumbers
-          ? this.fetchContractNumbers(lecturerIds, filters, ContractNumberType.INVITATION)
+          ? this.fetchContractNumbers(lecturerIds, filters, ContractType.INVITATION)
           : Promise.resolve([]),
         options.includeTotalHoursInYear
           ? this.fetchYearData(lecturerIds, filters)
@@ -195,7 +195,7 @@ export class VisitingLecturerQueryService {
         fetchEducationalSystems(this.dataSource),
         fetchProjectLecturerHours(this.dataSource),
         options.includeContractNumbers
-          ? this.fetchContractNumbers(lecturerIds, filters, ContractNumberType.PROJECT)
+          ? this.fetchContractNumbers(lecturerIds, filters, ContractType.PROJECT)
           : Promise.resolve([]),
         options.includeTotalHoursInYear
           ? this.fetchYearData(lecturerIds, filters)
@@ -443,11 +443,11 @@ export class VisitingLecturerQueryService {
   private async fetchContractNumbers(
     lecturerIds: string[],
     filters: QueryFilters,
-    type: ContractNumberType,
-  ): Promise<ContractNumberEntity[]> {
+    type: ContractType,
+  ): Promise<ContractEntity[]> {
     if (lecturerIds.length === 0) return [];
 
-    const repo = this.dataSource.getRepository(ContractNumberEntity);
+    const repo = this.dataSource.getRepository(ContractEntity);
     const qb = repo
       .createQueryBuilder('cn')
       .where('cn.visiting_lecturer_id IN (:...lecturerIds)', { lecturerIds })
@@ -709,7 +709,7 @@ export class VisitingLecturerQueryService {
 
   private buildSummaryContext(
     lecturer: VisitingLecturerEntity,
-    contractNumbers: ContractNumberEntity[],
+    contractNumbers: ContractEntity[],
     filters: QueryFilters,
   ): SummaryBuilderContext {
     return {
@@ -759,9 +759,9 @@ export class VisitingLecturerQueryService {
     educationalSystemId: string | null | undefined,
     lecturer: VisitingLecturerEntity,
     moneyIndex: MoneyLookupIndex,
-    contractNumbers: ContractNumberEntity[],
+    contractNumbers: ContractEntity[],
     educationalSystems: EducationalSystemEntity[],
-    contractType: ContractNumberType,
+    contractType: ContractType,
     esEntity?: EducationalSystemEntity | null,
   ): EducationalSystemInfo {
     const es = esEntity || educationalSystems.find((e) => e.id === educationalSystemId);
@@ -793,8 +793,6 @@ export class VisitingLecturerQueryService {
       if (cn) {
         esInfo.contractNumber = cn.contractNumber;
         esInfo.liquidationNumber = cn.liquidationNumber;
-        esInfo.firstCharacter = cn.firstCharacter;
-        esInfo.lastCharacter = cn.lastCharacter;
       }
       esInfo.contractForm = es?.contractForm;
     }
@@ -806,7 +804,7 @@ export class VisitingLecturerQueryService {
     standard: StandardEntity & { calculatedHours: number },
     lecturer: VisitingLecturerEntity,
     moneyIndex: MoneyLookupIndex,
-    contractNumbers: ContractNumberEntity[],
+    contractNumbers: ContractEntity[],
     educationalSystems: EducationalSystemEntity[],
   ): StandardItemResult {
     const esInfo = this.buildEducationalSystemInfo(
@@ -815,7 +813,7 @@ export class VisitingLecturerQueryService {
       moneyIndex,
       contractNumbers,
       educationalSystems,
-      ContractNumberType.INVITATION,
+      ContractType.INVITATION,
       standard.educationalSystem,
     );
 
@@ -852,7 +850,7 @@ export class VisitingLecturerQueryService {
     project: ProjectEntity & { calculatedHours: number },
     lecturer: VisitingLecturerEntity,
     moneyIndex: MoneyLookupIndex,
-    contractNumbers: ContractNumberEntity[],
+    contractNumbers: ContractEntity[],
     educationalSystems: EducationalSystemEntity[],
   ): ProjectItemResult {
     const esInfo = this.buildEducationalSystemInfo(
@@ -861,7 +859,7 @@ export class VisitingLecturerQueryService {
       moneyIndex,
       contractNumbers,
       educationalSystems,
-      ContractNumberType.PROJECT,
+      ContractType.PROJECT,
       project.educationalSystem,
     );
 

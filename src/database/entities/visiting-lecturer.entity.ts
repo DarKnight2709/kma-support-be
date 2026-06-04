@@ -2,7 +2,6 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, Relation } from 'typeorm';
 import { PersonInfoEntity } from '../base/person-info.entity';
 import { ApprovalWorkflowInstanceEntity } from './approval-workflow-instance.entity';
-import { ContractNumberEntity } from './contract-number.entity';
 import { ProfessionalRankEntity } from './professional-rank.entity';
 import { TeachingAssignmentsEntity } from './teaching-assignments.entity';
 
@@ -37,9 +36,6 @@ export class VisitingLecturerEntity extends PersonInfoEntity {
 
   @OneToMany(() => TeachingAssignmentsEntity, (teachingAssignment) => teachingAssignment.visitingLecturer)
   teachingAssignments: TeachingAssignmentsEntity[];
-
-  @OneToMany(() => ContractNumberEntity, (contractNumber) => contractNumber.visitingLecturer)
-  contractNumbers: ContractNumberEntity[];
 
   @Column({
     type: 'varchar',

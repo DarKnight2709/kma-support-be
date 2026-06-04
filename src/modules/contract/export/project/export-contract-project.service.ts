@@ -1,15 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as archiver from 'archiver';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import archiver from 'archiver';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
+import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
-import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
-import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import { sanitizeFilename } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
@@ -27,8 +26,6 @@ export class ExportContractProjectService {
     private readonly excelService: ExcelService,
     private readonly docxtemplateService: DocxtemplateService,
     private readonly minioService: MinioService,
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepository: Repository<AcademicYearEntity>,
     @InjectRepository(ProjectBatchEntity)
     private readonly projectBatchRepository: Repository<ProjectBatchEntity>,
     @InjectRepository(ContractEntity)
@@ -368,8 +365,8 @@ export class ExportContractProjectService {
         gross: Number(contract.gross || 0),
         tax: Number(contract.tax || 0),
         net: Number(contract.net || 0),
-        contractNumber: contract.contractNumber ? Number(contract.contractNumber) : undefined,
-        liquidationNumber: contract.liquidationNumber ? Number(contract.liquidationNumber) : undefined,
+        contractNumber: contract.contractNumber || undefined,
+        liquidationNumber: contract.liquidationNumber || undefined,
       },
     };
   }

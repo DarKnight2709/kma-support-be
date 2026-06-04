@@ -349,8 +349,8 @@ export class ExportContractService {
         gross: Number(contract.gross || 0),
         tax: Number(contract.tax || 0),
         net: Number(contract.net || 0),
-        contractNumber: contract.contractNumber ? Number(contract.contractNumber) : undefined,
-        liquidationNumber: contract.liquidationNumber ? Number(contract.liquidationNumber) : undefined,
+        contractNumber: contract.contractNumber || undefined,
+        liquidationNumber: contract.liquidationNumber || undefined,
       },
     };
   }

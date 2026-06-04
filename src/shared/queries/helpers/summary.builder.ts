@@ -1,4 +1,4 @@
-import { ContractNumberEntity, ContractNumberType } from 'src/database/entities/contract-number.entity';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { ProjectEntity } from 'src/database/entities/project.entity';
 import { StandardEntity } from 'src/database/entities/standard.entity';
@@ -27,7 +27,7 @@ export interface SummaryBuilderContext {
   /** null cho User, có giá trị cho VisitingLecturer */
   professionalRankId?: string | null;
   /** Chỉ dùng cho VisitingLecturer */
-  contractNumbers?: ContractNumberEntity[];
+  contractNumbers?: ContractEntity[];
   /** Filters cho contract number lookup */
   filters?: { academicYearId?: string; semesterId?: string | string[]; projectBatchId?: string };
 }
@@ -36,17 +36,17 @@ export interface SummaryBuilderContext {
 
 interface ContractNumberInfo {
   contractForm?: any;
-  contractNumber?: number;
-  liquidationNumber?: number;
+  contractNumber?: string;
+  liquidationNumber?: string;
   firstCharacter?: string;
   lastCharacter?: string;
 }
 
 function findContractNumber(
-  contractNumbers: ContractNumberEntity[],
+  contractNumbers: ContractEntity[],
   lecturerId: string,
   educationalSystemId: string,
-  type: ContractNumberType,
+  type: ContractType,
   filters: {
     academicYearId?: string;
     semesterId?: string | string[];
@@ -79,8 +79,6 @@ function findContractNumber(
   return {
     contractNumber: found.contractNumber,
     liquidationNumber: found.liquidationNumber,
-    firstCharacter: found.firstCharacter,
-    lastCharacter: found.lastCharacter,
   };
 }
 
@@ -135,7 +133,7 @@ export function buildStandardsGroupByEducationalSystem(
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters
-        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractNumberType.INVITATION, ctx.filters)
+        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractType.INVITATION, ctx.filters)
         : {};
 
     results.push({
@@ -260,7 +258,7 @@ export function buildProjectsGroupByEducationalSystem(
 
     const cnInfo =
       ctx.contractNumbers && ctx.filters
-        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractNumberType.PROJECT, ctx.filters)
+        ? findContractNumber(ctx.contractNumbers, ctx.lecturerId, esId, ContractType.PROJECT, ctx.filters)
         : {};
 
     results.push({

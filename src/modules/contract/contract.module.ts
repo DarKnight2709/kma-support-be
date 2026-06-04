@@ -2,7 +2,6 @@ import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
-import { ContractNumberEntity } from 'src/database/entities/contract-number.entity';
 import { ContractEntity } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
@@ -35,7 +34,6 @@ import { ExportSupportingAppendixService } from './export/standard/export-suppor
     TypeOrmModule.forFeature([
       VisitingLecturerEntity,
       LectureInvitationMoneyEntity,
-      ContractNumberEntity,
       EducationalSystemEntity,
       AcademicYearEntity,
       ProjectBatchEntity,

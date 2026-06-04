@@ -1,18 +1,18 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as archiver from 'archiver';
+import archiver from 'archiver';
 import * as path from 'path';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import { Readable } from 'stream';
 import { DataSource, Repository } from 'typeorm';
-import { ExportSupportingAppendixDto } from '../../contract.dto';
 import { SemesterEntity } from '../../../../database/entities/semester.entity';
 import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
+import { ExportSupportingAppendixDto } from '../../contract.dto';
 
 export interface SupportingAppendixExportResult {
   archive: archiver.Archiver;

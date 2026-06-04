@@ -346,7 +346,7 @@ export class StandardContractService {
             ta.role,
           );
 
-          return sum + standardHours;
+          return sum + Number(standardHours);
         }, 0);
 
         const gross = l.teachingAssignments.reduce((sum, ta) => {
@@ -365,7 +365,7 @@ export class StandardContractService {
             ta.role,
           );
 
-          return sum + lectureInvitationMoney.money * standardHours;
+          return sum + Number(lectureInvitationMoney.money) * Number(standardHours);
         }, 0);
 
         const { tax, net } = calucateTax(gross, taxSetting);
