@@ -295,13 +295,13 @@ export class ExportContractService {
           .filter(Boolean)
           .join('_') || contract.educationalSystemId,
       ),
-      `${contract.id}_${this.buildContractFileName(contract)}`,
+      `${this.buildContractFileName(contract)}_${contract.id}`,
     ].join('/');
   }
 
   private buildContractFileName(contract: ContractEntity): string {
     return sanitizeFilename(
-      `HopDong_${contract.lecturer?.fullName || contract.visitingLecturerId}_${contract.lecturer?.citizenId || contract.id}.docx`,
+      `HopDong_${contract.lecturer?.fullName || contract.visitingLecturerId}_${contract.lecturer?.code || contract.id}.docx`,
     );
   }
 }
