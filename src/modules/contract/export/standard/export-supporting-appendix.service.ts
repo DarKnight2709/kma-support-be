@@ -1,18 +1,53 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+/* eslint-disable no-useless-escape */
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import archiver from 'archiver';
-import * as path from 'path';
-import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
+import * as archiver from 'archiver';
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  HeadingLevel,
+  ImageRun,
+  Packer,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from 'docx';
+import * as sharp from 'sharp';
+import { ContractEntity } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { facultyDepartmentSelection } from 'src/shared/constants/relation-selection';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
-import { Readable } from 'stream';
-import { DataSource, Repository } from 'typeorm';
-import { SemesterEntity } from '../../../../database/entities/semester.entity';
-import { extractSemesterIds } from '../../../../shared/utils/extractSemesterIds';
+import { In, Repository } from 'typeorm';
 import { ExportSupportingAppendixDto } from '../../contract.dto';
+
+interface CellBorder {
+  style: (typeof BorderStyle)[keyof typeof BorderStyle];
+  size: number;
+  color: string;
+}
+
+interface LecturerWithImages {
+  id: string;
+  fullName: string;
+  code: string;
+  facultyDepartment: { id: string; name: string; code: string };
+  citizenIdFrontBuffer: Buffer | null;
+  citizenIdBackBuffer: Buffer | null;
+  highestDegreeBuffer: Buffer | null;
+  citizenIdFrontMime: string;
+  citizenIdBackMime: string;
+  highestDegreeMime: string;
+}
 
 export interface SupportingAppendixExportResult {
   archive: archiver.Archiver;
@@ -26,29 +61,24 @@ export interface SupportingAppendixExportResult {
 
 @Injectable()
 export class ExportSupportingAppendixService {
-  private readonly logger = new Logger(ExportSupportingAppendixService.name);
   private readonly bucketName: string;
-
   constructor(
-    @InjectRepository(AcademicYearEntity)
-    private readonly academicYearRepository: Repository<AcademicYearEntity>,
+    @InjectRepository(VisitingLecturerEntity)
+    private readonly visitingLecturerRepository: Repository<VisitingLecturerEntity>,
+    @InjectRepository(ContractEntity)
+    private readonly contractsRepository: Repository<ContractEntity>,
     @InjectRepository(SemesterEntity)
     private readonly semesterRepository: Repository<SemesterEntity>,
+    @InjectRepository(FacultyDepartmentEntity)
+    private readonly facultyDepartmentRepository: Repository<FacultyDepartmentEntity>,
     @InjectRepository(EducationalSystemEntity)
     private readonly educationalSystemRepository: Repository<EducationalSystemEntity>,
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource,
   ) {
     this.bucketName = this.configService.get('MINIO_BUCKET_NAME');
   }
 
-  /**
-   * Export Supporting Appendix - Xuất phụ lục minh chứng giảng viên mời
-   * 1. Lấy danh sách giảng viên có profileFile với filter theo Standards
-   * 2. Download từng file từ MinIO và zip lại
-   * 3. Trả về stream để download
-   */
   async exportSupportingAppendix(
     queryDto: ExportSupportingAppendixDto,
     permission: CurrentPermissionType,
@@ -58,182 +88,323 @@ export class ExportSupportingAppendixService {
       throw new ForbiddenException('Bạn không có quyền xuất phụ lục minh chứng giảng viên mời ở khoa này');
     }
 
-    const { semesterIds } = await extractSemesterIds(queryDto.semesterId, this.dataSource);
-    const service = new VisitingLecturerQueryService(this.dataSource);
-    const { data: lecturers } = await service.queryWithStandards(
-      {
-        ...queryDto,
-        semesterId: semesterIds,
+    const contracts = await this.contractsRepository.find({
+      where: {
+        semesterId: queryDto.semesterId,
         facultyDepartmentId: queryDto.facultyDepartmentId
           ? queryDto.facultyDepartmentId
           : !isAdmin
-            ? permission.scope
+            ? In(permission.scope)
             : undefined,
-        isVisitingLecturerApproved: true,
+        isSaved: true,
+        visitingLecturerId: queryDto.visitingLecturerId,
+        educationalSystemId: queryDto.educationalSystemId,
       },
-      {
-        includeProfileFile: true,
-        onlyOfficeApproved: true,
+      select: {
+        id: true,
+        semesterId: true,
+        facultyDepartmentId: true,
+        visitingLecturerId: true,
+        educationalSystemId: true,
+        isSaved: true,
       },
+    });
+
+    const visitingLecturerIds = [...new Set(contracts.map((c) => c.visitingLecturerId))].filter(Boolean);
+
+    if (visitingLecturerIds.length === 0) {
+      throw new BadRequestException('Không tìm thấy phụ lục minh chứng nào phù hợp với tiêu chí lọc');
+    }
+
+    const visitingLecturers = await this.visitingLecturerRepository.find({
+      where: { id: In(visitingLecturerIds) },
+      select: {
+        id: true,
+        fullName: true,
+        code: true,
+        facultyDepartment: facultyDepartmentSelection,
+        citizenIdFront: true,
+        citizenIdBack: true,
+        highestDegree: true,
+      },
+      relations: { facultyDepartment: true },
+    });
+
+    const lecturersWithImages = await Promise.all(
+      visitingLecturers.map(async (lecturer) => {
+        const [citizenIdFrontBuffer, citizenIdBackBuffer, highestDegreeBuffer] = await Promise.all([
+          this.downloadFile(lecturer.citizenIdFront?.fileName),
+          this.downloadFile(lecturer.citizenIdBack?.fileName),
+          this.downloadFile(lecturer.highestDegree?.fileName),
+        ]);
+
+        return {
+          id: lecturer.id,
+          fullName: lecturer.fullName,
+          code: lecturer.code,
+          facultyDepartment: lecturer.facultyDepartment,
+          citizenIdFrontBuffer,
+          citizenIdBackBuffer,
+          highestDegreeBuffer,
+          citizenIdFrontMime: lecturer.citizenIdFront?.mimeType ?? 'image/jpeg',
+          citizenIdBackMime: lecturer.citizenIdBack?.mimeType ?? 'image/jpeg',
+          highestDegreeMime: lecturer.highestDegree?.mimeType ?? 'image/jpeg',
+        } as LecturerWithImages;
+      }),
     );
 
-    if (lecturers.length === 0) {
-      throw new NotFoundException('Không có hồ sơ minh chứng nào của giảng viên mời để xuất');
+    return this.buildZip(lecturersWithImages, queryDto);
+  }
+
+  // ─── private helpers ─────────────────────────────────────────────────────────
+
+  private async downloadFile(fileName: string | undefined): Promise<Buffer | null> {
+    if (!fileName) return null;
+    return this.minioService.getFile(fileName, this.bucketName);
+  }
+
+  private sanitizeFileName(value: string): string {
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/\s+/g, '_')
+      .replace(/[^a-zA-Z0-9_\-]/g, '');
+  }
+
+  private async buildZipName(queryDto: ExportSupportingAppendixDto): Promise<string> {
+    const parts: string[] = ['phu_luc_minh_chung'];
+    if (queryDto.semesterId) {
+      const semester = await this.semesterRepository.findOne({ where: { id: queryDto.semesterId } });
+      if (semester) {
+        parts.push(this.sanitizeFileName(semester.name.toLocaleLowerCase()));
+      }
     }
-
-    // 2. Chuẩn bị danh sách files để download
-    const filesToExport = lecturers
-      .map((lecturer) => {
-        const file = lecturer.profileFile;
-        if (!file || !file.fileName) {
-          return null;
-        }
-        return {
-          objectKey: file.fileName,
-          originalName: file.originalName || `${lecturer.code}.pdf`,
-          lecturerCode: lecturer.code,
-          lecturerName: lecturer.fullName,
-          lecturerFacultyDepartmentCode: lecturer.facultyDepartment.code,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-
-    if (filesToExport.length === 0) {
-      throw new NotFoundException('Không có file minh chứng .docx hợp lệ để xuất');
+    if (queryDto.facultyDepartmentId) {
+      const facultyDepartment = await this.facultyDepartmentRepository.findOne({
+        where: { id: queryDto.facultyDepartmentId },
+      });
+      if (facultyDepartment) {
+        parts.push(this.sanitizeFileName(facultyDepartment.name.toLocaleLowerCase()));
+      }
     }
+    if (queryDto.educationalSystemId) {
+      const educationalSystem = await this.educationalSystemRepository.findOne({
+        where: { id: queryDto.educationalSystemId },
+      });
+      if (educationalSystem) {
+        parts.push(
+          this.sanitizeFileName(
+            `${educationalSystem.educationLevels}_${educationalSystem.tuitions}_${educationalSystem.studentCategory}`.toLocaleLowerCase(),
+          ),
+        );
+      }
+    }
+    if (queryDto.visitingLecturerId) {
+      const visitingLecturer = await this.visitingLecturerRepository.findOne({
+        where: { id: queryDto.visitingLecturerId },
+      });
+      if (visitingLecturer) {
+        parts.push(this.sanitizeFileName(visitingLecturer.fullName.toLocaleLowerCase()));
+      }
+    }
+    return `${parts.join('_')}.zip`;
+  }
 
-    this.logger.log(`📦 Bắt đầu export ${filesToExport.length} file minh chứng từ ${lecturers.length} giảng viên mời`);
+  private async makeImageRun(buffer: Buffer, mimeType: string): Promise<ImageRun> {
+    const ext = mimeType?.split('/')[1] ?? 'jpg';
+    const normalized = ext === 'jpeg' ? 'jpg' : ext;
+    const imageType = (['png', 'jpg', 'gif', 'bmp', 'svg'].includes(normalized) ? normalized : 'jpg') as
+      | 'png'
+      | 'jpg'
+      | 'gif'
+      | 'bmp';
+    const metadata = await sharp(buffer).metadata();
+    const width = 605;
+    const height =
+      metadata.width && metadata.height && metadata.width > 0
+        ? Math.round((metadata.height / metadata.width) * width)
+        : 393;
 
-    const { academicYearId, semesterId, educationalSystemId } = queryDto || {};
+    return new ImageRun({
+      data: buffer,
+      transformation: { width, height },
+      type: imageType,
+    });
+  }
 
-    // academicYear
-    const academicYearEntity = await this.academicYearRepository
-      .createQueryBuilder('academicYear')
-      .select(['academicYear.yearCode'])
-      .where('academicYear.id = :academicYearId', { academicYearId })
-      .getOne();
+  private async makeImageParagraph(buffer: Buffer, mimeType: string): Promise<Paragraph> {
+    return new Paragraph({
+      children: [await this.makeImageRun(buffer, mimeType)],
+      spacing: { after: 160 },
+    });
+  }
 
-    const academicYear = academicYearEntity?.yearCode || '';
+  private makeTableRow(borders: Record<string, CellBorder>, label: string, value: string): TableRow {
+    return new TableRow({
+      children: [
+        new TableCell({
+          borders,
+          width: { size: 3010, type: WidthType.DXA },
+          shading: { fill: 'F2F2F2', type: ShadingType.CLEAR },
+          margins: { top: 80, bottom: 80, left: 120, right: 120 },
+          children: [
+            new Paragraph({
+              children: [new TextRun({ text: label, bold: true, size: 22 })],
+            }),
+          ],
+        }),
+        new TableCell({
+          borders,
+          width: { size: 6016, type: WidthType.DXA },
+          margins: { top: 80, bottom: 80, left: 120, right: 120 },
+          children: [
+            new Paragraph({
+              children: [new TextRun({ text: value ?? '—', size: 22 })],
+            }),
+          ],
+        }),
+      ],
+    });
+  }
 
-    // semester
-    const semesterEntity = await this.semesterRepository
-      .createQueryBuilder('semester')
-      .select(['semester.name'])
-      .andWhere('semester.id = :semesterId', { semesterId })
-      .getOne();
+  private async buildDocxForLecturer(lecturer: LecturerWithImages): Promise<Buffer> {
+    const border = { style: BorderStyle.SINGLE, size: 1, color: 'CCCCCC' };
+    const borders = {
+      top: border,
+      bottom: border,
+      left: border,
+      right: border,
+    };
 
-    const semester = semesterEntity?.name || '';
+    const heading = (text: string) =>
+      new Paragraph({
+        heading: HeadingLevel.HEADING_2,
+        children: [new TextRun({ text, bold: true, size: 26 })],
+        spacing: { before: 300, after: 120 },
+      });
 
-    // educationalSystem
-    const educationalSystemEntity = await this.educationalSystemRepository
-      .createQueryBuilder('educationalSystem')
-      .select(['educationalSystem.educationLevels', 'educationalSystem.tuitions'])
-      .where('educationalSystem.id = :educationalSystemId', {
-        educationalSystemId,
-      })
-      .getOne();
+    const missingNote = () =>
+      new Paragraph({
+        children: [new TextRun({ text: 'Không có file đính kèm.', italics: true, size: 22, color: '888888' })],
+        spacing: { after: 160 },
+      });
 
-    const educationalSystem = educationalSystemEntity
-      ? `${educationalSystemEntity.educationLevels} ${educationalSystemEntity.tuitions}`
-      : '';
+    const citizenIdFrontParagraph = lecturer.citizenIdFrontBuffer
+      ? await this.makeImageParagraph(lecturer.citizenIdFrontBuffer, lecturer.citizenIdFrontMime)
+      : missingNote();
+    const citizenIdBackParagraph = lecturer.citizenIdBackBuffer
+      ? await this.makeImageParagraph(lecturer.citizenIdBackBuffer, lecturer.citizenIdBackMime)
+      : missingNote();
+    const highestDegreeParagraph = lecturer.highestDegreeBuffer
+      ? await this.makeImageParagraph(lecturer.highestDegreeBuffer, lecturer.highestDegreeMime)
+      : missingNote();
 
-    const parts = [academicYear, semester, educationalSystem];
+    const sectionChildren: (Paragraph | Table)[] = [
+      // Title
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({
+            text: 'PHỤ LỤC MINH CHỨNG GIẢNG VIÊN MỜI',
+            bold: true,
+            size: 32,
+            allCaps: true,
+          }),
+        ],
+        spacing: { after: 400 },
+      }),
 
-    const normalize = (str: string) =>
-      str
-        .normalize('NFD') // tách dấu
-        .replace(/[\u0300-\u036f]/g, '') // xóa dấu
-        .replace(/Đ/g, 'D') // Đ → D
-        .replace(/đ/g, 'd') // đ → d
-        .replace(/\s+/g, '-') // khoảng trắng → -
-        .toLowerCase();
+      // Section I – basic info
+      heading('I. THÔNG TIN GIẢNG VIÊN'),
+      new Table({
+        width: { size: 9026, type: WidthType.DXA },
+        columnWidths: [3010, 6016],
+        rows: [
+          this.makeTableRow(borders, 'Họ và tên', lecturer.fullName),
+          this.makeTableRow(borders, 'Mã giảng viên', lecturer.code),
+          this.makeTableRow(borders, 'Khoa/Bộ môn', lecturer.facultyDepartment?.name ?? '—'),
+        ],
+      }),
+      new Paragraph({ spacing: { after: 200 } }),
 
-    const zipFileName = `Phu-luc-minh-chung-giang-vien-moi-${parts.map(normalize).join('-')}.zip`;
+      // Section II – citizen ID front
+      heading('II. CCCD/CMND – MẶT TRƯỚC'),
+      citizenIdFrontParagraph,
+      new Paragraph({ spacing: { after: 200 } }),
 
-    // 4. Tạo zip file từ các file trên MinIO
-    const archive = await this.createZipFromMinioFiles(filesToExport);
+      // Section III – citizen ID back
+      heading('III. CCCD/CMND – MẶT SAU'),
+      citizenIdBackParagraph,
+      new Paragraph({ spacing: { after: 200 } }),
+
+      // Section IV – highest degree
+      heading('IV. BẰNG CẤP CAO NHẤT'),
+      highestDegreeParagraph,
+    ];
+
+    const doc = new Document({
+      styles: {
+        default: {
+          document: { run: { font: 'Times New Roman', size: 24 } },
+        },
+        paragraphStyles: [
+          {
+            id: 'Heading2',
+            name: 'Heading 2',
+            basedOn: 'Normal',
+            next: 'Normal',
+            quickFormat: true,
+            run: { size: 26, bold: true, font: 'Times New Roman' },
+            paragraph: { spacing: { before: 240, after: 120 }, outlineLevel: 1 },
+          },
+        ],
+      },
+      sections: [
+        {
+          properties: {
+            page: {
+              // A4
+              size: { width: 11906, height: 16838 },
+              // margins: top/bottom 2cm, left 3cm, right 2cm (in DXA: 1cm ≈ 567)
+              margin: { top: 1134, right: 1134, bottom: 1134, left: 1701 },
+            },
+          },
+          children: sectionChildren,
+        },
+      ],
+    });
+
+    return Packer.toBuffer(doc);
+  }
+
+  private async buildZip(
+    lecturers: LecturerWithImages[],
+    queryDto: ExportSupportingAppendixDto,
+  ): Promise<SupportingAppendixExportResult> {
+    const zipName = await this.buildZipName(queryDto);
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    archive.on('error', (err: Error) => {
+      throw new BadRequestException(`Không thể tạo zip: ${err.message}`);
+    });
+
+    for (const lecturer of lecturers) {
+      const docBuffer = await this.buildDocxForLecturer(lecturer);
+      const deptCode = this.sanitizeFileName(lecturer.facultyDepartment?.code ?? 'UNKNOWN');
+      const name = this.sanitizeFileName(lecturer.fullName ?? 'UNKNOWN');
+      const code = this.sanitizeFileName(lecturer.code ?? 'UNKNOWN');
+      archive.append(docBuffer, { name: `${deptCode}_${name}_${code}.docx` });
+    }
 
     return {
       archive,
-      filename: zipFileName,
+      filename: zipName,
       metadata: {
-        totalFiles: filesToExport.length,
-        totalLecturers: new Set(filesToExport.map((f) => f.lecturerCode)).size,
+        totalFiles: lecturers.length,
+        totalLecturers: lecturers.length,
         size: archive.pointer(),
       },
     };
-  }
-
-  /**
-   * Tạo zip file từ các file trên MinIO
-   * Tất cả file docx được đặt trực tiếp trong root của zip
-   */
-  private async createZipFromMinioFiles(
-    files: Array<{
-      objectKey: string;
-      originalName: string;
-      lecturerCode: string;
-      lecturerName: string;
-      lecturerFacultyDepartmentCode: string;
-    }>,
-  ) {
-    const archive = archiver('zip', { zlib: { level: 9 } });
-    archive.on('error', (err) => {
-      throw new BadRequestException(`Không thể tạo zip: ${err.message}`);
-    });
-    try {
-      const BATCH_SIZE = 10;
-
-      for (let i = 0; i < files.length; i += BATCH_SIZE) {
-        const batch = files.slice(i, i + BATCH_SIZE);
-
-        const results = await Promise.allSettled(
-          batch.map(async (file) => {
-            try {
-              // Download file từ MinIO thông qua MinioService
-              const buffer = await this.minioService.getFile(file.objectKey, this.bucketName);
-              if (!buffer) {
-                this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: buffer null`);
-                return {
-                  success: false,
-                  file: file.objectKey,
-                  error: 'Buffer is null',
-                };
-              }
-
-              const objectStream = Readable.from(buffer);
-
-              const ext = path.extname(file.originalName);
-              const finalZipEntryName = `${file.lecturerFacultyDepartmentCode}_${file.lecturerName}_${file.lecturerCode}${ext}`;
-
-              // Append file vào zip
-              archive.append(objectStream, { name: finalZipEntryName });
-
-              this.logger.log(`✅ Đã thêm file vào zip: ${finalZipEntryName}`);
-              return { success: true, file: finalZipEntryName };
-            } catch (error: any) {
-              this.logger.warn(`⚠️ Không thể download file ${file.objectKey}: ${error.message}`);
-              return {
-                success: false,
-                file: file.objectKey,
-                error: error.message,
-              };
-            }
-          }),
-        );
-
-        // Log kết quả batch
-        const succeeded = results.filter((r) => r.status === 'fulfilled' && r.value.success).length;
-        const failed = results.filter((r) => r.status === 'fulfilled' && !r.value.success).length;
-
-        this.logger.log(`📦 Batch ${Math.floor(i / BATCH_SIZE) + 1}: ${succeeded} thành công, ${failed} thất bại`);
-      }
-
-      this.logger.log(`✅ Hoàn thành xử lý ${files.length} files`);
-    } catch (error: any) {
-      throw new BadRequestException(`Không thể tạo zip: ${error.message}`);
-    }
-
-    return archive;
   }
 }

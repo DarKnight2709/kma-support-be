@@ -1,12 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { InjectMinio } from '../decorators/minio.decorator';
-import { Client } from 'minio';
-import Stream from 'stream';
-import { firstValueFrom } from 'rxjs';
 import { HttpService } from '@nestjs/axios';
-import * as https from 'https';
-import { ConfigService } from './config.service';
+import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import * as https from 'https';
+import { Client } from 'minio';
+import { firstValueFrom } from 'rxjs';
+import Stream from 'stream';
+import { InjectMinio } from '../decorators/minio.decorator';
+import { ConfigService } from './config.service';
 
 @Injectable()
 export class MinioService {
@@ -124,7 +124,7 @@ export class MinioService {
       await this.minioClient.putObject(bucketName, fileName, response.data, contentLength, metaData);
 
       this.logger.log(`Thay thế file thành công: ${fileName}`);
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Lỗi khi thay thế file trên MinIO: ${fileName}`, error.stack);
       throw new Error('Không thể thay thế file trên MinIO');
     }

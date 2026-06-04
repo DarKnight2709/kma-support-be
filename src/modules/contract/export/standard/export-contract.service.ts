@@ -32,11 +32,8 @@ export class ExportContractService {
     this.bucketName = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME');
     this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
   }
-  async generateContractsZipRefactored(
-    filters: ExportContractsDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
+
+  async generateContractsZip(filters: ExportContractsDto, permission: CurrentPermissionType, isAdmin: boolean) {
     if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
     }
@@ -159,9 +156,6 @@ export class ExportContractService {
     return { saved: contracts.length };
   }
 
-  /**
-   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
-   */
   async generateAndUploadContractForLecturer(
     filters: PreviewContractDto,
     permission: CurrentPermissionType,

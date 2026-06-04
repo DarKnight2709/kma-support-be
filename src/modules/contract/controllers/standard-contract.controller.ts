@@ -109,34 +109,53 @@ export class StandardContractController {
     return this.contractNumberService.createContractNumbers(createDto, permission, isAdmin);
   }
 
-  // Xuất phụ lục hợp đồng giảng viên mời
+  // Xuất phụ lục minh chứng hợp đồng giảng viên mời
   @Get('export-supporting-appendix')
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_SUPPORTING_APPENDIX.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_SUPPORTING_APPENDIX.value)
   async exportSupportingAppendix(
     @Query() queryDto: ExportSupportingAppendixDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+    @Res() res: Response,
+  ) {
+    const { archive, filename, metadata } = await this.exportSupportingAppendixService.exportSupportingAppendix(
+      queryDto,
+      permission,
+      isAdmin,
+    );
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+    res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
+    res.setHeader('X-File-Size', metadata.size.toString());
+
+    archive.pipe(res);
+    await archive.finalize();
+  }
+
+  // Xuất phụ lục hợp đồng giảng viên mời
+  @Get('export-appendix')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.value)
+  async exportAppendix(
+    @Query() dto: ExportAppendixDto,
     @Res() res: Response,
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    try {
-      const { archive, filename, metadata } = await this.exportSupportingAppendixService.exportSupportingAppendix(
-        queryDto,
-        permission,
-        isAdmin,
-      );
+    const { buffer, filename } = await this.exportAppendixService.exportAppendix(dto, permission, isAdmin);
 
-      res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
-      res.setHeader('X-Total-Files', metadata.totalFiles.toString());
-      res.setHeader('X-Total-Lecturers', metadata.totalLecturers.toString());
-      res.setHeader('X-File-Size', metadata.size.toString());
+    const stream = Readable.from(buffer);
 
-      archive.pipe(res);
-      archive.finalize();
-    } catch {
-      throw new BadRequestException('Không thể xuất phụ lục minh chứng giảng viên mời');
-    }
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+      'Content-Length': buffer.length,
+    });
+
+    stream.pipe(res);
   }
 
   // Xuất hợp đồng mời giảng
@@ -150,7 +169,7 @@ export class StandardContractController {
     @IsAdmin() isAdmin: boolean,
   ) {
     const { archive, yearCode, semester, facultyDepartment, educationalSystem } =
-      await this.exportContractService.generateContractsZipRefactored(queryDto, permission, isAdmin);
+      await this.exportContractService.generateContractsZip(queryDto, permission, isAdmin);
 
     if (!archive) {
       throw new BadRequestException('Không thể tạo file xuất hợp đồng');
@@ -180,29 +199,6 @@ export class StandardContractController {
     @IsAdmin() isAdmin: boolean,
   ) {
     return await this.exportContractService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
-  }
-
-  // Xuất phụ lục hợp đồng giảng viên mời
-  @Get('export-appendix')
-  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.description })
-  @Permissions(PERMISSIONS.STANDARD_CONTRACT.EXPORT_APPENDIX.value)
-  async exportAppendix(
-    @Query() dto: ExportAppendixDto,
-    @Res() res: Response,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    const { buffer, filename } = await this.exportAppendixService.exportAppendix(dto, permission, isAdmin);
-
-    const stream = Readable.from(buffer);
-
-    res.set({
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
-      'Content-Length': buffer.length,
-    });
-
-    stream.pipe(res);
   }
 
   // Lưu hợp đồng mời giảng vào MinIO (các hợp đồng đã được tài chính duyệt)

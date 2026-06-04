@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
 import { ContractEntity } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { ProjectLecturerHoursEntity } from 'src/database/entities/project-lecturer-hours.entity';
@@ -22,14 +23,14 @@ import { ContractFormService } from './contract-form.service';
 import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
 import { ContractNumberService } from './contract-numbers/contract-number-standard.service';
 import { ContractController } from './contract.controller';
+import { ProjectContractController } from './controllers/project-contract.controller';
+import { StandardContractController } from './controllers/standard-contract.controller';
 import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
 import { ExportContractProjectService } from './export/project/export-contract-project.service';
 import { ExportSupportingAppendixProjectService } from './export/project/export-supporting-appendix-project.service';
 import { ExportAppendixService } from './export/standard/export-appendix.service';
 import { ExportContractService } from './export/standard/export-contract.service';
 import { ExportSupportingAppendixService } from './export/standard/export-supporting-appendix.service';
-import { StandardContractController } from './controllers/standard-contract.controller';
-import { ProjectContractController } from './controllers/project-contract.controller';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { ProjectContractController } from './controllers/project-contract.contro
       ContractEntity,
       ProjectEntity,
       ProjectLecturerHoursEntity,
+      FacultyDepartmentEntity,
     ]),
     HttpModule,
     SettingsModule,

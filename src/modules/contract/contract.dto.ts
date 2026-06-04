@@ -448,13 +448,6 @@ export class ExportSupportingAppendixDto {
   facultyDepartmentId?: string;
 
   @ApiProperty({
-    description: 'ID năm học để lọc',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
-
-  @ApiProperty({
     description: 'ID hệ đào tạo để lọc',
     required: true,
   })
@@ -499,11 +492,6 @@ export class ExportAppendixProjectDto {
 }
 
 export class ExportSupportingAppendixProjectDto {
-  @ApiProperty({ description: 'ID năm học' })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId!: string;
-
   @ApiPropertyOptional({ description: 'ID đợt đồ án' })
   @IsOptional()
   @IsUUID()
