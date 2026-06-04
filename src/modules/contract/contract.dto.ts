@@ -301,16 +301,6 @@ export class BatchApproveDto {
 // Export DTOs
 export class ExportContractsDto {
   @ApiProperty({
-    description: 'Tại đâu xuất hợp đồng',
-    example: 'Học viện Kỹ thuật Mật mã',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  where?: string;
-
-  @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: false,
@@ -318,14 +308,6 @@ export class ExportContractsDto {
   @IsOptional()
   @IsUUID()
   visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
 
   @ApiProperty({
     description: 'ID hệ đào tạo',
@@ -649,16 +631,6 @@ export class CreateProjectContractNumberDto {
 
 export class ExportProjectContractsDto {
   @ApiProperty({
-    description: 'Tại đâu xuất hợp đồng',
-    example: 'Học viện Kỹ thuật Mật mã',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  where?: string;
-
-  @ApiProperty({
     description: 'ID giảng viên mời',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: false,
@@ -666,14 +638,6 @@ export class ExportProjectContractsDto {
   @IsOptional()
   @IsUUID()
   visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
 
   @ApiProperty({
     description: 'ID hệ đào tạo',
@@ -881,6 +845,16 @@ export class SaveStandardContractsDto {
   @IsUUID()
   @IsNotEmpty()
   semesterId: string;
+
+  @ApiProperty({
+    description: 'Tại đâu xuất hợp đồng',
+    example: 'Học viện Kỹ thuật Mật mã',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  where?: string;
 }
 
 export class SaveProjectContractsDto {
@@ -890,4 +864,14 @@ export class SaveProjectContractsDto {
   @IsUUID()
   @IsNotEmpty()
   projectBatchId: string;
+
+  @ApiProperty({
+    description: 'Tại đâu xuất hợp đồng',
+    example: 'Học viện Kỹ thuật Mật mã',
+    required: false,
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  where?: string;
 }

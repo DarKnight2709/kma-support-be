@@ -1,15 +1,14 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import archiver from 'archiver';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { ExportProjectContractsDto } from 'src/modules/contract/contract.dto';
 import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
 import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
-import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { VisitingLecturerQueryService } from 'src/shared/queries/visiting-lecturer-query';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
 import {
@@ -21,7 +20,17 @@ import {
   sanitizeFilename,
 } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
-import { ExportProjectContractsDto, PreviewContractProjectDto } from '../../contract.dto';
+import archiver = require('archiver');
+
+export interface ProjectContractZipExportResult {
+  archive: archiver.Archiver;
+  filename: string;
+  metadata: {
+    totalFiles: number;
+    totalContracts: number;
+    size: number;
+  };
+}
 
 @Injectable()
 export class ExportContractProjectService {
@@ -44,267 +53,7 @@ export class ExportContractProjectService {
     this.bucketNameTemp = this.configService.get('MINIO_CONTRACT_FORM_BUCKET_NAME') + '-temp';
   }
 
-  async generateContractsZipRefactored(
-    filters: ExportProjectContractsDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-
-    try {
-      const { contracts, contractsData, yearCode, projectBatchName, facultyDepartment, educationalSystem } =
-        await this.getSavedContractsForExport(filters, permission, isAdmin);
-      const archive = archiver('zip', {
-        zlib: { level: 9 },
-      });
-
-      archive.on('error', (err) => {
-        throw new BadRequestException(err.message);
-      });
-
-      for (const contract of contracts) {
-        const objectKey = this.buildSavedContractObjectKey(contract);
-        const buffer = await this.minioService.getFile(objectKey, this.bucketName);
-
-        if (!buffer) {
-          throw new NotFoundException(`Không tìm thấy file hợp đồng đồ án đã lưu: ${objectKey}`);
-        }
-
-        archive.append(buffer, { name: this.buildContractFileName(contract) });
-      }
-
-      await this.excelService.createAllSummaryExcel(
-        archive,
-        contractsData,
-        filters,
-        yearCode,
-        undefined,
-        projectBatchName,
-      );
-
-      return {
-        archive,
-        yearCode,
-        projectBatchName,
-        facultyDepartment,
-        educationalSystem,
-      };
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        throw error;
-      }
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException('Không thể tạo xuất hợp đồng');
-    }
-  }
-
-  /**
-   * Tạo hợp đồng của 1 giảng viên rồi upload lên MinIO
-   */
-  async generateAndUploadContractForLecturer(
-    filters: PreviewContractProjectDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ): Promise<FileUploadResponseDto> {
-    const { contractFiles, contractsData } = await this.generateContractFiles(filters, isAdmin, permission, true);
-
-    if (!contractsData || contractsData.length === 0 || !Array.isArray(contractsData)) {
-      throw new BadRequestException('Không tìm thấy hợp đồng nào để xuất');
-    }
-    try {
-      const entries = [...contractFiles.entries()];
-      const [fileName, fileBuffer] = entries[0];
-
-      const sanitizedFileName = sanitizeFilename(fileName + Date.now());
-
-      const uploadResponse = await this.minioService.upload(
-        fileBuffer,
-        sanitizedFileName,
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        sanitizedFileName,
-        this.bucketNameTemp,
-      );
-
-      return {
-        fileName: uploadResponse,
-        url: uploadResponse,
-        fileType: 'document',
-        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        originalName: fileName,
-        size: fileBuffer.length,
-        uploadedAt: new Date(),
-      };
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      this.logger.error('Lỗi khi tạo xuất hợp đồng:', error);
-      throw new BadRequestException('Không thể tạo xuất hợp đồng! Lỗi hoặc bạn không có quyền thực hiện hành động này');
-    }
-  }
-
-  private async generateContractFiles(
-    filters: ExportProjectContractsDto,
-    isAdmin: boolean,
-    permission: CurrentPermissionType,
-    isPreview: boolean = false,
-  ) {
-    const service = new VisitingLecturerQueryService(this.dataSource);
-    const { data: contractsData } = await service.queryWithProjects(
-      {
-        ...filters,
-        facultyDepartmentId: filters.facultyDepartmentId
-          ? filters.facultyDepartmentId
-          : !isAdmin
-            ? permission.scope
-            : undefined,
-        isProjectPublished: true,
-        isVisitingLecturerApproved: isPreview ? undefined : true,
-      },
-      {
-        includeDetailFields: true,
-        groupBy: 'educationalSystem',
-        includeTotalHoursInYear: true,
-        includeStartEndDate: true,
-        includeContractNumbers: true,
-        onlyTrainingApproved: isPreview ? true : undefined,
-        onlyOfficeApproved: isPreview ? undefined : true,
-      },
-    );
-
-    if (!contractsData || contractsData.length === 0 || !Array.isArray(contractsData)) {
-      throw new BadRequestException(
-        'Không tìm thấy hợp đồng nào để xuất! Lỗi hoặc bạn không có quyền thực hiện hành động này.',
-      );
-    }
-
-    const contractForms = new Map<string, Buffer>();
-    const contractFiles = new Map<string, Buffer>();
-
-    let projectBatchName = '';
-    if ('projectBatchId' in filters && filters.projectBatchId) {
-      const batch = await this.projectBatchRepository.findOne({ where: { id: filters.projectBatchId } });
-      if (batch) {
-        projectBatchName = batch.name;
-      }
-    }
-
-    for (const contractData of contractsData) {
-      const eduSystem = contractData.educationalSystem;
-      if (!eduSystem) continue;
-      try {
-        let templateBuffer = contractForms.get(eduSystem.contractForm.fileName) || null;
-
-        if (!templateBuffer) {
-          templateBuffer = await this.minioService.getFile(eduSystem.contractForm.fileName, this.bucketName);
-          if (!templateBuffer) {
-            this.logger.warn(`Không thể tải contract form từ MinIO: ${eduSystem.contractForm.fileName}`);
-            continue;
-          }
-          contractForms.set(eduSystem.contractForm.fileName, templateBuffer);
-        }
-
-        const buffer = await this.docxtemplateService.assignData(templateBuffer, contractData, filters, eduSystem, {
-          projectBatchName,
-        });
-
-        const fileName = `HopDong_DoAn_${contractData.fullName}_${contractData.citizenId}.docx`;
-        contractFiles.set(fileName, buffer);
-      } catch (err) {
-        this.logger.error(`Lỗi khi xử lý hợp đồng cho ${contractData.fullName} - hệ ${eduSystem.educationLevels}`, err);
-      }
-    }
-
-    return {
-      contractForms,
-      contractFiles,
-      contractsData,
-    };
-  }
-
-  private async getSavedContractsForExport(
-    filters: ExportProjectContractsDto,
-    permission: CurrentPermissionType,
-    isAdmin: boolean,
-  ) {
-    if (filters.facultyDepartmentId && !isAdmin && !permission.scope.includes(filters.facultyDepartmentId)) {
-      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
-    }
-
-    const where: FindOptionsWhere<ContractEntity> = {
-      type: ContractType.PROJECT,
-      isSaved: true,
-      academicYearId: filters.academicYearId,
-      projectBatchId: filters.projectBatchId,
-      ...(filters.visitingLecturerId ? { visitingLecturerId: filters.visitingLecturerId } : {}),
-      ...(filters.educationalSystemId ? { educationalSystemId: filters.educationalSystemId } : {}),
-      ...(filters.facultyDepartmentId ? { facultyDepartmentId: filters.facultyDepartmentId } : {}),
-    };
-
-    if (!isAdmin && !filters.facultyDepartmentId) {
-      where.facultyDepartmentId = In(permission.scope);
-    }
-
-    const contracts = await this.contractRepository.find({
-      where,
-      relations: {
-        academicYear: true,
-        projectBatch: true,
-        educationalSystem: true,
-        facultyDepartment: true,
-      },
-      order: { createdAt: 'ASC' },
-    });
-
-    if (contracts.length === 0) {
-      throw new BadRequestException('Không tìm thấy hợp đồng đồ án đã lưu để xuất');
-    }
-
-    const contractsData = contracts.map((contract) => this.mapContractToTemplateData(contract) as any);
-    const firstContract = contracts[0];
-
-    return {
-      contracts,
-      contractsData,
-      yearCode: firstContract.academicYear?.yearCode || '',
-      projectBatchName: firstContract.projectBatch?.name || '',
-      facultyDepartment: filters.facultyDepartmentId ? firstContract.facultyDepartment?.name || '' : '',
-      educationalSystem: filters.educationalSystemId
-        ? `${firstContract.educationalSystem?.educationLevels || ''}_${firstContract.educationalSystem?.tuitions || ''}`
-        : '',
-    };
-  }
-
-  private mapContractToTemplateData(contract: ContractEntity) {
-    const lecturer = contract.lecturer;
-
-    return {
-      ...lecturer,
-      id: contract.visitingLecturerId,
-      visitingLecturerId: contract.visitingLecturerId,
-      facultyDepartment: contract.facultyDepartment,
-      projectBatch: contract.projectBatch,
-      startDate: contract.startDate,
-      endDate: contract.endDate,
-      educationalSystem: {
-        ...contract.educationalSystem,
-        money: Number(contract.lecturerInvitationMoney?.money || 0),
-        totalStandardHours: Number(contract.standardHours || 0),
-        gross: Number(contract.gross || 0),
-        tax: Number(contract.tax || 0),
-        net: Number(contract.net || 0),
-        contractNumber: contract.contractNumber || undefined,
-        liquidationNumber: contract.liquidationNumber || undefined,
-      },
-    };
-  }
-
-  async saveContractsToMinio(projectBatchId: string): Promise<{ saved: number }> {
+  async saveContractsToMinio(projectBatchId: string, where?: string): Promise<{ saved: number }> {
     const contracts = await this.contractRepository.find({
       where: {
         type: ContractType.PROJECT,
@@ -330,7 +79,6 @@ export class ExportContractProjectService {
       throw new BadRequestException('Các hợp đồng đồ án chưa được tài chính duyệt toàn bộ. Không thể lưu hợp đồng!');
     }
 
-    const filters = Object.assign(new ExportProjectContractsDto(), { projectBatchId });
     const templateCache = new Map<string, Buffer>();
 
     for (const contract of contracts) {
@@ -350,7 +98,7 @@ export class ExportContractProjectService {
       }
 
       const templateData = {
-        Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
+        Tại_đâu_xuất_hợp_đồng: where || 'Học viện Kỹ thuật Mật mã',
         Ngày_bắt_đầu: formatDate(contract.startDate),
         Ngày_bắt_đầu_text: formatDate(contract.startDate, 'text'),
         Ngày_kết_thúc: formatDate(contract.endDate),
@@ -422,6 +170,75 @@ export class ExportContractProjectService {
     return { saved: contracts.length };
   }
 
+  async exportContracts(
+    queryDto: ExportProjectContractsDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<ProjectContractZipExportResult> {
+    if (queryDto.facultyDepartmentId && !isAdmin && !permission.scope.includes(queryDto.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền xuất hợp đồng đồ án ở khoa này');
+    }
+
+    const where: FindOptionsWhere<ContractEntity> = {
+      type: ContractType.PROJECT,
+      projectBatchId: queryDto.projectBatchId,
+      educationalSystemId: queryDto.educationalSystemId,
+      visitingLecturerId: queryDto.visitingLecturerId,
+      facultyDepartmentId: queryDto.facultyDepartmentId
+        ? queryDto.facultyDepartmentId
+        : !isAdmin
+          ? In(permission.scope)
+          : undefined,
+      isSaved: true,
+    };
+
+    const contracts = await this.contractRepository.find({
+      where,
+      relations: {
+        academicYear: true,
+        projectBatch: true,
+        educationalSystem: true,
+        facultyDepartment: true,
+      },
+      order: { createdAt: 'ASC' },
+    });
+
+    if (contracts.length === 0) {
+      throw new BadRequestException('Không tìm thấy hợp đồng đồ án đã lưu nào phù hợp với tiêu chí lọc');
+    }
+
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    archive.on('error', (err: Error) => {
+      throw new BadRequestException(`Không thể tạo zip: ${err.message}`);
+    });
+
+    const usedEntryNames = new Set<string>();
+    for (const contract of contracts) {
+      const objectKey = this.buildSavedContractObjectKey(contract);
+      const fileBuffer = await this.minioService.getFile(objectKey, this.bucketName);
+      if (!fileBuffer) {
+        throw new NotFoundException(`Không tìm thấy file hợp đồng đồ án trên MinIO: ${objectKey}`);
+      }
+
+      archive.append(fileBuffer, { name: this.buildZipEntryName(contract, usedEntryNames) });
+    }
+
+    return {
+      archive,
+      filename: this.buildZipName(
+        'hop_dong_do_an',
+        contracts,
+        !!queryDto.visitingLecturerId,
+        !!queryDto.facultyDepartmentId,
+      ),
+      metadata: {
+        totalFiles: contracts.length,
+        totalContracts: contracts.length,
+        size: archive.pointer(),
+      },
+    };
+  }
+
   private buildSavedContractObjectKey(contract: ContractEntity): string {
     return [
       'contracts',
@@ -448,5 +265,49 @@ export class ExportContractProjectService {
     return sanitizeFilename(
       `HopDong_DoAn_${contract.lecturer?.fullName || contract.visitingLecturerId}_${contract.lecturer?.code || contract.id}.docx`,
     );
+  }
+
+  private buildZipEntryName(contract: ContractEntity, usedEntryNames: Set<string>): string {
+    const fileName = this.buildDownloadContractFileName(contract);
+    if (!usedEntryNames.has(fileName)) {
+      usedEntryNames.add(fileName);
+      return fileName;
+    }
+
+    const uniqueName = fileName.replace(/\.docx$/i, `_${contract.contractNumber || contract.id}.docx`);
+    usedEntryNames.add(uniqueName);
+    return uniqueName;
+  }
+
+  private buildDownloadContractFileName(contract: ContractEntity): string {
+    const fileNameWithoutExtension = sanitizeFilename(
+      `HopDong_DoAn_${contract.lecturer?.fullName || contract.visitingLecturerId}_${contract.lecturer?.code || contract.id}`,
+    );
+
+    return `${fileNameWithoutExtension}.docx`;
+  }
+
+  private buildZipName(
+    prefix: string,
+    contracts: ContractEntity[],
+    hasLecturerFilter: boolean,
+    hasFacultyDepartmentFilter: boolean,
+  ): string {
+    const firstContract = contracts[0];
+    const parts = [
+      prefix,
+      firstContract.projectBatch?.name,
+      contracts.length === 1 || hasLecturerFilter ? firstContract.lecturer?.fullName : undefined,
+      contracts.length === 1 || hasFacultyDepartmentFilter ? firstContract.facultyDepartment?.code : undefined,
+      [
+        firstContract.educationalSystem?.educationLevels,
+        firstContract.educationalSystem?.tuitions,
+        firstContract.educationalSystem?.studentCategory,
+      ]
+        .filter(Boolean)
+        .join('_'),
+    ].filter(Boolean);
+
+    return `${sanitizeFilename(parts.join('_'))}.zip`;
   }
 }

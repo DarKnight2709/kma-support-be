@@ -1,11 +1,10 @@
-import { BadRequestException, Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
-import { sanitizeFilename } from 'src/shared/utils/utils';
 import { Readable } from 'stream';
 import { ApproveContractsProjectsService } from '../approve-contracts/approve-contracts-projects.service';
 import { ProjectContractService } from '../base/project-contract.service';
@@ -110,7 +109,7 @@ export class ProjectContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.exportContractProjectService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
+    // TODO: chờ làm
   }
 
   // Xuất hợp đồng đồ án mời giảng
@@ -123,22 +122,17 @@ export class ProjectContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    const { archive, yearCode, projectBatchName, facultyDepartment, educationalSystem } =
-      await this.exportContractProjectService.generateContractsZipRefactored(queryDto, permission, isAdmin);
+    const { archive, filename, metadata } = await this.exportContractProjectService.exportContracts(
+      queryDto,
+      permission,
+      isAdmin,
+    );
 
-    if (!archive) {
-      throw new BadRequestException('Không thể tạo file xuất hợp đồng đồ án');
-    }
-
-    const fileName =
-      sanitizeFilename(
-        `HopDong_DoAn_${projectBatchName || 'TatCaDot'}_${yearCode}_${facultyDepartment || 'TatCaKhoa'}_${educationalSystem || 'TatCaHe'}`,
-      ) + '.zip';
-
-    res.set({
-      'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(fileName)}"`,
-    });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+    res.setHeader('X-Total-Contracts', metadata.totalContracts.toString());
+    res.setHeader('X-File-Size', metadata.size.toString());
 
     archive.pipe(res);
     await archive.finalize();
@@ -202,6 +196,6 @@ export class ProjectContractController {
   @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.description })
   @Permissions(PERMISSIONS.PROJECT_CONTRACT.SAVE_CONTRACTS.value)
   async saveProjectContracts(@Query() queryDto: SaveProjectContractsDto) {
-    return this.exportContractProjectService.saveContractsToMinio(queryDto.projectBatchId);
+    return this.exportContractProjectService.saveContractsToMinio(queryDto.projectBatchId, queryDto.where);
   }
 }

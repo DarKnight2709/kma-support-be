@@ -548,6 +548,7 @@ export class StandardContractService {
           'academyCode',
           'gender',
           'citizenId',
+          'workPlace',
           'citizenIdIssueDate',
           'citizenIdIssuePlace',
           'citizenIdFront',

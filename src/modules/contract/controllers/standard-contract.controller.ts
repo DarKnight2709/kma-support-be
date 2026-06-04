@@ -167,7 +167,20 @@ export class StandardContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    // TODO: chờ làm
+    const { archive, filename, metadata } = await this.exportContractService.exportContracts(
+      queryDto,
+      permission,
+      isAdmin,
+    );
+
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+    res.setHeader('X-Total-Files', metadata.totalFiles.toString());
+    res.setHeader('X-Total-Contracts', metadata.totalContracts.toString());
+    res.setHeader('X-File-Size', metadata.size.toString());
+
+    archive.pipe(res);
+    await archive.finalize();
   }
 
   // Xem trước hợp đồng đồ án mời giảng
@@ -179,7 +192,7 @@ export class StandardContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    return await this.exportContractService.generateAndUploadContractForLecturer(queryDto, permission, isAdmin);
+    // TODO: chờ làm
   }
 
   // Lưu hợp đồng mời giảng vào MinIO (các hợp đồng đã được tài chính duyệt)
@@ -187,6 +200,6 @@ export class StandardContractController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.SAVE_CONTRACTS.value)
   async saveStandardContracts(@Query() queryDto: SaveStandardContractsDto) {
-    return this.exportContractService.saveContractsToMinio(queryDto.semesterId);
+    return this.exportContractService.saveContractsToMinio(queryDto.semesterId, queryDto.where);
   }
 }

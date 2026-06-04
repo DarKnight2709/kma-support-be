@@ -34,7 +34,7 @@ export class DocxtemplateService {
     const net = eduSystem.net || 0;
 
     const baseTemplateData = {
-      Tại_đâu_xuất_hợp_đồng: filters.where || 'Học viện Kỹ thuật Mật mã',
+      Tại_đâu_xuất_hợp_đồng: 'Học viện Kỹ thuật Mật mã',
       Ngày_bắt_đầu: startDateNumeric,
       Ngày_bắt_đầu_text: startDateString,
       Ngày_kết_thúc: endDateNumeric,

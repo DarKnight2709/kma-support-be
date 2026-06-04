@@ -442,6 +442,7 @@ export class ProjectContractService {
           'taxCode',
           'phone',
           'email',
+          'workPlace',
           'salaryCoefficient',
           'areTeaching',
           'bankName',
