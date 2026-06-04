@@ -112,6 +112,81 @@ export class ApprovalWorkflowService {
     return { updated: entities.length, entities };
   }
 
+  async batchRejectToLevel<T extends ApprovalEntityState>(
+    manager: EntityManager,
+    options: ApprovalBatchTransitionOptions<T>,
+    toLevel: number,
+  ): Promise<ApprovalTransitionResult<T>> {
+    const ids = this.extractUniqueIds(options.items);
+    const template = APPROVAL_FLOW_TEMPLATES[options.resourceType];
+    const step = template.steps.find((item) => item.code === options.stepCode);
+
+    if (!step) {
+      throw new BadRequestException('Cấp duyệt không thuộc quy trình của tài nguyên này');
+    }
+
+    const entities = await manager.find(options.entityTarget, {
+      where: {
+        id: In(ids),
+        ...(Array.isArray(options.where) ? {} : options.where),
+      } as any,
+      select: options.select,
+      relations: options.relations,
+    });
+
+    if (entities.length === 0) {
+      throw new NotFoundException(options.emptyMessage);
+    }
+
+    this.assertAllEntitiesFound(entities, ids, options.invalidMessage);
+
+    if (options.validateEntities) {
+      await options.validateEntities(entities);
+    }
+
+    const dtoMap = new Map(options.items.map((item) => [item.id, item]));
+    const instances = await this.loadOrCreateInstances(manager, options.resourceType, ids, template.code, entities);
+    const instanceMap = new Map(instances.map((instance) => [instance.resourceId, instance]));
+    const histories: ApprovalWorkflowHistoryEntity[] = [];
+
+    for (const entity of entities) {
+      const item = dtoMap.get(entity.id)!;
+      const instance = instanceMap.get(entity.id)!;
+      const fromLevel = instance.currentLevel ?? 0;
+      const fromStatus = instance.approvalStatus ?? ApprovalStatus.PENDING;
+
+      entity.notes = item.notes || entity.notes;
+
+      options.beforeSave?.(entity, item, false);
+
+      instance.currentLevel = toLevel;
+      instance.approvalStatus = ApprovalStatus.REJECTED;
+      instance.status = ApprovalInstanceStatus.Rejected;
+
+      histories.push(
+        manager.create(ApprovalWorkflowHistoryEntity, {
+          resourceType: options.resourceType,
+          resourceId: entity.id,
+          templateCode: template.code,
+          stepCode: step.code,
+          action: ApprovalAction.Reject,
+          fromLevel,
+          toLevel,
+          fromStatus,
+          toStatus: ApprovalStatus.REJECTED,
+          notes: item.notes ?? null,
+          actorUserId: this.cls.get('auditContext')?.user?.id ?? null,
+        }),
+      );
+    }
+
+    await manager.save(options.entityTarget, entities);
+    await manager.save(ApprovalWorkflowInstanceEntity, instances);
+    await manager.save(ApprovalWorkflowHistoryEntity, histories);
+
+    return { updated: entities.length, entities };
+  }
+
   private extractUniqueIds(items: ApprovalTransitionItem[]): string[] {
     if (!items?.length) {
       throw new BadRequestException('Danh sách duyệt không được để trống');

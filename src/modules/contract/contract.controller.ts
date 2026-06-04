@@ -1,32 +1,32 @@
 import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Headers,
-  HttpCode,
-  HttpStatus,
-  MaxFileSizeValidator,
-  ParseFilePipe,
-  Post,
-  Query,
-  Res,
-  UploadedFile,
-  UseInterceptors,
+    BadRequestException,
+    Body,
+    Controller,
+    Get,
+    Headers,
+    HttpCode,
+    HttpStatus,
+    MaxFileSizeValidator,
+    ParseFilePipe,
+    Post,
+    Query,
+    Res,
+    UploadedFile,
+    UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import {
-  ExpectedProjectContractDto,
-  ProjectContractToApproveDto,
-  VistingLecturerProjectStatisticsDto,
+    ExpectedProjectContractDto,
+    ProjectContractToApproveDto,
+    VistingLecturerProjectStatisticsDto,
 } from 'src/modules/contract/dtos/project-contract.dto';
 import {
-  ConvertStandardToContractDto,
-  ExpectedStandardContractDto,
-  StandardContractToApproveDto,
-  VistingLecturerClassStatisticsDto,
+    ConvertStandardToContractDto,
+    ExpectedStandardContractDto,
+    StandardContractToApproveDto,
+    VistingLecturerClassStatisticsDto,
 } from 'src/modules/contract/dtos/standard-contract.dto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
@@ -44,21 +44,21 @@ import { ContractFormService } from './contract-form.service';
 import { ContractNumberProjectService } from './contract-numbers/contract-number-project.service';
 import { ContractNumberService } from './contract-numbers/contract-number.service';
 import {
-  BatchApproveDto,
-  BatchApproveProjectDto,
-  CreateContractNumberDto,
-  CreateProjectContractNumberDto,
-  ExportAppendixDto,
-  ExportAppendixProjectDto,
-  ExportContractsDto,
-  ExportProjectContractsDto,
-  ExportSupportingAppendixDto,
-  ExportSupportingAppendixProjectDto,
-  PreviewContractDto,
-  PreviewContractNumberDto,
-  PreviewContractProjectDto,
-  PreviewProjectContractNumberDto,
-  UploadContractFormDto,
+    BatchApproveDto,
+    BatchApproveProjectDto,
+    CreateContractNumberDto,
+    CreateProjectContractNumberDto,
+    ExportAppendixDto,
+    ExportAppendixProjectDto,
+    ExportContractsDto,
+    ExportProjectContractsDto,
+    ExportSupportingAppendixDto,
+    ExportSupportingAppendixProjectDto,
+    PreviewContractDto,
+    PreviewContractNumberDto,
+    PreviewContractProjectDto,
+    PreviewProjectContractNumberDto,
+    UploadContractFormDto,
 } from './contract.dto';
 import { ExportAppendixProjectService } from './export/project/export-appendix-project.service';
 import { ExportContractProjectService } from './export/project/export-contract-project.service';
@@ -112,6 +112,8 @@ export class ContractController {
   }
 
   @Post('convert-standards-to-contracts')
+  @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.CONVERT_STANDARD_TO_CONTRACT.description })
+  @Permissions(PERMISSIONS.STANDARD_CONTRACT.CONVERT_STANDARD_TO_CONTRACT.value)
   convertStandardToContract(@Body() body: ConvertStandardToContractDto) {
     return this.contractService.convertStandardToContract(body);
   }
@@ -120,14 +122,18 @@ export class ContractController {
   @ApiOperation({ summary: PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.description })
   @Permissions(PERMISSIONS.STANDARD_CONTRACT.TO_APPROVE_LIST.value)
   getContractToApprove(@Query() queryDto: StandardContractToApproveDto) {
-    return this.contractService.getContractToApproveRefactored(queryDto);
+    return this.contractService.getContractToApprove(queryDto);
   }
 
   @Get('expected-contracts-project')
   @ApiOperation({ summary: PERMISSIONS.PROJECT_CONTRACT.EXPECTED_LIST.description })
   @Permissions(PERMISSIONS.PROJECT_CONTRACT.EXPECTED_LIST.value)
-  getExpectedProjectContract(@Query() queryDto: ExpectedProjectContractDto) {
-    return this.contractProjectService.getExpectedProjectContract(queryDto);
+  getExpectedProjectContract(
+    @Query() queryDto: ExpectedProjectContractDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.contractProjectService.getExpectedProjectContract(queryDto, permission, isAdmin);
   }
 
   // @Get('to-approve-contracts-project')

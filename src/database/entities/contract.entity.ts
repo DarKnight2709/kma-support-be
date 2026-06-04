@@ -1,12 +1,14 @@
-import { AuditableEntity } from 'src/database/base/auditable.entity';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
-import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
-import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
-import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
 import { Type } from 'class-transformer';
-import { SemesterEntity } from 'src/database/entities/semester.entity';
-import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { AuditableEntity } from 'src/database/base/auditable.entity';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
+import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
+import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
+import { SemesterEntity } from 'src/database/entities/semester.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
+import { AcademicYearEntity } from './academic-years.entity';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 
 export enum ContractType {
   INVITATION = 'Mời giảng',
@@ -85,7 +87,26 @@ export class ContractEntity extends AuditableEntity {
   })
   endDate: Date;
 
+  // Số hợp đồng, số thanh lý hợp đồng
+  @Column({ name: 'contract_number', type: 'varchar', comment: 'Số hợp đồng', default: '' })
+  contractNumber!: string;
+
+  @Column({ name: 'liquidation_number', type: 'varchar', comment: 'Số thanh lý', default: '' })
+  liquidationNumber!: string;
+
   // Hỗ trợ tìm kiếm filter nhanh
+  @Column({
+    name: 'visiting_lecturer_id',
+    nullable: false,
+    comment: 'ID hệ đào tạo',
+  })
+  visitingLecturerId!: string;
+
+  @Type(() => VisitingLecturerEntity)
+  @ManyToOne(() => VisitingLecturerEntity)
+  @JoinColumn({ name: 'visiting_lecturer_id' })
+  visitingLecturer!: VisitingLecturerEntity;
+
   @Column({
     name: 'educational_system_id',
     nullable: false,
@@ -111,6 +132,18 @@ export class ContractEntity extends AuditableEntity {
   facultyDepartment!: FacultyDepartmentEntity;
 
   @Column({
+    name: 'academic_year_id',
+    nullable: false,
+    comment: 'ID năm học',
+  })
+  academicYearId!: string;
+
+  @Type(() => AcademicYearEntity)
+  @ManyToOne(() => AcademicYearEntity)
+  @JoinColumn({ name: 'academic_year_id' })
+  academicYear!: AcademicYearEntity;
+
+  @Column({
     name: 'semester_id',
     nullable: true,
     comment: 'ID kì học',
@@ -133,4 +166,11 @@ export class ContractEntity extends AuditableEntity {
   @ManyToOne(() => ProjectBatchEntity, { nullable: true })
   @JoinColumn({ name: 'project_batch_id' })
   projectBatch!: ProjectBatchEntity | null;
+
+  @OneToOne(() => ApprovalWorkflowInstanceEntity, {
+    nullable: true,
+    createForeignKeyConstraints: false,
+  })
+  @JoinColumn({ name: 'id', referencedColumnName: 'resourceId' })
+  approvalWorkflowInstance?: ApprovalWorkflowInstanceEntity | null;
 }

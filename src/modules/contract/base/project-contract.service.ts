@@ -28,6 +28,7 @@ import {
 } from 'src/shared/utils/standard-project-calculator';
 import { Brackets, DataSource, Repository } from 'typeorm';
 import { round2 } from 'src/shared/utils/utils';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 
 @Injectable()
 export class ProjectContractService {
@@ -50,7 +51,11 @@ export class ProjectContractService {
   ) {}
 
   // Hợp đồng dự kiến
-  async getExpectedProjectContract(queryDto: ExpectedProjectContractDto) {
+  async getExpectedProjectContract(
+    queryDto: ExpectedProjectContractDto,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ) {
     const { visitingLecturerId, educationalSystemId, projectBatchId, facultyDepartmentId, search, page, limit } =
       queryDto;
 
@@ -110,14 +115,19 @@ export class ProjectContractService {
     }
 
     // Lọc theo khoa/phòng ban nếu có
-    if (facultyDepartmentId) {
+    const facultyDepartmentFilter = facultyDepartmentId
+      ? [facultyDepartmentId]
+      : isAdmin
+        ? undefined
+        : permission.scope;
+    if (facultyDepartmentFilter) {
       qb.andWhere(
         new Brackets((qb2) => {
           qb2
             // Thuộc khoa trực tiếp (subjectId null, facultyDepartmentId trên PersonInfoEntity)
-            .where('vl.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId })
+            .where('vl.facultyDepartmentId IN (:...facultyDepartmentFilter)', { facultyDepartmentFilter })
             // Hoặc thuộc bộ môn thuộc khoa đó
-            .orWhere('sub.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId });
+            .orWhere('sub.facultyDepartmentId IN (:...facultyDepartmentFilter)', { facultyDepartmentFilter });
         }),
       );
     }

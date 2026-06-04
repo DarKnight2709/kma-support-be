@@ -53,8 +53,8 @@ export class TimetableController {
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.DELETE.description })
   @Permissions(PERMISSIONS.TIMETABLE.DELETE.value)
   @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: BatchDeleteStandardsDto) {
-    return await this.standardService.batchDelete(query, StandardType.Timetable);
+  async deleteByFilters(@Body() body: BatchDeleteStandardsDto) {
+    return await this.standardService.batchDelete(body, StandardType.Timetable);
   }
 
   @Post('upload-excel')

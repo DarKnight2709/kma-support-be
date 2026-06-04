@@ -63,6 +63,10 @@ const PERMISSIONS_DEF = {
       'standard-contract:visiting-lecturer-class-statistics',
       'Thống kê lớp mời theo giảng viên mời trong hợp đồng quy chuẩn',
     ),
+    CONVERT_STANDARD_TO_CONTRACT: p(
+      'project-contract:convert-standard-to-contract',
+      'Chuyển đổi tiêu chuẩn thành hợp đồng',
+    ),
   },
   PROJECT_CONTRACT: {
     EXPECTED_LIST: p('project-contract:expected-list', 'Xem danh sách hợp đồng đồ án dự kiến'),

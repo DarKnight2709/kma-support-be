@@ -42,6 +42,11 @@ export const APPROVAL_FLOW_TEMPLATES: Record<ApprovalResourceType, ApprovalFlowT
     resourceType: ApprovalResourceType.Project,
     steps: [facultyStep, trainingStep],
   },
+  [ApprovalResourceType.Contract]: {
+    code: 'contract.office',
+    resourceType: ApprovalResourceType.Contract,
+    steps: [officeStep],
+  },
   [ApprovalResourceType.VisitingLecturer]: {
     ...VISITING_LECTURER_APPROVAL_FLOW,
   },

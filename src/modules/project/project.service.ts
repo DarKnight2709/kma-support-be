@@ -7,6 +7,7 @@ import { ProjectEntity } from 'src/database/entities/project.entity';
 import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
 import {
+  approvalWorkflowInstanceSelection,
   educationalSystemSelection,
   facultyDepartmentSelection,
   projectBatchSelection,
@@ -93,6 +94,7 @@ export class ProjectService {
         },
         facultyDepartment: true,
         educationalSystem: true,
+        approvalWorkflowInstance: true,
         ...(filters.isPublished
           ? {
               teachingAssignments: {
@@ -115,6 +117,7 @@ export class ProjectService {
         notes: true,
         isPublished: true,
         educationalSystemId: true,
+        approvalWorkflowInstance: approvalWorkflowInstanceSelection,
         educationalSystem: educationalSystemSelection,
         projectBatchId: true,
         projectBatch: projectBatchSelection,
@@ -150,7 +153,11 @@ export class ProjectService {
     };
 
     if (query.facultyDepartmentId) {
-      whereConditions.facultyDepartmentId = query.facultyDepartmentId;
+      whereConditions.facultyDepartmentId = query.facultyDepartmentId
+        ? query.facultyDepartmentId
+        : isAdmin
+          ? undefined
+          : In(permission.scope);
     }
 
     return await this.findAll({ ...query, isPublished: true }, whereConditions);

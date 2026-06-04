@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
 import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
-import { ContractEntity } from 'src/database/entities/contract.entity';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { CourseEntity } from 'src/database/entities/course.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
@@ -20,6 +20,11 @@ import {
   VistingLecturerClassStatisticsDto,
 } from 'src/modules/contract/dtos/standard-contract.dto';
 import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
+import {
+  approvalWorkflowInstanceSelection,
+  educationalSystemSelection,
+  facultyDepartmentSelection,
+} from 'src/shared/constants/relation-selection';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { selectFields } from 'src/shared/utils/select-fields';
@@ -30,8 +35,8 @@ import {
   calucateTax,
   findMoney,
 } from 'src/shared/utils/standard-project-calculator';
-import { Brackets, DataSource, Repository } from 'typeorm';
 import { round2 } from 'src/shared/utils/utils';
+import { Brackets, DataSource, FindOptionsWhere, Not, Repository } from 'typeorm';
 
 @Injectable()
 export class StandardContractService {
@@ -51,7 +56,113 @@ export class StandardContractService {
   ) {}
 
   // Lấy danh sách hợp đồng cho tài chính duyệt
-  async getContractToApproveRefactored(queryDto: StandardContractToApproveDto) {}
+  async getContractToApprove(queryDto: StandardContractToApproveDto) {
+    const { visitingLecturerId, educationalSystemId, semesterId, facultyDepartmentId, page, limit } = queryDto;
+
+    const semester = await this.semesterRepo.findOne({
+      where: { id: semesterId },
+      select: { id: true, academicYearId: true },
+    });
+
+    if (!semester) throw new BadRequestException('Kỳ học không tồn tại');
+
+    const where: FindOptionsWhere<ContractEntity> = {
+      type: ContractType.INVITATION,
+      semesterId,
+      ...(visitingLecturerId ? { visitingLecturerId } : {}),
+      ...(educationalSystemId ? { educationalSystemId } : {}),
+      ...(facultyDepartmentId ? { facultyDepartmentId } : {}),
+    };
+
+    const [contracts, total] = await this.contractRepo.findAndCount({
+      where,
+      select: {
+        id: true,
+        lecturer: true,
+        lecturerInvitationMoney: true,
+        visitingLecturerId: true,
+        educationalSystemId: true,
+        facultyDepartmentId: true,
+        standardHours: true,
+        gross: true,
+        tax: true,
+        net: true,
+        startDate: true,
+        endDate: true,
+        approvalWorkflowInstance: approvalWorkflowInstanceSelection,
+        educationalSystem: educationalSystemSelection,
+        facultyDepartment: facultyDepartmentSelection,
+        createdAt: true,
+      },
+      relations: {
+        approvalWorkflowInstance: true,
+        educationalSystem: true,
+        facultyDepartment: true,
+      },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    const yearlyContracts = await this.contractRepo.find({
+      where: {
+        type: ContractType.INVITATION,
+        academicYearId: semester.academicYearId,
+        semesterId: Not(semesterId),
+      },
+      select: {
+        visitingLecturerId: true,
+        educationalSystemId: true,
+        standardHours: true,
+      },
+    });
+
+    const yearlyHoursMap = yearlyContracts.reduce((map, contract) => {
+      const key = `${contract.visitingLecturerId}:${contract.educationalSystemId}`;
+      map.set(key, (map.get(key) ?? 0) + Number(contract.standardHours || 0));
+      return map;
+    }, new Map<string, number>());
+
+    const data = contracts.map((contract) => {
+      const contractKey = `${contract.visitingLecturerId}:${contract.educationalSystemId}`;
+      const lecturer = contract.lecturer;
+
+      return {
+        id: contractKey,
+        fullName: lecturer.fullName,
+        gender: lecturer.gender,
+        code: lecturer.code,
+        salaryCoefficient: lecturer.salaryCoefficient,
+        academicCredentialId: lecturer.academicCredentialId,
+        subjectId: lecturer.subjectId,
+        professionalRankId: lecturer.professionalRankId,
+        academicCredential: lecturer.academicCredential,
+        professionalRank: lecturer.professionalRank,
+        contractId: contract.id,
+        visitingLecturerId: contract.visitingLecturerId,
+        educationalSystemId: contract.educationalSystemId,
+        facultyDepartmentId: contract.facultyDepartmentId,
+        educationalSystem: contract.educationalSystem,
+        facultyDepartment: contract.facultyDepartment,
+        lecturerInvitationMoney: contract.lecturerInvitationMoney,
+        approvalWorkflowInstance: contract.approvalWorkflowInstance ?? null,
+        startDate: contract.startDate,
+        endDate: contract.endDate,
+        totalStandardHours: Number(contract.standardHours || 0),
+        totalStandardHoursInYear: round2((yearlyHoursMap.get(contractKey) ?? 0) + Number(contract.standardHours || 0)),
+        gross: contract.gross,
+        tax: contract.tax,
+        net: contract.net,
+        contractNumber: contract.contractNumber,
+        liquidationNumber: contract.liquidationNumber,
+      };
+    });
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
 
   // Lấy danh sách hợp đồng dự kiến
   async getExpectedStandardContract(
@@ -120,14 +231,19 @@ export class StandardContractService {
     }
 
     // Lọc theo khoa/phòng ban nếu có
-    if (facultyDepartmentId) {
+    const facultyDepartmentFilter = facultyDepartmentId
+      ? [facultyDepartmentId]
+      : isAdmin
+        ? undefined
+        : permission.scope;
+    if (facultyDepartmentFilter) {
       qb.andWhere(
         new Brackets((qb2) => {
           qb2
             // Thuộc khoa trực tiếp (subjectId null, facultyDepartmentId trên PersonInfoEntity)
-            .where('vl.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId })
+            .where('vl.facultyDepartmentId IN (:...facultyDepartmentFilter)', { facultyDepartmentFilter })
             // Hoặc thuộc bộ môn thuộc khoa đó
-            .orWhere('sub.facultyDepartmentId = :facultyDepartmentId', { facultyDepartmentId });
+            .orWhere('sub.facultyDepartmentId IN (:...facultyDepartmentFilter)', { facultyDepartmentFilter });
         }),
       );
     }
@@ -150,8 +266,30 @@ export class StandardContractService {
       .take(limit)
       .getManyAndCount();
 
-    const standardHoursRatio = await this.settingHelperService.getStandardHoursRatio();
-    const taxSetting = await this.settingHelperService.getTaxSetting();
+    const semester = await this.semesterRepo.findOne({
+      where: { id: semesterId },
+      select: { id: true, academicYearId: true },
+    });
+
+    if (!semester) {
+      throw new BadRequestException('Kỳ học không tồn tại');
+    }
+
+    const [standardHoursRatio, taxSetting, contracts] = await Promise.all([
+      this.settingHelperService.getStandardHoursRatio(),
+      this.settingHelperService.getTaxSetting(),
+      this.contractRepo.find({
+        where: {
+          academicYearId: semester.academicYearId,
+          semesterId: Not(semesterId),
+        },
+      }),
+    ]);
+
+    const contractsMap = contracts.reduce((map, contract) => {
+      map.set(contract.lecturer.id, contract);
+      return map;
+    }, new Map<string, ContractEntity>());
 
     type QueryFilterLectureInvitationMoneyType = {
       educationalSystemId: string;
@@ -233,6 +371,7 @@ export class StandardContractService {
           startDate,
           endDate,
           totalStandardHours: round2(totalStandardHours),
+          totalStandardHoursInYear: round2(Number(contractsMap.get(l.id)?.standardHours || 0) + totalStandardHours),
           gross,
           tax,
           net,
@@ -542,8 +681,10 @@ export class StandardContractService {
 
         return this.contractRepo.create({
           lecturer,
+          visitingLecturerId: lecturer.id,
           educationalSystemId,
           semesterId,
+          academicYearId: semester.academicYearId,
           facultyDepartmentId: lecturer.facultyDepartmentId,
           lecturerInvitationMoney: lecturerInvitationMoney.moneyLookup,
           standardHours,

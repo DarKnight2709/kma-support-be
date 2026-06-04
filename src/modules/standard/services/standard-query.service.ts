@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { InjectRepository } from '@nestjs/typeorm';
 import { StandardEntity } from 'src/database/entities/standard.entity';
 import {
+  approvalWorkflowInstanceSelection,
   courseSelection,
   educationalSystemSelection,
   facultyDepartmentSelection,
@@ -95,7 +96,11 @@ export class StandardQueryService {
     };
 
     if (query.facultyDepartmentId) {
-      whereConditions.facultyDepartmentId = query.facultyDepartmentId;
+      whereConditions.facultyDepartmentId = query.facultyDepartmentId
+        ? query.facultyDepartmentId
+        : isAdmin
+          ? undefined
+          : In(permission.scope);
     }
 
     return await this.findAll(query, whereConditions, StandardType.Standard);
@@ -129,13 +134,7 @@ export class StandardQueryService {
   private getSelectionFields(): FindOptionsSelect<StandardEntity> {
     return {
       id: true,
-      approvalWorkflowInstance: {
-        id: true,
-        resourceType: true,
-        currentLevel: true,
-        approvalStatus: true,
-        status: true,
-      },
+      approvalWorkflowInstance: approvalWorkflowInstanceSelection,
       className: true,
       studentCount: true,
       classType: true,

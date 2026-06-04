@@ -3,6 +3,7 @@ import { EntityTarget, FindOptionsRelations, FindOptionsSelect, FindOptionsWhere
 export enum ApprovalResourceType {
   Standard = 'standard',
   Project = 'project',
+  Contract = 'contract',
   VisitingLecturer = 'visiting_lecturer',
   ScientificResearch = 'scientific_research',
   ExamManagement = 'exam_management',
