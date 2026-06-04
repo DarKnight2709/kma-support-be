@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { AuditableEntity } from 'src/database/base/auditable.entity';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
@@ -8,7 +9,6 @@ import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import { AcademicYearEntity } from './academic-years.entity';
-import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 
 export enum ContractType {
   INVITATION = 'Mời giảng',
@@ -93,6 +93,22 @@ export class ContractEntity extends AuditableEntity {
 
   @Column({ name: 'liquidation_number', type: 'varchar', comment: 'Số thanh lý', default: '' })
   liquidationNumber!: string;
+
+  @Column({
+    name: 'is_saved',
+    type: 'boolean',
+    default: false,
+    comment: 'Hợp đồng đã được sinh file và lưu lên MinIO',
+  })
+  isSaved!: boolean;
+
+  @Column({
+    name: 'notes',
+    type: 'text',
+    default: '',
+    comment: 'Ghi chú',
+  })
+  notes!: string;
 
   // Hỗ trợ tìm kiếm filter nhanh
   @Column({

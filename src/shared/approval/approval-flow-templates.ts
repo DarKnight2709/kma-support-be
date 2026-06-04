@@ -33,12 +33,12 @@ const khaoThiStep = {
 
 export const APPROVAL_FLOW_TEMPLATES: Record<ApprovalResourceType, ApprovalFlowTemplate> = {
   [ApprovalResourceType.Standard]: {
-    code: 'standard.faculty.training.office',
+    code: 'standard.faculty.training',
     resourceType: ApprovalResourceType.Standard,
     steps: [facultyStep, trainingStep],
   },
   [ApprovalResourceType.Project]: {
-    code: 'project.faculty.training.office',
+    code: 'project.faculty.training',
     resourceType: ApprovalResourceType.Project,
     steps: [facultyStep, trainingStep],
   },

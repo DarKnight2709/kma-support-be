@@ -99,3 +99,14 @@ export class VistingLecturerProjectStatisticsDto extends PaginationDto {
   @IsUUID()
   facultyDepartmentId?: string;
 }
+
+export class ConvertProjectToContractDto {
+  @ApiProperty({
+    description: 'ID đợt đồ án',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    required: true,
+  })
+  @IsNotEmpty()
+  @IsUUID()
+  projectBatchId!: string;
+}

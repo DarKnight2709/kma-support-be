@@ -86,6 +86,7 @@ const PERMISSIONS_DEF = {
       'project-contract:visiting-lecturer-project-statistics',
       'Thống kê đồ án mời theo giảng viên mời trong hợp đồng đồ án',
     ),
+    CONVERT_PROJECT_TO_CONTRACT: p('project-contract:convert-project-to-contract', 'Chuyển đổi đồ án thành hợp đồng'),
   },
   COURSE: {
     LIST: p('course:list', 'Xem danh sách học phần'),

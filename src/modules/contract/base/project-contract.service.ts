@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicCredentialsEntity } from 'src/database/entities/academic-credentials.entity';
-import { ContractEntity } from 'src/database/entities/contract.entity';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
+import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { LectureInvitationMoneyEntity } from 'src/database/entities/lecture-invitation-money.entity';
@@ -14,10 +15,19 @@ import { SubjectEntity } from 'src/database/entities/subject.entity';
 import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assignments.entity';
 import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
 import {
+  ConvertProjectToContractDto,
   ExpectedProjectContractDto,
+  ProjectContractToApproveDto,
   VistingLecturerProjectStatisticsDto,
 } from 'src/modules/contract/dtos/project-contract.dto';
 import { SettingsHelperService } from 'src/modules/settings/settings-helper.service';
+import {
+  approvalWorkflowInstanceSelection,
+  educationalSystemSelection,
+  facultyDepartmentSelection,
+} from 'src/shared/constants/relation-selection';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { EntityStatus } from 'src/shared/enums/entity-status';
 import { selectFields } from 'src/shared/utils/select-fields';
 import {
   buildMoneyLookupIndex,
@@ -26,17 +36,13 @@ import {
   calucateTax,
   findMoney,
 } from 'src/shared/utils/standard-project-calculator';
-import { Brackets, DataSource, Repository } from 'typeorm';
 import { round2 } from 'src/shared/utils/utils';
-import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { Brackets, DataSource, FindOptionsWhere, Not, Repository } from 'typeorm';
 
 @Injectable()
 export class ProjectContractService {
-  private readonly logger = new Logger(ProjectContractService.name);
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(ProjectEntity)
-    private readonly projectRepo: Repository<ProjectEntity>,
     @InjectRepository(ProjectBatchEntity)
     private readonly projectBatchRepo: Repository<ProjectBatchEntity>,
     @InjectRepository(ContractEntity)
@@ -49,6 +55,129 @@ export class ProjectContractService {
     @InjectRepository(ProjectLecturerHoursEntity)
     private readonly projectLecturerHoursRepository: Repository<ProjectLecturerHoursEntity>,
   ) {}
+
+  // Lấy danh sách hợp đồng đồ án cho tài chính duyệt
+  async getProjectContractToApprove(queryDto: ProjectContractToApproveDto) {
+    const { visitingLecturerId, educationalSystemId, projectBatchId, facultyDepartmentId, page, limit } = queryDto;
+
+    if (!projectBatchId) {
+      throw new BadRequestException('Đợt đồ án không được để trống');
+    }
+
+    const projectBatch = await this.projectBatchRepo.findOne({
+      where: { id: projectBatchId },
+      select: { id: true, academicYearId: true },
+    });
+
+    if (!projectBatch) {
+      throw new BadRequestException('Đợt đồ án không tồn tại');
+    }
+
+    const where: FindOptionsWhere<ContractEntity> = {
+      type: ContractType.PROJECT,
+      projectBatchId,
+      ...(visitingLecturerId ? { visitingLecturerId } : {}),
+      ...(educationalSystemId ? { educationalSystemId } : {}),
+      ...(facultyDepartmentId ? { facultyDepartmentId } : {}),
+    };
+
+    const [contracts, total] = await this.contractRepo.findAndCount({
+      where,
+      select: {
+        id: true,
+        lecturer: true,
+        lecturerInvitationMoney: true,
+        visitingLecturerId: true,
+        educationalSystemId: true,
+        facultyDepartmentId: true,
+        projectBatchId: true,
+        standardHours: true,
+        gross: true,
+        tax: true,
+        net: true,
+        startDate: true,
+        endDate: true,
+        contractNumber: true,
+        liquidationNumber: true,
+        isSaved: true,
+        notes: true,
+        approvalWorkflowInstance: approvalWorkflowInstanceSelection,
+        educationalSystem: educationalSystemSelection,
+        facultyDepartment: facultyDepartmentSelection,
+        createdAt: true,
+      },
+      relations: {
+        approvalWorkflowInstance: true,
+        educationalSystem: true,
+        facultyDepartment: true,
+      },
+      order: { createdAt: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    const yearlyContracts = await this.contractRepo.find({
+      where: {
+        type: ContractType.PROJECT,
+        academicYearId: projectBatch.academicYearId,
+        projectBatchId: Not(projectBatchId),
+      },
+      select: {
+        visitingLecturerId: true,
+        educationalSystemId: true,
+        standardHours: true,
+      },
+    });
+
+    const yearlyHoursMap = yearlyContracts.reduce((map, contract) => {
+      const key = `${contract.visitingLecturerId}:${contract.educationalSystemId}`;
+      map.set(key, (map.get(key) ?? 0) + Number(contract.standardHours || 0));
+      return map;
+    }, new Map<string, number>());
+
+    const data = contracts.map((contract) => {
+      const contractKey = `${contract.visitingLecturerId}:${contract.educationalSystemId}`;
+      const lecturer = contract.lecturer;
+
+      return {
+        id: contractKey,
+        fullName: lecturer.fullName,
+        gender: lecturer.gender,
+        code: lecturer.code,
+        salaryCoefficient: lecturer.salaryCoefficient,
+        academicCredentialId: lecturer.academicCredentialId,
+        subjectId: lecturer.subjectId,
+        professionalRankId: lecturer.professionalRankId,
+        academicCredential: lecturer.academicCredential,
+        professionalRank: lecturer.professionalRank,
+        contractId: contract.id,
+        visitingLecturerId: contract.visitingLecturerId,
+        educationalSystemId: contract.educationalSystemId,
+        facultyDepartmentId: contract.facultyDepartmentId,
+        projectBatchId: contract.projectBatchId,
+        educationalSystem: contract.educationalSystem,
+        facultyDepartment: contract.facultyDepartment,
+        lecturerInvitationMoney: contract.lecturerInvitationMoney,
+        approvalWorkflowInstance: contract.approvalWorkflowInstance ?? null,
+        startDate: contract.startDate,
+        endDate: contract.endDate,
+        notes: contract.notes,
+        totalStandardHours: Number(contract.standardHours || 0),
+        totalStandardHoursInYear: round2((yearlyHoursMap.get(contractKey) ?? 0) + Number(contract.standardHours || 0)),
+        gross: contract.gross,
+        tax: contract.tax,
+        net: contract.net,
+        contractNumber: contract.contractNumber,
+        liquidationNumber: contract.liquidationNumber,
+        isSaved: contract.isSaved,
+      };
+    });
+
+    return {
+      data,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
 
   // Hợp đồng dự kiến
   async getExpectedProjectContract(
@@ -244,51 +373,219 @@ export class ProjectContractService {
     };
   }
 
-  // Hợp đồng cần tài chính phê duyệt
-  // async getProjectContractToApprove(queryDto: ProjectContractToApproveDto) {
-  //   try {
-  //     const { page, limit, search, ...filters } = queryDto;
-  //
-  //     const existProjects = filters.projectBatchId
-  //       ? await this.hasProjectsBelowApprovalLevel(filters.projectBatchId, 2)
-  //       : false;
-  //
-  //     if (existProjects) {
-  //       return {
-  //         data: [],
-  //         meta: {
-  //           total: 0,
-  //           page,
-  //           limit,
-  //           totalPages: 1,
-  //         },
-  //       };
-  //     }
-  //
-  //     const service = new VisitingLecturerQueryService(this.dataSource);
-  //     const { data: paginatedResults, total: totalLecturers } = await service.queryWithProjects(
-  //       { ...filters, isProjectPublished: true },
-  //       {
-  //         groupBy: 'educationalSystem',
-  //         includeTotalHoursInYear: true,
-  //         onlyTrainingApproved: true,
-  //       },
-  //     );
-  //
-  //     return {
-  //       data: paginatedResults,
-  //       meta: {
-  //         total: totalLecturers,
-  //         page,
-  //         limit,
-  //         totalPages: 1,
-  //       },
-  //     };
-  //   } catch (error) {
-  //     this.logger.error('Lỗi khi lấy danh sách hợp đồng đồ án cần phê duyệt', error);
-  //     throw new BadRequestException('Lỗi không xác định khi lấy danh sách hợp đồng đồ án cần phê duyệt');
-  //   }
-  // }
+  // Chuyển từ đồ án sang hợp đồng để tài chính duyệt
+  async convertProjectToContract(convertDto: ConvertProjectToContractDto): Promise<void> {
+    const { projectBatchId } = convertDto;
+    const projectBatch = await this.projectBatchRepo.findOne({
+      where: { id: projectBatchId },
+      relations: { academicYear: true },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        academicYearId: true,
+        academicYear: {
+          id: true,
+          yearCode: true,
+          status: true,
+        },
+      },
+    });
+
+    if (!projectBatch) {
+      throw new BadRequestException('Đợt đồ án không tồn tại');
+    }
+
+    if (projectBatch.status === EntityStatus.LOCKED || projectBatch.academicYear?.status === EntityStatus.LOCKED) {
+      throw new BadRequestException('Đợt đồ án hoặc năm học đã bị khóa. Không thể chuyển sang hợp đồng!');
+    }
+
+    const existedContracts = await this.contractRepo.count({
+      where: { type: ContractType.PROJECT, projectBatchId },
+    });
+
+    if (existedContracts > 0) {
+      throw new BadRequestException('Đợt đồ án này đã được chuyển sang hợp đồng!');
+    }
+
+    const qb = this.visitingLecturerRepo
+      .createQueryBuilder('vl')
+      .select([
+        ...selectFields<VisitingLecturerEntity>('vl', [
+          'id',
+          'fullName',
+          'code',
+          'gender',
+          'position',
+          'taxCode',
+          'phone',
+          'email',
+          'salaryCoefficient',
+          'areTeaching',
+          'bankName',
+          'bankAccount',
+          'bankBranch',
+          'citizenId',
+          'citizenIdIssueDate',
+          'citizenIdIssuePlace',
+          'citizenIdFront',
+          'citizenIdBack',
+          'citizenIdAddress',
+          'currentAddress',
+          'academicCredentialId',
+          'facultyDepartmentId',
+          'professionalRankId',
+        ]),
+        ...selectFields<FacultyDepartmentEntity>('fd', ['id', 'code']),
+        ...selectFields<AcademicCredentialsEntity>('ac', ['id', 'name']),
+        ...selectFields<TeachingAssignmentsEntity>('ta', ['id', 'role', 'projectId']),
+        ...selectFields<ProjectEntity>('prj', ['id', 'startDate', 'endDate', 'educationalSystemId']),
+        ...selectFields<EducationalSystemEntity>('es', ['id', 'educationLevels', 'tuitions', 'studentCategory']),
+        ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
+          'id',
+          'currentLevel',
+          'approvalStatus',
+          'resourceType',
+        ]),
+      ])
+      .innerJoin('vl.teachingAssignments', 'ta')
+      .innerJoin('ta.project', 'prj', 'prj.projectBatchId = :projectBatchId AND prj.isPublished = :isPublished', {
+        projectBatchId,
+        isPublished: true,
+      })
+      .loadRelationCountAndMap('prj.teachingAssignmentCount', 'prj.teachingAssignments')
+      .leftJoin('prj.educationalSystem', 'es')
+      .leftJoin('prj.approvalWorkflowInstance', 'awi')
+      .leftJoin('vl.facultyDepartment', 'fd')
+      .leftJoin('vl.academicCredential', 'ac')
+      .distinct(true);
+
+    const visitingLecturers = await qb.getMany();
+
+    if (visitingLecturers.length === 0) {
+      throw new BadRequestException('Không có hợp đồng đồ án dự kiến để chuyển sang hợp đồng!');
+    }
+
+    const [projectLecturerHours, taxSetting] = await Promise.all([
+      this.projectLecturerHoursRepository.find(),
+      this.settingHelperService.getTaxSetting(),
+    ]);
+    const projectLecturerHoursMap = projectLecturerHours.reduce((map, item) => {
+      map.set(item.educationalSystemId, item);
+      return map;
+    }, new Map<string, ProjectLecturerHoursEntity>());
+
+    type QueryFilterLectureInvitationMoneyType = {
+      educationalSystemId: string;
+      academicCredentialId: string;
+    };
+
+    const queryFilterLectureInvitationMoney = Array.from(
+      visitingLecturers
+        .flatMap((lecturer) =>
+          lecturer.teachingAssignments.flatMap((teachingAssignment) => {
+            if (!teachingAssignment.project?.educationalSystemId) {
+              return [];
+            }
+
+            return [
+              {
+                educationalSystemId: teachingAssignment.project.educationalSystemId,
+                academicCredentialId: lecturer.academicCredentialId,
+              },
+            ];
+          }),
+        )
+        .reduce((map, item) => {
+          const key = `${item.educationalSystemId}:${item.academicCredentialId}`;
+          map.set(key, item);
+          return map;
+        }, new Map<string, QueryFilterLectureInvitationMoneyType>())
+        .values(),
+    );
+
+    const lecturerInvitationMoneys = await this.lecturerInvitationMoneyRepo.find({
+      where: queryFilterLectureInvitationMoney,
+    });
+    const lecturerInvitationMoneysMap = buildMoneyLookupIndex(lecturerInvitationMoneys);
+
+    const contractsToInsert = visitingLecturers.flatMap((lecturer) => {
+      const assignmentsByEducationalSystem = lecturer.teachingAssignments.reduce((map, assignment) => {
+        const educationalSystemId = assignment.project?.educationalSystemId;
+
+        if (!educationalSystemId) {
+          return map;
+        }
+
+        const assignments = map.get(educationalSystemId) ?? [];
+        assignments.push(assignment);
+        map.set(educationalSystemId, assignments);
+        return map;
+      }, new Map<string, TeachingAssignmentsEntity[]>());
+
+      return Array.from(assignmentsByEducationalSystem.entries()).map(([educationalSystemId, assignments]) => {
+        const { startDate, endDate } = calculateStartDateEndDate(assignments, {
+          addDayToEndDate: true,
+          isProject: true,
+        });
+
+        const lecturerInvitationMoney = findMoney(
+          lecturerInvitationMoneysMap,
+          educationalSystemId,
+          lecturer.academicCredentialId,
+          lecturer.salaryCoefficient,
+          lecturer.professionalRankId,
+        );
+
+        const standardHours = round2(
+          assignments.reduce((sum, assignment) => {
+            if (!assignment.project?.approvalWorkflowInstance?.fullyApproved) {
+              throw new BadRequestException(
+                'Yêu cầu toàn bộ đồ án trong đợt phải được đào tạo duyệt hết mới được chuyển sang hợp đồng',
+              );
+            }
+
+            const hours = calculateProjectHours(
+              projectLecturerHoursMap.get(educationalSystemId),
+              assignment.project?.teachingAssignmentCount,
+              assignment.role,
+            );
+
+            return sum + hours;
+          }, 0),
+        );
+
+        const gross = round2(lecturerInvitationMoney.money * standardHours);
+        const { tax, net } = calucateTax(gross, taxSetting);
+
+        return this.contractRepo.create({
+          type: ContractType.PROJECT,
+          lecturer,
+          visitingLecturerId: lecturer.id,
+          educationalSystemId,
+          projectBatchId,
+          academicYearId: projectBatch.academicYearId,
+          facultyDepartmentId: lecturer.facultyDepartmentId,
+          lecturerInvitationMoney: lecturerInvitationMoney.moneyLookup,
+          standardHours,
+          gross,
+          tax,
+          net,
+          startDate: startDate || new Date(),
+          endDate: endDate || new Date(),
+        });
+      });
+    });
+
+    if (contractsToInsert.length === 0) {
+      throw new BadRequestException('Không có hợp đồng đồ án dự kiến để chuyển sang hợp đồng!');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(ContractEntity).insert(contractsToInsert);
+      await manager.getRepository(ProjectBatchEntity).update({ id: projectBatchId }, { status: EntityStatus.LOCKED });
+    });
+  }
 
   // Thống kê đồ án mời theo giảng viên mời trong hợp đồng đồ án
   async getVisitingLecturerProjectStatistics(queryDto: VistingLecturerProjectStatisticsDto) {
@@ -412,126 +709,4 @@ export class ProjectContractService {
       },
     };
   }
-
-  // async saveContract(academicYearId: string, projectBatchId: string): Promise<void> {
-  //   // 1. Kiểm tra xem kì học đó bị khoá chưa
-  //   const projectBatch = await this.projectBatchRepo.findOne({
-  //     where: { id: projectBatchId },
-  //     relations: {
-  //       academicYear: true,
-  //     },
-  //     select: {
-  //       id: true,
-  //       name: true,
-  //       status: true,
-  //       academicYearId: true,
-  //       academicYear: {
-  //         id: true,
-  //         yearCode: true,
-  //         status: true,
-  //       },
-  //     },
-  //   });
-  //
-  //   if (!projectBatch || projectBatch.academicYearId !== academicYearId) {
-  //     throw new BadRequestException('Kỳ học không tồn tại');
-  //   }
-  //
-  //   if (projectBatch.status === EntityStatus.LOCKED || projectBatch.academicYear?.status === EntityStatus.LOCKED) {
-  //     throw new BadRequestException('Hợp đồng của đợt đồ án này đã được lưu. Không thể chỉnh sửa!');
-  //   }
-  //
-  //   const existProjects = await this.hasProjectsBelowApprovalLevel(projectBatchId, 2);
-  //
-  //   // Lần check này yêu cầu đào tạo duyệt toàn bộ rồi, vì các lớp giảng viên cơ hữu chỉ duyệt đến đào tạo còn tài chính không duyệt
-  //   if (existProjects) {
-  //     throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
-  //   }
-  //
-  //   // 2. Lấy đủ thông tin cần thiết để lưu hợp đồng
-  //   const service = new VisitingLecturerQueryService(this.dataSource);
-  //   const { data: paginatedResults } = await service.queryWithProjects(
-  //     {
-  //       academicYearId: academicYearId,
-  //       projectBatchId: projectBatchId,
-  //     },
-  //     {
-  //       groupBy: 'educationalSystem',
-  //       includeTotalHoursInYear: true,
-  //       onlyOfficeApproved: true,
-  //       includeDetailFields: true,
-  //       includeStartEndDate: true,
-  //     },
-  //   );
-  //
-  //   // Lần check này để đảm bảo toàn bộ hợp đồng mời giảng đều được tài chính duyệt
-  //   if (!paginatedResults || paginatedResults.length === 0) {
-  //     throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
-  //   }
-  //
-  //   // 3. Lưu hợp đồng
-  //   const contractsToSave = paginatedResults.map((result) => {
-  //     return this.contractRepo.create({
-  //       fullName: result.fullName,
-  //       code: result.code,
-  //       academyCode: result.academyCode,
-  //       gender: result.gender as Gender,
-  //       citizenId: result.citizenId,
-  //       citizenIdIssueDate: result.citizenIdIssueDate,
-  //       citizenIdIssuePlace: result.citizenIdIssuePlace,
-  //       citizenIdFront: result.citizenIdFront,
-  //       citizenIdBack: result.citizenIdBack,
-  //       citizenIdAddress: result.citizenIdAddress,
-  //       currentAddress: result.currentAddress,
-  //       salaryCoefficient: result.salaryCoefficient,
-  //       position: result.position,
-  //       bankAccount: result.bankAccount,
-  //       type: ContractType.PROJECT,
-  //       bankName: result.bankName,
-  //       bankBranch: result.bankBranch,
-  //       taxCode: result.taxCode || '',
-  //       facultyDepartment: result.facultyDepartment.code,
-  //       projectBatch: projectBatch.name,
-  //       yearCode: projectBatch.academicYear?.yearCode || '',
-  //       educationSystem: [
-  //         result.educationalSystem?.educationLevels || '',
-  //         result.educationalSystem?.tuitions || '',
-  //         result.educationalSystem?.studentCategory || '',
-  //       ].join('|'),
-  //       academicCredential: result.academicCredential.name,
-  //       lecturerInvitationMoney: result.educationalSystem?.money,
-  //       standardHours: result.educationalSystem?.totalStandardHours || 0,
-  //       gross: result.educationalSystem?.gross || 0,
-  //       tax: result.educationalSystem?.tax || 0,
-  //       net: result.educationalSystem?.net || 0,
-  //       startDate: result.startDate || new Date(),
-  //       endDate: result.endDate || new Date(),
-  //       phone: result.phone,
-  //       email: result.email,
-  //     });
-  //   });
-  //
-  //   await this.contractRepo.save(contractsToSave);
-  //
-  //   // TODO: Sinh và lưu hợp đồng lên MinIO nếu cần
-  //
-  //   // 4. Khoá đợt đồ án lại để không có sự tác động đến đợt đồ án đó nữa
-  //   await this.projectBatchRepo.update({ id: projectBatchId }, { status: EntityStatus.LOCKED });
-  // }
-  //
-  // private async hasProjectsBelowApprovalLevel(projectBatchId: string, minLevel: number): Promise<boolean> {
-  //   const count = await this.projectRepo
-  //     .createQueryBuilder('project')
-  //     .leftJoin(
-  //       ApprovalWorkflowInstanceEntity,
-  //       'approvalInstance',
-  //       'approvalInstance.resource_id = project.id AND approvalInstance.resource_type = :resourceType',
-  //       { resourceType: ApprovalResourceType.Project },
-  //     )
-  //     .where('project.project_batch_id = :projectBatchId', { projectBatchId })
-  //     .andWhere('(approvalInstance.id IS NULL OR approvalInstance.current_level < :minLevel)', { minLevel })
-  //     .getCount();
-  //
-  //   return count > 0;
-  // }
 }

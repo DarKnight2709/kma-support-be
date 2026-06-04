@@ -42,8 +42,6 @@ import { Brackets, DataSource, FindOptionsWhere, Not, Repository } from 'typeorm
 export class StandardContractService {
   constructor(
     private readonly dataSource: DataSource,
-    @InjectRepository(StandardEntity)
-    private readonly standardRepo: Repository<StandardEntity>,
     @InjectRepository(SemesterEntity)
     private readonly semesterRepo: Repository<SemesterEntity>,
     @InjectRepository(ContractEntity)
@@ -89,6 +87,10 @@ export class StandardContractService {
         net: true,
         startDate: true,
         endDate: true,
+        contractNumber: true,
+        liquidationNumber: true,
+        isSaved: true,
+        notes: true,
         approvalWorkflowInstance: approvalWorkflowInstanceSelection,
         educationalSystem: educationalSystemSelection,
         facultyDepartment: facultyDepartmentSelection,
@@ -148,6 +150,7 @@ export class StandardContractService {
         approvalWorkflowInstance: contract.approvalWorkflowInstance ?? null,
         startDate: contract.startDate,
         endDate: contract.endDate,
+        notes: contract.notes,
         totalStandardHours: Number(contract.standardHours || 0),
         totalStandardHoursInYear: round2((yearlyHoursMap.get(contractKey) ?? 0) + Number(contract.standardHours || 0)),
         gross: contract.gross,
@@ -155,6 +158,7 @@ export class StandardContractService {
         net: contract.net,
         contractNumber: contract.contractNumber,
         liquidationNumber: contract.liquidationNumber,
+        isSaved: contract.isSaved,
       };
     });
 
@@ -706,127 +710,4 @@ export class StandardContractService {
       await manager.getRepository(SemesterEntity).update({ id: semesterId }, { status: EntityStatus.LOCKED });
     });
   }
-
-  // async saveContract(academicYearId: string, semesterId: string): Promise<void> {
-  //   // 1. Kiểm tra xem kì học đó bị khoá chưa
-  //   const semester = await this.semesterRepo.findOne({
-  //     where: { id: semesterId },
-  //     relations: {
-  //       academicYear: true,
-  //     },
-  //     select: {
-  //       id: true,
-  //       name: true,
-  //       status: true,
-  //       academicYearId: true,
-  //       academicYear: {
-  //         id: true,
-  //         yearCode: true,
-  //         status: true,
-  //       },
-  //     },
-  //   });
-  //
-  //   if (!semester || semester.academicYearId !== academicYearId) {
-  //     throw new BadRequestException('Kỳ học không tồn tại');
-  //   }
-  //
-  //   if (semester.status === EntityStatus.LOCKED || semester.academicYear?.status === EntityStatus.LOCKED) {
-  //     throw new BadRequestException('Hợp đồng của học kỳ này đã được lưu. Không thể chỉnh sửa!');
-  //   }
-  //
-  //   // Lần check này yêu cầu đào tạo duyệt toàn bộ rồi, vì các lớp giảng viên cơ hữu chỉ duyệt đến đào tạo còn tài chính không duyệt
-  //   const existStandards = await this.hasStandardsBelowApprovalLevel([semesterId], 2);
-  //
-  //   if (existStandards) {
-  //     throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
-  //   }
-  //
-  //   // 2. Lấy đủ thông tin cần thiết để lưu hợp đồng
-  //   const { semesterIds } = await extractSemesterIds(semesterId, this.dataSource);
-  //   const service = new VisitingLecturerQueryService(this.dataSource);
-  //   const { data: paginatedResults } = await service.queryWithStandards(
-  //     {
-  //       academicYearId: academicYearId,
-  //       semesterId: semesterIds,
-  //     },
-  //     {
-  //       groupBy: 'educationalSystem',
-  //       includeTotalHoursInYear: true,
-  //       includeStartEndDate: true,
-  //       onlyOfficeApproved: true,
-  //       includeDetailFields: true,
-  //     },
-  //   );
-  //
-  //   // Lần check này để đảm bảo toàn bộ hợp đồng mời giảng đều được tài chính duyệt
-  //   if (!paginatedResults || paginatedResults.length === 0) {
-  //     throw new BadRequestException('Các hợp đồng chưa được duyệt toàn bộ. Không thể lưu hợp đồng!');
-  //   }
-  //
-  //   // 3. Lưu hợp đồng
-  //   const contractsToSave = paginatedResults.map((result) => {
-  //     return this.contractRepo.create({
-  //       fullName: result.fullName,
-  //       code: result.code,
-  //       academyCode: result.academyCode,
-  //       gender: result.gender as Gender,
-  //       citizenId: result.citizenId,
-  //       citizenIdIssueDate: result.citizenIdIssueDate,
-  //       citizenIdIssuePlace: result.citizenIdIssuePlace,
-  //       citizenIdFront: result.citizenIdFront,
-  //       citizenIdBack: result.citizenIdBack,
-  //       citizenIdAddress: result.citizenIdAddress,
-  //       currentAddress: result.currentAddress,
-  //       salaryCoefficient: result.salaryCoefficient,
-  //       position: result.position,
-  //       bankAccount: result.bankAccount,
-  //       bankName: result.bankName,
-  //       type: ContractType.INVITATION,
-  //       bankBranch: result.bankBranch,
-  //       taxCode: result.taxCode || '',
-  //       facultyDepartment: result.facultyDepartment.code,
-  //       semester: semester.name,
-  //       yearCode: semester.academicYear?.yearCode,
-  //       educationSystem: [
-  //         result.educationalSystem?.educationLevels || '',
-  //         result.educationalSystem?.tuitions || '',
-  //         result.educationalSystem?.studentCategory || '',
-  //       ].join('|'),
-  //       academicCredential: result.academicCredential.name,
-  //       lecturerInvitationMoney: result.educationalSystem?.money,
-  //       standardHours: result.educationalSystem?.totalStandardHours || 0,
-  //       gross: result.educationalSystem?.gross || 0,
-  //       tax: result.educationalSystem?.tax || 0,
-  //       net: result.educationalSystem?.net || 0,
-  //       startDate: result.startDate || new Date(),
-  //       endDate: result.endDate || new Date(),
-  //       phone: result.phone,
-  //       email: result.email,
-  //     });
-  //   });
-  //
-  //   await this.contractRepo.save(contractsToSave);
-  //
-  //   // TODO: Sinh và lưu hợp đồng lên MinIO nếu cần
-  //
-  //   // 4. Khoá học kỳ lại để không có sự tác động đến học kỳ đó nữa
-  //   await this.semesterRepo.update({ id: semesterId }, { status: EntityStatus.LOCKED });
-  // }
-  //
-  // private async hasStandardsBelowApprovalLevel(semesterIds: string[], minLevel: number): Promise<boolean> {
-  //   const count = await this.standardRepo
-  //     .createQueryBuilder('standard')
-  //     .leftJoin(
-  //       ApprovalWorkflowInstanceEntity,
-  //       'approvalInstance',
-  //       'approvalInstance.resource_id = standard.id AND approvalInstance.resource_type = :resourceType',
-  //       { resourceType: ApprovalResourceType.Standard },
-  //     )
-  //     .where('standard.semester_id IN (:...semesterIds)', { semesterIds })
-  //     .andWhere('(approvalInstance.id IS NULL OR approvalInstance.current_level < :minLevel)', { minLevel })
-  //     .getCount();
-  //
-  //   return count > 0;
-  // }
 }

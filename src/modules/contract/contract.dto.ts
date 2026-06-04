@@ -12,8 +12,8 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { ApprovalAction } from 'src/shared/approval/approval-workflow.types';
+import { Trim } from 'src/shared/decorators/string-trim.decorator';
 
 export class PreviewContractNumberDto {
   @ApiProperty({
@@ -279,20 +279,12 @@ export class UploadContractFormDto {
 // Batch Approve DTOs
 export class BatchApproveItemDto {
   @ApiProperty({
-    description: 'ID giảng viên mời',
+    description: 'ID hợp đồng',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsNotEmpty()
   @IsUUID()
-  visitingLecturerId!: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  educationalSystemId!: string;
+  contractId!: string;
 
   @ApiProperty({
     description: 'Quyết định duyệt',
@@ -893,20 +885,12 @@ export class ProjectContractNumberPreviewResponseDto {
 
 export class BatchApproveProjectItemDto {
   @ApiProperty({
-    description: 'ID giảng viên hướng dẫn',
+    description: 'ID hợp đồng',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsNotEmpty()
   @IsUUID()
-  visitingLecturerId!: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  @IsNotEmpty()
-  @IsUUID()
-  educationalSystemId!: string;
+  contractId!: string;
 
   @ApiProperty({
     description: 'Quyết định duyệt',
