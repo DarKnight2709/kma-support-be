@@ -109,7 +109,7 @@ export class ProjectContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    // TODO: chờ làm
+    return this.exportContractProjectService.previewContract(queryDto.contractId, permission, isAdmin);
   }
 
   // Xuất hợp đồng đồ án mời giảng

@@ -32,6 +32,16 @@ export interface ProjectContractZipExportResult {
   };
 }
 
+export interface ProjectContractPreviewResult {
+  originalName: string;
+  fileName: string;
+  url: string;
+  size: number;
+  mimeType: string;
+  fileType: string;
+  uploadedAt: Date;
+}
+
 @Injectable()
 export class ExportContractProjectService {
   private readonly logger = new Logger(ExportContractProjectService.name);
@@ -97,60 +107,12 @@ export class ExportContractProjectService {
         templateCache.set(templateFileName, templateBuffer);
       }
 
-      const templateData = {
-        Tại_đâu_xuất_hợp_đồng: where || 'Học viện Kỹ thuật Mật mã',
-        Ngày_bắt_đầu: formatDate(contract.startDate),
-        Ngày_bắt_đầu_text: formatDate(contract.startDate, 'text'),
-        Ngày_kết_thúc: formatDate(contract.endDate),
-        Ngày_kết_thúc_text: formatDate(contract.endDate, 'text'),
-        Số_hợp_đồng: contract.contractNumber || '                 ',
-        Danh_xưng: getGenderTitle(contract.lecturer.gender),
-        Họ_và_tên: contract.lecturer.fullName || '',
-        Chức_vụ: contract.lecturer.position || '',
-        Địa_chỉ_theo_CCCD: contract.lecturer.citizenIdAddress || '',
-        CCCD: contract.lecturer.citizenId || '',
-        Ngày_cấp: formatDate(contract.lecturer.citizenIdIssueDate),
-        Nơi_cấp: contract.lecturer.citizenIdIssuePlace || '',
-        Nơi_công_tác: contract.lecturer.workPlace || '',
-        Mã_số_thuế: contract.lecturer.taxCode || '',
-        Số_tài_khoản: contract.lecturer.bankAccount || '',
-        Tại_ngân_hàng: cleanBankNameAndBranch(contract.lecturer.bankName, contract.lecturer.bankBranch),
-        Cấp_bậc: contract.lecturer.academicCredential?.name || '',
-        Hệ_số_lương: contract.lecturer.salaryCoefficient,
-        Điện_thoại: contract.lecturer.phone || '',
-        Email: contract.lecturer.email || '',
-        Thời_gian_thực_hiện: `${formatDate(contract.startDate)} - ${formatDate(contract.endDate)}`,
-        Số_tiết: contract.standardHours,
-        Mức_tiền: formatMoney(contract.lecturerInvitationMoney?.money || 0),
-        Tiền_text: formatMoney(contract.gross),
-        Bằng_chữ_số_tiền: numberToVietnameseWords(contract.gross),
-        Tiền_thuế_Text: formatMoney(contract.tax),
-        Tiền_thực_nhận_Text: formatMoney(contract.net),
-        Bằng_chữ_của_thực_nhận: numberToVietnameseWords(contract.net),
-        Số_thanh_lý: contract.liquidationNumber || '                 ',
-        Kỳ: contract?.semester?.name || '',
-        Đợt: contract?.projectBatch?.name || '                 ',
-        Ngành: contract.facultyDepartment?.name || '                                  ',
-        Khóa: contract.facultyDepartment?.code || '                 ',
-        Khoá: contract.facultyDepartment?.code || '                 ',
-      };
-
-      const zip = new PizZip(templateBuffer);
-      const doc = new Docxtemplater(zip, {
-        paragraphLoop: true,
-        linebreaks: true,
-        delimiters: { start: '«', end: '»' },
-      });
-
-      doc.render(templateData);
+      const contractBuffer = this.renderContract(templateBuffer, contract, where);
 
       const objectKey = this.buildSavedContractObjectKey(contract);
 
       await this.minioService.upload(
-        doc.getZip().generate({
-          type: 'nodebuffer',
-          compression: 'DEFLATE',
-        }),
+        contractBuffer,
         objectKey,
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         this.buildContractFileName(contract),
@@ -168,6 +130,55 @@ export class ExportContractProjectService {
     );
 
     return { saved: contracts.length };
+  }
+
+  async previewContract(
+    contractId: string,
+    permission: CurrentPermissionType,
+    isAdmin: boolean,
+  ): Promise<ProjectContractPreviewResult> {
+    const contract = await this.contractRepository.findOne({
+      where: { id: contractId, type: ContractType.PROJECT },
+      relations: {
+        academicYear: true,
+        projectBatch: true,
+        educationalSystem: true,
+        facultyDepartment: true,
+      },
+    });
+
+    if (!contract) {
+      throw new NotFoundException('Không tìm thấy hợp đồng đồ án');
+    }
+    if (!isAdmin && !permission.scope.includes(contract.facultyDepartmentId)) {
+      throw new ForbiddenException('Bạn không có quyền xem trước hợp đồng đồ án ở khoa này');
+    }
+
+    const templateFileName = contract.educationalSystem?.contractForm?.fileName;
+    if (!templateFileName) {
+      throw new BadRequestException('Hệ đào tạo chưa có mẫu hợp đồng');
+    }
+
+    const templateBuffer = await this.minioService.getFile(templateFileName, this.bucketName);
+    if (!templateBuffer) {
+      throw new NotFoundException(`Không tìm thấy mẫu hợp đồng: ${templateFileName}`);
+    }
+
+    const buffer = this.renderContract(templateBuffer, contract);
+    const originalName = this.buildDownloadContractFileName(contract);
+    const fileName = `previews/project/${contract.id}-${Date.now()}.docx`;
+    const mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const url = await this.minioService.upload(buffer, fileName, mimeType, originalName, this.bucketNameTemp);
+
+    return {
+      originalName,
+      fileName,
+      url,
+      size: buffer.length,
+      mimeType,
+      fileType: 'docx',
+      uploadedAt: new Date(),
+    };
   }
 
   async exportContracts(
@@ -259,6 +270,60 @@ export class ExportContractProjectService {
       ),
       `${this.buildContractFileName(contract)}_${contract.id}`,
     ].join('/');
+  }
+
+  private renderContract(templateBuffer: Buffer, contract: ContractEntity, where?: string): Buffer {
+    const templateData = {
+      Tại_đâu_xuất_hợp_đồng: where || 'Học viện Kỹ thuật Mật mã',
+      Ngày_bắt_đầu: formatDate(contract.startDate),
+      Ngày_bắt_đầu_text: formatDate(contract.startDate, 'text'),
+      Ngày_kết_thúc: formatDate(contract.endDate),
+      Ngày_kết_thúc_text: formatDate(contract.endDate, 'text'),
+      Số_hợp_đồng: contract.contractNumber || '                 ',
+      Danh_xưng: getGenderTitle(contract.lecturer.gender),
+      Họ_và_tên: contract.lecturer.fullName || '',
+      Chức_vụ: contract.lecturer.position || '',
+      Địa_chỉ_theo_CCCD: contract.lecturer.citizenIdAddress || '',
+      CCCD: contract.lecturer.citizenId || '',
+      Ngày_cấp: formatDate(contract.lecturer.citizenIdIssueDate),
+      Nơi_cấp: contract.lecturer.citizenIdIssuePlace || '',
+      Nơi_công_tác: contract.lecturer.workPlace || '',
+      Mã_số_thuế: contract.lecturer.taxCode || '',
+      Số_tài_khoản: contract.lecturer.bankAccount || '',
+      Tại_ngân_hàng: cleanBankNameAndBranch(contract.lecturer.bankName, contract.lecturer.bankBranch),
+      Cấp_bậc: contract.lecturer.academicCredential?.name || '',
+      Hệ_số_lương: contract.lecturer.salaryCoefficient,
+      Điện_thoại: contract.lecturer.phone || '',
+      Email: contract.lecturer.email || '',
+      Thời_gian_thực_hiện: `${formatDate(contract.startDate)} - ${formatDate(contract.endDate)}`,
+      Số_tiết: contract.standardHours,
+      Mức_tiền: formatMoney(contract.lecturerInvitationMoney?.money || 0),
+      Tiền_text: formatMoney(contract.gross),
+      Bằng_chữ_số_tiền: numberToVietnameseWords(contract.gross),
+      Tiền_thuế_Text: formatMoney(contract.tax),
+      Tiền_thực_nhận_Text: formatMoney(contract.net),
+      Bằng_chữ_của_thực_nhận: numberToVietnameseWords(contract.net),
+      Số_thanh_lý: contract.liquidationNumber || '                 ',
+      Kỳ: contract.semester?.name || '',
+      Đợt: contract.projectBatch?.name || '                 ',
+      Ngành: contract.facultyDepartment?.name || '                                  ',
+      Khóa: contract.facultyDepartment?.code || '                 ',
+      Khoá: contract.facultyDepartment?.code || '                 ',
+    };
+
+    const zip = new PizZip(templateBuffer);
+    const doc = new Docxtemplater(zip, {
+      paragraphLoop: true,
+      linebreaks: true,
+      delimiters: { start: '«', end: '»' },
+    });
+
+    doc.render(templateData);
+
+    return doc.getZip().generate({
+      type: 'nodebuffer',
+      compression: 'DEFLATE',
+    });
   }
 
   private buildContractFileName(contract: ContractEntity): string {

@@ -236,33 +236,13 @@ export class ExportContractsDto {
 
 export class PreviewContractDto {
   @ApiProperty({
-    description: 'ID giảng viên mời',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsUUID()
-  visitingLecturerId?: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
+    description: 'ID hợp đồng mời giảng',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
-  @IsUUID()
-  academicYearId: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174001',
-    required: true,
-  })
-  @IsUUID()
-  educationalSystemId: string;
-
-  @ApiProperty({ description: 'ID kì học', example: '123e4567-e89b-12d3-a456-426614174000', required: true })
   @IsNotEmpty()
   @IsUUID()
-  semesterId!: string;
+  contractId!: string;
 }
 
 export class ExportAppendixDto {
@@ -556,37 +536,13 @@ export class ExportProjectContractsDto {
 
 export class PreviewContractProjectDto {
   @ApiProperty({
-    description: 'ID giảng viên mời',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsUUID()
-  visitingLecturerId: string;
-
-  @ApiProperty({
-    description: 'ID năm học',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
-  })
-  @IsUUID()
-  academicYearId: string;
-
-  @ApiProperty({
-    description: 'ID hệ đào tạo',
-    example: '123e4567-e89b-12d3-a456-426614174001',
-    required: true,
-  })
-  @IsUUID()
-  educationalSystemId: string;
-
-  @ApiProperty({
-    description: 'ID đợt đồ án',
+    description: 'ID hợp đồng đồ án',
     example: '123e4567-e89b-12d3-a456-426614174000',
     required: true,
   })
   @IsNotEmpty()
   @IsUUID()
-  projectBatchId: string;
+  contractId!: string;
 }
 
 export class BatchApproveProjectItemDto {

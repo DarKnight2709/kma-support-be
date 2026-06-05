@@ -192,7 +192,7 @@ export class StandardContractController {
     @CurrentPermission() permission: CurrentPermissionType,
     @IsAdmin() isAdmin: boolean,
   ) {
-    // TODO: chờ làm
+    return this.exportContractService.previewContract(queryDto.contractId, permission, isAdmin);
   }
 
   // Lưu hợp đồng mời giảng vào MinIO (các hợp đồng đã được tài chính duyệt)
