@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 import { BadRequestException, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import { generateSheetName } from 'src/shared/utils/generateSheetName';
 import { formatDate, numberToVietnameseWords } from 'src/shared/utils/utils';
-import XlsxTemplate from 'xlsx-template';
+import XlsxTemplate = require('xlsx-template');
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TẦNG 1 — BaseXlsxService

@@ -364,15 +364,6 @@ export class PreviewContractDto {
 }
 
 export class ExportAppendixDto {
-  @IsNotEmpty()
-  @IsString()
-  @ApiProperty({
-    description: 'ID năm học (bắt buộc)',
-    example: 'e614f2ea-35df-4800-bedf-64eb466a961c',
-    required: true,
-  })
-  academicYearId: string;
-
   @ApiProperty({
     description: 'Kỳ học để lọc',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -447,11 +438,6 @@ export class ExportSupportingAppendixDto {
 
 // DTOs for export
 export class ExportAppendixProjectDto {
-  @ApiProperty({ description: 'ID năm học' })
-  @IsUUID()
-  @IsNotEmpty()
-  academicYearId!: string;
-
   @ApiProperty({ description: 'ID đợt đồ án' })
   @IsUUID()
   @IsNotEmpty()
