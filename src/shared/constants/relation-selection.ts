@@ -47,6 +47,21 @@ export const lecturerSelection = {
   code: true,
 };
 
+export const approvalWorkflowInstanceSelection = {
+  id: true,
+  resourceType: true,
+  currentLevel: true,
+  approvalStatus: true,
+  status: true,
+};
+
+export const visitingLecturerSelection = {
+  id: true,
+  fullName: true,
+  code: true,
+  approvalWorkflowInstance: approvalWorkflowInstanceSelection,
+};
+
 export const teachingAssignmentSelection = {
   id: true,
   role: true,
@@ -54,13 +69,5 @@ export const teachingAssignmentSelection = {
   lecturerId: true,
   lecturer: lecturerSelection,
   visitingLecturerId: true,
-  visitingLecturer: lecturerSelection,
-};
-
-export const approvalWorkflowInstanceSelection = {
-  id: true,
-  resourceType: true,
-  currentLevel: true,
-  approvalStatus: true,
-  status: true,
+  visitingLecturer: visitingLecturerSelection,
 };

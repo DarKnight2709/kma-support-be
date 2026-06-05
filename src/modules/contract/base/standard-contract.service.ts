@@ -214,6 +214,12 @@ export class StandardContractService {
           'endDate',
           'educationalSystemId',
         ]),
+        ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
+          'id',
+          'approvalStatus',
+          'currentLevel',
+          'resourceType',
+        ]),
       ])
       // JOIN để lọc chỉ lấy giảng viên có ít nhất 1 phân công
       .innerJoin('vl.teachingAssignments', 'ta')
@@ -227,6 +233,7 @@ export class StandardContractService {
       .loadRelationCountAndMap('std.teachingAssignmentCount', 'std.teachingAssignments')
       .leftJoin('vl.academicCredential', 'ac')
       .leftJoin('vl.professionalRank', 'pr')
+      .leftJoin('vl.approvalWorkflowInstance', 'awi')
       .leftJoin('vl.subject', 'sub');
 
     // Lọc theo visitingLecturerId nếu có
@@ -433,6 +440,12 @@ export class StandardContractService {
         ...selectFields<EducationalSystemEntity>('es', ['id', 'educationLevels', 'tuitions', 'studentCategory']),
         ...selectFields<CourseEntity>('crs', ['id', 'credits', 'courseCode', 'courseName']),
         ...selectFields<SemesterEntity>('semester', ['id', 'name', 'status']),
+        ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
+          'id',
+          'approvalStatus',
+          'currentLevel',
+          'resourceType',
+        ]),
       ])
       // JOIN để lọc chỉ lấy giảng viên có ít nhất 1 phân công
       .innerJoin('vl.teachingAssignments', 'ta')
@@ -449,6 +462,7 @@ export class StandardContractService {
       )
       .loadRelationCountAndMap('std.teachingAssignmentCount', 'std.teachingAssignments')
       .leftJoin('std.educationalSystem', 'es')
+      .leftJoin('vl.approvalWorkflowInstance', 'awi')
       .leftJoin('std.course', 'crs')
       .leftJoin('std.semester', 'semester')
       .leftJoin('std.facultyDepartment', 'fdstd')
@@ -483,7 +497,19 @@ export class StandardContractService {
       .take(limit)
       .getManyAndCount();
 
-    const standardHoursRatio = await this.settingHelperService.getStandardHoursRatio();
+    const [standardHoursRatio, contracts] = await Promise.all([
+      this.settingHelperService.getStandardHoursRatio(),
+      semesterId
+        ? await this.contractRepo.find({
+            where: { academicYearId: queryDto.academicYearId, semesterId: Not(semesterId) },
+          })
+        : [],
+    ]);
+
+    const contractsMap = contracts.reduce((map, contract) => {
+      map.set(contract.lecturer.id, contract);
+      return map;
+    }, new Map<string, ContractEntity>());
 
     return {
       data: data.map((l) => {
@@ -499,7 +525,12 @@ export class StandardContractService {
 
         const totalStandardHours = teachingAssignments.reduce((sum, ta) => sum + ta.standardHours, 0);
 
-        return { ...l, teachingAssignments, totalStandardHours: round2(totalStandardHours) };
+        return {
+          ...l,
+          teachingAssignments,
+          totalStandardHours: round2(totalStandardHours),
+          totalStandardHoursInYear: round2(Number(contractsMap.get(l.id)?.standardHours || 0) + totalStandardHours),
+        };
       }),
       meta: {
         page,

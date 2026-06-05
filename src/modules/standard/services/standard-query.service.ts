@@ -54,7 +54,9 @@ export class StandardQueryService {
         approvalWorkflowInstance: true,
         teachingAssignments: {
           lecturer: true,
-          visitingLecturer: true,
+          visitingLecturer: {
+            approvalWorkflowInstance: true,
+          },
         },
         facultyDepartment: true,
         semester: {

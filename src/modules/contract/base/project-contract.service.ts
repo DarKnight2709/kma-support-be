@@ -223,6 +223,12 @@ export class ProjectContractService {
           'endDate',
           'educationalSystemId',
         ]),
+        ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
+          'id',
+          'approvalStatus',
+          'currentLevel',
+          'resourceType',
+        ]),
       ])
       // JOIN để lọc chỉ lấy giảng viên có ít nhất 1 phân công
       .innerJoin('vl.teachingAssignments', 'ta')
@@ -235,6 +241,7 @@ export class ProjectContractService {
       )
       .loadRelationCountAndMap('prj.teachingAssignmentCount', 'prj.teachingAssignments')
       .leftJoin('vl.academicCredential', 'ac')
+      .leftJoin('vl.approvalWorkflowInstance', 'awi')
       .leftJoin('vl.professionalRank', 'pr')
       .leftJoin('vl.subject', 'sub');
 
@@ -379,6 +386,7 @@ export class ProjectContractService {
           ...l,
           startDate,
           endDate,
+          teachingAssignments: undefined,
           totalStandardHours: round2(totalStandardHours),
           totalStandardHoursInYear: round2(Number(contractsMap.get(l.id)?.standardHours || 0) + totalStandardHours),
           gross,
@@ -654,6 +662,12 @@ export class ProjectContractService {
         ]),
         ...selectFields<EducationalSystemEntity>('es', ['id', 'educationLevels', 'tuitions', 'studentCategory']),
         ...selectFields<SemesterEntity>('projectBatch', ['id', 'name', 'status']),
+        ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
+          'id',
+          'approvalStatus',
+          'currentLevel',
+          'resourceType',
+        ]),
       ])
       // JOIN để lọc chỉ lấy giảng viên có ít nhất 1 phân công
       .innerJoin('vl.teachingAssignments', 'ta')
@@ -670,8 +684,10 @@ export class ProjectContractService {
       )
       .loadRelationCountAndMap('prj.teachingAssignmentCount', 'prj.teachingAssignments')
       .leftJoin('prj.educationalSystem', 'es')
+
       .leftJoin('prj.projectBatch', 'projectBatch')
       .leftJoin('prj.facultyDepartment', 'fdprj')
+      .leftJoin('vl.approvalWorkflowInstance', 'awi')
       .leftJoin('vl.academicCredential', 'ac')
       .leftJoin('vl.professionalRank', 'pr')
       .leftJoin('vl.facultyDepartment', 'fd')
@@ -709,6 +725,27 @@ export class ProjectContractService {
       return map;
     }, new Map<string, ProjectLecturerHoursEntity>());
 
+    const yearlyContracts = projectBatchId
+      ? await this.contractRepo.find({
+          where: {
+            type: ContractType.PROJECT,
+            academicYearId: queryDto.academicYearId,
+            projectBatchId: Not(projectBatchId),
+          },
+          select: {
+            visitingLecturerId: true,
+            educationalSystemId: true,
+            standardHours: true,
+          },
+        })
+      : [];
+
+    const yearlyHoursMap = yearlyContracts.reduce((map, contract) => {
+      const key = `${contract.visitingLecturerId}:${contract.educationalSystemId}`;
+      map.set(key, (map.get(key) ?? 0) + Number(contract.standardHours || 0));
+      return map;
+    }, new Map<string, number>());
+
     return {
       data: data.map((l) => {
         const teachingAssignments = l.teachingAssignments.map((ta) => ({
@@ -721,8 +758,20 @@ export class ProjectContractService {
         }));
 
         const totalStandardHours = teachingAssignments.reduce((sum, ta) => sum + ta.standardHours, 0);
+        const educationalSystemIds = new Set(
+          teachingAssignments.map((ta) => ta.project?.educationalSystemId).filter((id): id is string => Boolean(id)),
+        );
+        const previousStandardHoursInYear = Array.from(educationalSystemIds).reduce(
+          (sum, id) => sum + (yearlyHoursMap.get(`${l.id}:${id}`) ?? 0),
+          0,
+        );
 
-        return { ...l, teachingAssignments, totalStandardHours: round2(totalStandardHours) };
+        return {
+          ...l,
+          teachingAssignments,
+          totalStandardHours: round2(totalStandardHours),
+          totalStandardHoursInYear: round2(previousStandardHoursInYear + totalStandardHours),
+        };
       }),
       meta: {
         page,

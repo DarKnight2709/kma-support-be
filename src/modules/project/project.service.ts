@@ -99,7 +99,9 @@ export class ProjectService {
           ? {
               teachingAssignments: {
                 lecturer: true,
-                visitingLecturer: true,
+                visitingLecturer: {
+                  approvalWorkflowInstance: true,
+                },
               },
             }
           : {}),
