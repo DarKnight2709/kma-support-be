@@ -34,83 +34,6 @@ export class ProjectTeachingAssignmentDto {
   visitingLecturerId?: string | null;
 }
 
-export class CreateProjectDto {
-  @ApiProperty({ description: 'Tên sinh viên' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  studentName!: string;
-
-  @ApiProperty({ description: 'Mã sinh viên' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  studentCode!: string;
-
-  @ApiProperty({ description: 'ID hệ đào tạo' })
-  @IsUUID()
-  @IsNotEmpty()
-  educationalSystemId!: string;
-
-  @ApiProperty({ description: 'Tên đề tài' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  topicName!: string;
-
-  @ApiProperty({ description: 'Tên cán bộ/giảng viên hướng dẫn' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  lecturerName!: string;
-
-  @ApiProperty({ description: 'Cơ quan/đơn vị công tác' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  workUnit!: string;
-
-  @ApiProperty({ description: 'Đợt đồ án' })
-  @IsUUID()
-  @IsNotEmpty()
-  projectBatchId!: string;
-
-  @ApiProperty({ description: 'Số quyết định' })
-  @IsNotEmpty()
-  @Trim()
-  @IsString()
-  decisionNumber!: string;
-
-  @ApiProperty({ description: 'Ngày bắt đầu đồ án', type: Date })
-  @Type(() => Date)
-  @IsDate()
-  @IsNotEmpty()
-  startDate!: Date;
-
-  @ApiProperty({ description: 'Ngày kết thúc đồ án', type: Date })
-  @Type(() => Date)
-  @IsDate()
-  @IsNotEmpty()
-  endDate!: Date;
-
-  @ApiPropertyOptional({ description: 'Ghi chú' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'ID khoa/phòng ban' })
-  @IsOptional()
-  @IsUUID()
-  facultyDepartmentId?: string;
-
-  @ApiPropertyOptional({ description: 'Danh sách phân công giảng viên', type: [ProjectTeachingAssignmentDto] })
-  @IsOptional()
-  @ValidateNested({ each: true })
-  @Type(() => ProjectTeachingAssignmentDto)
-  teachingAssignments?: ProjectTeachingAssignmentDto[];
-}
-
 export class BatchUpdateProjectNotesItemDto {
   @ApiProperty({ description: 'ID đồ án' })
   @IsUUID()
@@ -254,30 +177,6 @@ export class PublishProjectsDto {
   @ArrayNotEmpty()
   @IsUUID('4', { each: true })
   ids: string[];
-}
-
-export class UpdateProjectDataDto {
-  @ApiPropertyOptional({ description: 'Ngày bắt đầu' })
-  @IsOptional()
-  @IsDate()
-  startDate?: Date;
-
-  @ApiPropertyOptional({ description: 'Ngày kết thúc' })
-  @IsOptional()
-  @IsDate()
-  endDate?: Date;
-
-  @ApiPropertyOptional({ description: 'Ghi chú' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'Số quyết định' })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  decisionNumber?: string;
 }
 
 export class UpdateProjectsItemDto {
