@@ -37,7 +37,7 @@ import {
   findMoney,
 } from 'src/shared/utils/standard-project-calculator';
 import { round2 } from 'src/shared/utils/utils';
-import { Brackets, DataSource, FindOptionsWhere, Not, Repository } from 'typeorm';
+import { Brackets, DataSource, FindOptionsWhere, In, Not, Repository } from 'typeorm';
 
 @Injectable()
 export class ProjectContractService {
@@ -116,6 +116,26 @@ export class ProjectContractService {
       take: limit,
     });
 
+    const visitingLecturerIds = contracts.map((c) => c.visitingLecturerId);
+
+    const lecturers = await this.visitingLecturerRepo.find({
+      where: {
+        id: In(visitingLecturerIds),
+      },
+      select: {
+        id: true,
+        approvalWorkflowInstance: approvalWorkflowInstanceSelection,
+      },
+      relations: {
+        approvalWorkflowInstance: true,
+      },
+    });
+
+    const lecturerApprovalMap = lecturers.reduce((map, lecturer) => {
+      map.set(lecturer.id, lecturer.approvalWorkflowInstance || null);
+      return map;
+    }, new Map<string, ApprovalWorkflowInstanceEntity | null>());
+
     const yearlyContracts = await this.contractRepo.find({
       where: {
         type: ContractType.PROJECT,
@@ -159,6 +179,7 @@ export class ProjectContractService {
         facultyDepartment: contract.facultyDepartment,
         lecturerInvitationMoney: contract.lecturerInvitationMoney,
         approvalWorkflowInstance: contract.approvalWorkflowInstance ?? null,
+        lecturerApprovalWorkflowInstance: lecturerApprovalMap.get(contract.visitingLecturerId) ?? null,
         startDate: contract.startDate,
         endDate: contract.endDate,
         notes: contract.notes,
