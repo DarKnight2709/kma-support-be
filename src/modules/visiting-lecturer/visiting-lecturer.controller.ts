@@ -11,7 +11,6 @@ import {
   CreateVisitingLecturerDto,
   PreviewVisitingLecturerCodeDto,
   QueryVisitingLecturerDto,
-  QueryVisitingLecturerStatisticsDto,
   QueryVisitingLecturerStatsWithPaginationDto,
   UpdateVisitingLecturerDto,
   VisitingLecturerParamDto,
@@ -63,17 +62,6 @@ export class VisitingLecturerController {
   @Permissions(PERMISSIONS.VISITING_LECTURER.PREVIEW_VISITING_LECTURER_CODE.value)
   async previewVisitingLecturerCode(@Query() queryDto: PreviewVisitingLecturerCodeDto) {
     return await this.visitingLecturerService.generateVisitingLecturerCode(queryDto.facultyDepartmentId);
-  }
-
-  @Get('statistics')
-  @ApiOperation({ summary: PERMISSIONS.VISITING_LECTURER.STATISTICS.description })
-  @Permissions(PERMISSIONS.VISITING_LECTURER.STATISTICS.value)
-  getStatistics(
-    @Query() queryDto: QueryVisitingLecturerStatisticsDto,
-    @CurrentPermission() permission: CurrentPermissionType,
-    @IsAdmin() isAdmin: boolean,
-  ) {
-    return this.visitingLecturerService.getStatistics(queryDto, permission, isAdmin);
   }
 
   @Get(':id')

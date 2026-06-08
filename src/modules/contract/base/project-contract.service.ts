@@ -488,11 +488,29 @@ export class ProjectContractService {
           'facultyDepartmentId',
           'professionalRankId',
         ]),
-        ...selectFields<FacultyDepartmentEntity>('fd', ['id', 'code']),
+        ...selectFields<FacultyDepartmentEntity>('fd', ['id', 'name', 'code']),
         ...selectFields<AcademicCredentialsEntity>('ac', ['id', 'name']),
+        ...selectFields<ProfessionalRankEntity>('pr', ['id', 'name']),
+        ...selectFields<SubjectEntity>('sub', ['id', 'name', 'code']),
         ...selectFields<TeachingAssignmentsEntity>('ta', ['id', 'role', 'projectId']),
-        ...selectFields<ProjectEntity>('prj', ['id', 'startDate', 'endDate', 'educationalSystemId']),
+        ...selectFields<ProjectEntity>('prj', [
+          'id',
+          'studentName',
+          'studentCode',
+          'topicName',
+          'lecturerName',
+          'workUnit',
+          'decisionNumber',
+          'startDate',
+          'endDate',
+          'notes',
+          'educationalSystemId',
+          'projectBatchId',
+          'facultyDepartmentId',
+        ]),
         ...selectFields<EducationalSystemEntity>('es', ['id', 'educationLevels', 'tuitions', 'studentCategory']),
+        ...selectFields<ProjectBatchEntity>('projectBatch', ['id', 'name', 'academicYearId']),
+        ...selectFields<FacultyDepartmentEntity>('fdprj', ['id', 'name', 'code']),
         ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
           'id',
           'currentLevel',
@@ -507,9 +525,13 @@ export class ProjectContractService {
       })
       .loadRelationCountAndMap('prj.teachingAssignmentCount', 'prj.teachingAssignments')
       .leftJoin('prj.educationalSystem', 'es')
+      .leftJoin('prj.projectBatch', 'projectBatch')
+      .leftJoin('prj.facultyDepartment', 'fdprj')
       .leftJoin('prj.approvalWorkflowInstance', 'awi')
       .leftJoin('vl.facultyDepartment', 'fd')
       .leftJoin('vl.academicCredential', 'ac')
+      .leftJoin('vl.professionalRank', 'pr')
+      .leftJoin('vl.subject', 'sub')
       .distinct(true);
 
     const visitingLecturers = await qb.getMany();
@@ -589,22 +611,26 @@ export class ProjectContractService {
           lecturer.professionalRankId,
         );
 
-        const standardHours = round2(
-          assignments.reduce((sum, assignment) => {
-            if (!assignment.project?.approvalWorkflowInstance?.fullyApproved) {
-              throw new BadRequestException(
-                'Yêu cầu toàn bộ đồ án trong đợt phải được đào tạo duyệt hết mới được chuyển sang hợp đồng',
-              );
-            }
-
-            const hours = calculateProjectHours(
-              projectLecturerHoursMap.get(educationalSystemId),
-              assignment.project?.teachingAssignmentCount,
-              assignment.role,
+        const snapshotAssignments = assignments.map((assignment) => {
+          if (!assignment.project?.approvalWorkflowInstance?.fullyApproved) {
+            throw new BadRequestException(
+              'Yêu cầu toàn bộ đồ án trong đợt phải được đào tạo duyệt hết mới được chuyển sang hợp đồng',
             );
+          }
 
-            return sum + hours;
-          }, 0),
+          const standardHours = calculateProjectHours(
+            projectLecturerHoursMap.get(educationalSystemId),
+            assignment.project?.teachingAssignmentCount,
+            assignment.role,
+          );
+
+          return {
+            ...assignment,
+            standardHours,
+          };
+        });
+        const standardHours = round2(
+          snapshotAssignments.reduce((sum, assignment) => sum + assignment.standardHours, 0),
         );
 
         const gross = round2(lecturerInvitationMoney.money * standardHours);
@@ -612,7 +638,10 @@ export class ProjectContractService {
 
         return this.contractRepo.create({
           type: ContractType.PROJECT,
-          lecturer,
+          lecturer: {
+            ...lecturer,
+            teachingAssignments: snapshotAssignments,
+          },
           visitingLecturerId: lecturer.id,
           educationalSystemId,
           projectBatchId,

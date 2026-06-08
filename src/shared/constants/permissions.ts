@@ -68,6 +68,9 @@ const PERMISSIONS_DEF = {
       'Chuyển đổi tiêu chuẩn thành hợp đồng',
     ),
   },
+  STATISTICS: {
+    VISITING_LECTURER: p('statistics:visiting-lecturer', 'Xem thống kê tổng hợp giảng viên mời theo hợp đồng'),
+  },
   PROJECT_CONTRACT: {
     EXPECTED_LIST: p('project-contract:expected-list', 'Xem danh sách hợp đồng đồ án dự kiến'),
     TO_APPROVE_LIST: p('project-contract:to-approve-list', 'Xem danh sách hợp đồng đồ án cần phê duyệt'),
@@ -348,7 +351,6 @@ const PERMISSIONS_DEF = {
       'visiting-lecturer:preview-visiting-lecturer-code',
       'Xem trước mã giảng viên mời',
     ),
-    STATISTICS: p('visiting-lecturer:statistics', 'Thống kê giảng viên mời'),
     DETAIL: p('visiting-lecturer:detail', 'Xem thông tin chi tiết giảng viên mời'),
     UPDATE: p('visiting-lecturer:update', 'Cập nhật giảng viên mời'),
     UPDATE_NOTES: p('visiting-lecturer:update-notes', 'Cập nhật ghi chú giảng viên mời'),

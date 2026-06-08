@@ -29,6 +29,7 @@ import { ScientificResearchModule } from './modules/scientific-research/scientif
 import { SemesterModule } from './modules/semester/semester.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StandardModule } from './modules/standard/standard.module';
+import { StatisticsModule } from './modules/statistics/statistics.module';
 import { SubjectModule } from './modules/subject/subject.module';
 import { TeachingAssignmentsModule } from './modules/teaching-assignments/teaching-assignments.module';
 import { TimeslotsModule } from './modules/timeslots/timeslots.module';
@@ -69,6 +70,7 @@ import { CommonsModule } from './modules/commons/commons.module';
     TimeslotsModule,
     WebsocketModule,
     StandardModule,
+    StatisticsModule,
     RequestToChangeLecturerInfoInStandardModule,
     RequestToChangeLecturerInfoInProjectModule,
     ContractModule,

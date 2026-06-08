@@ -619,11 +619,33 @@ export class StandardContractService {
           'facultyDepartmentId',
           'professionalRankId',
         ]),
-        ...selectFields<FacultyDepartmentEntity>('fd', ['id', 'code']),
+        ...selectFields<FacultyDepartmentEntity>('fd', ['id', 'name', 'code']),
         ...selectFields<AcademicCredentialsEntity>('ac', ['id', 'name']),
+        ...selectFields<ProfessionalRankEntity>('pr', ['id', 'name']),
+        ...selectFields<SubjectEntity>('sub', ['id', 'name', 'code']),
         ...selectFields<TeachingAssignmentsEntity>('ta', ['id', 'role', 'standardId']),
-        ...selectFields<StandardEntity>('std', ['id', 'standardHours', 'startDate', 'endDate', 'educationalSystemId']),
+        ...selectFields<StandardEntity>('std', [
+          'id',
+          'className',
+          'classType',
+          'studentCount',
+          'actualHours',
+          'crowdClassCoefficient',
+          'overtimeCoefficient',
+          'standardHours',
+          'lecturerName',
+          'startDate',
+          'endDate',
+          'notes',
+          'educationalSystemId',
+          'courseId',
+          'semesterId',
+          'facultyDepartmentId',
+        ]),
         ...selectFields<EducationalSystemEntity>('es', ['id', 'educationLevels', 'tuitions', 'studentCategory']),
+        ...selectFields<CourseEntity>('crs', ['id', 'credits', 'courseCode', 'courseName']),
+        ...selectFields<SemesterEntity>('semester', ['id', 'name', 'academicYearId']),
+        ...selectFields<FacultyDepartmentEntity>('fdstd', ['id', 'name', 'code']),
         ...selectFields<ApprovalWorkflowInstanceEntity>('awi', [
           'id',
           'currentLevel',
@@ -638,9 +660,14 @@ export class StandardContractService {
       })
       .loadRelationCountAndMap('std.teachingAssignmentCount', 'std.teachingAssignments')
       .leftJoin('std.educationalSystem', 'es')
+      .leftJoin('std.course', 'crs')
+      .leftJoin('std.semester', 'semester')
+      .leftJoin('std.facultyDepartment', 'fdstd')
       .leftJoin('std.approvalWorkflowInstance', 'awi')
       .leftJoin('vl.facultyDepartment', 'fd')
       .leftJoin('vl.academicCredential', 'ac')
+      .leftJoin('vl.professionalRank', 'pr')
+      .leftJoin('vl.subject', 'sub')
       .distinct(true);
 
     const visitingLecturers = await qb.getMany();
@@ -714,30 +741,37 @@ export class StandardContractService {
           lecturer.professionalRankId,
         );
 
-        const standardHours = round2(
-          assignments.reduce((sum, assignment) => {
-            if (!assignment.standard?.approvalWorkflowInstance?.fullyApproved) {
-              throw new BadRequestException(
-                'Yêu cầu toàn bộ quy chuẩn trong học kỳ phải được đào tạo duyệt hết mới được chuyển sang quy chuẩn',
-              );
-            }
-
-            const hours = calculateStandardHours(
-              assignment.standard?.standardHours,
-              standardHoursRatio,
-              assignment.standard?.teachingAssignmentCount,
-              assignment.role,
+        const snapshotAssignments = assignments.map((assignment) => {
+          if (!assignment.standard?.approvalWorkflowInstance?.fullyApproved) {
+            throw new BadRequestException(
+              'Yêu cầu toàn bộ quy chuẩn trong học kỳ phải được đào tạo duyệt hết mới được chuyển sang quy chuẩn',
             );
+          }
 
-            return sum + hours;
-          }, 0),
+          const standardHours = calculateStandardHours(
+            assignment.standard?.standardHours,
+            standardHoursRatio,
+            assignment.standard?.teachingAssignmentCount,
+            assignment.role,
+          );
+
+          return {
+            ...assignment,
+            standardHours,
+          };
+        });
+        const standardHours = round2(
+          snapshotAssignments.reduce((sum, assignment) => sum + assignment.standardHours, 0),
         );
 
         const gross = round2(lecturerInvitationMoney.money * standardHours);
         const { tax, net } = calucateTax(gross, taxSetting);
 
         return this.contractRepo.create({
-          lecturer,
+          lecturer: {
+            ...lecturer,
+            teachingAssignments: snapshotAssignments,
+          },
           visitingLecturerId: lecturer.id,
           educationalSystemId,
           semesterId,
