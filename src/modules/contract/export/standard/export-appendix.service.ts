@@ -7,7 +7,7 @@ import { TeachingAssignmentsEntity } from 'src/database/entities/teaching-assign
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { calculateStandardHours } from 'src/shared/utils/standard-project-calculator';
 import { formatDate, round2, sanitizeFilename } from 'src/shared/utils/utils';
-import { DataSource, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { SettingsHelperService } from '../../../settings/settings-helper.service';
 import { ExportAppendixDto } from '../../contract.dto';
 import {
@@ -28,7 +28,6 @@ export class ExportAppendixService extends BaseExcelExportService<LecturerRow> {
   readonly templatePath = path.join('./templates', 'phu-luc-hop-dong.xlsx');
 
   constructor(
-    private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
     @InjectRepository(ContractEntity)
     private readonly contractRepository: Repository<ContractEntity>,

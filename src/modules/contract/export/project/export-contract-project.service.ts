@@ -4,10 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
-import { ProjectBatchEntity } from 'src/database/entities/project-batch.entity';
 import { ExportProjectContractsDto } from 'src/modules/contract/contract.dto';
-import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
-import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
@@ -19,7 +16,7 @@ import {
   numberToVietnameseWords,
   sanitizeFilename,
 } from 'src/shared/utils/utils';
-import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import archiver = require('archiver');
 
 export interface ProjectContractZipExportResult {
@@ -50,12 +47,7 @@ export class ExportContractProjectService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource,
-    private readonly excelService: ExcelService,
-    private readonly docxtemplateService: DocxtemplateService,
     private readonly minioService: MinioService,
-    @InjectRepository(ProjectBatchEntity)
-    private readonly projectBatchRepository: Repository<ProjectBatchEntity>,
     @InjectRepository(ContractEntity)
     private readonly contractRepository: Repository<ContractEntity>,
   ) {

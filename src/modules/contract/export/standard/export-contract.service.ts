@@ -5,8 +5,6 @@ import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
 import { ExportContractsDto } from 'src/modules/contract/contract.dto';
-import { DocxtemplateService } from 'src/modules/contract/docxtemplate.service';
-import { ExcelService } from 'src/modules/contract/export/base-service/excel.service';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { ConfigService } from 'src/shared/services/config.service';
 import { MinioService } from 'src/shared/services/minio.service';
@@ -18,7 +16,7 @@ import {
   numberToVietnameseWords,
   sanitizeFilename,
 } from 'src/shared/utils/utils';
-import { DataSource, FindOptionsWhere, In, Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import archiver = require('archiver');
 
 export interface ContractZipExportResult {
@@ -50,9 +48,6 @@ export class ExportContractService {
   constructor(
     private readonly configService: ConfigService,
     private readonly minioService: MinioService,
-    private readonly dataSource: DataSource,
-    private readonly excelService: ExcelService,
-    private readonly docxtemplateService: DocxtemplateService,
     @InjectRepository(ContractEntity)
     private readonly contractRepository: Repository<ContractEntity>,
   ) {

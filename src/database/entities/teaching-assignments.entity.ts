@@ -76,4 +76,6 @@ export class TeachingAssignmentsEntity extends AbstractEntity {
 
   @Column({ name: 'project_id', nullable: true })
   projectId: string | null;
+
+  standardHours: number = 0;
 }
