@@ -269,11 +269,6 @@ const PERMISSIONS_DEF = {
       'settings:update-crowded-class-coefficient',
       'Cập nhật cấu hình hệ số lớp đông',
     ),
-    OVERTIME_COEFFICIENT: p('settings:overtime-coefficient', 'Xem thông tin cấu hình hệ số ngoài giờ giảng dạy'),
-    UPDATE_OVERTIME_COEFFICIENT: p(
-      'settings:update-overtime-coefficient',
-      'Cập nhật cấu hình hệ số ngoài giờ giảng dạy',
-    ),
     DEFAULT_SETTING: p('settings:default-setting', 'Xem thông tin cấu hình mặc định'),
     UPDATE_DEFAULT_SETTING: p('settings:update-default-setting', 'Cập nhật cấu hình mặc định'),
     STANDARD_HOURS_RATIO: p('settings:standard-hours-ratio', 'Xem thông tin cấu hình tỷ lệ giờ chuẩn'),
@@ -286,6 +281,7 @@ const PERMISSIONS_DEF = {
   },
   STANDARD: {
     LIST: p('standard:list', 'Xem danh sách quy chuẩn'),
+    CREATE: p('standard:create', 'Tạo bản ghi quy chuẩn dự kiến'),
     INFO_LECTURERS: p('standard:info-lecturers', 'Xem thông tin giảng viên theo lớp'),
     BATCH_DELETE: p('standard:batch-delete', 'Xóa hàng loạt quy chuẩn'),
     BATCH_UPDATE_EXPECTED: p('standard:batch-update-expected', 'Cập nhật hàng loạt quy chuẩn dự kiến'),

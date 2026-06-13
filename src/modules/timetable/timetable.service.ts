@@ -10,7 +10,6 @@ import { StandardEntity } from 'src/database/entities/standard.entity';
 import { TimeSlotEntity } from 'src/database/entities/timeslot.entity';
 import { WorkloadCalculationService } from 'src/modules/standard/services/workload-calculation.service';
 import { DayOfWeek } from 'src/shared/enums/day-of-week.enum';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { EntityStatus } from 'src/shared/enums/entity-status';
 import { Location } from 'src/shared/enums/location.enum';
 import { StandardType } from 'src/shared/enums/standard-type';
@@ -91,7 +90,6 @@ export class TimetableService {
       const [
         allEducationalSystems,
         allFacultyDepartments,
-        overtimeCoefficientConvention,
         crowdClassCoefficientConvention,
         existingCourses,
         existingBuildings,
@@ -99,7 +97,6 @@ export class TimetableService {
       ] = await Promise.all([
         manager.find(EducationalSystemEntity),
         manager.find(FacultyDepartmentEntity),
-        this.settingsHelperService.getOvertimeCoefficient(),
         this.settingsHelperService.getCrowdedClassCoefficient(),
         manager.find(CourseEntity, {
           where: { courseCode: In(Array.from(courseCodeSet)) },
@@ -204,15 +201,15 @@ export class TimetableService {
             throw new Error('Chi tiết lịch học không được để trống');
           }
 
-          const firstTimeSlot = item.detailTimeSlots[0];
-          const isWeekend = [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(firstTimeSlot.dayOfWeek);
-          const isOverTime = ['13', '14', '15', '16'].some((t) => firstTimeSlot.timeSlot.includes(t));
+          const isOutsideOfficeHours = item.detailTimeSlots.some(
+            (timeSlot) =>
+              [DayOfWeek.SATURDAY, DayOfWeek.SUNDAY].includes(timeSlot.dayOfWeek) ||
+              ['13', '14', '15', '16'].some((period) => timeSlot.timeSlot.includes(period)),
+          );
 
-          const overtimeCoefficient = WorkloadCalculationService.calculateOverTimeCoefficientWithConvention(
-            overtimeCoefficientConvention,
-            educationalSystem?.educationLevels ?? EducationLevels.University,
-            isWeekend,
-            isOverTime,
+          const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+            educationalSystem,
+            isOutsideOfficeHours,
           );
 
           const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
@@ -234,6 +231,7 @@ export class TimetableService {
             crowdClassCoefficient,
             actualHours: item.actualHours,
             overtimeCoefficient,
+            isOutsideOfficeHours,
             standardHours,
             lecturerName: item.lecturerName,
             startDate: normalizeToPgDate(item.startDate),

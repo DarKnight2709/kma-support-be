@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
+import { StandardEntity } from 'src/database/entities/standard.entity';
 import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 import { paginate } from 'src/shared/utils/paginate';
@@ -64,6 +65,8 @@ export class EducationalSystemService {
         educationLevels: true,
         tuitions: true,
         coefficient: true,
+        officeHoursCoefficient: true,
+        outsideOfficeHoursCoefficient: true,
         studentCategory: true,
       },
       order: { educationLevels: 'ASC', tuitions: 'ASC', studentCategory: 'ASC' },
@@ -88,6 +91,8 @@ export class EducationalSystemService {
         educationLevels: true,
         tuitions: true,
         coefficient: true,
+        officeHoursCoefficient: true,
+        outsideOfficeHoursCoefficient: true,
         studentCategory: true,
       },
     });
@@ -108,6 +113,28 @@ export class EducationalSystemService {
     try {
       await this.educationalSystemRepository.manager.transaction(async (manager) => {
         await manager.save(EducationalSystemEntity, updatedEducationalSystems);
+        for (const educationalSystem of updatedEducationalSystems) {
+          await manager
+            .createQueryBuilder()
+            .update(StandardEntity)
+            .set({
+              overtimeCoefficient: () =>
+                `CASE WHEN "is_outside_office_hours" THEN ${Number(
+                  educationalSystem.outsideOfficeHoursCoefficient,
+                )} ELSE ${Number(educationalSystem.officeHoursCoefficient)} END`,
+              standardHours: () =>
+                `"actual_hours" * "crowd_class_coefficient" * ` +
+                `(CASE WHEN "is_outside_office_hours" THEN ${Number(
+                  educationalSystem.outsideOfficeHoursCoefficient,
+                )} ELSE ${Number(educationalSystem.officeHoursCoefficient)} END) * ${Number(
+                  educationalSystem.coefficient,
+                )}`,
+            })
+            .where('"educational_system_id" = :educationalSystemId', {
+              educationalSystemId: educationalSystem.id,
+            })
+            .execute();
+        }
       });
     } catch (error) {
       this.handlePersistenceError(error);
@@ -143,23 +170,20 @@ export class EducationalSystemService {
 
   private toEntityPayload(dto: CreateEducationalSystemDto) {
     return {
-      code: this.parseCode(dto.code),
+      code: this.normalizeCode(dto.code),
       studentCategory: dto.studentCategory ?? '',
       countLecturer: dto.countLecturer,
       coefficient: dto.coefficient,
+      officeHoursCoefficient: dto.officeHoursCoefficient,
+      outsideOfficeHoursCoefficient: dto.outsideOfficeHoursCoefficient,
       nameClass: dto.nameClass ?? '',
       educationLevels: dto.educationLevels,
       tuitions: dto.tuitions,
     };
   }
 
-  private parseCode(code?: string) {
-    return code
-      ? code
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      : [];
+  private normalizeCode(code: string[]) {
+    return Array.from(new Set(code.map((item) => item.trim()).filter(Boolean)));
   }
 
   private validateUniqueValues(values: string[], message: string) {

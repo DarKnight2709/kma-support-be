@@ -25,7 +25,9 @@ import { StandardApprovalService } from '../standard/services/standard-approval.
 import { StandardService } from '../standard/services/standard.service';
 import {
   BatchDeleteStandardsDto,
+  BatchUpdateOfficialStandardsDto,
   BatchUpdateStandardNotesDto,
+  CreateStandardRecordDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
@@ -46,6 +48,14 @@ export class ExtraClassesController {
     private readonly standardApprovalService: StandardApprovalService,
   ) {}
 
+  @Post()
+  @ApiOperation({ summary: PERMISSIONS.EXTRA.CREATE.description })
+  @Permissions(PERMISSIONS.EXTRA.CREATE.value)
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() dto: CreateStandardRecordDto) {
+    return await this.standardService.create(dto, StandardType.Extra);
+  }
+
   @Get()
   @ApiOperation({ summary: PERMISSIONS.EXTRA.LIST.description })
   @Permissions(PERMISSIONS.EXTRA.LIST.value)
@@ -53,12 +63,23 @@ export class ExtraClassesController {
     return await this.standardService.findAll(query, null, StandardType.Extra);
   }
 
+  @Get('official')
+  @ApiOperation({ summary: PERMISSIONS.EXTRA.LIST.description })
+  @Permissions(PERMISSIONS.EXTRA.LIST.value)
+  async findAllOfficial(
+    @Query() query: StandardInfoLecturersQueryDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return await this.standardService.findAllWithPermission(query, permission, isAdmin, StandardType.Extra);
+  }
+
   @Delete()
   @ApiOperation({ summary: PERMISSIONS.EXTRA.BATCH_DELETE.description })
   @Permissions(PERMISSIONS.EXTRA.BATCH_DELETE.value)
   @HttpCode(HttpStatus.OK)
-  async deleteByFilters(@Query() query: BatchDeleteStandardsDto) {
-    return await this.standardService.batchDelete(query, StandardType.Extra);
+  async deleteByFilters(@Body() dto: BatchDeleteStandardsDto) {
+    return await this.standardService.batchDelete(dto, StandardType.Extra);
   }
 
   @Put('notes')
@@ -119,6 +140,14 @@ export class ExtraClassesController {
   @HttpCode(HttpStatus.OK)
   async publishOfficialStandards(@Body() dto: PublishOfficialStandardsDto) {
     return await this.standardService.publishOfficialStandards(dto, StandardType.Extra);
+  }
+
+  @Put('official')
+  @ApiOperation({ summary: PERMISSIONS.EXTRA.UPDATE_OFFICIAL.description })
+  @Permissions(PERMISSIONS.EXTRA.UPDATE_OFFICIAL.value)
+  @HttpCode(HttpStatus.OK)
+  async batchUpdateOfficialExtraClasses(@Body() dto: BatchUpdateOfficialStandardsDto) {
+    return await this.standardService.batchUpdateOfficialStandards(dto, StandardType.Extra);
   }
 
   // ============ APPROVAL ENDPOINTS ============

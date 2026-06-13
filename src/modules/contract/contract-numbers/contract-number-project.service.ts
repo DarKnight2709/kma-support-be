@@ -1,6 +1,14 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 import { ContractEntity, ContractType } from 'src/database/entities/contract.entity';
+import { VisitingLecturerEntity } from 'src/database/entities/visiting-lecturer.entity';
+import { ApprovalResourceType } from 'src/shared/approval/approval-workflow.types';
+import {
+  approvalWorkflowInstanceSelection,
+  educationalSystemSelection,
+  facultyDepartmentSelection,
+} from 'src/shared/constants/relation-selection';
 import { In, Repository } from 'typeorm';
 import { CreateProjectContractNumberDto, PreviewProjectContractNumberDto } from '../contract.dto';
 
@@ -18,6 +26,8 @@ export class ContractNumberProjectService {
   constructor(
     @InjectRepository(ContractEntity)
     private readonly contractRepository: Repository<ContractEntity>,
+    @InjectRepository(ApprovalWorkflowInstanceEntity)
+    private readonly approvalWorkflowInstanceRepo: Repository<ApprovalWorkflowInstanceEntity>,
   ) {}
 
   async previewProjectContractNumbers(queryDto: PreviewProjectContractNumberDto) {
@@ -94,6 +104,15 @@ export class ContractNumberProjectService {
           ? { facultyDepartmentId: In(facultyDepartmentIds) }
           : {}),
       },
+      select: {
+        id: true,
+        contractNumber: true,
+        liquidationNumber: true,
+        visitingLecturerId: true,
+        educationalSystem: educationalSystemSelection,
+        facultyDepartment: facultyDepartmentSelection,
+        lecturer: true,
+      },
       relations: {
         educationalSystem: true,
         facultyDepartment: true,
@@ -102,7 +121,38 @@ export class ContractNumberProjectService {
       },
     });
 
-    return this.sortContracts(contracts);
+    const visitingLecturerIds = contracts.map((c) => c.visitingLecturerId);
+
+    const approvalWorkflowInstances = await this.approvalWorkflowInstanceRepo.find({
+      where: {
+        resourceType: ApprovalResourceType.VisitingLecturer,
+        resourceId: In(visitingLecturerIds),
+      },
+      select: {
+        ...approvalWorkflowInstanceSelection,
+        resourceId: true,
+      },
+    });
+
+    const approvalWorkflowInstanceMap = approvalWorkflowInstances.reduce((map, instance) => {
+      map.set(instance.resourceId, {
+        ...instance,
+        fullyApproved: instance.fullyApproved,
+      } as ApprovalWorkflowInstanceEntity);
+      return map;
+    }, new Map<string, ApprovalWorkflowInstanceEntity | null>());
+
+    return this.sortContracts(
+      contracts.map((contract) => ({
+        ...contract,
+        lecturer: {
+          id: contract.lecturer.id,
+          fullName: contract.lecturer.fullName,
+          code: contract.lecturer.code,
+          approvalWorkflowInstance: approvalWorkflowInstanceMap.get(contract.visitingLecturerId) || null,
+        } as VisitingLecturerEntity,
+      })),
+    );
   }
 
   private sortContracts(contracts: ContractEntity[]): ContractEntity[] {

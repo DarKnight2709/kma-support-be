@@ -28,6 +28,7 @@ import {
   BatchDeleteStandardsDto,
   BatchUpdateOfficialStandardsDto,
   BatchUpdateStandardNotesDto,
+  CreateStandardRecordDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
@@ -45,6 +46,14 @@ export class StandardController {
     private readonly wordParserService: StandardWordParserService,
     private readonly standardApprovalService: StandardApprovalService,
   ) {}
+
+  @Post()
+  @ApiOperation({ summary: PERMISSIONS.STANDARD.CREATE.description })
+  @Permissions(PERMISSIONS.STANDARD.CREATE.value)
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() dto: CreateStandardRecordDto) {
+    return await this.standardService.create(dto, StandardType.Standard);
+  }
 
   @Get()
   @ApiOperation({ summary: PERMISSIONS.STANDARD.LIST.description })

@@ -25,6 +25,8 @@ export const educationalSystemSelection = {
   educationLevels: true,
   tuitions: true,
   coefficient: true,
+  officeHoursCoefficient: true,
+  outsideOfficeHoursCoefficient: true,
   countLecturer: true,
   studentCategory: true,
 };

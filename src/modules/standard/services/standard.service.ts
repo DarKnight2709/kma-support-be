@@ -7,6 +7,7 @@ import {
   BatchDeleteStandardsDto,
   BatchUpdateOfficialStandardsDto,
   BatchUpdateStandardNotesDto,
+  CreateStandardRecordDto,
   PublishOfficialStandardsDto,
   StandardInfoLecturersQueryDto,
   StandardQueryDto,
@@ -27,6 +28,10 @@ export class StandardService {
     private readonly standardUploadService: StandardUploadService,
   ) {}
 
+  async create(dto: CreateStandardRecordDto, type: StandardType) {
+    return await this.standardBasicService.create(dto, type);
+  }
+
   async findAll(
     query: StandardQueryDto,
     whereConditions: FindOptionsWhere<StandardEntity> | null = null,
@@ -39,8 +44,9 @@ export class StandardService {
     query: StandardInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
+    type: StandardType = StandardType.Standard,
   ) {
-    return await this.standardQueryService.findAllWithPermission(query, permission, isAdmin);
+    return await this.standardQueryService.findAllWithPermission(query, permission, isAdmin, type);
   }
 
   async findOne(id: string, type: StandardType): Promise<StandardEntity> {

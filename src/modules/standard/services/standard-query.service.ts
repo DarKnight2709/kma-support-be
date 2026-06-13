@@ -76,6 +76,7 @@ export class StandardQueryService {
     query: StandardInfoLecturersQueryDto,
     permission: CurrentPermissionType,
     isAdmin: boolean,
+    type: StandardType = StandardType.Standard,
   ) {
     if (query.facultyDepartmentId && !isAdmin && !permission.scope.includes(query.facultyDepartmentId)) {
       throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
@@ -94,7 +95,7 @@ export class StandardQueryService {
       isOfficial: true,
       startDate: query.startDate ? MoreThanOrEqual(new Date(query.startDate)) : undefined,
       endDate: query.endDate ? LessThanOrEqual(new Date(query.endDate)) : undefined,
-      type: StandardType.Standard,
+      type,
     };
 
     if (query.facultyDepartmentId) {
@@ -105,7 +106,7 @@ export class StandardQueryService {
           : In(permission.scope);
     }
 
-    return await this.findAll(query, whereConditions, StandardType.Standard);
+    return await this.findAll(query, whereConditions, type);
   }
 
   async findOne(id: string, type: StandardType): Promise<StandardEntity> {
@@ -144,6 +145,7 @@ export class StandardQueryService {
       actualHours: true,
       standardHours: true,
       overtimeCoefficient: true,
+      isOutsideOfficeHours: true,
       startDate: true,
       endDate: true,
       lecturerName: true,

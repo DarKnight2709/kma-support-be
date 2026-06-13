@@ -31,6 +31,7 @@ import { ExportSupportingAppendixProjectService } from './export/project/export-
 import { ExportAppendixService } from './export/standard/export-appendix.service';
 import { ExportContractService } from './export/standard/export-contract.service';
 import { ExportSupportingAppendixService } from './export/standard/export-supporting-appendix.service';
+import { ApprovalWorkflowInstanceEntity } from 'src/database/entities/approval-workflow-instance.entity';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { ExportSupportingAppendixService } from './export/standard/export-suppor
       ProjectEntity,
       ProjectLecturerHoursEntity,
       FacultyDepartmentEntity,
+      ApprovalWorkflowInstanceEntity,
     ]),
     HttpModule,
     SettingsModule,

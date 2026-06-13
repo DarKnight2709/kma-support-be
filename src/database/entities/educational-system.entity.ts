@@ -64,6 +64,30 @@ export class EducationalSystemEntity extends AbstractEntity {
   coefficient!: number;
 
   @Column({
+    name: 'office_hours_coefficient',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 1.0,
+    nullable: false,
+    comment: 'Hệ số giảng dạy trong giờ hành chính',
+    transformer: ColumnNumericTransformer,
+  })
+  officeHoursCoefficient!: number;
+
+  @Column({
+    name: 'outside_office_hours_coefficient',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 1.0,
+    nullable: false,
+    comment: 'Hệ số giảng dạy ngoài giờ hành chính',
+    transformer: ColumnNumericTransformer,
+  })
+  outsideOfficeHoursCoefficient!: number;
+
+  @Column({
     name: 'student_category',
     type: 'varchar',
     nullable: true,

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { computeFullyApproved } from 'src/database/entities/approval-workflow-instance.entity';
 import { PaginatedResult } from 'src/shared/dto/PaginationDto';
 import { NormalizeNameUtils } from 'src/shared/utils/normalize-name';
 import { DataSource } from 'typeorm';
@@ -291,6 +292,11 @@ export class CommonsService {
       faculty_department_id: string | null;
       faculty_department_code: string | null;
       faculty_department_name: string | null;
+      approval_instance_id: string | null;
+      approval_instance_resource_type: string | null;
+      approval_instance_current_level: string | null;
+      approval_instance_approval_status: string | null;
+      approval_instance_status: string | null;
     };
 
     const rows = await this.dataSource.query<Row[]>(
@@ -310,6 +316,11 @@ export class CommonsService {
               fd.id           AS faculty_department_id,
               fd.code         AS faculty_department_code,
               fd.name         AS faculty_department_name,
+              NULL::uuid      AS approval_instance_id,
+              NULL::text      AS approval_instance_resource_type,
+              NULL::text      AS approval_instance_current_level,
+              NULL::text      AS approval_instance_approval_status,
+              NULL::text      AS approval_instance_status,
               MAX(similarity(
                 immutable_unaccent(lower(trim(u.full_name))),
                 i.normalized_keyword
@@ -335,6 +346,11 @@ export class CommonsService {
               fd.id           AS faculty_department_id,
               fd.code         AS faculty_department_code,
               fd.name         AS faculty_department_name,
+              awi.id          AS approval_instance_id,
+              awi.resource_type::text     AS approval_instance_resource_type,
+              awi.current_level::text     AS approval_instance_current_level,
+              awi.approval_status::text   AS approval_instance_approval_status,
+              awi.status::text            AS approval_instance_status,
               MAX(similarity(
                 immutable_unaccent(lower(trim(vl.full_name))),
                 i.normalized_keyword
@@ -345,10 +361,11 @@ export class CommonsService {
                           OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
                           OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
                    LEFT JOIN tbl_faculty_departments fd ON fd.id = vl.faculty_department_id
+                   LEFT JOIN tbl_approval_workflow_instances awi ON awi.resource_id = vl.id
             WHERE similarity(immutable_unaccent(lower(trim(vl.full_name))), i.normalized_keyword) > $2
                OR immutable_unaccent(lower(trim(vl.full_name))) ILIKE '%' || i.normalized_keyword || '%'
                OR immutable_unaccent(lower(trim(vl.full_name))) = i.normalized_keyword
-            GROUP BY vl.id, vl.full_name, vl.code, fd.id, fd.code, fd.name
+            GROUP BY vl.id, vl.full_name, vl.code, fd.id, fd.code, fd.name, awi.id, awi.resource_type, awi.current_level, awi.approval_status, awi.status
           ),
 
           gvm_candidates AS (
@@ -360,9 +377,15 @@ export class CommonsService {
               fd.id   AS faculty_department_id,
               fd.code AS faculty_department_code,
               fd.name AS faculty_department_name,
+              awi.id          AS approval_instance_id,
+              awi.resource_type::text     AS approval_instance_resource_type,
+              awi.current_level::text     AS approval_instance_current_level,
+              awi.approval_status::text   AS approval_instance_approval_status,
+              awi.status::text            AS approval_instance_status,
               0.0     AS score
             FROM tbl_visiting_lecturers vl
                    LEFT JOIN tbl_faculty_departments fd ON fd.id = vl.faculty_department_id
+                   LEFT JOIN tbl_approval_workflow_instances awi ON awi.resource_id = vl.id
             WHERE $3 = TRUE
           ),
 
@@ -375,6 +398,11 @@ export class CommonsService {
               faculty_department_id,
               faculty_department_code,
               faculty_department_name,
+              approval_instance_id,
+              approval_instance_resource_type,
+              approval_instance_current_level,
+              approval_instance_approval_status,
+              approval_instance_status,
               score
             FROM (
                    SELECT * FROM similarity_candidates
@@ -392,6 +420,11 @@ export class CommonsService {
           faculty_department_id,
           faculty_department_code,
           faculty_department_name,
+          approval_instance_id,
+          approval_instance_resource_type,
+          approval_instance_current_level,
+          approval_instance_approval_status,
+          approval_instance_status,
           score,
           COUNT(*) OVER () AS total_count
         FROM merged
@@ -417,6 +450,19 @@ export class CommonsService {
             id: row.faculty_department_id,
             code: row.faculty_department_code!,
             name: row.faculty_department_name!,
+          }
+        : null,
+      approvalWorkflowInstance: row.approval_instance_id
+        ? {
+            id: row.approval_instance_id,
+            resourceType: row.approval_instance_resource_type,
+            currentLevel: Number(row.approval_instance_current_level) || 0,
+            approvalStatus: row.approval_instance_approval_status,
+            fullyApproved: computeFullyApproved(
+              row.approval_instance_resource_type,
+              Number(row.approval_instance_current_level) || 0,
+            ),
+            status: row.approval_instance_status,
           }
         : null,
     }));

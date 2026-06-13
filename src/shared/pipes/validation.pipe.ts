@@ -26,6 +26,7 @@ export class ApiValidationPipe extends ValidationPipe {
       errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       // Chuẩn hóa lỗi
       exceptionFactory: (errors: ValidationError[] = []) => {
+        console.log('🚀 ~ ApiValidationPipe ~ constructor ~ errors:', JSON.stringify(errors, null, 2));
         const formattedErrors = errors.map((error) => ({
           field: error.property,
           messages: Object.values(error.constraints ?? []),

@@ -7,7 +7,6 @@ import { SettingsKeyEnum } from '../../database/entities/settings.entity';
 import { CrowdedClassCoefficientDto } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
 import { GetOnlyOfficeConfigDto, OnlyOfficeDocumentConfig } from './dto/onlyoffice-config.dto';
-import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { SettingsResponseDto } from './dto/settings-response.dto';
 import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
 import { TaxSettingDto } from './dto/tax-setting';
@@ -56,23 +55,6 @@ export class SettingsController {
   async updateCrowdedClassCoefficient(@Body() crowdedClassCoefficientDto: CrowdedClassCoefficientDto) {
     await this.settingsHelperService.setCrowdedClassCoefficient(crowdedClassCoefficientDto.coefficients);
     return crowdedClassCoefficientDto.coefficients;
-  }
-
-  @Get('overtime-coefficient')
-  @SkipPermission()
-  @ApiOperation({ summary: PERMISSIONS.SETTINGS.OVERTIME_COEFFICIENT.description })
-  @Permissions(PERMISSIONS.SETTINGS.OVERTIME_COEFFICIENT.value)
-  findOvertimeCoefficient() {
-    return this.settingsHelperService.getOvertimeCoefficient();
-  }
-
-  @Put('overtime-coefficient')
-  @ApiOperation({ summary: PERMISSIONS.SETTINGS.UPDATE_OVERTIME_COEFFICIENT.description })
-  @Permissions(PERMISSIONS.SETTINGS.UPDATE_OVERTIME_COEFFICIENT.value)
-  @HttpCode(HttpStatus.OK)
-  async updateOvertimeCoefficient(@Body() overtimeCoefficientDto: OvertimeCoefficientDto) {
-    await this.settingsHelperService.setOvertimeCoefficient(overtimeCoefficientDto);
-    return overtimeCoefficientDto;
   }
 
   /**

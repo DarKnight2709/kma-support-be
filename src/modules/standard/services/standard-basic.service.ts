@@ -13,6 +13,7 @@ import {
   BatchDeleteStandardsDto,
   BatchUpdateStandardNotesDto,
   CreateStandardDto,
+  CreateStandardRecordDto,
   UpdateStandardsDto,
 } from '../standard.dto';
 import { WorkloadCalculationService } from './workload-calculation.service';
@@ -25,6 +26,42 @@ export class StandardBasicService {
     private readonly dataSource: DataSource,
     private readonly settingsHelperService: SettingsHelperService,
   ) {}
+
+  async create(dto: CreateStandardRecordDto, type: StandardType) {
+    const educationalSystem = await this.standardRepository.manager.findOne(EducationalSystemEntity, {
+      where: { id: dto.educationalSystemId },
+    });
+    if (!educationalSystem) {
+      throw new NotFoundException('Không tìm thấy hệ đào tạo');
+    }
+
+    const crowdClassCoefficientConvention = await this.settingsHelperService.getCrowdedClassCoefficient();
+
+    const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+      educationalSystem,
+      dto.isOutsideOfficeHours,
+    );
+    const crowdClassCoefficient = WorkloadCalculationService.calculateCrowdClassCoefficientWithConvention(
+      dto.studentCount,
+      crowdClassCoefficientConvention,
+    );
+    const standardHours = WorkloadCalculationService.calculateStandardHours({
+      actualHours: dto.actualHours,
+      crowdClassCoefficient: crowdClassCoefficient,
+      overtimeCoefficient,
+      educationalSystemCoefficient: educationalSystem.coefficient,
+    });
+    const standard = this.standardRepository.create({
+      ...dto,
+      overtimeCoefficient,
+      crowdClassCoefficient,
+      standardHours,
+      type,
+      isOfficial: false,
+    });
+
+    return await this.standardRepository.save(standard);
+  }
 
   async batchDelete(filters: BatchDeleteStandardsDto, type: StandardType): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
@@ -137,10 +174,14 @@ export class StandardBasicService {
           item.studentCount,
           crowdClassCoefficientConvention,
         );
+        const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+          educationalSystem,
+          item.isOutsideOfficeHours,
+        );
 
         const standardHours = WorkloadCalculationService.calculateStandardHours({
           actualHours: item.actualHours,
-          overtimeCoefficient: standard.overtimeCoefficient,
+          overtimeCoefficient,
           crowdClassCoefficient: crowdClassCoefficient,
           educationalSystemCoefficient: educationalSystem.coefficient,
         });
@@ -148,6 +189,7 @@ export class StandardBasicService {
         manager.merge(StandardEntity, standard, {
           ...item,
           crowdClassCoefficient,
+          overtimeCoefficient,
           standardHours,
           semester: nextSemester,
           semesterId: nextSemester.id,
@@ -220,12 +262,21 @@ export class StandardBasicService {
       });
     }
 
+    if (educationalSystem) {
+      standardData.isOutsideOfficeHours =
+        standardData.isOutsideOfficeHours ??
+        WorkloadCalculationService.inferIsOutsideOfficeHours(standardData.overtimeCoefficient, educationalSystem);
+      standardData.overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+        educationalSystem,
+        standardData.isOutsideOfficeHours,
+      );
+    }
+
     if (
       standardData.actualHours &&
       standardData.actualHours > 0 &&
       standardData.crowdClassCoefficient &&
-      standardData.overtimeCoefficient &&
-      standardData.overtimeCoefficient > 0
+      standardData.overtimeCoefficient
     ) {
       const educationalSystemCoefficient = educationalSystem?.coefficient ?? 1.0;
       standardData.standardHours =

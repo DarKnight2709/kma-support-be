@@ -5,6 +5,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -64,6 +65,11 @@ export class CreateStandardDto {
   @Min(0)
   overtimeCoefficient?: number;
 
+  @ApiPropertyOptional({ description: 'Có giảng dạy ngoài giờ hành chính hay không' })
+  @IsOptional()
+  @IsBoolean()
+  isOutsideOfficeHours?: boolean;
+
   @ApiPropertyOptional({ description: 'Số tiết quy chuẩn' })
   @IsOptional()
   @IsNumber()
@@ -112,6 +118,69 @@ export class CreateStandardDto {
   @IsOptional()
   @IsUUID()
   educationalSystemId?: string;
+}
+
+export class CreateStandardRecordDto {
+  @ApiProperty({ description: 'Tên lớp học phần cụ thể' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  className!: string;
+
+  @ApiProperty({ description: 'ID kì học' })
+  @IsUUID()
+  semesterId!: string;
+
+  @ApiProperty({ description: 'Hình thức học' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  classType!: string;
+
+  @ApiProperty({ description: 'Số sinh viên đăng ký' })
+  @IsInt()
+  @Min(0)
+  studentCount!: number;
+
+  @ApiProperty({ description: 'Số tiết thực' })
+  @IsNumber()
+  @Min(0)
+  actualHours!: number;
+
+  @ApiProperty({ description: 'Có giảng dạy ngoài giờ hành chính hay không' })
+  @IsBoolean()
+  isOutsideOfficeHours!: boolean;
+
+  @ApiProperty({ description: 'Ngày bắt đầu' })
+  @IsDateString()
+  startDate!: string;
+
+  @ApiProperty({ description: 'Ngày kết thúc' })
+  @IsDateString()
+  endDate!: string;
+
+  @ApiProperty({ description: 'Tên giảng viên theo dữ liệu nguồn' })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  lecturerName!: string;
+
+  @ApiProperty({ description: 'Ghi chú' })
+  @Trim()
+  @IsString()
+  notes!: string;
+
+  @ApiProperty({ description: 'ID học phần' })
+  @IsUUID()
+  courseId!: string;
+
+  @ApiProperty({ description: 'ID khoa/phòng ban' })
+  @IsUUID()
+  facultyDepartmentId!: string;
+
+  @ApiProperty({ description: 'ID hệ đào tạo' })
+  @IsUUID()
+  educationalSystemId!: string;
 }
 
 export class UpdateStandardNotesDto {
@@ -418,6 +487,10 @@ export class UpdateOfficialStandardDto {
   @IsNotEmpty()
   educationalSystemId: string;
 
+  @ApiProperty({ description: 'Có giảng dạy ngoài giờ hành chính hay không' })
+  @IsBoolean()
+  isOutsideOfficeHours: boolean;
+
   @ApiProperty({ description: 'Ngày bắt đầu', example: '2025-09-15' })
   @IsDateString()
   @IsNotEmpty()
@@ -559,6 +632,10 @@ export class UpdateStandardItemDto {
   @IsUUID()
   @IsNotEmpty()
   educationalSystemId!: string;
+
+  @ApiProperty({ description: 'Có giảng dạy ngoài giờ hành chính hay không' })
+  @IsBoolean()
+  isOutsideOfficeHours!: boolean;
 }
 
 export class UpdateStandardsDto {

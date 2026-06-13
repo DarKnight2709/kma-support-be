@@ -17,6 +17,6 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
   ],
   controllers: [TimetableController],
   providers: [TimetableService, ExcelParserService],
-  exports: [TimetableService],
+  exports: [TimetableService, ExcelParserService],
 })
 export class TimetableModule {}

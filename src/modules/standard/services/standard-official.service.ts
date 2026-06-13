@@ -70,9 +70,13 @@ export class StandardOfficialService {
           continue;
         }
 
+        const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+          educationalSystem,
+          updateDto.isOutsideOfficeHours,
+        );
         const standardHours = WorkloadCalculationService.calculateStandardHours({
           actualHours: standard.actualHours,
-          overtimeCoefficient: standard.overtimeCoefficient,
+          overtimeCoefficient,
           crowdClassCoefficient: standard.crowdClassCoefficient,
           educationalSystemCoefficient: educationalSystem.coefficient,
         });
@@ -127,6 +131,7 @@ export class StandardOfficialService {
 
         manager.merge(StandardEntity, standard, {
           ...updateDto,
+          overtimeCoefficient,
           standardHours,
         });
 
@@ -181,6 +186,18 @@ export class StandardOfficialService {
           rejectedStandards.push({ id, reason: failedRule.reason });
           continue;
         }
+
+        const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+          standard.educationalSystem,
+          standard.isOutsideOfficeHours,
+        );
+        standard.overtimeCoefficient = overtimeCoefficient;
+        standard.standardHours = WorkloadCalculationService.calculateStandardHours({
+          actualHours: standard.actualHours,
+          crowdClassCoefficient: standard.crowdClassCoefficient,
+          overtimeCoefficient,
+          educationalSystemCoefficient: standard.educationalSystem?.coefficient ?? 1,
+        });
 
         const lecturerInfo = lecturerData.get(standard.lecturerName || '')!;
 

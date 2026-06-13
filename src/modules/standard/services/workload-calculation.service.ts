@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { EducationalSystemEntity } from 'src/database/entities/educational-system.entity';
 import { CrowdedClassCoefficient } from 'src/modules/settings/dto/crowded-class-coefficient.dto';
-import { EducationLevels } from 'src/shared/enums/education-levels.enum';
-import { OvertimeCoefficientDto } from 'src/modules/settings/dto/overtime-coefficient.dto';
 
 export type CalculatorStandardHoursParams = {
   actualHours: number;
@@ -51,24 +50,30 @@ export class WorkloadCalculationService {
 
   /**
    * Tính hệ số ngoài giờ
-   * @param overTimeCoefficientConvention - Quy tắc tính hệ số ngoài giờ
-   * @param educationLevels - Hệ đào tạo
+   * @param educationalSystem - Hệ đào tạo chứa cấu hình hệ số
    * @param isWeekend - T7/CN ngày nghỉ
    * @param isOverTime - Ngoài giờ (buổi tối, ...)
    */
-  static calculateOverTimeCoefficientWithConvention(
-    overTimeCoefficientConvention: OvertimeCoefficientDto,
-    educationLevels: EducationLevels,
-    isWeekend: boolean,
-    isOverTime: boolean,
+  static calculateOvertimeCoefficient(
+    educationalSystem: EducationalSystemEntity | null | undefined,
+    isOutsideOfficeHours: boolean,
   ): number {
-    let overtimeCoefficient: number;
-    if (isWeekend || isOverTime) {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].outsideOfficeHours;
-    } else {
-      overtimeCoefficient = overTimeCoefficientConvention[educationLevels].officeHours;
-    }
+    if (!educationalSystem) return 1.0;
+    return isOutsideOfficeHours
+      ? educationalSystem.outsideOfficeHoursCoefficient
+      : educationalSystem.officeHoursCoefficient;
+  }
 
-    return overtimeCoefficient;
+  static inferIsOutsideOfficeHours(
+    overtimeCoefficient: number | null | undefined,
+    educationalSystem: EducationalSystemEntity | null | undefined,
+  ): boolean {
+    if (!overtimeCoefficient) return false;
+    if (!educationalSystem) return overtimeCoefficient > 1;
+
+    return (
+      Math.abs(overtimeCoefficient - educationalSystem.outsideOfficeHoursCoefficient) <
+      Math.abs(overtimeCoefficient - educationalSystem.officeHoursCoefficient)
+    );
   }
 }

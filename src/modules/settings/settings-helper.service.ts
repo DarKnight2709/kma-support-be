@@ -3,7 +3,6 @@ import { SettingsKeyEnum } from '../../database/entities/settings.entity';
 import { SETTINGS_DEFAULT_VALUES } from './constants/settings.constants';
 import { CrowdedClassCoefficient } from './dto/crowded-class-coefficient.dto';
 import { DefaultSettingDto } from './dto/default-setting.dto';
-import { OvertimeCoefficientDto } from './dto/overtime-coefficient.dto';
 import { StandardHoursRatioDto, StandardLectureHoursDto } from './dto/standard-lecture-hours.dto';
 import { TaxSettingDto } from './dto/tax-setting';
 import { SettingsService } from './settings.service';
@@ -48,24 +47,6 @@ export class SettingsHelperService {
   async setStandardNumberOfPeriods(value: StandardLectureHoursDto): Promise<void> {
     await this.settingsService.upsertSetting({
       key: SettingsKeyEnum.STANDARD_NUMBER_OF_PERIODS,
-      value,
-    });
-  }
-
-  /**
-   * Lấy hệ số ngoài giờ giảng dạy
-   */
-  async getOvertimeCoefficient(): Promise<any> {
-    const value = await this.settingsService.getSettingValue(SettingsKeyEnum.OVERTIME_COEFFICIENT);
-    return value ?? SETTINGS_DEFAULT_VALUES.OVERTIME_COEFFICIENT;
-  }
-
-  /**
-   * Cập nhật hệ số ngoài giờ giảng dạy
-   */
-  async setOvertimeCoefficient(value: OvertimeCoefficientDto): Promise<void> {
-    await this.settingsService.upsertSetting({
-      key: SettingsKeyEnum.OVERTIME_COEFFICIENT,
       value,
     });
   }

@@ -57,7 +57,7 @@ export class ClassroomService {
         buildingId: true,
         building: { id: true, name: true, description: true },
       },
-      order: { building: { name: 'ASC' }, name: 'ASC' },
+      order: { name: 'ASC', building: { name: 'ASC' } },
     });
   }
 

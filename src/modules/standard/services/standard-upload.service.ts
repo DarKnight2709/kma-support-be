@@ -150,16 +150,22 @@ export class StandardUploadService {
               )
             : undefined;
 
+        const isOutsideOfficeHours = WorkloadCalculationService.inferIsOutsideOfficeHours(
+          item.overtimeCoefficient,
+          educationalSystem,
+        );
+        const overtimeCoefficient = WorkloadCalculationService.calculateOvertimeCoefficient(
+          educationalSystem,
+          isOutsideOfficeHours,
+        );
         const standardHours =
-          item.actualHours &&
-          item.actualHours > 0 &&
-          crowdClassCoefficient &&
-          item.overtimeCoefficient &&
-          item.overtimeCoefficient > 0
-            ? item.actualHours *
-              crowdClassCoefficient *
-              item.overtimeCoefficient *
-              (educationalSystem?.coefficient ?? 1.0)
+          item.actualHours && item.actualHours > 0 && crowdClassCoefficient
+            ? WorkloadCalculationService.calculateStandardHours({
+                actualHours: item.actualHours,
+                crowdClassCoefficient,
+                overtimeCoefficient,
+                educationalSystemCoefficient: educationalSystem?.coefficient ?? 1.0,
+              })
             : undefined;
 
         standardsToProcess.push({
@@ -172,7 +178,8 @@ export class StandardUploadService {
             studentCount: item.studentCount,
             crowdClassCoefficient,
             actualHours: item.actualHours,
-            overtimeCoefficient: item.overtimeCoefficient,
+            overtimeCoefficient,
+            isOutsideOfficeHours,
             standardHours,
             lecturerName: item.lecturerName,
             startDate: item.startDate,

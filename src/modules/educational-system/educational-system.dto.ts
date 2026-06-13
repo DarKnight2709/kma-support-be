@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   ArrayNotEmpty,
@@ -23,11 +23,16 @@ import { EducationLevels } from 'src/shared/enums/education-levels.enum';
 import { Tuitions } from 'src/shared/enums/tuitions.enum';
 
 export class CreateEducationalSystemDto {
-  @ApiPropertyOptional({ description: 'Mã hệ đào tạo, cách nhau bằng dấu phẩy nếu có nhiều mã', example: 'CQ,CLC' })
-  @Trim()
-  @IsString()
-  @IsOptional()
-  code?: string;
+  @ApiProperty({ description: 'Danh sách mã viết tắt của hệ đào tạo', type: [String], example: ['CQ', 'CLC'] })
+  @Transform(({ value }) =>
+    Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : item)) : value,
+  )
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique({ message: 'Danh sách mã viết tắt không được trùng lặp' })
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  code: string[];
 
   @ApiPropertyOptional({ description: 'Tên lớp', example: 'Lớp CQ2023' })
   @Trim()
@@ -49,6 +54,20 @@ export class CreateEducationalSystemDto {
   @IsNotEmpty()
   @Min(0.1)
   coefficient: number;
+
+  @ApiProperty({ description: 'Hệ số trong giờ hành chính', example: 1.0, minimum: 0.1 })
+  @Type(() => Number)
+  @IsNumber()
+  @IsNotEmpty()
+  @Min(0.1)
+  officeHoursCoefficient: number;
+
+  @ApiProperty({ description: 'Hệ số ngoài giờ hành chính', example: 1.5, minimum: 0.1 })
+  @Type(() => Number)
+  @IsNumber()
+  @IsNotEmpty()
+  @Min(0.1)
+  outsideOfficeHoursCoefficient: number;
 
   @ApiProperty({ description: 'Trình độ đào tạo', enum: EducationLevels })
   @IsEnum(EducationLevels)
@@ -143,6 +162,12 @@ export class EducationalSystemResponseDto {
 
   @ApiProperty({ description: 'Hệ số', example: 1 })
   coefficient: number;
+
+  @ApiProperty({ description: 'Hệ số trong giờ hành chính', example: 1 })
+  officeHoursCoefficient: number;
+
+  @ApiProperty({ description: 'Hệ số ngoài giờ hành chính', example: 1.5 })
+  outsideOfficeHoursCoefficient: number;
 
   @ApiPropertyOptional({ description: 'Loại sinh viên', example: 'Sinh viên chính quy' })
   studentCategory?: string;

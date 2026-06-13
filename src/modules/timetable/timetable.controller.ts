@@ -16,7 +16,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { StandardService } from 'src/modules/standard/services/standard.service';
-import { BatchDeleteStandardsDto, StandardQueryDto, UpdateStandardsDto } from 'src/modules/standard/standard.dto';
+import {
+  BatchDeleteStandardsDto,
+  CreateStandardRecordDto,
+  StandardQueryDto,
+  UpdateStandardsDto,
+} from 'src/modules/standard/standard.dto';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
 import { StandardType } from 'src/shared/enums/standard-type';
@@ -33,6 +38,14 @@ export class TimetableController {
     private readonly standardService: StandardService,
     private readonly excelParserService: ExcelParserService,
   ) {}
+
+  @Post()
+  @ApiOperation({ summary: PERMISSIONS.TIMETABLE.CREATE.description })
+  @Permissions(PERMISSIONS.TIMETABLE.CREATE.value)
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() dto: CreateStandardRecordDto) {
+    return await this.standardService.create(dto, StandardType.Timetable);
+  }
 
   @Get()
   @ApiOperation({ summary: PERMISSIONS.TIMETABLE.LIST.description })

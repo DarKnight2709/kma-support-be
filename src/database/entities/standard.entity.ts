@@ -70,6 +70,14 @@ export class StandardEntity extends AuditableEntity {
   overtimeCoefficient!: number;
 
   @Column({
+    name: 'is_outside_office_hours',
+    type: 'boolean',
+    default: false,
+    comment: 'Lớp được giảng dạy ngoài giờ hành chính',
+  })
+  isOutsideOfficeHours!: boolean;
+
+  @Column({
     name: 'standard_hours',
     type: 'decimal',
     precision: 6,
