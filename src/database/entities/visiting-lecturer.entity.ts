@@ -15,6 +15,31 @@ export class VisitingLecturerEntity extends PersonInfoEntity {
   })
   notes: string;
 
+  @Column({
+    name: 'supplement_token_hash',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    comment: 'Hash token link bổ sung thông tin',
+  })
+  supplementTokenHash: string | null;
+
+  @Column({
+    name: 'supplement_expires_at',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'Thời gian hết hạn link bổ sung thông tin',
+  })
+  supplementExpiresAt: Date | null;
+
+  @Column({
+    name: 'supplement_submitted_at',
+    type: 'timestamptz',
+    nullable: true,
+    comment: 'Thời điểm giảng viên đã gửi bổ sung thông tin',
+  })
+  supplementSubmittedAt: Date | null;
+
   @OneToOne(() => ApprovalWorkflowInstanceEntity, {
     nullable: true,
     createForeignKeyConstraints: false,

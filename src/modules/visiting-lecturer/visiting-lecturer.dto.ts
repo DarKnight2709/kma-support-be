@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDate,
+  IsDateString,
   IsEmail,
   IsEnum,
   IsNotEmpty,
@@ -321,6 +322,185 @@ export class CreateVisitingLecturerDto {
   @IsUUID()
   @IsNotEmpty()
   professionalRankId: string;
+}
+
+export class CreateVisitingLecturerSupplementLinkDto {
+  @ApiProperty({
+    description: 'Thời gian hết hạn link bổ sung thông tin',
+    example: '2026-06-30T17:00:00.000Z',
+  })
+  @IsDateString()
+  @IsNotEmpty()
+  expiresAt: string;
+}
+
+export class VerifyVisitingLecturerSupplementLinkDto {
+  @ApiProperty({
+    description: 'Mã giảng viên mời',
+    example: 'GVM_KH_MT_001',
+  })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  code: string;
+}
+
+export class SubmitVisitingLecturerSupplementDto extends VerifyVisitingLecturerSupplementLinkDto {
+  @ApiPropertyOptional({
+    description: 'Số điện thoại',
+    example: '0123456789',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Email',
+    example: 'nguyenvana@example.com',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ngày sinh',
+    example: '1990-01-01',
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  dateOfBirth?: Date;
+
+  @ApiPropertyOptional({
+    description: 'Nơi công tác',
+    example: 'Trường Đại học ABC',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  workPlace?: string;
+
+  @ApiPropertyOptional({
+    description: 'Căn cước công dân',
+    example: '123456789012',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  citizenId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ngày cấp CCCD',
+    example: '2020-01-01',
+  })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  citizenIdIssueDate?: Date;
+
+  @ApiPropertyOptional({
+    description: 'Nơi cấp CCCD',
+    example: 'Công an quận 1, TP.HCM',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  citizenIdIssuePlace?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tệp hình ảnh CCCD trước',
+    type: FileUploadResponseDto,
+  })
+  @IsOptional()
+  @Type(() => FileUploadResponseDto)
+  citizenIdFront?: FileUploadResponseDto;
+
+  @ApiPropertyOptional({
+    description: 'Tệp hình ảnh CCCD sau',
+    type: FileUploadResponseDto,
+  })
+  @IsOptional()
+  @Type(() => FileUploadResponseDto)
+  citizenIdBack?: FileUploadResponseDto;
+
+  @ApiPropertyOptional({
+    description: 'Địa chỉ trên CCCD',
+    example: '123 Đường ABC, Quận 1, TP.HCM',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  citizenIdAddress?: string;
+
+  @ApiPropertyOptional({
+    description: 'Địa chỉ hiện tại',
+    example: '456 Đường XYZ, Quận 2, TP.HCM',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  currentAddress?: string;
+
+  @ApiPropertyOptional({
+    description: 'Số tài khoản',
+    example: '1234567890',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  bankAccount?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tên ngân hàng',
+    example: 'Vietcombank',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  bankName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Chi nhánh ngân hàng',
+    example: 'Chi nhánh Hà Nội',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  bankBranch?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã số thuế',
+    example: '1234567890',
+  })
+  @IsOptional()
+  @Trim()
+  @IsString()
+  taxCode?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tệp lí lịch cá nhân',
+    type: FileUploadResponseDto,
+  })
+  @IsOptional()
+  @Type(() => FileUploadResponseDto)
+  profileFile?: FileUploadResponseDto;
+
+  @ApiPropertyOptional({
+    description: 'Bằng cấp cao nhất',
+    type: FileUploadResponseDto,
+  })
+  @IsOptional()
+  @Type(() => FileUploadResponseDto)
+  highestDegree?: FileUploadResponseDto;
+
+  @ApiPropertyOptional({
+    description: 'Mã QR code chuyển khoản ngân hàng',
+    type: FileUploadResponseDto,
+  })
+  @IsOptional()
+  @Type(() => FileUploadResponseDto)
+  qrCode?: FileUploadResponseDto;
 }
 
 // DTO cho query có pagination

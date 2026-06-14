@@ -42,10 +42,34 @@ export class FilesService {
   }
 
   async uploadFile(file: Express.Multer.File, userId: string, insertTo?: INSERT_TO): Promise<FileUploadResponseDto> {
+    const folderPath = await this.createFolderPath(userId);
+    return this.uploadFileToFolder(file, folderPath, insertTo);
+  }
+
+  async uploadPublicSupplementFiles(files: Express.Multer.File[]): Promise<MultipleFileUploadResponseDto> {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('Không có file nào được upload');
+    }
+
+    const folderPath = 'public/visiting-lecturer-supplements';
+    const uploadedFiles = await Promise.all(files.map((file) => this.uploadFileToFolder(file, folderPath)));
+    const totalSize = uploadedFiles.reduce((sum, file) => sum + file.size, 0);
+
+    return {
+      files: uploadedFiles,
+      totalFiles: uploadedFiles.length,
+      totalSize,
+    };
+  }
+
+  private async uploadFileToFolder(
+    file: Express.Multer.File,
+    folderPath: string,
+    insertTo?: INSERT_TO,
+  ): Promise<FileUploadResponseDto> {
     this.validateFile(file);
 
     const originalName = file.originalname;
-    const folderPath = await this.createFolderPath(userId);
     const fileName = generateFileName(originalName, folderPath);
     const mimeType = file.mimetype;
     let fileBuffer = file.buffer;

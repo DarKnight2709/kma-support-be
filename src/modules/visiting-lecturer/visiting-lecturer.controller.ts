@@ -4,15 +4,19 @@ import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { Public } from 'src/shared/decorators/public.decorator';
 import { SkipPermission } from 'src/shared/decorators/protected.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import {
+  CreateVisitingLecturerSupplementLinkDto,
   CreateVisitingLecturerDto,
   PreviewVisitingLecturerCodeDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatsWithPaginationDto,
+  SubmitVisitingLecturerSupplementDto,
   UpdateVisitingLecturerDto,
+  VerifyVisitingLecturerSupplementLinkDto,
   VisitingLecturerParamDto,
 } from './visiting-lecturer.dto';
 import { VisitingLecturerService } from './visiting-lecturer.service';
@@ -62,6 +66,32 @@ export class VisitingLecturerController {
   @Permissions(PERMISSIONS.VISITING_LECTURER.PREVIEW_VISITING_LECTURER_CODE.value)
   async previewVisitingLecturerCode(@Query() queryDto: PreviewVisitingLecturerCodeDto) {
     return await this.visitingLecturerService.generateVisitingLecturerCode(queryDto.facultyDepartmentId);
+  }
+
+  @Post(':id/supplement-link')
+  @ApiOperation({ summary: 'Tạo link bổ sung thông tin giảng viên mời' })
+  @Permissions([PERMISSIONS.VISITING_LECTURER.CREATE.value, PERMISSIONS.VISITING_LECTURER.UPDATE.value])
+  createSupplementLink(
+    @Param() params: VisitingLecturerParamDto,
+    @Body() dto: CreateVisitingLecturerSupplementLinkDto,
+    @CurrentPermission() permission: CurrentPermissionType,
+    @IsAdmin() isAdmin: boolean,
+  ) {
+    return this.visitingLecturerService.createSupplementLink(params.id, dto, permission, isAdmin);
+  }
+
+  @Public()
+  @Post('supplement/:token/verify')
+  @ApiOperation({ summary: 'Xác thực mã giảng viên trước khi bổ sung thông tin' })
+  verifySupplementLink(@Param('token') token: string, @Body() dto: VerifyVisitingLecturerSupplementLinkDto) {
+    return this.visitingLecturerService.verifySupplementLink(token, dto);
+  }
+
+  @Public()
+  @Post('supplement/:token/submit')
+  @ApiOperation({ summary: 'Gửi bổ sung thông tin giảng viên mời' })
+  submitSupplement(@Param('token') token: string, @Body() dto: SubmitVisitingLecturerSupplementDto) {
+    return this.visitingLecturerService.submitSupplement(token, dto);
   }
 
   @Get(':id')

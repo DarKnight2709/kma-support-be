@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nes
 import { PERMISSIONS } from 'src/shared/constants/permissions';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { Public } from 'src/shared/decorators/public.decorator';
 import { JwtGuard } from 'src/shared/guards/jwt.guard';
 import { FilesUploadQueryDto, MultipleFileUploadResponseDto } from './files.dto';
 import { FilesService } from './files.service';
@@ -25,6 +26,53 @@ import { FilesService } from './files.service';
 @Controller('files')
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}
+
+  @Public()
+  @Post('upload-public')
+  @ApiOperation({ summary: 'Upload file public cho link bổ sung thông tin giảng viên mời' })
+  @UseInterceptors(
+    FilesInterceptor('files', 10, {
+      fileFilter: (req, file, callback) => {
+        file.originalname = Buffer.from(file.originalname, 'latin1').toString('utf8').normalize('NFC');
+        callback(null, true);
+      },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        files: {
+          type: 'array',
+          items: {
+            type: 'string',
+            format: 'binary',
+          },
+          description: 'Danh sách files cần upload từ link bổ sung thông tin',
+        },
+      },
+    },
+  })
+  async uploadPublicFiles(
+    @UploadedFiles(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 50 * 1024 * 1024 }),
+          new FileTypeValidator({
+            fileType: '.(jpg|jpeg|png|gif|webp|bmp|tiff|pdf|doc|docx|xls|xlsx|ppt|pptx)',
+          }),
+        ],
+      }),
+    )
+    files: Express.Multer.File[],
+  ): Promise<MultipleFileUploadResponseDto> {
+    if (!files || files.length === 0) {
+      throw new BadRequestException('Không có file nào được upload');
+    }
+
+    return this.filesService.uploadPublicSupplementFiles(files);
+  }
 
   @Post('upload')
   @ApiOperation({ summary: PERMISSIONS.FILE.UPLOAD.description })
