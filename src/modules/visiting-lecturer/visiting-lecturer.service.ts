@@ -14,8 +14,8 @@ import { extractSemesterIds } from 'src/shared/utils/extractSemesterIds';
 import { isNameMatch, normalizeLecturerName, parseLecturerNames } from 'src/shared/utils/utils';
 import { DataSource, In, Repository } from 'typeorm';
 import {
-  CreateVisitingLecturerSupplementLinkDto,
   CreateVisitingLecturerDto,
+  CreateVisitingLecturerSupplementLinkDto,
   QueryVisitingLecturerDto,
   QueryVisitingLecturerStatsWithPaginationDto,
   SubmitVisitingLecturerSupplementDto,
@@ -194,37 +194,6 @@ export class VisitingLecturerService {
       id: visitingLecturer.id,
       submittedAt: visitingLecturer.supplementSubmittedAt,
     };
-  }
-
-  private hashSupplementToken(token: string) {
-    return createHash('sha256').update(token).digest('hex');
-  }
-
-  private async findValidSupplementLecturer(token: string) {
-    const tokenHash = this.hashSupplementToken(token);
-    const visitingLecturer = await this.visitingLecturerRepository.findOne({
-      where: { supplementTokenHash: tokenHash },
-    });
-
-    if (!visitingLecturer) {
-      throw new NotFoundException('Link bổ sung thông tin không tồn tại');
-    }
-
-    if (visitingLecturer.supplementSubmittedAt) {
-      throw new BadRequestException('Link bổ sung thông tin đã được sử dụng');
-    }
-
-    if (!visitingLecturer.supplementExpiresAt || visitingLecturer.supplementExpiresAt <= new Date()) {
-      throw new BadRequestException('Link bổ sung thông tin đã hết hạn');
-    }
-
-    return visitingLecturer;
-  }
-
-  private assertSupplementCode(visitingLecturer: VisitingLecturerEntity, code: string) {
-    if (visitingLecturer.code.trim().toLowerCase() !== code.trim().toLowerCase()) {
-      throw new BadRequestException('Mã giảng viên không đúng với link bổ sung thông tin');
-    }
   }
 
   async findAll(queryDto: QueryVisitingLecturerDto, permission: CurrentPermissionType, isAdmin: boolean) {
@@ -478,39 +447,9 @@ export class VisitingLecturerService {
       visitingLecturer.subjectId = subject.id;
     }
 
-    Object.assign(visitingLecturer, rest);
+    this.visitingLecturerRepository.merge(visitingLecturer, rest);
 
-    return await this.visitingLecturerRepository.save(visitingLecturer);
-  }
-
-  async hardRemove(id: string, permission: CurrentPermissionType, isAdmin: boolean) {
-    const visitingLecturer = await this.visitingLecturerRepository.findOne({
-      where: {
-        id,
-      },
-      relations: {
-        facultyDepartment: true,
-        subject: true,
-        academicCredential: true,
-        professionalRank: true,
-      },
-    });
-
-    if (!visitingLecturer) {
-      throw new NotFoundException('Không tìm thấy giảng viên mời');
-    }
-
-    if (!isAdmin && !permission.scope.includes(visitingLecturer.facultyDepartmentId)) {
-      throw new ForbiddenException('Không có quyền truy cập giảng viên mời này');
-    }
-    try {
-      await this.visitingLecturerRepository.remove(visitingLecturer);
-
-      return { id };
-    } catch (error) {
-      this.logger.error('Lỗi xóa vĩnh viễn giảng viên mời', error);
-      throw new BadRequestException('Không thể xóa vĩnh viễn giảng viên mời');
-    }
+    return await this.visitingLecturerRepository.update({ id: visitingLecturer.id }, visitingLecturer);
   }
 
   async batchFacultyApprove(
@@ -604,6 +543,37 @@ export class VisitingLecturerService {
     } catch (error) {
       this.logger.error('Lỗi khi lấy danh sách thống kê giảng viên mời', error);
       throw new BadRequestException('Lỗi không xác định khi lấy danh sách thống kê giảng viên mời');
+    }
+  }
+
+  private hashSupplementToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private async findValidSupplementLecturer(token: string) {
+    const tokenHash = this.hashSupplementToken(token);
+    const visitingLecturer = await this.visitingLecturerRepository.findOne({
+      where: { supplementTokenHash: tokenHash },
+    });
+
+    if (!visitingLecturer) {
+      throw new NotFoundException('Link bổ sung thông tin không tồn tại');
+    }
+
+    if (visitingLecturer.supplementSubmittedAt) {
+      throw new BadRequestException('Link bổ sung thông tin đã được sử dụng');
+    }
+
+    if (!visitingLecturer.supplementExpiresAt || visitingLecturer.supplementExpiresAt <= new Date()) {
+      throw new BadRequestException('Link bổ sung thông tin đã hết hạn');
+    }
+
+    return visitingLecturer;
+  }
+
+  private assertSupplementCode(visitingLecturer: VisitingLecturerEntity, code: string) {
+    if (visitingLecturer.code.trim().toLowerCase() !== code.trim().toLowerCase()) {
+      throw new BadRequestException('Mã giảng viên không đúng với link bổ sung thông tin');
     }
   }
 

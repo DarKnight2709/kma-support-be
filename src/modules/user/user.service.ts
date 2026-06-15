@@ -434,7 +434,7 @@ export class UserService {
       /** =========================
        *  Kiểm tra password (nếu thay đổi)
        * ========================= */
-      if (password) {
+      if (password && password.length > 0) {
         const isSamePassword = this.hashingService.compare(password, user.password);
         if (!isSamePassword) {
           user.password = this.hashingService.hash(password);

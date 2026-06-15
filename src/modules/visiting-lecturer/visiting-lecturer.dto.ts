@@ -563,9 +563,7 @@ export class UpdateVisitingLecturerDto {
   @ApiProperty({
     description: 'Họ và tên',
     example: 'Nguyễn Văn A',
-    required: false,
   })
-  @IsOptional()
   @Trim()
   @IsString()
   @IsNotEmpty()
@@ -832,45 +830,30 @@ export class UpdateVisitingLecturerDto {
   notes?: string;
 
   @ApiProperty({
-    description: 'ID phần trăm miễn giảm',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
-  })
-  @IsOptional()
-  @IsUUID()
-  exemptionPercentageId?: string;
-
-  @ApiProperty({
     description: 'ID bộ môn (bắt buộc nếu thuộc khoa)',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
   })
   @IsNotEmpty()
   @IsUUID()
-  subjectId?: string;
+  subjectId: string;
 
   @ApiProperty({
     description: 'ID học hàm/học vị',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
   })
-  @IsOptional()
   @IsUUID()
-  academicCredentialId?: string;
+  academicCredentialId: string;
 
   @ApiProperty({
     description: 'ID phòng ban/khoa',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: false,
   })
-  @IsOptional()
   @IsUUID()
   facultyDepartmentId?: string;
 
   @ApiProperty({
-    description: 'ID hạng chứ danh nghề nghiệp để lọc',
+    description: 'ID hạng chứ danh nghề nghiệp',
     example: '123e4567-e89b-12d3-a456-426614174000',
-    required: true,
   })
   @IsNotEmpty()
   @IsUUID()
