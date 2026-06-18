@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 import { Injectable, NestMiddleware } from '@nestjs/common';
-import compression from 'compression';
 import { NextFunction, Request, Response } from 'express';
+import compression = require('compression');
 
 @Injectable()
 export class CompressionMiddleware implements NestMiddleware {
