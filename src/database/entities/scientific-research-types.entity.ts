@@ -4,10 +4,10 @@ import {
   DynamicFieldsSchema,
 } from 'src/modules/scientific-research/interfaces/dynamic-field.interface';
 import { ColumnNumericTransformer } from 'src/shared/utils/column-numeric-transformer';
-import { Column, Entity, JoinColumn, Tree, TreeChildren, TreeParent } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 
 @Entity('tbl_scientific_research_types')
-@Tree('closure-table')
+@Index(['parentId', 'name'], { unique: true })
 export class ScientificResearchTypesEntity extends AbstractEntity {
   @Column({
     name: 'name',
@@ -59,12 +59,20 @@ export class ScientificResearchTypesEntity extends AbstractEntity {
   })
   parentId?: string | null;
 
-  @TreeChildren({ cascade: true })
-  children: ScientificResearchTypesEntity[];
-
-  @TreeParent({ onDelete: 'CASCADE' })
+  @ManyToOne(() => ScientificResearchTypesEntity, (type) => type.children, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'parent_id' })
   parent!: ScientificResearchTypesEntity | null;
+
+  @OneToMany(() => ScientificResearchTypesEntity, (type) => type.parent)
+  children: ScientificResearchTypesEntity[];
+
+  @Column({
+    name: 'is_active',
+    type: 'boolean',
+    default: true,
+    comment: 'Cấu hình còn được sử dụng để tạo mới hay không',
+  })
+  isActive!: boolean;
 
   @Column({
     name: 'dynamic_fields_schema',

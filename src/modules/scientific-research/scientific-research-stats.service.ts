@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { ScientificResearchHoursService } from 'src/shared/queries/scientific-research-query/scientific-hesearch-hours.service';
+import { ScientificResearchHoursService } from 'src/shared/queries/scientific-research-query/scientific-research-hours.service';
 import {
   DetailedStatsByType,
   ResearchHoursResearchItem,
@@ -7,7 +7,7 @@ import {
 } from 'src/shared/queries/scientific-research-query/scientific-research-hours.interfaces';
 import { StandardHoursCalculator } from 'src/shared/queries/scientific-research-query/standard-hours.calculator';
 import { round2 } from 'src/shared/utils/utils';
-import { GetStatsScientificResearchDto, StatsScientificResearchType } from './scientific-research.dto';
+import { GetStatsScientificResearchDto, StatsScientificResearchType } from './dto/scientific-research.dto';
 
 @Injectable()
 export class ScientificResearchStatsService {

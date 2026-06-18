@@ -1,15 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AcademicYearEntity } from 'src/database/entities/academic-years.entity';
-import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { ExamManagementEntity, ExamManagementType } from 'src/database/entities/exam-management.entity';
+import { FacultyDepartmentEntity } from 'src/database/entities/faculty-department.entity';
 import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
+import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
+import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { paginate } from 'src/shared/utils/paginate';
-import { normalizeLecturerName } from 'src/shared/utils/utils';
 import { DataSource, FindOptionsWhere, ILike, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
-import * as XLSX from 'xlsx';
 import {
   ExamManagementDto,
   ExamManagementQueryDto,
@@ -17,11 +19,7 @@ import {
   UpdateExamManagementDto,
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
-import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
-import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
-import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
-import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
+import { ExamManagmentExcelService } from './exam-managment-excel.service';
 
 interface ParsedRow {
   lecturerName: string;
@@ -52,6 +50,7 @@ export class ExamManagementService {
     private readonly semesterRepository: Repository<SemesterEntity>,
     private readonly dataSource: DataSource,
     private readonly approvalWorkflowService: ApprovalWorkflowService,
+    private readonly examManagmentExcelService: ExamManagmentExcelService,
   ) {}
 
   async findAll(query: ExamManagementQueryDto) {
@@ -210,121 +209,9 @@ export class ExamManagementService {
   }
 
   async uploadExcel(fileBuffer: Buffer, formDto: UploadRaDeCoiThiChamThiFormDto) {
-    const academicYear = await this.academicYearRepository.findOne({
-      where: { id: formDto.academicYearId },
-    });
-    if (!academicYear) throw new NotFoundException('Năm học không tồn tại');
+    const parsedData = await this.examManagmentExcelService.parseExcelFile(fileBuffer);
 
-    const semester = await this.semesterRepository.findOne({
-      where: { id: formDto.semesterId },
-    });
-    if (!semester) throw new NotFoundException('Kì học không tồn tại');
-
-    let workbook: XLSX.WorkBook;
-    try {
-      workbook = XLSX.read(fileBuffer, { type: 'buffer' });
-    } catch {
-      throw new BadRequestException('Không thể đọc file Excel');
-    }
-
-    const results = {
-      success: 0,
-      errors: [] as Array<{ sheet: string; row: number; error: string }>,
-    };
-
-    const sheetTypeMap: Record<string, ExamManagementType> = {
-      'Ra đề': ExamManagementType.RA_DE,
-      'Coi thi': ExamManagementType.COI_THI,
-      'Chấm thi': ExamManagementType.CHAM_THI,
-    };
-
-    const [allUsers, allDepartments] = await Promise.all([
-      this.userRepository.find({
-        select: { id: true, fullName: true, facultyDepartmentId: true },
-      }),
-      this.facultyDepartmentRepository.find({
-        select: { id: true, name: true, code: true },
-      }),
-    ]);
-
-    const userMap = new Map(allUsers.map((u) => [normalizeLecturerName(u.fullName), u]));
-    const departmentByNameMap = new Map<string, FacultyDepartmentEntity>();
-    for (const dept of allDepartments) {
-      departmentByNameMap.set(dept.name.toUpperCase(), dept);
-      if (dept.code) {
-        departmentByNameMap.set(dept.code.toUpperCase(), dept);
-      }
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      for (const sheetName of workbook.SheetNames) {
-        const type = this.resolveSheetType(sheetName, sheetTypeMap);
-        if (!type) continue;
-
-        const rawData = XLSX.utils.sheet_to_json<any[]>(workbook.Sheets[sheetName], {
-          header: 1,
-          defval: null,
-        });
-
-        const rows = rawData.filter((row) =>
-          row.some((cell: any) => cell !== null && cell !== undefined && cell !== ''),
-        );
-
-        const headerRowIndex = this.findHeaderRow(rows);
-        if (headerRowIndex === -1) {
-          results.errors.push({ sheet: sheetName, row: 0, error: 'Không tìm thấy header' });
-          continue;
-        }
-
-        const parsedRows = this.parseSheet(rows, headerRowIndex, type, sheetName, results);
-
-        const entitiesToSave: ExamManagementEntity[] = [];
-
-        for (const parsed of parsedRows) {
-          const entity = manager.create(ExamManagementEntity, {
-            type,
-            lecturerName: parsed.lecturerName,
-            facultyDepartmentName: parsed.facultyDepartmentName,
-            courseName: parsed.courseName,
-            className: parsed.className,
-            targetGroup: parsed.targetGroup,
-            numberOfExams: parsed.numberOfExams,
-            numberOfSessions: parsed.numberOfSessions,
-            gradingCount1: parsed.gradingCount1,
-            gradingCount2: parsed.gradingCount2,
-            totalGradingCount: parsed.totalGradingCount,
-            standardHoursQC: parsed.standardHoursQC,
-            academicYearId: academicYear.id,
-            semesterId: semester.id,
-          });
-
-          const normalizedName = normalizeLecturerName(parsed.lecturerName);
-          const matchedUser = userMap.get(normalizedName);
-          if (matchedUser) {
-            entity.lecturerId = matchedUser.id;
-            if (!entity.facultyDepartmentId && matchedUser.facultyDepartmentId) {
-              entity.facultyDepartmentId = matchedUser.facultyDepartmentId;
-            }
-          }
-
-          if (!entity.facultyDepartmentId && parsed.facultyDepartmentName) {
-            const dept = departmentByNameMap.get(parsed.facultyDepartmentName.toUpperCase());
-            if (dept) {
-              entity.facultyDepartmentId = dept.id;
-            }
-          }
-
-          entitiesToSave.push(entity);
-        }
-
-        if (entitiesToSave.length > 0) {
-          await manager.save(ExamManagementEntity, entitiesToSave);
-          results.success += entitiesToSave.length;
-        }
-      }
-    });
-
-    return results;
+    return parsedData;
   }
 
   async findAllForApproval(query: RaDeCoiThiChamThiApprovalQueryDto) {
@@ -375,7 +262,13 @@ export class ExamManagementService {
         semesterId: true,
         notes: true,
         createdAt: true,
-        approvalWorkflowInstance: { id: true, resourceType: true, currentLevel: true, approvalStatus: true, status: true },
+        approvalWorkflowInstance: {
+          id: true,
+          resourceType: true,
+          currentLevel: true,
+          approvalStatus: true,
+          status: true,
+        },
         lecturer: { id: true, fullName: true, code: true },
         facultyDepartment: { id: true, name: true, code: true },
         academicYear: { id: true, yearCode: true },

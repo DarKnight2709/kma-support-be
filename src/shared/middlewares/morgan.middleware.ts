@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
-import * as morgan from 'morgan';
+import morgan = require('morgan');
 
 @Injectable()
 export class MorganMiddleware implements NestMiddleware {

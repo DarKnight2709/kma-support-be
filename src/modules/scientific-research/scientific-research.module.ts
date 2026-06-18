@@ -5,7 +5,7 @@ import { FacultyDepartmentEntity } from 'src/database/entities/faculty-departmen
 import { ScientificResearchTypesEntity } from 'src/database/entities/scientific-research-types.entity';
 import { ScientificResearchEntity } from 'src/database/entities/scientific-research.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
-import { ScientificResearchHoursService } from 'src/shared/queries/scientific-research-query/scientific-hesearch-hours.service';
+import { ScientificResearchHoursService } from 'src/shared/queries/scientific-research-query/scientific-research-hours.service';
 import { ScientificResearchTypeController } from './controllers/scientific-research-type.controller';
 import { ScientificResearchController } from './controllers/scientific-research.controller';
 import { ScientificResearchStatsService } from './scientific-research-stats.service';

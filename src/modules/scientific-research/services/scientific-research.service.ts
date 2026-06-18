@@ -8,8 +8,7 @@ import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
 import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
-import { ApprovalStatus } from 'src/shared/enums/approval-status';
-import { Brackets, DataSource, Equal, In, LessThanOrEqual, MoreThanOrEqual, Repository, TreeRepository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
 import {
   CreateScientificResearchDto,
   QueryScientificResearchDto,
@@ -18,10 +17,11 @@ import {
 import { DynamicFieldValidatorService } from './dynamic-field-validator.service';
 import { ApprovalWorkflowService } from 'src/shared/services/approval-workflow.service';
 import { ApprovalResourceType, ApprovalStepCode } from 'src/shared/approval/approval-workflow.types';
+import { ScientificResearchTypeService } from './scientific-research-type.service';
+import { approvalWorkflowInstanceSelection } from 'src/shared/constants/relation-selection';
 
 @Injectable()
 export class ScientificResearchService {
-  private readonly typeRepo: TreeRepository<ScientificResearchTypesEntity>;
   constructor(
     @InjectRepository(ScientificResearchEntity)
     private readonly researchRepo: Repository<ScientificResearchEntity>,
@@ -32,24 +32,13 @@ export class ScientificResearchService {
     @InjectRepository(FacultyDepartmentEntity)
     private readonly facultyDepartmentRepo: Repository<FacultyDepartmentEntity>,
     private readonly fieldValidator: DynamicFieldValidatorService,
+    private readonly researchTypeService: ScientificResearchTypeService,
     private readonly dataSource: DataSource,
     private readonly approvalWorkflowService: ApprovalWorkflowService,
-  ) {
-    this.typeRepo = this.dataSource.getTreeRepository(ScientificResearchTypesEntity);
-  }
+  ) {}
 
   async create(dto: CreateScientificResearchDto): Promise<ScientificResearchEntity> {
-    // Validate type exists and level > 0
-    const type = await this.typeRepo.findOne({
-      where: { id: dto.typeId },
-      relations: { parent: true },
-    });
-    if (!type) {
-      throw new NotFoundException('Loại nghiên cứu khoa học không tồn tại');
-    }
-    if (type.level === 0) {
-      throw new BadRequestException('Loại nghiên cứu khoa học không hợp lệ. Vui lòng chọn loại con cụ thể');
-    }
+    const type = await this.researchTypeService.getUsableTypeOrThrow(dto.typeId);
 
     // Validate mainAuthorIds required
     if (!dto.mainAuthorIds || dto.mainAuthorIds.length === 0) {
@@ -329,17 +318,7 @@ export class ScientificResearchService {
     // Handle type change
     let type = research.type;
     if (dto.typeId && dto.typeId !== research.typeId) {
-      const newType = await this.typeRepo.findOne({
-        where: { id: dto.typeId },
-        relations: { parent: true },
-      });
-      if (!newType) {
-        throw new NotFoundException('Loại nghiên cứu khoa học không tồn tại');
-      }
-      if (newType.level === 0) {
-        throw new BadRequestException('Loại nghiên cứu khoa học không hợp lệ. Vui lòng chọn loại con cụ thể');
-      }
-      type = newType;
+      type = await this.researchTypeService.getUsableTypeOrThrow(dto.typeId);
       research.typeId = dto.typeId;
     }
 

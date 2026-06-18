@@ -26,7 +26,12 @@ import {
 } from '@nestjs/swagger';
 import { ExcelFileValidator } from 'src/modules/timetable/excel-file.validator';
 import { PERMISSIONS } from 'src/shared/constants/permissions';
+import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
 import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { Public } from 'src/shared/decorators/public.decorator';
+import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
+import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 import {
   BatchDeleteExamManagementDto,
   ExamManagementDto,
@@ -38,10 +43,6 @@ import {
   UploadRaDeCoiThiChamThiFormDto,
 } from './exam-management.dto';
 import { ExamManagementService } from './exam-management.service';
-import { CurrentPermission, CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
-import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
-import { BatchApprovalTransitionDto } from 'src/shared/dto/approval-workflow-transition.dto';
-import { BatchUpdateNotesDto } from 'src/shared/dto/batch-update-notes.dto';
 
 @ApiTags('Ra đề/Coi thi/Chấm thi')
 @Controller('exam-management')
@@ -79,6 +80,7 @@ export class ExamManagementController {
     return await this.service.create(dto);
   }
 
+  @Public()
   @Post('upload-excel')
   @ApiOperation({ summary: PERMISSIONS.EXAM_MANAGEMENT.UPLOAD_EXCEL.description })
   @Permissions(PERMISSIONS.EXAM_MANAGEMENT.UPLOAD_EXCEL.value)

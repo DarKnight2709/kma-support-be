@@ -7,6 +7,7 @@ import { SemesterEntity } from 'src/database/entities/semester.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { ExamManagementController } from './exam-management.controller';
 import { ExamManagementService } from './exam-management.service';
+import { ExamManagmentExcelService } from './exam-managment-excel.service';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { ExamManagementService } from './exam-management.service';
     ]),
   ],
   controllers: [ExamManagementController],
-  providers: [ExamManagementService],
+  providers: [ExamManagementService, ExamManagmentExcelService],
   exports: [ExamManagementService],
 })
 export class ExamManagementModule {}

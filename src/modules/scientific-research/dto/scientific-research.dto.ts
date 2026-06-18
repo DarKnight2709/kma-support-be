@@ -15,7 +15,12 @@ import {
 import { FileUploadResponseDto } from 'src/modules/files/files.dto';
 import { Trim } from 'src/shared/decorators/string-trim.decorator';
 import { PaginationDto } from 'src/shared/dto/PaginationDto';
-import { StatsScientificResearchType } from '../scientific-research.dto';
+
+export enum StatsScientificResearchType {
+  TYPE = 'type',
+  FACULTY_DEPARTMENT = 'facultyDepartment',
+  USER = 'user',
+}
 
 export class ScientificResearchMember {
   @ApiProperty({ description: 'Họ tên' })
