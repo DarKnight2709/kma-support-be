@@ -4,11 +4,11 @@ import { RoleEntity } from 'src/database/entities/role.entity';
 import { UserEntity } from 'src/database/entities/user.entity';
 import { CurrentPermissionType } from 'src/shared/decorators/current-permission.decorator';
 import { HashingService } from 'src/shared/services/hashing.service';
+import { buildSearchWhere } from 'src/shared/utils/build-search-where';
+import { paginate } from 'src/shared/utils/paginate';
 import { And, FindOptionsSelect, FindOptionsWhere, ILike, In, Not, Repository } from 'typeorm';
 import resolveFacultyScope from '../../shared/utils/resolveFacultyScope';
 import { AccountQueryDto, UpdateAccountDto } from './account.dto';
-import { paginate } from 'src/shared/utils/paginate';
-import { buildSearchWhere } from 'src/shared/utils/build-search-where';
 
 @Injectable()
 export class AccountService {
@@ -64,9 +64,6 @@ export class AccountService {
 
     // ── Roles ──────────────────────────────────────────────────────────────
     user.roles = await this.resolveRoles(dto.roleIds);
-
-    // ── Scalar fields ──────────────────────────────────────────────────────
-    if (dto.fullName !== undefined) user.fullName = dto.fullName;
 
     // ── Password ───────────────────────────────────────────────────────────
     if (dto.password && dto.password.length > 0) {

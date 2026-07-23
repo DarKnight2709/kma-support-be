@@ -5,17 +5,6 @@ import { PaginationDto } from 'src/shared/dto/PaginationDto';
 
 export class UpdateAccountDto {
   @ApiProperty({
-    description: 'Họ và tên',
-    example: 'Nguyễn Văn A',
-    required: false,
-  })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @IsNotEmpty()
-  fullName?: string;
-
-  @ApiProperty({
     description: 'Mật khẩu mới',
     example: 'newpassword123',
     required: false,
