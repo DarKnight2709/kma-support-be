@@ -6,7 +6,6 @@ services:
     image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
     container_name: minio-dev
     command: server /data --console-address ":9001"
-    restart: unless-stopped
     ports:
       - '9000:9000'
       - '9001:9001'
@@ -22,7 +21,6 @@ services:
     # dùng image sẵn trên Docker Hub
     image: postgres:17
     container_name: postgres-dev
-    restart: always
     # tạo user, password, database mặc định
     environment:
       POSTGRES_USER: postgredb
@@ -40,7 +38,6 @@ services:
   onlyoffice_document_server:
     image: onlyoffice/documentserver:latest
     container_name: onlyoffice-document-server-dev
-    restart: unless-stopped
     ports:
       - '80:80'
     environment:
