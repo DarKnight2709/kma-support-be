@@ -3,7 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { BackupModule } from 'src/modules/backup/backup.module';
 import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
 import { DatabaseModule } from './database/database.module';
-import { AcademicCredentialModule } from './modules/backup/academic-credential/academic-credential.module';
+import { AcademicCredentialModule } from './modules/academic-credential/academic-credential.module';
 import { AcademicYearsModule } from './modules/academic-years/academic-years.module';
 import { AccountModule } from './modules/account/account.module';
 import { AuthModule } from './modules/auth/auth.module';
