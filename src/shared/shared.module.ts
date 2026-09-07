@@ -1,4 +1,4 @@
-import { HttpModule } from '@nestjs/axios';
+﻿import { HttpModule } from '@nestjs/axios';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
@@ -18,6 +18,7 @@ import { CookieAuthService } from './services/cookie-auth.service';
 import { HashingService } from './services/hashing.service';
 import { MinioService } from './services/minio.service';
 import { RsaKeyManager } from './utils/RsaKeyManager';
+import { REDIS_CLIENT, RedisProvider } from 'src/redis/redis.provider';
 
 const services = [
   ConfigService,
@@ -47,6 +48,7 @@ const services = [
   controllers: [ApprovalWorkflowController],
   providers: [
     ...services,
+    RedisProvider,
     {
       provide: APP_FILTER,
       useClass: ApiExceptionFilter,
@@ -69,6 +71,6 @@ const services = [
       },
     },
   ],
-  exports: [...services, MINIO_TOKEN],
+  exports: [...services, MINIO_TOKEN, REDIS_CLIENT, RedisProvider],
 })
 export class SharedModule {}

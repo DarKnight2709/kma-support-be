@@ -1,4 +1,4 @@
-import { ClassSerializerInterceptor, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+﻿import { ClassSerializerInterceptor, MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { BackupModule } from 'src/modules/backup/backup.module';
 import { AuditableSubscriber } from 'src/shared/subscribers/auditable.subscriber';
@@ -45,6 +45,7 @@ import { HelmetMiddleware } from './shared/middlewares/helmet.middleware';
 import { MorganMiddleware } from './shared/middlewares/morgan.middleware';
 import { SharedModule } from './shared/shared.module';
 import { CommonsModule } from './modules/commons/commons.module';
+import { CustomRateLimitGuard } from './shared/guards/custom-rate-limit.guard';
 
 @Module({
   imports: [
@@ -99,6 +100,10 @@ import { CommonsModule } from './modules/commons/commons.module';
     {
       provide: APP_GUARD,
       useClass: PermissionGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CustomRateLimitGuard,
     },
     {
       provide: APP_INTERCEPTOR,

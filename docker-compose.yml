@@ -52,6 +52,16 @@ services:
     networks:
       - kma-training-support-dev
 
+  redis:
+    image: redis:7-alpine
+    container_name: redis-dev
+    ports:
+      - '6380:6379'
+    volumes:
+      - ./docker_data/redis:/data
+    networks:
+      - kma-training-support-dev
+
 networks:
   kma-training-support-dev:
     driver: bridge

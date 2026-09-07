@@ -1,9 +1,9 @@
-{
+﻿{
   "compilerOptions": {
     "module": "commonjs",
     "declaration": true,
     "lib": ["ES2021"],
-    "types": ["node"],
+    "types": ["node", "jest"],
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,

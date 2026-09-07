@@ -53,6 +53,15 @@ export class EnvironmentValidation {
   @IsString()
   DB_NAME: string;
 
+  // Redis
+  @IsString()
+  @Transform(({ value }) => value || 'localhost')
+  REDIS_HOST: string = 'localhost';
+
+  @IsNumber()
+  @Transform(({ value }) => (value ? parseInt(value, 10) : 6380))
+  REDIS_PORT: number = 6380;
+
   // Minio
   @IsString()
   MINIO_HOST: string;
