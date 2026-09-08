@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { CurrentUser, CurrentUserType } from 'src/shared/decorators/current-user.decorator';
@@ -14,6 +14,9 @@ import {
   UpdatePersonalInfoDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
+import { IsAdmin } from 'src/shared/decorators/is-admin.decorator';
+import { Permissions } from 'src/shared/decorators/permissions.decorator';
+import { PERMISSIONS } from 'src/shared/constants/permissions';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -32,6 +35,24 @@ export class AuthController {
     const userAgent = request.get('user-agent');
 
     return this.authService.login(loginDto, ipAddress, userAgent);
+  }
+
+  @Post('switch-user/:userId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Switch user from admin',
+    description: 'Chỉ dành cho admin, cho phép chuyển sang user khác',
+  })
+  @Permissions(PERMISSIONS.ACCOUNT.SWITCH_USER.value)
+  async loginSwitchUser(
+    @Param('userId') userId: string,
+    @Req() request: Request,
+    @IsAdmin() isAdmin: boolean,
+  ): Promise<LoginResponseDto> {
+    const ipAddress = request.ip;
+    const userAgent = request.get('user-agent');
+
+    return this.authService.loginSwitchUser(userId, isAdmin, ipAddress, userAgent);
   }
 
   @Post('refresh-token')

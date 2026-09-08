@@ -27,6 +27,7 @@ const PERMISSIONS_DEF = {
   ACCOUNT: {
     LIST: p('account:list', 'Xem danh sách tài khoản'),
     UPDATE: p('account:update', 'Cập nhật tài khoản'),
+    SWITCH_USER: p('account:switch-user', 'Chuyển sang tài khoản khác'),
   },
   BUILDING: {
     LIST: p('building:list', 'Xem danh sách tòa nhà'),

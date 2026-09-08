@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpStatus,
   Injectable,
   Logger,
@@ -112,6 +113,33 @@ export class AuthService {
     const isPasswordValid = this.hashingService.compare(password, user.password);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không đúng');
+    }
+
+    // Tạo access token và refresh token
+    const accessToken = this.generateAccessToken(user);
+    const refreshToken = await this.generateRefreshToken(user, ipAddress, userAgent);
+
+    return {
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  async loginSwitchUser(userId: string, isAdmin: boolean, ipAddress?: string, userAgent?: string) {
+    if (!isAdmin) {
+      throw new ForbiddenException('Bạn không có quyền thực hiện hành động này');
+    }
+
+    // Tìm user theo username
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+      relations: {
+        roles: true,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Không tồn tại user');
     }
 
     // Tạo access token và refresh token
